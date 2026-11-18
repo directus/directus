@@ -1,5 +1,5 @@
 import { useEnv } from '@directus/env';
-import { ForbiddenError } from '@directus/errors';
+import { ForbiddenError, InvalidCredentialsError } from '@directus/errors';
 import { Router } from 'express';
 import { DirectusMCP } from '../../ai/mcp/index.js';
 import { useLogger } from '../../logger/index.js';
@@ -47,13 +47,20 @@ const mcpHandler = asyncHandler(async (req, res) => {
 		throw new ForbiddenError({ reason: 'MCP must be enabled' });
 	}
 
-	if (req.accountability?.oauth && (env.MCP_OAUTH_ENABLED !== true || mcp_oauth_enabled !== true)) {
+	const oauthEnabled = env.MCP_OAUTH_ENABLED === true && mcp_oauth_enabled === true;
+
+	if (req.accountability?.oauth && !oauthEnabled) {
 		throw new ForbiddenError({ reason: 'MCP OAuth must be enabled' });
 	}
 
 	const isAuthenticated = Boolean(
 		req.accountability?.user || req.accountability?.role || req.accountability?.admin === true,
 	);
+
+	// Without OAuth, don't send anonymous clients to OAuth discovery they can't use
+	if (!oauthEnabled && !isAuthenticated) {
+		throw new InvalidCredentialsError();
+	}
 
 	const icon =
 		req.method === 'POST' && isAuthenticated && isServerInfoRequest(req.body)
