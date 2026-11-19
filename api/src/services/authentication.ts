@@ -325,7 +325,7 @@ export class AuthenticationService {
 		const STALL_TIME = env.LOGIN_STALL_TIME;
 		const timeStart = performance.now();
 
-		if (!refreshToken) {
+		if (typeof refreshToken !== 'string' || !refreshToken) {
 			throw new InvalidCredentialsError();
 		}
 
@@ -547,6 +547,11 @@ export class AuthenticationService {
 	}
 
 	async logout(refreshToken: string): Promise<void> {
+		// See the note in `refresh`: a non-string token must not reach the session lookup or delete
+		if (typeof refreshToken !== 'string' || !refreshToken) {
+			throw new InvalidCredentialsError();
+		}
+
 		const record = await this.knex
 			.select<
 				User & Session
