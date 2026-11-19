@@ -78,24 +78,22 @@ function getCurrentMode(req: Request): AuthenticationMode {
 }
 
 function getCurrentRefreshToken(req: Request, mode: AuthenticationMode): string | undefined {
+	let token: unknown;
+
 	if (mode === 'json') {
-		return req.body.refresh_token;
-	}
+		token = req.body.refresh_token;
+	} else if (mode === 'cookie') {
+		token = req.cookies[env.REFRESH_TOKEN_COOKIE_NAME];
+	} else if (mode === 'session') {
+		const sessionToken = req.cookies[env.SESSION_COOKIE_NAME];
 
-	if (mode === 'cookie') {
-		return req.cookies[env.REFRESH_TOKEN_COOKIE_NAME];
-	}
-
-	if (mode === 'session') {
-		const token = req.cookies[env.SESSION_COOKIE_NAME];
-
-		if (isDirectusJWT(token)) {
-			const payload = verifyAccessJWT(token, getSecret());
-			return payload.session;
+		if (isDirectusJWT(sessionToken)) {
+			const payload = verifyAccessJWT(sessionToken, getSecret());
+			token = payload.session;
 		}
 	}
 
-	return undefined;
+	return typeof token === 'string' ? token : undefined;
 }
 
 // Always register local auth, blocked at runtime when applicable

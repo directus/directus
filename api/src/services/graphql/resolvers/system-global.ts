@@ -142,7 +142,7 @@ export function globalResolvers(gql: GraphQLService, schemaComposer: SchemaCompo
 					}
 				}
 
-				if (!currentRefreshToken) {
+				if (typeof currentRefreshToken !== 'string' || !currentRefreshToken) {
 					throw new InvalidPayloadError({
 						reason: `The refresh token is required in either the payload or cookie`,
 					});
@@ -209,7 +209,7 @@ export function globalResolvers(gql: GraphQLService, schemaComposer: SchemaCompo
 					}
 				}
 
-				if (!currentRefreshToken) {
+				if (typeof currentRefreshToken !== 'string' || !currentRefreshToken) {
 					throw new InvalidPayloadError({
 						reason: `The refresh token is required in either the payload or cookie`,
 					});

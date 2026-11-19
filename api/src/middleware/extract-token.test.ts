@@ -71,6 +71,38 @@ test('Null if no token passed', () => {
 	expect(nextFunction).toBeCalledTimes(1);
 });
 
+test.each([[['a', 'b']], [{ nested: 'value' }]])('Ignore the non-string query access_token %j', (accessToken) => {
+	mockRequest = { query: { access_token: accessToken } as Request['query'] };
+
+	extractToken(mockRequest as Request, mockResponse as Response, nextFunction);
+
+	expect(mockRequest.token).toBeNull();
+	expect(mockRequest.tokenSource).toBeNull();
+	expect(nextFunction).toBeCalledTimes(1);
+});
+
+test.each([[42], [['a', 'b']], [{ nested: 'value' }]])('Ignore the non-string session cookie %j', (sessionCookie) => {
+	mockRequest = { cookies: { directus_session_token: sessionCookie } };
+
+	extractToken(mockRequest as Request, mockResponse as Response, nextFunction);
+
+	expect(mockRequest.token).toBeNull();
+	expect(mockRequest.tokenSource).toBeNull();
+	expect(nextFunction).toBeCalledTimes(1);
+});
+
+test('Non-string query access_token does not trip the RFC6750 multi-method rule', () => {
+	mockRequest = {
+		query: { access_token: ['a', 'b'] } as Request['query'],
+		headers: { authorization: 'Bearer header-token' },
+	};
+
+	extractToken(mockRequest as Request, mockResponse as Response, nextFunction);
+
+	expect(mockRequest.token).toBe('header-token');
+	expect(mockRequest.tokenSource).toBe('header');
+});
+
 describe('tokenSource', () => {
 	test('is "query" when access_token in query string', () => {
 		mockRequest = { query: { access_token: 'test' } };

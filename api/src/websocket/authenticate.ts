@@ -33,7 +33,7 @@ export async function authenticateConnection(
 			refresh_token = refreshToken;
 		}
 
-		if ('access_token' in message) {
+		if (typeof message.access_token === 'string') {
 			access_token = message.access_token;
 		}
 

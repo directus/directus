@@ -23,16 +23,28 @@ export type WebSocketResponse = z.infer<typeof WebSocketResponse>;
 export const ConnectionParams = z.object({ access_token: z.string().optional() });
 export type ConnectionParams = z.infer<typeof ConnectionParams>;
 
+const emailCredential = { email: z.string().email(), password: z.string() };
+const accessTokenCredential = { access_token: z.string() };
+const refreshTokenCredential = { refresh_token: z.string() };
+
 export const BasicAuthMessage = z.union([
-	z.object({ email: z.string().email(), password: z.string() }),
-	z.object({ access_token: z.string() }),
-	z.object({ refresh_token: z.string() }),
+	z.object(emailCredential),
+	z.object(accessTokenCredential),
+	z.object(refreshTokenCredential),
 ]);
 export type BasicAuthMessage = z.infer<typeof BasicAuthMessage>;
 
-export const WebSocketAuthMessage = WebSocketMessage.extend({
-	type: z.literal('auth'),
-}).and(BasicAuthMessage);
+const authMessageFields = { type: z.literal('auth'), uid: zodStringOrNumber.optional() };
+
+/**
+ * Strict rather than an intersection with the passthrough `WebSocketMessage`, so that a message
+ * carries exactly one credential form and no unvalidated key reaches the handler alongside it.
+ */
+export const WebSocketAuthMessage = z.union([
+	z.strictObject({ ...authMessageFields, ...emailCredential }),
+	z.strictObject({ ...authMessageFields, ...accessTokenCredential }),
+	z.strictObject({ ...authMessageFields, ...refreshTokenCredential }),
+]);
 export type WebSocketAuthMessage = z.infer<typeof WebSocketAuthMessage>;
 
 export const WebSocketSubscribeMessage = z.discriminatedUnion('type', [
