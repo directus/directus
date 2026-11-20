@@ -547,7 +547,6 @@ export class AuthenticationService {
 	}
 
 	async logout(refreshToken: string): Promise<void> {
-		// See the note in `refresh`: a non-string token must not reach the session lookup or delete
 		if (typeof refreshToken !== 'string' || !refreshToken) {
 			throw new InvalidCredentialsError();
 		}
