@@ -39,7 +39,7 @@ const { t } = useI18n();
 const licenseStore = useLicenseStore();
 const serverStore = useServerStore();
 
-const { info: license, addons, loading, boundary, isLicensed, resolvedCount } = storeToRefs(licenseStore);
+const { info: license, addons, loading, boundary, isLicensed, isCoreGrace, resolvedCount } = storeToRefs(licenseStore);
 
 const restoreDialogOpen = ref(false);
 
@@ -250,6 +250,28 @@ async function handleDeactivateClick() {
 	}
 }
 
+const resolveViolationsLoading = ref(false);
+
+async function handleResolveViolationsClick() {
+	if (resolveViolationsLoading.value) return;
+
+	resolveViolationsLoading.value = true;
+
+	try {
+		await licenseStore.hydratePendingResolution();
+
+		if ((licenseStore.pendingResolution?.length ?? 0) === 0) {
+			await licenseStore.hydrate();
+		} else {
+			resolutionDialogOpen.value = true;
+		}
+	} catch (err) {
+		unexpectedError(err);
+	} finally {
+		resolveViolationsLoading.value = false;
+	}
+}
+
 function handleResolutionConfirm() {
 	resolutionDialogOpen.value = false;
 	deactivateConfirmOpen.value = true;
@@ -318,6 +340,15 @@ async function handleDeactivateConfirm() {
 				<VDivider />
 
 				<StatusNotice class="status-notice" />
+
+				<LicenseSection v-if="isCoreGrace" icon="rule" :title="t('licensing.resolve_core_grace_title')">
+					<div class="restore-content">
+						<p>{{ t('licensing.resolve_core_grace_description') }}</p>
+						<VButton secondary :loading="resolveViolationsLoading" @click="handleResolveViolationsClick">
+							{{ t('licensing.resolve_core_grace_action') }}
+						</VButton>
+					</div>
+				</LicenseSection>
 
 				<div class="entitlements">
 					<span class="entitlements-title">{{ t('licensing.plan_usage') }}</span>

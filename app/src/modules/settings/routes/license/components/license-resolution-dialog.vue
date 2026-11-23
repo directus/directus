@@ -44,16 +44,16 @@ const { t } = useI18n();
 const router = useRouter();
 
 const licenseStore = useLicenseStore();
-const { info, pendingResolution, downgradeReason } = storeToRefs(licenseStore);
+const { info, pendingResolution, downgradeReason, isCoreGrace } = storeToRefs(licenseStore);
 
 const userStore = useUserStore();
 
-type ResolveScope = 'manual' | 'locked' | 'env_removed' | 'grace' | 'no_resolution';
+type ResolveScope = 'manual' | 'locked' | 'env_removed' | 'grace' | 'core_grace' | 'no_resolution';
 
 const scope = computed<ResolveScope>(() => {
 	if (info.value === null) return 'env_removed';
 
-	if (info.value.status === 'grace') return 'grace';
+	if (info.value.status === 'grace') return isCoreGrace.value ? 'core_grace' : 'grace';
 	if (info.value.status === 'locked') return 'locked';
 
 	// Downgraded to core (within limits): informational acknowledgement.
@@ -62,8 +62,10 @@ const scope = computed<ResolveScope>(() => {
 	return 'manual';
 });
 
+const isGraceScope = computed(() => scope.value === 'grace' || scope.value === 'core_grace');
+
 const graceCountdown = computed<{ days: number; date: string } | null>(() => {
-	if (scope.value !== 'grace' || !info.value?.expires_at) return null;
+	if (!isGraceScope.value || !info.value?.expires_at) return null;
 	const deadlineSeconds = info.value.expires_at + (info.value.grace_period ?? 0);
 	const deadlineMs = deadlineSeconds * 1000;
 	const days = Math.max(0, Math.ceil((deadlineMs - Date.now()) / (1000 * 60 * 60 * 24)));
@@ -91,8 +93,10 @@ const noticeMessage = computed<string>(() => {
 	return t(`licensing.resolve_notice_${key}`);
 });
 
+const isDismissible = computed(() => scope.value === 'manual' || scope.value === 'core_grace');
+
 const severity = computed<'warning' | 'danger'>(() => {
-	return scope.value === 'grace' || scope.value === 'no_resolution' ? 'warning' : 'danger';
+	return isGraceScope.value || scope.value === 'no_resolution' ? 'warning' : 'danger';
 });
 
 type SeatCandidate = LicensePendingResolutionLimitSeats['candidates'][number] & {
@@ -259,8 +263,8 @@ async function submit() {
 
 function manageLicense() {
 	// For locked scopes the router guard redirects back to /license-recovery, so closing
-	// the modal would leave a blank page behind. Only close in the (dismissible) manual/no_resolution flows.
-	if (scope.value === 'manual' || scope.value === 'no_resolution') {
+	// the modal would leave a blank page behind. Only close in the dismissible and no_resolution flows.
+	if (isDismissible.value || scope.value === 'no_resolution') {
 		emit('update:modelValue', false);
 	}
 
@@ -287,7 +291,7 @@ function close() {
 }
 
 function onEsc() {
-	if (scope.value === 'manual') close();
+	if (isDismissible.value) close();
 	else if (scope.value === 'grace') acknowledge();
 }
 </script>
@@ -295,7 +299,7 @@ function onEsc() {
 <template>
 	<VDialog
 		:model-value="modelValue"
-		:persistent="scope !== 'manual'"
+		:persistent="!isDismissible"
 		:keep-behind="userDrawerActive"
 		@update:model-value="emit('update:modelValue', $event)"
 		@esc="onEsc"
@@ -316,7 +320,7 @@ function onEsc() {
 					{{ noticeMessage }}
 				</VNotice>
 
-				<p v-if="scope === 'grace' && graceCountdown" class="countdown">
+				<p v-if="graceCountdown" class="countdown">
 					{{ t('licensing.resolve_countdown', graceCountdown, graceCountdown.days) }}
 				</p>
 
@@ -418,7 +422,7 @@ function onEsc() {
 			</VCardText>
 
 			<footer class="action-row">
-				<VButton v-if="scope === 'manual'" secondary @click="close">{{ t('cancel') }}</VButton>
+				<VButton v-if="isDismissible" secondary @click="close">{{ t('cancel') }}</VButton>
 				<VButton v-else-if="scope === 'grace'" secondary @click="acknowledge">
 					{{ t('licensing.resolve_acknowledge') }}
 				</VButton>
