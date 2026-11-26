@@ -77,7 +77,7 @@ function getCurrentMode(req: Request): AuthenticationMode {
 	return 'cookie';
 }
 
-function getCurrentRefreshToken(req: Request, mode: AuthenticationMode): string | undefined {
+function getCurrentRefreshToken(req: Request, mode: AuthenticationMode): string {
 	let token: unknown;
 
 	if (mode === 'json') {
@@ -93,7 +93,13 @@ function getCurrentRefreshToken(req: Request, mode: AuthenticationMode): string 
 		}
 	}
 
-	return typeof token === 'string' ? token : undefined;
+	if (typeof token !== 'string' || !token) {
+		throw new InvalidPayloadError({
+			reason: `The refresh token is required in either the payload or cookie`,
+		});
+	}
+
+	return token;
 }
 
 // Always register local auth, blocked at runtime when applicable
@@ -117,12 +123,6 @@ router.post(
 
 		const mode = getCurrentMode(req);
 		const currentRefreshToken = getCurrentRefreshToken(req, mode);
-
-		if (!currentRefreshToken) {
-			throw new InvalidPayloadError({
-				reason: `The refresh token is required in either the payload or cookie`,
-			});
-		}
 
 		const { accessToken, refreshToken, expires } = await authenticationService.refresh(currentRefreshToken, {
 			session: mode === 'session',
@@ -168,12 +168,6 @@ router.post(
 
 		const mode = getCurrentMode(req);
 		const currentRefreshToken = getCurrentRefreshToken(req, mode);
-
-		if (!currentRefreshToken) {
-			throw new InvalidPayloadError({
-				reason: `The refresh token is required in either the payload or cookie`,
-			});
-		}
 
 		await authenticationService.logout(currentRefreshToken);
 
