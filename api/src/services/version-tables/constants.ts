@@ -7,10 +7,10 @@ export const VERSION_SYSTEM_FIELDS = {
 	id: 'version_id',
 	name: 'version_name',
 	type: 'version_type',
-	dateCreated: 'version_date_created',
-	dateUpdated: 'version_date_updated',
-	userCreated: 'version_user_created',
-	userUpdated: 'version_user_updated',
+	date_created: 'version_date_created',
+	date_updated: 'version_date_updated',
+	user_created: 'version_user_created',
+	user_updated: 'version_user_updated',
 } as const;
 
 export const VERSION_TYPES = ['draft', 'published', 'archived'] as const;
