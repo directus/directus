@@ -32,3 +32,18 @@ test('renders a switch that emits the toggled value', async () => {
 
 	expect(wrapper.emitted('input')?.[0]).toEqual([true]);
 });
+
+test('shows the switch empty state for a null value and sets true on click', async () => {
+	const wrapper = mount(InterfaceBoolean, {
+		props: { value: null, control: 'switch' },
+		global,
+	});
+
+	const toggle = wrapper.get('[role="switch"]');
+
+	expect(toggle.classes()).toContain('indeterminate');
+
+	await toggle.trigger('click');
+
+	expect(wrapper.emitted('input')?.[0]).toEqual([true]);
+});

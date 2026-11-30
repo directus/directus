@@ -55,3 +55,12 @@ test('renders label', () => {
 
 	expect(wrapper.get('.label').text()).toBe('Enable Versioning');
 });
+
+test('shows the empty state when indeterminate', () => {
+	const wrapper = mount(VSwitch, {
+		props: { modelValue: null, indeterminate: true },
+	});
+
+	expect(wrapper.classes()).toContain('indeterminate');
+	expect(wrapper.attributes('aria-checked')).toBe('false');
+});

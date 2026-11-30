@@ -10,6 +10,8 @@ interface Props {
 	nonEditable?: boolean;
 	/** Show as styled block. Matches input size */
 	block?: boolean;
+	/** Show the empty state, with the thumb centered */
+	indeterminate?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -18,6 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
 	disabled: false,
 	nonEditable: false,
 	block: false,
+	indeterminate: false,
 });
 
 const emit = defineEmits<{
@@ -35,7 +38,7 @@ function toggle() {
 		type="button"
 		role="switch"
 		class="v-switch"
-		:class="{ checked: modelValue === true, block, disabled, 'non-editable': nonEditable }"
+		:class="{ checked: modelValue === true, indeterminate, block, disabled, 'non-editable': nonEditable }"
 		:aria-checked="modelValue === true"
 		:disabled
 		@click.stop="toggle"
@@ -116,6 +119,10 @@ function toggle() {
 				var(--v-switch-track-inline-size) - var(--v-switch-thumb-size) - var(--v-switch-thumb-inset)
 			);
 		}
+	}
+
+	&.indeterminate:not(.checked) .thumb {
+		inset-inline-start: calc((var(--v-switch-track-inline-size) - var(--v-switch-thumb-size)) / 2);
 	}
 
 	&.disabled {

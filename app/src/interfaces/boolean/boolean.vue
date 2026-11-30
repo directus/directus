@@ -34,6 +34,7 @@ defineEmits<{
 		block
 		:label="label || $t('enabled')"
 		:model-value="value"
+		:indeterminate="value === null"
 		:disabled="disabled"
 		:non-editable="nonEditable"
 		:style="{
