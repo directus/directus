@@ -47,6 +47,28 @@ export function nestVersionSystemFields(row: Record<string, unknown>): Record<st
 	return result;
 }
 
+/**
+ * Move the keys of the `directus_version` object back into the system columns of a shadow table row. Only the top
+ * level is unformatted, as nested values are field values like JSON that have to be kept as is.
+ */
+export function flattenVersionSystemFields(payload: Record<string, unknown>): Record<string, any> {
+	const { [VERSION_FIELD]: system, ...result } = payload;
+
+	if (!isPlainObject(system)) return payload;
+
+	for (const [key, value] of Object.entries(system as Record<string, unknown>)) {
+		const column = VERSION_SYSTEM_FIELDS[key as keyof typeof VERSION_SYSTEM_FIELDS];
+
+		if (column === undefined) {
+			throw new InvalidPayloadError({ reason: `"${VERSION_FIELD}.${key}" isn't a version system field` });
+		}
+
+		result[column] = value;
+	}
+
+	return result;
+}
+
 /** Version system field keys by their column in the shadow table */
 export const SYSTEM_FIELD_KEYS = new Map<string, string>(
 	Object.entries(VERSION_SYSTEM_FIELDS).map(([key, column]) => [column, key]),
