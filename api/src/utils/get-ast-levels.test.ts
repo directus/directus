@@ -79,10 +79,18 @@ describe('getAstLevels', () => {
 		pages.cases = [{ id: { _eq: 1 } }];
 		pages.query = { limit: 1 };
 
+		pages.versioning = {
+			query: {},
+			fields: [],
+			reference: null,
+			shadows: {},
+		};
+
 		const a2o = ast.children[2] as any;
 
 		expect(a2o.cases).toEqual({ pages: [{ id: { _eq: 1 } }] });
 		expect(a2o.query).toEqual({ pages: { limit: 1 }, posts: {} });
+		expect(a2o.versioning).toEqual({ pages: pages.versioning });
 	});
 
 	test('reads the children of a level after it has been handled', () => {

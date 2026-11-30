@@ -7,6 +7,7 @@ import type {
 	M2ONode,
 	NestedCollectionNode,
 	O2MNode,
+	VersionedNode,
 } from '../types/ast.js';
 
 type Children = (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
@@ -23,6 +24,7 @@ export type AstLevel = {
 	parent: AstLevel | null;
 	children: Children;
 	query: Query;
+	versioning: VersionedNode | undefined;
 	cases: Filter[];
 };
 
@@ -75,6 +77,13 @@ function createLevel(
 		set query(query) {
 			node.query = query;
 		},
+		get versioning() {
+			return node.versioning;
+		},
+		set versioning(versioning) {
+			if (versioning) node.versioning = versioning;
+			else delete node.versioning;
+		},
 		get cases() {
 			return node.cases;
 		},
@@ -101,6 +110,13 @@ function createA2OLevel(node: A2MNode, collection: string, path: string[], paren
 		},
 		set query(query) {
 			node.query[collection] = query;
+		},
+		get versioning() {
+			return node.versioning?.[collection];
+		},
+		set versioning(versioning) {
+			if (versioning) node.versioning = { ...node.versioning, [collection]: versioning };
+			else delete node.versioning?.[collection];
 		},
 		get cases() {
 			return node.cases[collection] ?? [];
