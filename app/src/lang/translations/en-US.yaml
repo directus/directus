@@ -850,6 +850,7 @@ copy: Copy
 copy_to: Copy To...
 no_other_dashboards_copy: You don't have any other Dashboards yet.
 inactive: Inactive
+inactive_license: Inactive (License Exceeded)
 users: Users
 roles: Roles
 activity: Activity

@@ -1,4 +1,4 @@
-import type { LicenseResolvedKey, LicenseResolvedOutput, LicenseRestoreInput } from '@directus/types';
+import type { LicenseResolvedKey, LicenseResolvedOutput, LicenseRestoreInput } from '../types';
 
 export type RestoreSelectionCounts = Record<LicenseResolvedKey, number>;
 

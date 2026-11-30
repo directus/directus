@@ -157,7 +157,7 @@ export const FlowItemInputSchema = z
 		icon: z.union([z.string(), z.null()]),
 		color: z.union([z.string(), z.null()]),
 		description: z.union([z.string(), z.null()]),
-		status: z.enum(['active', 'inactive']),
+		status: z.enum(['active', 'inactive', 'inactive-license']),
 		trigger: z.enum(['event', 'schedule', 'operation', 'webhook', 'manual']),
 		options: z.union([z.record(z.string(), z.any()), z.null()]),
 		operation: z.union([z.string(), z.null()]),

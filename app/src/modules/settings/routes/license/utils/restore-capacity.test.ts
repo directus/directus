@@ -1,13 +1,12 @@
-import type { LicenseResolvedOutput } from '@directus/types';
 import { describe, expect, test } from 'vitest';
+import type { LicenseResolvedOutput } from '../types';
 import { canSubmitRestore, countNotRestored, effectiveUsage, isAtCapacity } from './restore-capacity';
 
-const AT = '2026-11-20T00:00:00.000Z';
-const user = (id: string) => ({ id, first_name: null, last_name: null, avatar: null, email: null, resolved_at: AT });
+const user = (id: string) => ({ id, first_name: null, last_name: null, avatar: null, email: null });
 const none = { collections: 0, flows: 0, seats: 0, sso_users: 0 };
 
 const output: LicenseResolvedOutput = {
-	collections: { limit: 25, usage: 23, candidates: [{ id: 'c1', resolved_at: AT }] },
+	collections: { limit: 25, usage: 23, candidates: [{ id: 'c1' }] },
 	seats: { limit: 3, usage: 2, candidates: [user('u1')] },
 	sso_users: { entitled: true, limit: 3, usage: 2, candidates: [user('s1')] },
 };
@@ -56,7 +55,7 @@ describe('canSubmitRestore', () => {
 	});
 
 	test('is true for an unlimited section', () => {
-		const unlimited = { flows: { limit: -1, usage: 0, candidates: [{ id: 'f1', name: 'a', resolved_at: AT }] } };
+		const unlimited = { flows: { limit: -1, usage: 0, candidates: [{ id: 'f1', name: 'a' }] } };
 
 		expect(canSubmitRestore(unlimited, { ...none, flows: 1 })).toBe(true);
 	});

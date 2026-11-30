@@ -26,7 +26,7 @@ const flows = computed(() =>
 		)
 		.map((flow: FlowRaw) => ({
 			value: flow.id,
-			text: `${translate(flow.name)}${(flow.description && ': ' + flow.description) || ''}${flow.status === 'inactive' ? ` (${t('inactive')})` : ''}`,
+			text: `${translate(flow.name)}${(flow.description && ': ' + flow.description) || ''}${flow.status !== 'active' ? ` (${t('inactive')})` : ''}`,
 			icon: flow.icon,
 			color: flow.color,
 		})),

@@ -1,13 +1,8 @@
 <script setup lang="ts">
-import type {
-	LicenseResolvedKey,
-	LicenseResolvedOutput,
-	LicenseResolvedUser,
-	LicenseRestoreInput,
-} from '@directus/types';
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import type { LicenseResolvedKey, LicenseResolvedOutput, LicenseResolvedUser, LicenseRestoreInput } from '../types';
 import { canSubmitRestore, countNotRestored, type RestoreSelectionCounts } from '../utils/restore-capacity';
 import ResolutionLimitSection from './resolution-limit-section.vue';
 import ResolutionUserItem from './resolution-user-item.vue';
@@ -93,12 +88,14 @@ async function submit() {
 			KEYS.filter((key) => selected[key].size > 0).map((key) => [key, [...selected[key]]]),
 		);
 
-		const restored = await licenseStore.restore(payload);
+		const { restored, errors } = await licenseStore.restore(payload);
 		const notRestored = countNotRestored(payload, restored);
 
 		if (notRestored > 0) {
 			notify({ title: t('licensing.restore_partial', { count: notRestored }, notRestored), type: 'warning' });
 		}
+
+		if (errors.length > 0) unexpectedError(errors[0]);
 
 		emit('update:modelValue', false);
 	} catch (err) {

@@ -2,6 +2,7 @@
 import { FlowRaw } from '@directus/types';
 import { computed, ref, toRefs, unref } from 'vue';
 import { ATTACHMENT_OFFSET, GRID_SIZE, REJECT_OFFSET, RESOLVE_OFFSET } from '../constants';
+import { flowStatusItems, flowStatusLabel } from '../flow-status';
 import { getTriggers } from '../triggers';
 import OptionsOverview from './options-overview.vue';
 import VErrorBoundary from '@/components/v-error-boundary.vue';
@@ -296,15 +297,12 @@ function pointerLeave() {
 					class="flow-status-select"
 					inline
 					:model-value="flowStatus"
-					:items="[
-						{ text: $t('active'), value: 'active' },
-						{ text: $t('inactive'), value: 'inactive' },
-					]"
+					:items="flowStatusItems(flowStatus)"
 					@update:model-value="flowStatus = $event"
 				/>
 
 				<span v-else>
-					{{ flowStatus === 'active' ? $t('active') : $t('inactive') }}
+					{{ flowStatusLabel(flowStatus) }}
 				</span>
 			</div>
 		</template>

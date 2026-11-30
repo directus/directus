@@ -696,7 +696,7 @@ function discardAndLeave() {
 				:parent-panels="parentPanels"
 				:edit-mode="editMode"
 				:hovered-panel="hoveredPanelID"
-				:subdued="flow.status === 'inactive'"
+				:subdued="flow.status !== 'active'"
 			/>
 			<VWorkspace :tiles="panels" :edit-mode="editMode" :grid-size="GRID_SIZE">
 				<template #tile="{ tile }">
@@ -709,7 +709,7 @@ function discardAndLeave() {
 						:flow="flow"
 						:panels-to-be-deleted="panelsToBeDeleted"
 						:is-hovered="hoveredPanelID === tile.id"
-						:subdued="flow.status === 'inactive'"
+						:subdued="flow.status !== 'active'"
 						@create="createPanel"
 						@edit="editPanel"
 						@move="copyPanelId = $event"
