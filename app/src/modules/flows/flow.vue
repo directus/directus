@@ -12,6 +12,7 @@ import FlowsNavigation from './components/navigation.vue';
 import Operation, { ArrowInfo, Target } from './components/operation.vue';
 import { ATTACHMENT_OFFSET, GRID_SIZE, PANEL_HEIGHT, PANEL_WIDTH } from './constants';
 import FlowDrawer from './flow-drawer.vue';
+import { flowStatusLabel } from './flow-status';
 import FlowsNotFound from './not-found.vue';
 import api from '@/api';
 import VButton from '@/components/v-button.vue';
@@ -638,7 +639,7 @@ function discardAndLeave() {
 	<PrivateView v-else :title="flow?.name ? translate(flow.name) : $t('loading')" show-back :back-to="backTo">
 		<template #title:append>
 			<DisplayColor
-				v-tooltip="flow?.status === 'active' ? $t('active') : $t('inactive')"
+				v-tooltip="flowStatusLabel(flow?.status ?? '')"
 				class="status-dot"
 				:value="flow?.status === 'active' ? 'var(--theme--primary)' : 'var(--theme--foreground-subdued)'"
 			/>

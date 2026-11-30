@@ -27,11 +27,11 @@ const name = computed(() =>
 		<img v-if="user.avatar" :src="`/assets/${user.avatar}`" :alt="name" />
 		<VIcon v-else name="person" small />
 	</VAvatar>
-	<span class="name">{{ name }}</span>
+	<span class="item-label">{{ name }}</span>
 </template>
 
 <style scoped>
-.name {
+.item-label {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

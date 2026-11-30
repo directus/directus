@@ -2,7 +2,6 @@
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { LicenseResolvedKey, LicenseResolvedOutput, LicenseResolvedUser, LicenseRestoreInput } from '../types';
 import { canSubmitRestore, countNotRestored, type RestoreSelectionCounts } from '../utils/restore-capacity';
 import ResolutionLimitSection from './resolution-limit-section.vue';
 import ResolutionUserItem from './resolution-user-item.vue';
@@ -12,6 +11,12 @@ import VCard from '@/components/v-card.vue';
 import VDialog from '@/components/v-dialog.vue';
 import VNotice from '@/components/v-notice.vue';
 import { useLicenseStore } from '@/stores/license';
+import type {
+	LicenseResolvedKey,
+	LicenseResolvedOutput,
+	LicenseResolvedUser,
+	LicenseRestoreInput,
+} from '@/types/license';
 import { notify } from '@/utils/notify';
 import { unexpectedError } from '@/utils/unexpected-error';
 import DrawerItem from '@/views/private/components/drawer-item.vue';
@@ -64,7 +69,6 @@ function groupsFor<K extends LicenseResolvedKey>(key: K) {
 	return [{ caption: t(CAPTIONS[key]), candidates }];
 }
 
-// Seats and SSO users share the seat entitlement
 const seatUsage = computed(() => seats.value?.usage ?? ssoUsers.value?.usage ?? 0);
 
 const isValid = computed(() => {

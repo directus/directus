@@ -287,7 +287,7 @@ function pointerLeave() {
 		<template v-if="panel.id === '$trigger'" #footer>
 			<div class="status-footer" :class="flowStatus">
 				<DisplayColor
-					v-tooltip="flowStatus === 'active' ? $t('active') : $t('inactive')"
+					v-tooltip="flowStatusLabel(flowStatus)"
 					class="status-dot"
 					:value="flowStatus === 'active' ? 'var(--theme--primary)' : 'var(--theme--foreground-subdued)'"
 				/>

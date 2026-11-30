@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { LicenseResolvedOutput } from '../types';
 import { canSubmitRestore, countNotRestored, effectiveUsage, isAtCapacity } from './restore-capacity';
+import type { LicenseResolvedOutput } from '@/types/license';
 
 const user = (id: string) => ({ id, first_name: null, last_name: null, avatar: null, email: null });
 const none = { collections: 0, flows: 0, seats: 0, sso_users: 0 };

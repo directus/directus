@@ -1,4 +1,4 @@
-import type { LicenseResolvedKey, LicenseResolvedOutput, LicenseRestoreInput } from '../types';
+import type { LicenseResolvedKey, LicenseResolvedOutput, LicenseRestoreInput } from '@/types/license';
 
 export type RestoreSelectionCounts = Record<LicenseResolvedKey, number>;
 

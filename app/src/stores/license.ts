@@ -19,16 +19,16 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { DEFAULT_AUTH_DRIVER } from '@/constants';
 import { i18n } from '@/lang';
+import sdk from '@/sdk';
+import { useCollectionsStore } from '@/stores/collections';
+import { useFlowsStore } from '@/stores/flows';
+import { useUserStore } from '@/stores/user';
 import type {
 	LicenseResolvedKey,
 	LicenseResolvedOutput,
 	LicenseResolvedUser,
 	LicenseRestoreInput,
-} from '@/modules/settings/routes/license/types';
-import sdk from '@/sdk';
-import { useCollectionsStore } from '@/stores/collections';
-import { useFlowsStore } from '@/stores/flows';
-import { useUserStore } from '@/stores/user';
+} from '@/types/license';
 import { formatTimeframe } from '@/utils/format-timeframe';
 import { localizedFormat } from '@/utils/localized-format';
 
@@ -118,7 +118,7 @@ export const useLicenseStore = defineStore('licenseStore', () => {
 		return null;
 	});
 
-	/** Effective limit (`limit + addon + overage`), `-1` when unlimited */
+	// -1 means unlimited
 	function hardLimit(key: CountableEntitlementKey): number {
 		const ent = info.value?.entitlements[key];
 		if (!ent || ent.limit == null) return 0;
