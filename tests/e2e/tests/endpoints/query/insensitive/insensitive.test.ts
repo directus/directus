@@ -1,5 +1,5 @@
 import { createDirectus, createItem, createItems, graphql, rest, staticToken } from '@directus/sdk';
-import { port } from '@utils/constants.js';
+import { database, port } from '@utils/constants.js';
 import { useSnapshot } from '@utils/use-snapshot.js';
 import { describe, expect, test } from 'vitest';
 import type { Schema } from './schema.d.ts';
@@ -92,6 +92,7 @@ describe('Field validation', () => {
 	test.each(['nieq', 'nicontains', 'nistarts_with', 'niends_with'])('_%s accepts an empty string', async (field) => {
 		const item = await api.request(createItem(collections.validated, { [field]: '' }));
 
-		expect(item).toMatchObject({ [field]: '' });
+		// Oracle stores empty strings as NULL
+		expect(item).toMatchObject({ [field]: database === 'oracle' ? null : '' });
 	});
 });
