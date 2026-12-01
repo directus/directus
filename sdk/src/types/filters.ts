@@ -1,7 +1,17 @@
 import type { MappedFieldNames } from './functions.js';
 import type { FieldOutputMap } from './output.js';
 import type { ItemType, RelationalFields } from './schema.js';
-import type { IfNever, IsDateTime, IsNullable, IsNumber, IsString, Merge, ReadField, UnpackList } from './utils.js';
+import type {
+	IfNever,
+	IsDateTime,
+	IsNullable,
+	IsNumber,
+	IsString,
+	MaskedField,
+	Merge,
+	ReadField,
+	UnpackList,
+} from './utils.js';
 
 /**
  * Filters
@@ -38,7 +48,7 @@ export type NestedRelationalFilter<Schema, Item, Field extends keyof Item> =
 	| (Field extends RelationalFields<Schema, Item>
 			? WrapRelationalFilters<NestedQueryFilter<Schema, Extract<Item[Field], ItemType<Schema>>>>
 			: never)
-	| FilterOperators<ReadField<Item[Field]>>;
+	| (Item[Field] extends MaskedField<any> ? MaskedFilterOperators : FilterOperators<ReadField<Item[Field]>>);
 
 /**
  * All regular filter operators
@@ -83,6 +93,11 @@ export type FilterOperators<
 	// regex is not available over the API https://directus.com/docs/guides/connect/filter-rules#available-operators
 	// _regex: IsDateTime<Type, never, IsString<T, string, never>>;
 }>;
+
+/**
+ * The only operators the API accepts on every masked field
+ */
+type MaskedFilterOperators = { _null?: boolean; _nnull?: boolean };
 
 // filter not applicable filters based on "never" types
 type MapFilterOperators<Filters extends object> = {

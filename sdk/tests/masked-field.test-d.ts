@@ -40,6 +40,15 @@ describe('ReadWriteField', () => {
 		assertType<Query<TestSchema, Item>>({ filter: { value: { _eq: { write: 'foo' } } } });
 	});
 
+	test('masked fields only filter on null', () => {
+		type Item = { id: number; value: MaskedField };
+
+		assertType<Query<TestSchema, Item>>({ filter: { value: { _nnull: true } } });
+
+		// @ts-expect-error the API rejects value comparisons on masked fields
+		assertType<Query<TestSchema, Item>>({ filter: { value: { _eq: '**********' } } });
+	});
+
 	test('a ReadWriteField is classified as flat, not relational', () => {
 		interface Schema {
 			items: { id: string; value: MaskedField }[];
