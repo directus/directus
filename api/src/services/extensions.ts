@@ -55,12 +55,6 @@ export class ExtensionsService {
 			throw new ForbiddenError();
 		}
 
-		if (this.extensionsManager.extensions.some((installed) => installed.name === extension.data.name)) {
-			throw new InvalidPayloadError({
-				reason: `An extension named "${extension.data.name}" is already installed`,
-			});
-		}
-
 		// `0` means no limit
 		const limit = env.EXTENSIONS_LIMIT || null;
 
@@ -86,6 +80,12 @@ export class ExtensionsService {
 
 	async install(extensionId: string, versionId: string) {
 		const { extension, version } = await this.preInstall(extensionId, versionId);
+
+		if (this.extensionsManager.extensions.some((installed) => installed.name === extension.data.name)) {
+			throw new InvalidPayloadError({
+				reason: `An extension named "${extension.data.name}" is already installed`,
+			});
+		}
 
 		await this.extensionsItemService.createOne({
 			id: extensionId,

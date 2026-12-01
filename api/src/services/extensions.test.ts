@@ -109,4 +109,27 @@ describe('ExtensionsService', () => {
 			expect(mockExtensionManager.install).not.toHaveBeenCalled();
 		});
 	});
+
+	describe('reinstall', () => {
+		test('should allow reinstalling an extension that is already installed', async () => {
+			mockExtensionManager.extensions = [{ name: 'test-extension', type: 'interface', local: false }];
+
+			mockExtensionsItemService.readOne.mockResolvedValue({
+				id: 'test-extension',
+				folder: 'test-version',
+				source: 'registry',
+				bundle: null,
+			});
+
+			const service = new ExtensionsService({
+				knex: {} as any,
+				schema: {} as any,
+				accountability: null,
+			});
+
+			await service.reinstall('test-extension');
+
+			expect(mockExtensionManager.install).toHaveBeenCalledWith('test-version');
+		});
+	});
 });
