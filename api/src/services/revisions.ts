@@ -1,6 +1,6 @@
 import { ForbiddenError, InvalidPayloadError } from '@directus/errors';
 import type { AbstractServiceOptions, Item, MutationOptions, PrimaryKey, Query, QueryOptions } from '@directus/types';
-import { isEqual, omit, pickBy } from 'lodash-es';
+import { isEqual, pickBy } from 'lodash-es';
 import { getHistoryFilterQuery } from '../utils/get-history-filter-query.js';
 import { ItemsService } from './items.js';
 
@@ -35,11 +35,12 @@ export class RevisionsService extends ItemsService {
 			.filter((field) => field.special.includes('conceal'))
 			.map((field) => field.field);
 
-		const data = omit(revision['data'], concealedFields);
-
 		const current = await service.readOne(revision['item']);
 
-		const changes = pickBy(data, (value, field) => !isEqual(value, current[field]));
+		const changes = pickBy(
+			revision['data'],
+			(value, field) => !concealedFields.includes(field) && !isEqual(value, current[field]),
+		);
 
 		if (Object.keys(changes).length === 0) return;
 
