@@ -2,7 +2,7 @@
 '@directus/api': major
 ---
 
-Fixed item flow operations and revision revert bypassing system collection services, which could overwrite a user's password with the concealed placeholder on revert, and fixed `FilesService.deleteMany` ignoring mutation options such as `emitEvents`
+Fixed item flow operations and revision revert bypassing system collection services, which could overwrite a user's password with the concealed placeholder on revert, and fixed `FilesService.deleteMany` ignoring mutation options such as `emitEvents`. Revision reverts now only update fields that differ from the current item
 
 ::: notice
 

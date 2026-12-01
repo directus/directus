@@ -43,7 +43,8 @@ describe('RevisionsService.revert', () => {
 		{ password: null, tfa_secret: null },
 	])('should route the write through getService and omit concealed fields %o', async (concealed) => {
 		const updateOne = vi.fn();
-		vi.mocked(getService).mockReturnValue({ updateOne } as any);
+		const readOne = vi.fn().mockResolvedValue({});
+		vi.mocked(getService).mockReturnValue({ updateOne, readOne } as any);
 
 		vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
 			collection: 'directus_users',
@@ -64,7 +65,8 @@ describe('RevisionsService.revert', () => {
 
 	test('should keep values of fields that are not concealed', async () => {
 		const updateOne = vi.fn();
-		vi.mocked(getService).mockReturnValue({ updateOne } as any);
+		const readOne = vi.fn().mockResolvedValue({});
+		vi.mocked(getService).mockReturnValue({ updateOne, readOne } as any);
 
 		vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
 			collection: 'articles',
@@ -77,5 +79,60 @@ describe('RevisionsService.revert', () => {
 		await service.revert(1);
 
 		expect(updateOne).toHaveBeenCalledWith('1', { title: '**********' });
+	});
+
+	test('should only update fields that differ from the current item', async () => {
+		const updateOne = vi.fn();
+		const readOne = vi.fn().mockResolvedValue({ id: '1', first_name: 'Same', tags: ['a', 'b'], status: 'draft' });
+		vi.mocked(getService).mockReturnValue({ updateOne, readOne } as any);
+
+		vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
+			collection: 'articles',
+			item: '1',
+			data: { id: '1', first_name: 'Same', tags: ['a', 'b'], status: 'published' },
+		});
+
+		const service = new RevisionsService({ knex: {} as any, schema, accountability: null });
+
+		await service.revert(1);
+
+		expect(readOne).toHaveBeenCalledWith('1');
+		expect(updateOne).toHaveBeenCalledWith('1', { status: 'published' });
+	});
+
+	test('should send fields missing from the current item', async () => {
+		const updateOne = vi.fn();
+		const readOne = vi.fn().mockResolvedValue({ id: '1' });
+		vi.mocked(getService).mockReturnValue({ updateOne, readOne } as any);
+
+		vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
+			collection: 'articles',
+			item: '1',
+			data: { id: '1', title: 'Hidden' },
+		});
+
+		const service = new RevisionsService({ knex: {} as any, schema, accountability: null });
+
+		await service.revert(1);
+
+		expect(updateOne).toHaveBeenCalledWith('1', { title: 'Hidden' });
+	});
+
+	test('should skip the update when nothing changed', async () => {
+		const updateOne = vi.fn();
+		const readOne = vi.fn().mockResolvedValue({ id: '1', title: 'Same' });
+		vi.mocked(getService).mockReturnValue({ updateOne, readOne } as any);
+
+		vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
+			collection: 'articles',
+			item: '1',
+			data: { id: '1', title: 'Same' },
+		});
+
+		const service = new RevisionsService({ knex: {} as any, schema, accountability: null });
+
+		await service.revert(1);
+
+		expect(updateOne).not.toHaveBeenCalled();
 	});
 });
