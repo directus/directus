@@ -30,11 +30,15 @@ export default defineOperationApi<Options>({
 			customAccountability = await getAccountabilityForRole(permissions, { database, schema, accountability });
 		}
 
-		const itemsService = getService(collection, {
-			schema,
-			accountability: customAccountability,
-			knex: database,
-		});
+		const itemsService = getService(
+			collection,
+			{
+				schema,
+				accountability: customAccountability,
+				knex: database,
+			},
+			{ allowGenericSystemCollections: true },
+		);
 
 		const queryObject = query ? optionToObject(query) : {};
 		const sanitizedQueryObject = await sanitizeQuery(queryObject, schema, customAccountability);

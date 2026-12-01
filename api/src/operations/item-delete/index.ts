@@ -58,11 +58,15 @@ export default defineOperationApi<Options>({
 			customAccountability = await getAccountabilityForRole(permissions, { database, schema, accountability });
 		}
 
-		const itemsService = getService(collection, {
-			schema,
-			accountability: customAccountability,
-			knex: database,
-		});
+		const itemsService = getService(
+			collection,
+			{
+				schema,
+				accountability: customAccountability,
+				knex: database,
+			},
+			{ allowGenericSystemCollections: true },
+		);
 
 		let result: PrimaryKey | PrimaryKey[] | null = null;
 

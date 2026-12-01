@@ -28,11 +28,15 @@ export default defineOperationApi<Options>({
 			customAccountability = await getAccountabilityForRole(permissions, { database, schema, accountability });
 		}
 
-		const itemsService = getService(collection, {
-			schema: await getSchema({ database }),
-			accountability: customAccountability,
-			knex: database,
-		});
+		const itemsService = getService(
+			collection,
+			{
+				schema: await getSchema({ database }),
+				accountability: customAccountability,
+				knex: database,
+			},
+			{ allowGenericSystemCollections: true },
+		);
 
 		const payloadObject: Partial<Item> | Partial<Item>[] | null = optionToObject(payload) ?? null;
 

@@ -55,7 +55,10 @@ describe('RevisionsService.revert', () => {
 
 		await service.revert(1);
 
-		expect(getService).toHaveBeenCalledWith('directus_users', expect.objectContaining({ schema }));
+		expect(getService).toHaveBeenCalledWith('directus_users', expect.objectContaining({ schema }), {
+			allowGenericSystemCollections: true,
+		});
+
 		expect(updateOne).toHaveBeenCalledWith('1', { first_name: 'Original' });
 	});
 

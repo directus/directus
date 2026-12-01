@@ -20,11 +20,15 @@ export class RevisionsService extends ItemsService {
 
 		const { getService } = await import('../utils/get-service.js');
 
-		const service = getService(revision['collection'], {
-			accountability: this.accountability,
-			knex: this.knex,
-			schema: this.schema,
-		});
+		const service = getService(
+			revision['collection'],
+			{
+				accountability: this.accountability,
+				knex: this.knex,
+				schema: this.schema,
+			},
+			{ allowGenericSystemCollections: true },
+		);
 
 		// Snapshots are captured through the read pipeline, so concealed values can't be restored
 		const concealedFields = Object.values(this.schema.collections[revision['collection']]?.fields ?? {})

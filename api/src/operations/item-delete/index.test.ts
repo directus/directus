@@ -1,4 +1,3 @@
-import { ForbiddenError } from '@directus/errors';
 import { InvalidPayloadError } from '@directus/errors';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ItemsService } from '../../services/items.js';
@@ -178,11 +177,11 @@ describe('Operations / Item Delete', () => {
 	});
 });
 
-test('should route system collections through getService and reject unsupported ones', async () => {
-	await expect(
-		config.handler(
-			{ collection: 'directus_fields', key: 1 } as any,
-			{ accountability: testAccountability, getSchema } as any,
-		),
-	).rejects.toThrowError(ForbiddenError);
+test('should fall back to ItemsService for system collections without a dedicated service', async () => {
+	await config.handler(
+		{ collection: 'directus_fields', key: 1 } as any,
+		{ accountability: testAccountability, getSchema } as any,
+	);
+
+	expect(vi.mocked(ItemsService)).toHaveBeenCalledWith('directus_fields', expect.anything());
 });
