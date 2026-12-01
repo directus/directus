@@ -189,29 +189,30 @@ function openUserDrawer(candidate: LicenseResolvedUser) {
 					</template>
 				</ResolutionLimitSection>
 
-				<template v-if="ssoUsers && ssoUsers.candidates.length > 0">
-					<VNotice v-if="!ssoUsers.entitled" type="info" class="sso-notice">
-						{{ t('licensing.restore_sso_not_entitled') }}
-					</VNotice>
+				<ResolutionLimitSection
+					v-if="ssoUsers && ssoUsers.candidates.length > 0"
+					v-model="selected.sso_users"
+					direction="restore"
+					icon="lock"
+					:title="t('licensing.restore_section_sso')"
+					:usage="seatUsage + selected.seats.size"
+					:limit="ssoUsers.limit"
+					:groups="groupsFor('sso_users')"
+					:id-for="(user: LicenseResolvedUser) => user.id"
+					:disabled-for="() => !ssoUsers!.entitled"
+					linkable
+					@open-item="openUserDrawer"
+				>
+					<template v-if="!ssoUsers.entitled" #notice>
+						<VNotice type="info" class="sso-notice">
+							{{ t('licensing.restore_sso_not_entitled') }}
+						</VNotice>
+					</template>
 
-					<ResolutionLimitSection
-						v-model="selected.sso_users"
-						direction="restore"
-						icon="lock"
-						:title="t('licensing.restore_section_sso')"
-						:usage="seatUsage + selected.seats.size"
-						:limit="ssoUsers.limit"
-						:groups="groupsFor('sso_users')"
-						:id-for="(user: LicenseResolvedUser) => user.id"
-						:disabled-for="() => !ssoUsers!.entitled"
-						linkable
-						@open-item="openUserDrawer"
-					>
-						<template #item="{ candidate }">
-							<ResolutionUserItem :user="candidate" />
-						</template>
-					</ResolutionLimitSection>
-				</template>
+					<template #item="{ candidate }">
+						<ResolutionUserItem :user="candidate" />
+					</template>
+				</ResolutionLimitSection>
 			</VCardText>
 
 			<footer class="action-row">
@@ -291,6 +292,6 @@ function openUserDrawer(candidate: LicenseResolvedUser) {
 }
 
 .sso-notice {
-	margin-block-start: 2rem;
+	margin-block: 0.75rem 0.5rem;
 }
 </style>

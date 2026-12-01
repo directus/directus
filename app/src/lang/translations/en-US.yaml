@@ -1631,7 +1631,7 @@ licensing:
   resolve_acknowledge: Acknowledge
   resolve_submit: Deactivate Selected Items
   resolve_show_n_more: 'Show {count} more'
-  resolve_available: Available
+  resolve_in_use: In Use
   resolve_section_collections: Data Collections
   resolve_section_seats: User Seats
   resolve_section_flows: Flows
@@ -1640,11 +1640,13 @@ licensing:
   resolve_section_seats_admins_caption: Select admin(s) to deactivate
   resolve_section_flows_caption: Select flow(s) to deactivate
   restore_title: Restore Deactivated Items
-  restore_subtitle: Select the items to turn back on. Items you leave unselected stay inactive.
+  restore_subtitle:
+    Only items deactivated to resolve license limits are listed. Select the items to turn back on. Items you leave
+    unselected stay inactive.
   restore_submit: Restore Selected Items
   restore_partial:
     '{count} item could not be restored and is still listed | {count} items could not be restored and are still listed'
-  restore_entry: 'Deactivated items ({count})'
+  restore_entry: Deactivated Items
   restore_entry_description: These items were deactivated to resolve license limits.
   restore_section_collections_caption: Select collection(s) to restore
   restore_section_seats_caption: Select user(s) to restore

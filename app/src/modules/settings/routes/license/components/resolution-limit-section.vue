@@ -101,9 +101,11 @@ function toggle(candidate: TCandidate): void {
 			</span>
 			<span v-if="limit !== -1" class="usage-counter" :class="effectiveUsage > limit ? 'over' : 'within'">
 				<span class="usage-current">{{ effectiveUsage }}</span>
-				<span class="usage-total">/ {{ limit }} {{ t('licensing.resolve_available') }}</span>
+				<span class="usage-total">/ {{ limit }} {{ t('licensing.resolve_in_use') }}</span>
 			</span>
 		</header>
+
+		<slot name="notice" />
 
 		<div v-for="group in groups" :key="group.caption" class="group">
 			<p class="caption">{{ group.caption }}</p>

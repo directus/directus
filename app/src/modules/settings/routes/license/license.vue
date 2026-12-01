@@ -346,13 +346,9 @@ async function handleDeactivateConfirm() {
 					</VList>
 				</LicenseSection>
 
-				<LicenseSection
-					v-if="resolvedCount > 0"
-					icon="restore"
-					:title="t('licensing.restore_entry', { count: resolvedCount })"
-				>
+				<LicenseSection v-if="resolvedCount > 0" icon="restore" :title="t('licensing.restore_entry')">
 					<div class="restore-content">
-						<p>{{ t('licensing.restore_entry_description') }}</p>
+						<VNotice type="info" class="restore-notice">{{ t('licensing.restore_entry_description') }}</VNotice>
 						<VButton secondary @click="restoreDialogOpen = true">{{ t('licensing.restore_title') }}</VButton>
 					</div>
 				</LicenseSection>
@@ -541,8 +537,8 @@ async function handleDeactivateConfirm() {
 	gap: 1rem;
 	margin-block-end: 2rem;
 
-	p {
-		color: var(--theme--foreground-subdued);
+	.restore-notice.v-notice {
+		inline-size: 100%;
 	}
 }
 
