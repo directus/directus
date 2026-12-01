@@ -8,9 +8,11 @@ import type {
 	Query,
 	QueryFields,
 	ReadDeploymentOutput,
+	ReadItemOutput,
 	ReadUserOutput,
 	ReadWriteField,
 } from '../src/index.js';
+import { createItem } from '../src/index.js';
 import type { TestSchema } from './schema.js';
 
 describe('ReadWriteField', () => {
@@ -117,5 +119,20 @@ describe('masked fields on core collections', () => {
 
 		// @ts-expect-error object fields cannot round-trip the mask
 		assertType<Input>({ credentials: '**********' });
+	});
+});
+
+describe('masked fields on the generic item commands', () => {
+	type Schema = { secrets: { id: number; value: MaskedField<{ token: string }> }[] };
+
+	test('read as the mask and write as the real shape', () => {
+		expectTypeOf<ReadItemOutput<Schema, 'secrets', { fields: ['value'] }>>().toEqualTypeOf<{
+			value: '**********' | null;
+		}>();
+
+		createItem<Schema, 'secrets', any>('secrets', { value: { token: 'foo' } });
+
+		// @ts-expect-error object fields cannot round-trip the mask
+		createItem<Schema, 'secrets', any>('secrets', { value: '**********' });
 	});
 });
