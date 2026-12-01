@@ -1,4 +1,4 @@
-import type { MergeCoreCollection, StringLiteralUnion } from '../index.js';
+import type { MaskedField, MergeCoreCollection, StringLiteralUnion } from '../index.js';
 import type { DirectusAccess } from './access.js';
 import type { DirectusFile } from './file.js';
 import type { DirectusRole } from './role.js';
@@ -17,13 +17,13 @@ export type DirectusUser<Schema = any> = MergeCoreCollection<
 		first_name: string | null;
 		last_name: string | null;
 		email: string | null;
-		password: string | null; // will just be *s
-		token: string | null;
+		password: MaskedField;
+		token: MaskedField;
 		last_access: 'datetime' | null;
 		last_page: string | null;
 		external_identifier: string | null;
-		tfa_secret: string | null;
-		auth_data: Record<string, any> | null;
+		tfa_secret: MaskedField;
+		auth_data: MaskedField<Record<string, any> | null>;
 		provider: string;
 		appearance: StringLiteralUnion<'auto' | 'dark' | 'light'> | null;
 		theme_light: string | null;

@@ -1,4 +1,4 @@
-import type { CollectionName, MergeCoreCollection } from '../index.js';
+import type { CollectionName, MaskedField, MergeCoreCollection } from '../index.js';
 import type { DirectusCollection } from './collection.js';
 import type { DirectusRole } from './role.js';
 import type { DirectusUser } from './user.js';
@@ -12,7 +12,7 @@ export type DirectusShare<Schema = any> = MergeCoreCollection<
 		collection: DirectusCollection<Schema>['meta'] | CollectionName<Schema>;
 		item: string;
 		role: DirectusRole<Schema> | string | null;
-		password: string | null; // will just be *s
+		password: MaskedField;
 		user_created: DirectusUser<Schema> | string | null;
 		date_created: 'datetime' | null;
 		date_start: 'datetime' | null;

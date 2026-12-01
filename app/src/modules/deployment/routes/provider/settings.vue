@@ -54,7 +54,7 @@ const deleting = ref(false);
 const confirmDelete = ref(false);
 const confirmRemoveProjects = ref(false);
 const projectsToRemove = ref<string[]>([]);
-const config = ref<DeploymentConfig | null>(null);
+const config = ref<Pick<DeploymentConfig, 'options'> | null>(null);
 const configurationEdits = ref<Record<string, any>>({});
 const availableProjects = ref<DeploymentProjectListOutput[]>([]);
 const selectedProjectIds = ref<string[]>([]);
@@ -114,11 +114,11 @@ async function loadConfig() {
 		// Load deployment config (without projects - we get them from readDeploymentProjects)
 		const configData = await sdk.request(
 			readDeployment(props.provider, {
-				fields: ['id', 'provider', 'options', 'credentials'],
+				fields: ['options'],
 			}),
 		);
 
-		config.value = configData as DeploymentConfig;
+		config.value = configData;
 
 		if (canManageProjects) {
 			// Load all projects from provider

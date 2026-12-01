@@ -1,4 +1,4 @@
-import type { MergeCoreCollection, StringLiteralUnion } from '../index.js';
+import type { MaskedField, MergeCoreCollection, StringLiteralUnion } from '../index.js';
 import type { DirectusUser } from './user.js';
 
 /**
@@ -10,7 +10,7 @@ export type DirectusDeployment<Schema = any> = MergeCoreCollection<
 	{
 		id: string;
 		provider: 'vercel' | 'netlify';
-		credentials: Record<string, any>;
+		credentials: MaskedField<Record<string, any>>;
 		options: Record<string, any> | null;
 		webhook_ids: string[] | null;
 		webhook_secret: string | null;
