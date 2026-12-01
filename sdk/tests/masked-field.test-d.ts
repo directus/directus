@@ -75,6 +75,21 @@ describe('MaskedField', () => {
 		assertType<Case>({ value: '**********' });
 	});
 
+	test('MaskedField<never> reads as the mask and rejects every write', () => {
+		type Output = ApplyQueryFields<TestSchema, { value: MaskedField<never> }, ['value']>;
+		type Input = NestedPartial<{ value: MaskedField<never> }>;
+
+		expectTypeOf<Output['value']>().toEqualTypeOf<'**********' | null>();
+
+		assertType<Input>({});
+
+		// @ts-expect-error the API rejects writes to this field
+		assertType<Input>({ value: 'foo' });
+
+		// @ts-expect-error null is a write too
+		assertType<Input>({ value: null });
+	});
+
 	test('the wildcard leaves sibling fields untouched', () => {
 		type Case = ApplyQueryFields<TestSchema, { id: number; label: string; value: MaskedField }, ['*']>;
 

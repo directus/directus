@@ -95,8 +95,8 @@ export type DirectusSettings<Schema = any> = MergeCoreCollection<
 		mcp_system_prompt_enabled: boolean;
 		mcp_system_prompt: string | null;
 		collaborative_editing_enabled: boolean;
-		license_key: MaskedField;
-		license_token: MaskedField;
+		license_key: MaskedField<never>; // API rejects manual writes
+		license_token: MaskedField<never>; // API rejects manual writes
 		project_owner: string | null;
 		product_updates: boolean | null;
 		project_usage: StringLiteralUnion<'personal' | 'commercial' | 'community'> | null;
