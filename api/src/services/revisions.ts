@@ -30,17 +30,16 @@ export class RevisionsService extends ItemsService {
 			{ allowGenericSystemCollections: true },
 		);
 
-		// Snapshots are captured through the read pipeline, so concealed values can't be restored
-		const concealedFields = Object.values(this.schema.collections[revision['collection']]?.fields ?? {})
-			.filter((field) => field.special.includes('conceal'))
-			.map((field) => field.field);
-
 		const current = await service.readOne(revision['item']);
 
-		const changes = pickBy(
-			revision['data'],
-			(value, field) => !concealedFields.includes(field) && !isEqual(value, current[field]),
-		);
+		const changes = pickBy(revision['data'], (value, field) => {
+			const special = this.schema.collections[revision['collection']]?.fields[field]?.special ?? [];
+
+			// Snapshots are captured through the read pipeline, so masked or hashed values can't be restored
+			if (special.some((s) => ['conceal', 'hash', 'encrypt'].includes(s))) return false;
+
+			return !isEqual(value, current[field]);
+		});
 
 		if (Object.keys(changes).length === 0) return;
 

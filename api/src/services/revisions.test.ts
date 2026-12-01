@@ -29,6 +29,14 @@ const schema = new SchemaBuilder()
 	.collection('articles', (c) => {
 		c.field('id').id();
 		c.field('title').string();
+
+		c.field('api_key')
+			.hash()
+			.options({ special: ['hash'] });
+
+		c.field('secret')
+			.string()
+			.options({ special: ['encrypt'] });
 	})
 	.build();
 
@@ -61,6 +69,24 @@ describe('RevisionsService.revert', () => {
 		});
 
 		expect(updateOne).toHaveBeenCalledWith('1', { first_name: 'Original' });
+	});
+
+	test('should omit hashed and encrypted fields', async () => {
+		const updateOne = vi.fn();
+		const readOne = vi.fn().mockResolvedValue({});
+		vi.mocked(getService).mockReturnValue({ updateOne, readOne } as any);
+
+		vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
+			collection: 'articles',
+			item: '1',
+			data: { title: 'Original', api_key: '$argon2id$v=19$...', secret: '**********' },
+		});
+
+		const service = new RevisionsService({ knex: {} as any, schema, accountability: null });
+
+		await service.revert(1);
+
+		expect(updateOne).toHaveBeenCalledWith('1', { title: 'Original' });
 	});
 
 	test('should keep values of fields that are not concealed', async () => {

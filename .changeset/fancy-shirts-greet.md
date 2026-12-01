@@ -2,4 +2,4 @@
 '@directus/api': patch
 ---
 
-`RevisionsService.revert` now updates only fields that differ from the current item
+Changed `RevisionsService.revert` to only update fields that differ from the current item, skip concealed, hashed and encrypted fields, and require read permissions for the item to be reverted
