@@ -148,3 +148,12 @@ describe('Operations / Item Read', () => {
 		expect(ItemsService.prototype.readMany).toHaveBeenCalledWith(keys, {}, { emitEvents: false });
 	});
 });
+
+test('should fall back to ItemsService for system collections without a dedicated service', async () => {
+	await config.handler(
+		{ collection: 'directus_fields' } as any,
+		{ accountability: testAccountability, getSchema } as any,
+	);
+
+	expect(vi.mocked(ItemsService)).toHaveBeenCalledWith('directus_fields', expect.anything());
+});
