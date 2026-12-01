@@ -38,6 +38,16 @@ test('emits the toggled value on click', async () => {
 	expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([true]);
 });
 
+test('emits false when clicked while checked', async () => {
+	const wrapper = mount(VSwitch, {
+		props: { modelValue: true },
+	});
+
+	await wrapper.trigger('click');
+
+	expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([false]);
+});
+
 test('does not emit when disabled', async () => {
 	const wrapper = mount(VSwitch, {
 		props: { modelValue: false, disabled: true },
