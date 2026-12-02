@@ -204,6 +204,10 @@ function escapeHtmlText(text: string) {
 	return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
+function escapeHtmlAttribute(value: string) {
+	return escapeHtmlText(value).replaceAll('"', '&quot;');
+}
+
 function parseHTML(innerText?: string, isDirectInput = false) {
 	if (!input.value) return;
 
@@ -256,9 +260,9 @@ function parseHTML(innerText?: string, isDirectInput = false) {
 
 			const searchString = replaceSpaceBefore + match + replaceSpaceAfter;
 
-			const replacementString = `${addSpaceBefore}<mark class="preview" data-preview="${
-				props.items[match.substring(props.triggerCharacter.length)]
-			}" contenteditable="false">${match}</mark>${addSpaceAfter}`;
+			const replacementString = `${addSpaceBefore}<mark class="preview" data-preview="${escapeHtmlAttribute(
+				String(props.items[match.substring(props.triggerCharacter.length)]),
+			)}" contenteditable="false">${match}</mark>${addSpaceAfter}`;
 
 			newHTML = newHTML.replace(new RegExp(`(${searchString})(?!</mark>)`), replacementString);
 			lastMatchIndex = htmlMatchIndex + replacementString.length - searchString.length;

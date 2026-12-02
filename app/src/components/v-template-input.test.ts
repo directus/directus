@@ -30,4 +30,17 @@ describe('v-template-input', () => {
 		expect(mark.exists()).toBe(true);
 		expect(mark.attributes('data-preview')).toBe('Jane Doe');
 	});
+
+	test('keeps HTML in a mention preview inside the data-preview attribute', () => {
+		const name = '"><img src=x onerror=alert(1)> & <b>bold</b>';
+
+		const wrapper = mount(VTemplateInput, {
+			props: { ...baseProps, items: { [mentionId]: name }, modelValue: `hi @${mentionId}` },
+		});
+
+		expect(wrapper.find('img').exists()).toBe(false);
+		expect(wrapper.find('b').exists()).toBe(false);
+		expect(wrapper.findAll('mark.preview')).toHaveLength(1);
+		expect(wrapper.find('mark.preview').attributes('data-preview')).toBe(name);
+	});
 });
