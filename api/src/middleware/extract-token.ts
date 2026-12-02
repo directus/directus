@@ -20,7 +20,7 @@ const extractToken: RequestHandler = (req, _res, next) => {
 	const queryToken = req.query?.['access_token'];
 
 	if (queryToken) {
-		if (typeof queryToken !== "string") {
+		if (typeof queryToken !== 'string') {
 			throw new InvalidTokenError();
 		}
 

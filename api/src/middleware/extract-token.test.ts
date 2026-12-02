@@ -1,3 +1,4 @@
+import { InvalidTokenError } from '@directus/errors';
 import type { Request, Response } from 'express';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import extractToken from './extract-token.js';
@@ -71,36 +72,49 @@ test('Null if no token passed', () => {
 	expect(nextFunction).toBeCalledTimes(1);
 });
 
-test.each([[['a', 'b']], [{ nested: 'value' }]])('Ignore the non-string query access_token %j', (accessToken) => {
+test.each([[['a', 'b']], [{ nested: 'value' }]])('Reject the non-string query access_token %j', (accessToken) => {
 	mockRequest = { query: { access_token: accessToken } as Request['query'] };
+
+	expect(() => extractToken(mockRequest as Request, mockResponse as Response, nextFunction)).toThrow(InvalidTokenError);
+
+	expect(nextFunction).not.toBeCalled();
+});
+
+test('Ignore the empty query access_token', () => {
+	mockRequest = { query: { access_token: '' }, cookies: { directus_session_token: 'cookie-token' } };
 
 	extractToken(mockRequest as Request, mockResponse as Response, nextFunction);
 
-	expect(mockRequest.token).toBeNull();
-	expect(mockRequest.tokenSource).toBeNull();
+	expect(mockRequest.token).toBe('cookie-token');
+	expect(mockRequest.tokenSource).toBe('cookie');
 	expect(nextFunction).toBeCalledTimes(1);
 });
 
+/*
+ * Unlike the query parameter, a malformed session cookie is ignored rather than rejected. The
+ * browser replays it on every request, and `authenticate` only clears it after `extractToken` has
+ * run, so throwing here would lock the user out until they clear their cookies by hand.
+ */
 test.each([[42], [['a', 'b']], [{ nested: 'value' }]])('Ignore the non-string session cookie %j', (sessionCookie) => {
 	mockRequest = { cookies: { directus_session_token: sessionCookie } };
 
-	extractToken(mockRequest as Request, mockResponse as Response, nextFunction);
+	expect(() => extractToken(mockRequest as Request, mockResponse as Response, nextFunction)).not.toThrow();
 
 	expect(mockRequest.token).toBeNull();
 	expect(mockRequest.tokenSource).toBeNull();
 	expect(nextFunction).toBeCalledTimes(1);
 });
 
-test('Non-string query access_token does not trip the RFC6750 multi-method rule', () => {
+test('Non-string query access_token is rejected before the RFC6750 multi-method rule', () => {
 	mockRequest = {
 		query: { access_token: ['a', 'b'] } as Request['query'],
 		headers: { authorization: 'Bearer header-token' },
 	};
 
-	extractToken(mockRequest as Request, mockResponse as Response, nextFunction);
+	expect(() => extractToken(mockRequest as Request, mockResponse as Response, nextFunction)).toThrow(InvalidTokenError);
 
-	expect(mockRequest.token).toBe('header-token');
-	expect(mockRequest.tokenSource).toBe('header');
+	expect(mockRequest.token).toBeUndefined();
+	expect(nextFunction).not.toBeCalled();
 });
 
 describe('tokenSource', () => {
