@@ -6,6 +6,7 @@ import { Collection, IsNew } from '../../types';
 import type { FormField } from '@/components/v-form/types';
 import { usePermissionsStore } from '@/stores/permissions';
 import { useUserStore } from '@/stores/user';
+import { isNonGroupPresentationField } from '@/utils/field-utils';
 
 export function getFields(
 	collection: Collection,
@@ -65,6 +66,8 @@ export function getFields(
 			}
 		} else if (permission.fields && !permission.fields.includes('*')) {
 			for (const field of fields) {
+				if (isNonGroupPresentationField(field)) continue;
+
 				if (!permission.fields.includes(field.field)) {
 					(field as FormField).meta = {
 						...(field.meta || {}),
