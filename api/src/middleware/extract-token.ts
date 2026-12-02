@@ -1,5 +1,5 @@
 import { useEnv } from '@directus/env';
-import { InvalidPayloadError } from '@directus/errors';
+import { InvalidPayloadError, InvalidTokenError } from '@directus/errors';
 import type { RequestHandler } from 'express';
 
 /**
@@ -19,7 +19,11 @@ const extractToken: RequestHandler = (req, _res, next) => {
 
 	const queryToken = req.query?.['access_token'];
 
-	if (typeof queryToken === 'string' && queryToken) {
+	if (queryToken) {
+		if (typeof queryToken !== "string") {
+			throw new InvalidTokenError();
+		}
+
 		token = queryToken;
 		tokenSource = 'query';
 	}
