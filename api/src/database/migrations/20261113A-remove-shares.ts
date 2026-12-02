@@ -17,6 +17,13 @@ export async function up(knex: Knex): Promise<void> {
 	});
 
 	await knex.schema.dropTable('directus_shares');
+
+	// Drop the Data Studio metadata an operator may have saved against the collection. Left behind,
+	// the `directus_collections` row renders as a collection with no table.
+	await knex('directus_fields').where('collection', 'directus_shares').delete();
+	await knex('directus_fields').where({ collection: 'directus_sessions', field: 'share' }).delete();
+	await knex('directus_collections').where('collection', 'directus_shares').delete();
+	await knex('directus_presets').where('collection', 'directus_shares').delete();
 }
 
 export async function down(knex: Knex): Promise<void> {

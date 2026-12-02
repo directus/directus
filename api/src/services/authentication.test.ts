@@ -530,6 +530,35 @@ describe('Integration Tests', () => {
 				expect(mockLogoutProvider.logout).toHaveBeenCalledOnce();
 			});
 
+			it('should revoke a session that has no user left to join against', async () => {
+				// The join is a left join, so an orphaned session comes back with every user column
+				// null. The session row still has to be deleted.
+				tracker.on.select('directus_sessions').responseOnce([
+					{
+						id: null,
+						first_name: null,
+						last_name: null,
+						email: null,
+						password: null,
+						status: null,
+						role: null,
+						provider: null,
+						external_identifier: null,
+						auth_data: null,
+					},
+				]);
+
+				tracker.on.delete('directus_sessions').responseOnce(1);
+
+				await service.logout('orphaned-token');
+
+				expect(mockLogoutProvider.logout).not.toHaveBeenCalled();
+				expect(tracker.history.delete).toHaveLength(1);
+
+				const selectQuery = tracker.history.select.find((q) => q.sql.includes('directus_sessions'));
+				expect(selectQuery?.sql).toContain('left join');
+			});
+
 			it('should ignore logout requests for OAuth sessions', async () => {
 				tracker.on.select('directus_sessions').responseOnce([]);
 

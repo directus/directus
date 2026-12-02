@@ -3630,15 +3630,16 @@ importers:
       tsx:
         specifier: 'catalog:'
         version: 4.22.4
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+    devDependencies:
       typedoc:
         specifier: 'catalog:'
         version: 0.28.19(typescript@6.0.3)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
         version: 4.8.1(typedoc@0.28.19(typescript@6.0.3))
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
     optionalDependencies:
       mysql2:
         specifier: 'catalog:'

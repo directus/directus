@@ -523,12 +523,16 @@ export class AuthenticationService {
 				User & Session
 			>('u.id', 'u.first_name', 'u.last_name', 'u.email', 'u.password', 'u.status', 'u.role', 'u.provider', 'u.external_identifier', 'u.auth_data')
 			.from('directus_sessions as s')
-			.innerJoin('directus_users as u', 's.user', 'u.id')
+			.leftJoin('directus_users as u', 's.user', 'u.id')
 			.where('s.token', refreshToken)
 			.andWhere('s.oauth_client', null)
 			.first();
 
-		if (record) {
+		if (!record) return;
+
+		// The session is looked up without requiring a user so that a session whose user is gone is
+		// still revoked.
+		if (record.id) {
 			const user = record;
 
 			const provider = getAuthProvider(user.provider);
@@ -545,9 +549,9 @@ export class AuthenticationService {
 					item: user.id,
 				});
 			}
-
-			await this.knex.delete().from('directus_sessions').where('token', refreshToken);
 		}
+
+		await this.knex.delete().from('directus_sessions').where('token', refreshToken);
 	}
 
 	async verifyPassword(userID: string, password: string): Promise<void> {
