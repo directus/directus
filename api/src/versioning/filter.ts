@@ -45,7 +45,10 @@ export type FilterLevel = {
 	versioning: VersioningHelper;
 	/** Collection the filter applies to, which is a versioned read collection, a shadow table or a live collection */
 	collection: string;
-	/** Whether the rows have system columns, otherwise they're live items and match the system fields of published items */
+	/**
+	 * Whether the rows have system columns, otherwise they're live items and match the system fields of their published
+	 * version
+	 */
 	hasSystemFields: boolean;
 	/** Whether m2o relations can reference versions of related items */
 	references: boolean;
@@ -72,10 +75,8 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 					result,
 					mapKeys(value ?? {}, (_, systemKey) => getSystemColumn(systemKey)),
 				);
-			} else if (!matchesPublishedSystemFields(value as Record<string, Record<string, unknown>>)) {
-				// Never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still match
-				// rows without a related item, as relations are left joined
-				conditions.push({ [level.schema.collections[level.collection]!.primary]: { _in: [] } } as Filter);
+			} else {
+				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, level));
 			}
 		} else {
 			level.shadows.get(level.collection)?.add(parseFilterKey(key.split(':')[0]!).fieldName);
@@ -91,6 +92,32 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 	if (Object.keys(result).length > 0) conditions.unshift(result as Filter);
 
 	return { _and: conditions } as Filter;
+}
+
+/**
+ * Conditions on the version system fields of live items read from the live table, like related items. Live items of
+ * versioned collections match the system fields of their published version, joined through `directus_version` (see
+ * `isPublishedVersionRelation`), and are always `published`. Live items of collections that aren't versioned match
+ * `PUBLISHED_SYSTEM_FIELDS`, which is evaluated in memory.
+ */
+function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>, level: FilterLevel): Filter[] {
+	// Never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still match
+	// rows without a related item, as relations are left joined
+	const never = { [level.schema.collections[level.collection]!.primary]: { _in: [] } } as Filter;
+	const shadow = level.schema.versioning?.[level.collection]?.shadow?.collection;
+
+	if (!shadow) return matchesPublishedSystemFields(filter) ? [] : [never];
+
+	const { type, ...columns } = filter ?? {};
+
+	if (type && !matchesPublishedSystemFields({ type })) return [never];
+
+	if (!level.shadows.has(shadow)) level.shadows.set(shadow, new Set());
+
+	// One condition per column, as the filter engine only follows the first key below a relation
+	return Object.entries(columns).map(
+		([key, condition]) => ({ [VERSION_FIELD]: { [getSystemColumn(key)]: condition } }) as Filter,
+	);
 }
 
 /**
@@ -139,7 +166,9 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 
 		referenceField = level.versioning.getA2OVersionReferenceField(field, collection);
 	} else if (oppositeCollection && relationType === 'o2m') {
-		return { [key]: rewriteAt(oppositeCollection, false) } as Filter;
+		const nested = rewriteAt(oppositeCollection, false);
+
+		return Object.keys(nested).length > 0 ? nestFilter(key, nested) : ({ [key]: nested } as Filter);
 	} else if (oppositeCollection && relationType === 'm2o') {
 		live = nestOrExists(key, rewriteAt(oppositeCollection, false));
 		referenceField = level.versioning.getVersionReferenceField(key);
@@ -190,8 +219,8 @@ export function isFieldCondition(value: Record<string, unknown>) {
 }
 
 /**
- * Whether a filter on version system fields matches the system fields of published live items, which is evaluated in memory as live
- * items of collections that aren't versioned have no system columns. Throws on unknown keys.
+ * Whether a filter on version system fields matches the system fields of live items without a published version, which
+ * is evaluated in memory as live items of collections that aren't versioned have no system columns. Throws on unknown keys.
  */
 export function matchesPublishedSystemFields(filter: Record<string, Record<string, unknown>>) {
 	return Object.entries(filter ?? {}).every(([key, condition]) => {

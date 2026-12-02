@@ -1,6 +1,6 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { Filter, Permission, Relation, SchemaOverview } from '@directus/types';
-import { getRelationInfo } from '@directus/utils';
+import { getRelationInfo, isObject } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getCases } from '../../../../../permissions/modules/process-ast/lib/get-cases.js';
 import type { AliasMap } from '../../../../../utils/get-column-path.js';
@@ -121,10 +121,10 @@ export function applyFilter(
 			const { relation, relationType } = getRelationInfo(relations, collection, pathRoot);
 
 			const operation = getOperation(key, value);
+			const childKey = isObject(value) ? Object.keys(value)[0] : undefined;
 
-			if (!operation) continue;
-
-			const { operator: filterOperator, value: filterValue } = operation;
+			// `_some` and `_none` apply their whole filter in a subquery, which may start with a logical operator
+			if (!operation && childKey !== '_some' && childKey !== '_none') continue;
 
 			if (
 				filterPath.length > 1 ||
@@ -140,8 +140,6 @@ export function applyFilter(
 					if (relationType === 'o2a') {
 						pkField = knex.raw(getHelpers(knex).schema.castA2oPrimaryKey(), [pkField]);
 					}
-
-					const childKey = Object.keys(value)?.[0];
 
 					if (childKey === '_none' || childKey === '_some') {
 						const subQueryBuilder =
@@ -180,13 +178,15 @@ export function applyFilter(
 					}
 				}
 
-				if (filterPath.includes('_none') || filterPath.includes('_some')) {
+				if (filterPath.includes('_none') || filterPath.includes('_some') || !operation) {
 					throw new InvalidQueryError({
 						reason: `"${
 							filterPath.includes('_none') ? '_none' : '_some'
 						}" can only be used with top level relational alias field`,
 					});
 				}
+
+				const { operator: filterOperator, value: filterValue } = operation;
 
 				const { columnPath, targetCollection, addNestedPkField } = getColumnPath({
 					path: filterPath,
@@ -212,6 +212,10 @@ export function applyFilter(
 
 				applyOperator(knex, dbQuery, schema, columnPath, filterOperator, filterValue, logical, targetCollection);
 			} else {
+				if (!operation) continue;
+
+				const { operator: filterOperator, value: filterValue } = operation;
+
 				const { type, special } = getFilterType(schema.collections[collection]!.fields, filterPath[0]!, collection)!;
 
 				validateOperator(type, filterOperator, special);

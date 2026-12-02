@@ -9,6 +9,7 @@ import type { Knex } from 'knex';
 import { partition, pick, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
 import {
+	VERSION_FIELD,
 	VERSION_REFERENCE_PREFIX,
 	VERSION_SYSTEM_FIELDS,
 	VERSIONED_KEY_FIELD,
@@ -111,7 +112,13 @@ export function getVersionedReadSchema(schema: SchemaOverview): SchemaOverview {
 				...tables.collections,
 				...Object.fromEntries(reads.map((read) => [read.collection.collection, read.collection])),
 			},
-			relations: [...tables.relations, ...reads.flatMap((read) => read.relations)],
+			relations: [
+				...tables.relations,
+				...reads.flatMap((read) => read.relations),
+				...Object.entries(tables.versioning).flatMap(([collection, read]) =>
+					read.shadow ? [getPublishedVersionRelation(tables, collection, read.shadow.collection)] : [],
+				),
+			],
 			versioning: tables.versioning,
 		};
 
@@ -121,6 +128,28 @@ export function getVersionedReadSchema(schema: SchemaOverview): SchemaOverview {
 	}
 
 	return readSchema;
+}
+
+/**
+ * Relation from a live collection to the published row of its shadow table, which filters on the version system fields
+ * of live items that are read from the live table, like related items, are joined through. `addJoin` joins it as a single
+ * row, see `isPublishedVersionRelation`.
+ */
+function getPublishedVersionRelation(schema: SchemaOverview, collection: string, shadow: string): Relation {
+	return {
+		collection: shadow,
+		field: schema.collections[collection]!.primary,
+		related_collection: collection,
+		schema: null,
+		meta: { one_field: VERSION_FIELD } as Relation['meta'],
+	};
+}
+
+/**
+ * Whether the relation joins the published row of the shadow table of a live collection
+ */
+export function isPublishedVersionRelation(relation: Relation) {
+	return relation.meta?.one_field === VERSION_FIELD && isVersioningTable(relation.collection);
 }
 
 /**

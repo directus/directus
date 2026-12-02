@@ -200,7 +200,47 @@ describe('rewriteFilter', () => {
 
 	test('filters o2m relations on the live related items', () => {
 		expect(rewrite({ tags: { directus_version: { type: { _eq: 'draft' } } } } as Filter).result).toEqual({
-			tags: { _and: [{ id: { _in: [] } }] },
+			_and: [{ _and: [{ tags: { id: { _in: [] } } }] }],
+		});
+	});
+
+	describe('live related items of versioned collections', () => {
+		const versionedSchema = {
+			...schema,
+			versioning: { authors: { shadow: schema.collections['directus_shadow_authors'] } },
+		} as unknown as SchemaOverview;
+
+		test('match the system fields of their published version, one condition per column', () => {
+			const { result, shadows } = rewrite(
+				{ author: { directus_version: { date_updated: { _gt: '2026-01-01' }, id: { _null: true } } } } as Filter,
+				{ schema: versionedSchema, references: false },
+			);
+
+			expect(result).toEqual({
+				_and: [
+					{
+						_and: [
+							{ author: { directus_version: { version_date_updated: { _gt: '2026-01-01' } } } },
+							{ author: { directus_version: { version_id: { _null: true } } } },
+						],
+					},
+				],
+			});
+
+			expect(shadows).toEqual(['directus_shadow_authors']);
+		});
+
+		test('are always published', () => {
+			const filter = (type: string) =>
+				({ author: { directus_version: { type: { _eq: type }, name: { _eq: 'Spring' } } } }) as Filter;
+
+			expect(rewrite(filter('published'), { schema: versionedSchema, references: false }).result).toEqual({
+				_and: [{ _and: [{ author: { directus_version: { version_name: { _eq: 'Spring' } } } }] }],
+			});
+
+			expect(rewrite(filter('draft'), { schema: versionedSchema, references: false }).result).toEqual({
+				_and: [{ _and: [{ author: { id: { _in: [] } } }] }],
+			});
 		});
 	});
 
