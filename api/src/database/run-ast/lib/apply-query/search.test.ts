@@ -256,13 +256,12 @@ test(`Return falsy query when all searchable fields are excluded`, async () => {
 	expect(rawQuery.bindings).toEqual([]);
 });
 
-describe('versioned read collection', () => {
+describe('union collection', () => {
 	const live = schema.collections['test']!;
 
-	const readCollection = {
+	const unionCollection = {
 		...live,
-		collection: 'directus_versioned_test',
-		primary: 'directus_version_key',
+		collection: 'directus_union_test',
 		fields: {
 			...live.fields,
 			version_name: { ...live.fields['string']!, field: 'version_name' },
@@ -272,10 +271,10 @@ describe('versioned read collection', () => {
 
 	const versionedSchema = {
 		...schema,
-		collections: { ...schema.collections, directus_versioned_test: readCollection },
+		collections: { ...schema.collections, directus_union_test: unionCollection },
 		versioning: {
 			test: {
-				collection: readCollection,
+				union: unionCollection,
 				relations: [],
 				shadow: { ...live, collection: 'directus_shadow_test' },
 				link: null,
@@ -290,7 +289,7 @@ describe('versioned read collection', () => {
 		const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 		const queryBuilder = db.queryBuilder();
 
-		applySearch(db as any, versionedSchema, queryBuilder, 'directus', 'directus_versioned_test', {}, [
+		applySearch(db as any, versionedSchema, queryBuilder, 'directus', 'directus_union_test', {}, [
 			{ collection: 'test', action: 'read', fields: ['text'], permissions: null },
 			{ collection: 'directus_shadow_test', action: 'read', fields: ['string'], permissions: null },
 		] as unknown as Permission[]);
@@ -298,7 +297,7 @@ describe('versioned read collection', () => {
 		const rawQuery = queryBuilder.toSQL();
 
 		expect(rawQuery.sql).toEqual(
-			`select * where (("directus_versioned_test"."version_type" = ? and ((LOWER("directus_versioned_test"."text") LIKE ?))) or ("directus_versioned_test"."version_type" <> ? and ((LOWER("directus_versioned_test"."string") LIKE ?))))`,
+			`select * where (("directus_union_test"."version_type" = ? and ((LOWER("directus_union_test"."text") LIKE ?))) or ("directus_union_test"."version_type" <> ? and ((LOWER("directus_union_test"."string") LIKE ?))))`,
 		);
 
 		expect(rawQuery.bindings).toEqual(['published', '%directus%', 'published', '%directus%']);
@@ -308,10 +307,10 @@ describe('versioned read collection', () => {
 		const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 		const queryBuilder = db.queryBuilder();
 
-		applySearch(db as any, versionedSchema, queryBuilder, 'draft', 'directus_versioned_test', {}, []);
+		applySearch(db as any, versionedSchema, queryBuilder, 'draft', 'directus_union_test', {}, []);
 
 		const rawQuery = queryBuilder.toSQL();
 
-		expect(rawQuery.sql).not.toContain('LOWER("directus_versioned_test"."version_');
+		expect(rawQuery.sql).not.toContain('LOWER("directus_union_test"."version_');
 	});
 });

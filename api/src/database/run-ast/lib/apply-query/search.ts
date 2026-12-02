@@ -5,11 +5,11 @@ import type { Knex } from 'knex';
 import { getCases } from '../../../../permissions/modules/process-ast/lib/get-cases.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
-import { findVersionedRead } from '../../../../versioning/schema.js';
+import { findUnionCollection } from '../../../../versioning/schema.js';
 import { getHelpers } from '../../../helpers/index.js';
 import { applyFilter } from './filter/index.js';
 
-/** Rows of the search with the permissions of one collection, live or version rows of a versioned read collection */
+/** Rows of the search with the permissions of one collection, live or version rows of a union collection */
 type SearchScope = {
 	permissionsCollection: string;
 	versionType: '=' | '<>' | null;
@@ -26,18 +26,20 @@ export function applySearch(
 ) {
 	const { number: numberHelper } = getHelpers(knex);
 
-	const [liveCollection, read] = findVersionedRead(schema, collection) ?? [collection, null];
+	const [liveCollection, collectionVersioning] = findUnionCollection(schema, collection) ?? [collection, null];
 
-	// The read collection has no permissions of its own: live items are read with the ones of their collection,
+	// The union collection has no permissions of its own: live items are read with the ones of their collection,
 	// versions with the ones of the shadow table, matching the cases of the level
-	const scopes: SearchScope[] = read
+	const scopes: SearchScope[] = collectionVersioning
 		? [
 				{ permissionsCollection: liveCollection, versionType: '=' },
-				...(read.shadow ? [{ permissionsCollection: read.shadow.collection, versionType: '<>' as const }] : []),
+				...(collectionVersioning.shadow
+					? [{ permissionsCollection: collectionVersioning.shadow.collection, versionType: '<>' as const }]
+					: []),
 			]
 		: [{ permissionsCollection: collection, versionType: null }];
 
-	// Only the fields of the live collection are searched, not the version fields of a read collection
+	// Only the fields of the live collection are searched, not the version fields of a union collection
 	const searchableFields = Object.entries(schema.collections[liveCollection]!.fields).filter(
 		([_name, field]) => field.searchable !== false && field.special.includes('conceal') !== true,
 	);

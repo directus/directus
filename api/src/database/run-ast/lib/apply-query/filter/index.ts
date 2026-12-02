@@ -3,9 +3,10 @@ import type { Filter, Permission, Relation, SchemaOverview } from '@directus/typ
 import { getRelationInfo, isObject } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getCases } from '../../../../../permissions/modules/process-ast/lib/get-cases.js';
+import { VERSION_SYSTEM_FIELDS } from '../../../../../services/version-tables/constants.js';
+import { isUnionCollection } from '../../../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../../../utils/get-column-path.js';
 import { getColumnPath } from '../../../../../utils/get-column-path.js';
-import { getRowIdentity } from '../../../../../versioning/schema.js';
 import { getHelpers } from '../../../../helpers/index.js';
 import { addJoin } from '../add-join.js';
 import { getFilterPath } from '../get-filter-path.js';
@@ -158,23 +159,29 @@ export function applyFilter(
 
 						const { cases: subCases } = getCases(relation!.collection, permissions, []);
 
-						if (childKey === '_none') {
-							const subQuery = subQueryBuilder(Object.values(value)[0] as Filter, subCases);
+						const subQuery = subQueryBuilder(Object.values(value)[0] as Filter, subCases);
 
-							// Rows without a key, like versions in a versioned read collection, have no related items
-							if (getRowIdentity(schema, relation!.related_collection!).length > 1) {
+						// Versions share the key of their live item, but only the live item is related
+						const liveOnly = isUnionCollection(relation!.related_collection!);
+						const typeColumn = `${collection}.${VERSION_SYSTEM_FIELDS.type}`;
+
+						if (childKey === '_none') {
+							if (liveOnly) {
 								dbQuery[logical].where((query) => {
-									query.whereNotIn(pkField as string, subQuery).orWhereNull(pkField as string);
+									query.whereNotIn(pkField as string, subQuery).orWhere(typeColumn, '<>', 'published');
 								});
 							} else {
 								dbQuery[logical].whereNotIn(pkField as string, subQuery);
 							}
-
-							continue;
-						} else if (childKey === '_some') {
-							dbQuery[logical].whereIn(pkField as string, subQueryBuilder(Object.values(value)[0] as Filter, subCases));
-							continue;
+						} else if (liveOnly) {
+							dbQuery[logical].where((query) => {
+								query.whereIn(pkField as string, subQuery).andWhere(typeColumn, '=', 'published');
+							});
+						} else {
+							dbQuery[logical].whereIn(pkField as string, subQuery);
 						}
+
+						continue;
 					}
 				}
 

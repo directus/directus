@@ -321,15 +321,17 @@ export function getDBQuery(
 		dbQuery.groupBy(groupByFields);
 	}
 
-	const [key, id] = identity as [string, string | undefined];
+	const [key, fallback] = identity as [string, string | undefined];
 
 	const wrapperQuery = from().innerJoin(knex.raw('??', dbQuery.as('inner')), function () {
 		this.on(`${table}.${key}`, '=', `inner.${key}`);
 
-		// Rows without a key are matched by their id
-		if (id) {
+		// Rows without a key are matched by their fallback
+		if (fallback) {
 			this.orOn(function () {
-				this.on(`${table}.${id}`, '=', `inner.${id}`).andOnNull(`${table}.${key}`).andOnNull(`inner.${key}`);
+				this.on(`${table}.${fallback}`, '=', `inner.${fallback}`)
+					.andOnNull(`${table}.${key}`)
+					.andOnNull(`inner.${key}`);
 			});
 		}
 	});

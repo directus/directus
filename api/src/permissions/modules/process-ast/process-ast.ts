@@ -94,7 +94,7 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 	}
 
 	// Shadow tables aren't part of the field map, as their version rows and the versions filters reach are read
-	// through the versioned read collection
+	// through the union collection
 	for (const { path, shadow, fields } of shadows) {
 		validatePathPermissions(path, readPermissions, shadow, fields);
 	}

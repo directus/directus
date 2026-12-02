@@ -7,7 +7,7 @@ import type { Level } from '../database/run-ast/run-ast.js';
 import { getUnaliasedFieldKey } from '../permissions/utils/get-unaliased-field-key.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { A2MNode, FieldNode, M2ONode, O2MNode } from '../types/ast.js';
-import { getVersionedSource } from './source.js';
+import { getUnionSource } from './source.js';
 
 const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
 
@@ -17,13 +17,13 @@ const SYSTEM_FIELD_KEYS = new Map<string, string>(
 );
 
 /**
- * Switch a versioned level to reading the combined rows of its collection: the read collection with its source, the
- * query with the version query merged in, the relations of the nested nodes pointing at the read collection, and the
+ * Switch a versioned level to reading the combined rows of its collection: the union collection with its source, the
+ * query with the version query merged in, the relations of the nested nodes pointing at the union collection, and the
  * live primary key and system columns selected. Returns the versioning of the collection.
  */
 export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: Knex): CollectionVersioning {
-	const read = schema.versioning![level.collection]!;
-	const collection = read.collection.collection;
+	const collectionVersioning = schema.versioning![level.collection]!;
+	const collection = collectionVersioning.union.collection;
 	const { primary } = schema.collections[level.collection]!;
 
 	// Paging, search, alias etc. come from the live query, the parts that can read version fields from the versioned
@@ -50,7 +50,7 @@ export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: K
 			if (SYSTEM_COLUMNS.includes(field)) selected.add(field);
 		}
 	} else {
-		for (const field of [primary, ...SYSTEM_COLUMNS, ...read.referenceFields]) selected.add(field);
+		for (const field of [primary, ...SYSTEM_COLUMNS, ...collectionVersioning.referenceFields]) selected.add(field);
 	}
 
 	for (const child of children) {
@@ -69,7 +69,7 @@ export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: K
 		if (!referenceCases.has(reference)) referenceCases.set(reference, child.whenCase);
 	}
 
-	level.source = getVersionedSource(knex, schema, level.collection);
+	level.source = getUnionSource(knex, schema, level.collection);
 	level.collection = collection;
 	level.query = query;
 
@@ -86,7 +86,7 @@ export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: K
 		),
 	];
 
-	return read;
+	return collectionVersioning;
 }
 
 /**
@@ -97,7 +97,7 @@ export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: K
 export function formatVersionedLevel(
 	items: Item | Item[],
 	level: Level,
-	read: CollectionVersioning,
+	collectionVersioning: CollectionVersioning,
 	knex: Knex,
 ): Item | Item[] {
 	const { versioning } = getHelpers(knex);
@@ -110,7 +110,7 @@ export function formatVersionedLevel(
 
 		const reference = versioning.getVersionReferenceField(child.name);
 
-		return read.referenceFields.includes(reference) ? [{ fieldKey: child.fieldKey, reference }] : [];
+		return collectionVersioning.referenceFields.includes(reference) ? [{ fieldKey: child.fieldKey, reference }] : [];
 	});
 
 	const renameSystemColumn = (column: string) => {

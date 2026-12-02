@@ -31,7 +31,7 @@ describe('isSystemField', () => {
 	test.each([
 		['directus_version', true],
 		['directus_version.type', true],
-		['directus_version_key', false],
+		['directus_versions', false],
 		['title', false],
 		['author.directus_version.type', false],
 	])('%s → %s', (field, expected) => {

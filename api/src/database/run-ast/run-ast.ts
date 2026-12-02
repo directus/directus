@@ -15,7 +15,7 @@ import type {
 } from '../../types/ast.js';
 import { extractFunctionName } from '../../utils/extract-function-name.js';
 import { applyVersionedRead, formatVersionedLevel } from '../../versioning/run.js';
-import { getVersionedReadSchema } from '../../versioning/schema.js';
+import { getUnionSchema } from '../../versioning/schema.js';
 import getDatabase from '../index.js';
 import { getDBQuery } from './lib/get-db-query.js';
 import { parseCurrentLevel } from './lib/parse-current-level.js';
@@ -79,7 +79,7 @@ export async function runAst(
 	/**
 	 * Reads one level of the AST and recursively resolves its nested relations.
 	 *
-	 * 1. Levels with versioning are read from the read collection of their collection instead, see `applyVersionedRead`.
+	 * 1. Levels with versioning are read from the union collection of their collection instead, see `applyVersionedRead`.
 	 * 2. Determines the columns to select and the nested relational nodes of this level.
 	 * 3. Queries the items of this level, applying the permission `cases`.
 	 * 4. Runs the raw rows through the payload transforms.
@@ -92,10 +92,10 @@ export async function runAst(
 	 */
 	async function run(level: Level) {
 		const env = useEnv();
-		const read = level.versioning ? applyVersionedRead(level, schema, knex) : undefined;
+		const collectionVersioning = level.versioning ? applyVersionedRead(level, schema, knex) : undefined;
 
 		// Kept per level, as the other collections of an a2o node may not be versioned
-		const levelSchema = level.versioning ? getVersionedReadSchema(schema) : schema;
+		const levelSchema = level.versioning ? getUnionSchema(schema) : schema;
 
 		const { collection, children, query, cases, source } = level;
 
@@ -224,7 +224,7 @@ export async function runAst(
 			}
 		}
 
-		if (read) items = formatVersionedLevel(items, level, read, knex);
+		if (collectionVersioning) items = formatVersionedLevel(items, level, collectionVersioning, knex);
 
 		// During the fetching of data, we have to inject a couple of required fields for the child nesting
 		// to work (primary / foreign keys) even if they're not explicitly requested. After all fetching

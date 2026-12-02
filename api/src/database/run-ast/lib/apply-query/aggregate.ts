@@ -1,6 +1,6 @@
 import type { Aggregate, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { findVersionedRead, getRowIdentity } from '../../../../versioning/schema.js';
+import { getRowIdentity } from '../../../../versioning/schema.js';
 
 interface ApplyAggregateOptions {
 	hasJoins: boolean;
@@ -22,27 +22,29 @@ export function applyAggregate(
 	// Count distinct primary keys for the "count items" operations, matching the data query's dedup.
 	const primaryKey = schema.collections[collection]!.primary;
 	const dedupeCount = hasMultiRelationalFilter || hasMultiRelationalSort;
-	const [key, id] = getRowIdentity(schema, collection) as [string, string | undefined];
-
-	// Rows of a versioned read are keyed by `directus_version_key`, but the query counts the live primary key
-	const livePrimary = schema.collections[findVersionedRead(schema, collection)?.[0] ?? collection]!.primary;
+	const [key, fallback] = getRowIdentity(schema, collection) as [string, string | undefined];
 
 	/** Count the distinct rows, only the ones where `field` isn't null if given */
 	const countRows = (alias: string, field?: string) => {
-		if (!id) {
+		if (!fallback) {
 			dbQuery.countDistinct(`${collection}.${key}`, { as: alias });
 			return;
 		}
 
-		// Rows without a key are counted by their id
+		// Rows without a key are counted by their fallback
+		const notNull = field ? ' and ?? is not null' : '';
+		const fieldColumn = field ? [`${collection}.${field}`] : [];
+
 		dbQuery.select(
 			knex.raw(
-				`count(distinct ??) + count(distinct case when ?? is null${field ? ' and ?? is not null' : ''} then ?? end) as ??`,
+				`count(distinct case when ?? is not null${notNull} then ?? end) + count(distinct case when ?? is null${notNull} then ?? end) as ??`,
 				[
 					`${collection}.${key}`,
+					...fieldColumn,
 					`${collection}.${key}`,
-					...(field ? [`${collection}.${field}`] : []),
-					`${collection}.${id}`,
+					`${collection}.${key}`,
+					...fieldColumn,
+					`${collection}.${fallback}`,
 					alias,
 				],
 			),
@@ -68,7 +70,7 @@ export function applyAggregate(
 				continue;
 			}
 
-			if (operation === 'count' && dedupeCount && (field === primaryKey || field === livePrimary)) {
+			if (operation === 'count' && dedupeCount && field === primaryKey) {
 				// The join duplicates the primary key; count distinct for the true item count.
 				countRows(`count->${field}`, field);
 				continue;
@@ -79,8 +81,8 @@ export function applyAggregate(
 				continue;
 			}
 
-			if (operation === 'countDistinct' && !hasJoins && schema.collections[collection]?.primary === field) {
-				// Optimize to count as primary keys are unique
+			if (operation === 'countDistinct' && !hasJoins && !fallback && primaryKey === field) {
+				// Optimize to count as primary keys are unique, which they aren't across the versions of a union collection
 				dbQuery.count(`${collection}.${field}`, { as: `countDistinct->${field}` });
 				continue;
 			}

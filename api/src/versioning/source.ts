@@ -1,14 +1,14 @@
 import type { CollectionOverview, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { VERSION_SYSTEM_FIELDS, VERSIONED_KEY_FIELD } from '../services/version-tables/constants.js';
+import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 
-const ROWS_ALIAS = 'directus_versioned_rows';
+const ROWS_ALIAS = 'directus_union_rows';
 
 /**
- * Rows of the versioned read collection: the live items, with the system fields of their published version and their
+ * Rows of the union collection: the live items, with the system fields of their published version and their
  * version references, followed by their unpublished versions from the shadow table.
  */
-export function getVersionedSource(knex: Knex, schema: SchemaOverview, collection: string): Knex.QueryBuilder {
+export function getUnionSource(knex: Knex, schema: SchemaOverview, collection: string): Knex.QueryBuilder {
 	const { shadow, link, referenceFields, a2oReferences } = schema.versioning![collection]!;
 	const live = schema.collections[collection]!;
 	const { primary } = live;
@@ -36,7 +36,6 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 					: column('published', shadow, field),
 			),
 			...referenceFields.map((field) => column(link?.collection ?? '', link, field)),
-			knex.ref(`${collection}.${primary}`).as(VERSIONED_KEY_FIELD),
 		])
 		.from(collection);
 
@@ -57,13 +56,10 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 	if (shadow) {
 		const table = shadow.collection;
 
-		// Versions have no key, so relations only ever match live rows; published versions are the live row
+		// Published versions are the live row
 		rows.unionAll([
 			knex
-				.select([
-					...[...columns, ...systemFields, ...referenceFields].map((field) => column(table, shadow, field)),
-					knex.raw('NULL as ??', [VERSIONED_KEY_FIELD]),
-				])
+				.select([...columns, ...systemFields, ...referenceFields].map((field) => column(table, shadow, field)))
 				.from(table)
 				.whereNot(`${table}.${VERSION_SYSTEM_FIELDS.type}`, 'published'),
 		]);

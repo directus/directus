@@ -2,7 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import knex from 'knex';
 import { MockClient } from 'knex-mock-client';
 import { describe, expect, test } from 'vitest';
-import { extractVersioning, getVersionedReadSchema } from './schema.js';
+import { extractVersioning, getUnionSchema } from './schema.js';
 
 // The database helpers derive the dialect from the class name of the client
 const db = knex.default({ client: class Client_PG extends MockClient {} });
@@ -48,22 +48,22 @@ describe('extractVersioning', () => {
 		expect(reads['authors']!.tableRelations).toEqual([]);
 	});
 
-	test('adds the read collection of every collection', () => {
+	test('adds the union collection of every collection', () => {
 		const reads = schema.versioning!;
 
 		expect(Object.keys(reads)).toEqual(['articles', 'authors', 'categories']);
 
 		const articles = reads['articles']!;
 
-		expect(articles.collection.collection).toBe('directus_versioned_articles');
-		expect(articles.collection.primary).toBe('directus_version_key');
-		expect(articles.collection.fields['version_ref_author']).toBeDefined();
+		expect(articles.union.collection).toBe('directus_union_articles');
+		expect(articles.union.primary).toBe('id');
+		expect(articles.union.fields['version_ref_author']).toBeDefined();
 
 		expect(articles.relations).toEqual(
 			expect.arrayContaining([
-				expect.objectContaining({ collection: 'directus_versioned_articles', field: 'author' }),
+				expect.objectContaining({ collection: 'directus_union_articles', field: 'author' }),
 				expect.objectContaining({
-					collection: 'directus_versioned_articles',
+					collection: 'directus_union_articles',
 					field: 'version_ref_author',
 					related_collection: 'directus_shadow_authors',
 				}),
@@ -72,27 +72,27 @@ describe('extractVersioning', () => {
 
 		expect(reads['authors']!.relations).toEqual(
 			expect.arrayContaining([
-				expect.objectContaining({ collection: 'articles', related_collection: 'directus_versioned_authors' }),
+				expect.objectContaining({ collection: 'articles', related_collection: 'directus_union_authors' }),
 			]),
 		);
 	});
 });
 
 describe('versioning of a collection', () => {
-	test('describes the read collection of a versioned collection', () => {
-		const read = schema.versioning!['articles']!;
+	test('describes the union collection of a versioned collection', () => {
+		const versioning = schema.versioning!['articles']!;
 
-		expect(read).toMatchObject({
-			collection: { collection: 'directus_versioned_articles' },
+		expect(versioning).toMatchObject({
+			union: { collection: 'directus_union_articles' },
 			shadow: { collection: 'directus_shadow_articles' },
 			link: null,
 		});
 
-		expect(read.referenceFields).toEqual(['version_ref_author']);
+		expect(versioning.referenceFields).toEqual(['version_ref_author']);
 	});
 
 	test('is shared by the merged schemas', () => {
-		expect(getVersionedReadSchema(schema).versioning!['articles']).toBe(schema.versioning!['articles']);
+		expect(getUnionSchema(schema).versioning!['articles']).toBe(schema.versioning!['articles']);
 	});
 
 	test('has no versioning for version tables', () => {
@@ -100,27 +100,27 @@ describe('versioning of a collection', () => {
 	});
 
 	test('reads collections without version tables as live items only', () => {
-		const read = schema.versioning!['categories']!;
+		const versioning = schema.versioning!['categories']!;
 
-		expect(read).toMatchObject({ shadow: null, link: null });
-		expect(read.referenceFields).toEqual([]);
+		expect(versioning).toMatchObject({ shadow: null, link: null });
+		expect(versioning.referenceFields).toEqual([]);
 	});
 });
 
-describe('getVersionedReadSchema', () => {
-	test('merges the version tables and read collections once', () => {
-		const readSchema = getVersionedReadSchema(schema);
+describe('getUnionSchema', () => {
+	test('merges the version tables and union collections once', () => {
+		const unionSchema = getUnionSchema(schema);
 
-		expect(readSchema.collections['directus_shadow_articles']).toBeDefined();
-		expect(readSchema.collections['directus_versioned_articles']).toBeDefined();
-		expect(getVersionedReadSchema(schema)).toBe(readSchema);
-		expect(getVersionedReadSchema(readSchema)).toBe(readSchema);
+		expect(unionSchema.collections['directus_shadow_articles']).toBeDefined();
+		expect(unionSchema.collections['directus_union_articles']).toBeDefined();
+		expect(getUnionSchema(schema)).toBe(unionSchema);
+		expect(getUnionSchema(unionSchema)).toBe(unionSchema);
 	});
 
-	test('keeps the relations of the project ahead of the ones of the read collections', () => {
-		const readSchema = getVersionedReadSchema(schema);
+	test('keeps the relations of the project ahead of the ones of the union collections', () => {
+		const unionSchema = getUnionSchema(schema);
 
-		const author = readSchema.relations.find(
+		const author = unionSchema.relations.find(
 			(relation) => relation.collection === 'articles' && relation.field === 'author',
 		);
 
