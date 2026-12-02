@@ -32,10 +32,6 @@ export function getCacheControlHeader(
 
 	// When caching depends on the authentication status of the users
 	if (personalized) {
-		// Allow response to be stored in shared cache (public) or local cache only (private).
-		// Only a fully anonymous request may go in a shared cache: a missing role is not proof of
-		// anonymity, as a user can hold policies attached directly through `directus_access` and
-		// still have `role === null`.
 		const access = isUnauthenticated(req.accountability) ? 'public' : 'private';
 		headerValues.push(access);
 	}
