@@ -1,6 +1,6 @@
 import type { Aggregate, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { getRowIdentity } from '../../../../versioning/schema.js';
+import { findVersionedRead, getRowIdentity } from '../../../../versioning/schema.js';
 
 interface ApplyAggregateOptions {
 	hasJoins: boolean;
@@ -25,11 +25,7 @@ export function applyAggregate(
 	const [key, id] = getRowIdentity(schema, collection) as [string, string | undefined];
 
 	// Rows of a versioned read are keyed by `directus_version_key`, but the query counts the live primary key
-	const live = Object.keys(schema.versioning ?? {}).find(
-		(name) => schema.versioning![name]!.collection.collection === collection,
-	);
-
-	const livePrimary = schema.collections[live ?? collection]!.primary;
+	const livePrimary = schema.collections[findVersionedRead(schema, collection)?.[0] ?? collection]!.primary;
 
 	/** Count the distinct rows, only the ones where `field` isn't null if given */
 	const countRows = (alias: string, field?: string) => {

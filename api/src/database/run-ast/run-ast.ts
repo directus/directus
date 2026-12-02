@@ -1,13 +1,5 @@
 import { useEnv } from '@directus/env';
-import type {
-	Accountability,
-	CollectionVersioning,
-	Filter,
-	Item,
-	Permission,
-	Query,
-	SchemaOverview,
-} from '@directus/types';
+import type { Accountability, Filter, Item, Permission, Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { cloneDeep, merge } from 'lodash-es';
 import { fetchPermissions } from '../../permissions/lib/fetch-permissions.js';
@@ -100,12 +92,7 @@ export async function runAst(
 	 */
 	async function run(level: Level) {
 		const env = useEnv();
-		let read: CollectionVersioning | undefined;
-
-		if (level.versioning) {
-			read = schema.versioning![level.collection]!;
-			applyVersionedRead(level, schema, knex);
-		}
+		const read = level.versioning ? applyVersionedRead(level, schema, knex) : undefined;
 
 		// Kept per level, as the other collections of an a2o node may not be versioned
 		const levelSchema = level.versioning ? getVersionedReadSchema(schema) : schema;

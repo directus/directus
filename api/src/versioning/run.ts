@@ -1,12 +1,12 @@
 import type { CollectionVersioning, Filter, Item, Query, SchemaOverview } from '@directus/types';
 import { mergeFilters, toArray } from '@directus/utils';
 import type { Knex } from 'knex';
-import { isNil, isPlainObject, mapKeys, pick, uniq } from 'lodash-es';
+import { isNil, isPlainObject, mapKeys, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
 import type { Level } from '../database/run-ast/run-ast.js';
 import { getUnaliasedFieldKey } from '../permissions/utils/get-unaliased-field-key.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
-import type { A2MNode, FieldNode, M2ONode, O2MNode, VersionedNode } from '../types/ast.js';
+import type { A2MNode, FieldNode, M2ONode, O2MNode } from '../types/ast.js';
 import { getVersionedSource } from './source.js';
 
 const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
@@ -19,19 +19,16 @@ const SYSTEM_FIELD_KEYS = new Map<string, string>(
 /**
  * Switch a versioned level to reading the combined rows of its collection: the read collection with its source, the
  * query with the version query merged in, the relations of the nested nodes pointing at the read collection, and the
- * live primary key and system columns selected.
+ * live primary key and system columns selected. Returns the versioning of the collection.
  */
-export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: Knex) {
+export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: Knex): CollectionVersioning {
 	const read = schema.versioning![level.collection]!;
 	const collection = read.collection.collection;
 	const { primary } = schema.collections[level.collection]!;
 
 	// Paging, search, alias etc. come from the live query, the parts that can read version fields from the versioned
 	// one. Only the versioned parts that are set replace the live ones, so a live default sort is kept.
-	const query: Query = {
-		...level.query,
-		...pick(level.versioning!.query, ['filter', 'sort', 'group', 'aggregate']),
-	};
+	const query: Query = { ...level.query, ...level.versioning!.query };
 
 	const isAggregate = Boolean(query.group || Object.keys(query.aggregate ?? {}).length > 0);
 
@@ -88,6 +85,8 @@ export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: K
 			}),
 		),
 	];
+
+	return read;
 }
 
 /**
@@ -164,12 +163,9 @@ export function isLiveRow(row: Item) {
  * Limit a versioned m2o or o2m node to the rows related to the parent rows. Live parents link to live items through the
  * relation, other versions through their version references.
  */
-export function applyVersionedParentFilter(
-	node: (M2ONode | O2MNode) & { versioning: VersionedNode },
-	parents: Item[],
-	schema: SchemaOverview,
-) {
-	const { reference } = node.versioning;
+export function applyVersionedParentFilter(node: M2ONode | O2MNode, parents: Item[], schema: SchemaOverview) {
+	const versioning = node.versioning!;
+	const { reference } = versioning;
 	const { field } = node.relation;
 
 	let keyColumn: string;
@@ -203,8 +199,8 @@ export function applyVersionedParentFilter(
 		}
 	}
 
-	node.versioning.query.filter = mergeFilters(
-		node.versioning.query.filter ?? null,
+	versioning.query.filter = mergeFilters(
+		versioning.query.filter ?? null,
 		getRelatedRowsFilter(keyColumn, keys, idColumn, ids),
 	);
 }
@@ -281,13 +277,8 @@ function getRelatedRowsFilter(keyColumn: string, keys: unknown[], idColumn: stri
  * Set the m2o field of the parents to the related live item, or the referenced version if the parent doesn't link to
  * a live item. A reference to a published version resolves to its live item.
  */
-export function mergeVersionedM2O(
-	node: M2ONode & { versioning: VersionedNode },
-	nestedItems: Item[],
-	parents: Item[],
-	schema: SchemaOverview,
-) {
-	const { reference } = node.versioning;
+export function mergeVersionedM2O(node: M2ONode, nestedItems: Item[], parents: Item[], schema: SchemaOverview) {
+	const { reference } = node.versioning!;
 	const primary = schema.collections[node.relation.related_collection!]!.primary;
 	const live = new Map<string, Item>();
 	const versions = new Map<string, Item>();
@@ -315,8 +306,8 @@ export function mergeVersionedM2O(
  * Add the o2m related rows to their parents: live rows to the live parent they relate to, and rows referencing a
  * version to that version
  */
-export function mergeVersionedO2M(node: O2MNode & { versioning: VersionedNode }, nestedItems: Item[], parents: Item[]) {
-	const { reference } = node.versioning;
+export function mergeVersionedO2M(node: O2MNode, nestedItems: Item[], parents: Item[]) {
+	const { reference } = node.versioning!;
 	const { field } = node.relation;
 	const live = new Map<string, Item>();
 	const versions = new Map<string, Item>();
@@ -343,7 +334,7 @@ export function mergeVersionedO2M(node: O2MNode & { versioning: VersionedNode },
  * Value of a column of a row of a versioned level, which has its system columns under `directus_version`
  */
 export function getVersionedValue(row: Item, column: string) {
-	const key = Object.entries(VERSION_SYSTEM_FIELDS).find(([, systemColumn]) => systemColumn === column)?.[0];
+	const key = SYSTEM_FIELD_KEYS.get(column);
 
 	return key && !(column in row) ? row[VERSION_FIELD]?.[key] : row[column];
 }

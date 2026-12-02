@@ -625,7 +625,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 				query.filter,
 			]);
 
-			const [result] = await this.readByQuery({ ...query, filter, limit: 1 }, { ...opts, key });
+			const [result] = await this.readByQuery({ ...query, filter, limit: 1 }, opts);
 
 			if (!result) throw new ForbiddenError();
 

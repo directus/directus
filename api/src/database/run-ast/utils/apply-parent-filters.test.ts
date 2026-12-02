@@ -139,7 +139,7 @@ describe('applyParentFilters', () => {
 
 			applyParentFilters(schema, [node], parents);
 
-			expect(applyVersionedParentFilter).toHaveBeenCalledWith({ ...node, versioning }, parents, schema);
+			expect(applyVersionedParentFilter).toHaveBeenCalledWith(node, parents, schema);
 			expect(node.query.filter).toBeUndefined();
 		});
 	});
@@ -197,7 +197,7 @@ describe('applyParentFilters', () => {
 			applyParentFilters(schema, [node], parents);
 
 			expect(node.children).toHaveLength(1);
-			expect(applyVersionedParentFilter).toHaveBeenCalledWith({ ...node, versioning }, parents, schema);
+			expect(applyVersionedParentFilter).toHaveBeenCalledWith(node, parents, schema);
 			expect(node.query.filter).toBeUndefined();
 		});
 	});

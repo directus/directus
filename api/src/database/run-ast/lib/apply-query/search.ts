@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 import { getCases } from '../../../../permissions/modules/process-ast/lib/get-cases.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
+import { findVersionedRead } from '../../../../versioning/schema.js';
 import { getHelpers } from '../../../helpers/index.js';
 import { applyFilter } from './filter/index.js';
 
@@ -25,9 +26,7 @@ export function applySearch(
 ) {
 	const { number: numberHelper } = getHelpers(knex);
 
-	const [liveCollection, read] = Object.entries(schema.versioning ?? {}).find(
-		([, read]) => read.collection.collection === collection,
-	) ?? [collection, null];
+	const [liveCollection, read] = findVersionedRead(schema, collection) ?? [collection, null];
 
 	// The read collection has no permissions of its own: live items are read with the ones of their collection,
 	// versions with the ones of the shadow table, matching the cases of the level

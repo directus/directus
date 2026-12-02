@@ -46,37 +46,6 @@ export function extractVersioning(knex: Knex, schema: SchemaOverview): SchemaOve
 
 type VersioningHelper = ReturnType<typeof getHelpers>['versioning'];
 
-const tableSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
-const mergedSchemas = new WeakSet<SchemaOverview>();
-
-/**
- * The schema with the shadow and link tables as collections, for reading and writing them directly
- */
-export function getVersionTablesSchema(schema: SchemaOverview): SchemaOverview {
-	if (!schema.versioning || mergedSchemas.has(schema)) return schema;
-
-	let merged = tableSchemas.get(schema);
-
-	if (!merged) {
-		const reads = Object.values(schema.versioning);
-		const tables = reads.flatMap((read) => [read.shadow, read.link]).filter((table) => table !== null);
-
-		merged = {
-			collections: {
-				...schema.collections,
-				...Object.fromEntries(tables.map((table) => [table.collection, table])),
-			},
-			relations: [...schema.relations, ...reads.flatMap((read) => read.tableRelations)],
-			versioning: schema.versioning,
-		};
-
-		tableSchemas.set(schema, merged);
-		mergedSchemas.add(merged);
-	}
-
-	return merged;
-}
-
 /**
  * Columns that identify a row of the collection. Versions in a versioned read collection have no key, so their rows
  * are identified by the key together with the version id.
@@ -96,38 +65,43 @@ const builtReadSchemas = new WeakSet<SchemaOverview>();
  * project, so lookups that match both find the relation of the live collection first.
  */
 export function getVersionedReadSchema(schema: SchemaOverview): SchemaOverview {
-	if (builtReadSchemas.has(schema)) return schema;
+	if (!schema.versioning || builtReadSchemas.has(schema)) return schema;
 
-	const tables = getVersionTablesSchema(schema);
-
-	if (!tables.versioning) return tables;
-
-	let readSchema = readSchemas.get(tables);
+	let readSchema = readSchemas.get(schema);
 
 	if (!readSchema) {
-		const reads = Object.values(tables.versioning);
+		const reads = Object.entries(schema.versioning);
+		const tables = reads.flatMap(([, read]) => [read.shadow, read.link]).filter((table) => table !== null);
 
 		readSchema = {
 			collections: {
-				...tables.collections,
-				...Object.fromEntries(reads.map((read) => [read.collection.collection, read.collection])),
+				...schema.collections,
+				...Object.fromEntries(tables.map((table) => [table.collection, table])),
+				...Object.fromEntries(reads.map(([, read]) => [read.collection.collection, read.collection])),
 			},
 			relations: [
-				...tables.relations,
-				...reads.flatMap((read) => read.relations),
-				...Object.entries(tables.versioning).flatMap(([collection, read]) =>
-					read.shadow ? [getPublishedVersionRelation(tables, collection, read.shadow.collection)] : [],
+				...schema.relations,
+				...reads.flatMap(([, read]) => read.tableRelations),
+				...reads.flatMap(([, read]) => read.relations),
+				...reads.flatMap(([collection, read]) =>
+					read.shadow ? [getPublishedVersionRelation(schema, collection, read.shadow.collection)] : [],
 				),
 			],
-			versioning: tables.versioning,
+			versioning: schema.versioning,
 		};
 
-		readSchemas.set(tables, readSchema);
-		mergedSchemas.add(readSchema);
+		readSchemas.set(schema, readSchema);
 		builtReadSchemas.add(readSchema);
 	}
 
 	return readSchema;
+}
+
+/**
+ * Live collection of a versioned read collection, with its versioning
+ */
+export function findVersionedRead(schema: SchemaOverview, readCollection: string) {
+	return Object.entries(schema.versioning ?? {}).find(([, read]) => read.collection.collection === readCollection);
 }
 
 /**

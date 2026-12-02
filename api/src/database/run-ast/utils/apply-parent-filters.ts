@@ -59,7 +59,7 @@ export function applyParentFilters(
 		}
 
 		if (nestedNode.versioning) {
-			applyVersionedParentFilter({ ...nestedNode, versioning: nestedNode.versioning }, parentItems, schema);
+			applyVersionedParentFilter(nestedNode, parentItems, schema);
 			continue;
 		}
 

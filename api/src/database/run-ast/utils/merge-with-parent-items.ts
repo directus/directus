@@ -22,7 +22,7 @@ export function mergeWithParentItems(
 	const parentItems = clone(toArray(parentItem));
 
 	if (nestedNode.type === 'm2o' && nestedNode.versioning) {
-		mergeVersionedM2O({ ...nestedNode, versioning: nestedNode.versioning }, nestedItems, parentItems, schema);
+		mergeVersionedM2O(nestedNode, nestedItems, parentItems, schema);
 	} else if (nestedNode.type === 'm2o') {
 		const parentsByForeignKey = new Map<PrimaryKey, Item[]>();
 		const nestedPrimaryKeyField = schema.collections[nestedNode.relation.related_collection!]!.primary;
@@ -65,7 +65,7 @@ export function mergeWithParentItems(
 		const toAddToAllParents: Item[] = [];
 
 		if (nestedNode.versioning) {
-			mergeVersionedO2M({ ...nestedNode, versioning: nestedNode.versioning }, nestedItems, parentItems);
+			mergeVersionedO2M(nestedNode, nestedItems, parentItems);
 		} else {
 			mergeO2M(schema, nestedNode, nestedItems, parentItems, toAddToAllParents);
 		}

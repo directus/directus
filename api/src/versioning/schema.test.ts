@@ -2,7 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import knex from 'knex';
 import { MockClient } from 'knex-mock-client';
 import { describe, expect, test } from 'vitest';
-import { extractVersioning, getVersionedReadSchema, getVersionTablesSchema } from './schema.js';
+import { extractVersioning, getVersionedReadSchema } from './schema.js';
 
 // The database helpers derive the dialect from the class name of the client
 const db = knex.default({ client: class Client_PG extends MockClient {} });
@@ -78,16 +78,6 @@ describe('extractVersioning', () => {
 	});
 });
 
-describe('getVersionTablesSchema', () => {
-	test('merges the version tables once', () => {
-		const tables = getVersionTablesSchema(schema);
-
-		expect(tables.collections['directus_shadow_articles']).toBeDefined();
-		expect(getVersionTablesSchema(schema)).toBe(tables);
-		expect(getVersionTablesSchema(tables)).toBe(tables);
-	});
-});
-
 describe('versioning of a collection', () => {
 	test('describes the read collection of a versioned collection', () => {
 		const read = schema.versioning!['articles']!;
@@ -124,9 +114,7 @@ describe('getVersionedReadSchema', () => {
 		expect(readSchema.collections['directus_shadow_articles']).toBeDefined();
 		expect(readSchema.collections['directus_versioned_articles']).toBeDefined();
 		expect(getVersionedReadSchema(schema)).toBe(readSchema);
-		expect(getVersionedReadSchema(getVersionTablesSchema(schema))).toBe(readSchema);
 		expect(getVersionedReadSchema(readSchema)).toBe(readSchema);
-		expect(getVersionTablesSchema(readSchema)).toBe(readSchema);
 	});
 
 	test('keeps the relations of the project ahead of the ones of the read collections', () => {
@@ -137,9 +125,5 @@ describe('getVersionedReadSchema', () => {
 		);
 
 		expect(author?.related_collection).toBe('authors');
-	});
-
-	test('leaves the read collections out of the version tables schema', () => {
-		expect(getVersionTablesSchema(schema).collections['directus_versioned_articles']).toBeUndefined();
 	});
 });
