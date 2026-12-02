@@ -127,6 +127,24 @@ describe('Integration Tests', () => {
 			});
 		});
 
+		describe('readMany', () => {
+			test('should not limit the results when no limit is given', async () => {
+				const readByQuerySpy = vi.spyOn(service, 'readByQuery').mockResolvedValue([]);
+
+				await service.readMany([1, 2]);
+
+				expect(readByQuerySpy).toHaveBeenCalledWith(expect.objectContaining({ limit: -1 }), undefined);
+			});
+
+			test('should keep an explicit limit', async () => {
+				const readByQuerySpy = vi.spyOn(service, 'readByQuery').mockResolvedValue([]);
+
+				await service.readMany([1, 2], { limit: 1 });
+
+				expect(readByQuerySpy).toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }), undefined);
+			});
+		});
+
 		describe('createOne', () => {
 			it('should validate user count if requested', async () => {
 				await service.createOne({}, { userIntegrityCheckFlags: UserIntegrityCheckFlag.All });

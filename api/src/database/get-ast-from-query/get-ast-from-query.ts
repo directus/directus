@@ -82,6 +82,7 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 	// returned. In those cases, we'll ignore the sort field altogether
 	if (options.query.aggregate && Object.keys(options.query.aggregate).length && !options.query.group?.[0]) {
 		delete options.query.sort;
+		if (versionedQuery) delete versionedQuery.versioning.query.sort;
 	}
 
 	ast.children = await parseFields(

@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 import { getCases } from '../../../../../permissions/modules/process-ast/lib/get-cases.js';
 import type { AliasMap } from '../../../../../utils/get-column-path.js';
 import { getColumnPath } from '../../../../../utils/get-column-path.js';
+import { getRowIdentity } from '../../../../../versioning/schema.js';
 import { getHelpers } from '../../../../helpers/index.js';
 import { addJoin } from '../add-join.js';
 import { getFilterPath } from '../get-filter-path.js';
@@ -160,10 +161,16 @@ export function applyFilter(
 						const { cases: subCases } = getCases(relation!.collection, permissions, []);
 
 						if (childKey === '_none') {
-							dbQuery[logical].whereNotIn(
-								pkField as string,
-								subQueryBuilder(Object.values(value)[0] as Filter, subCases),
-							);
+							const subQuery = subQueryBuilder(Object.values(value)[0] as Filter, subCases);
+
+							// Rows without a key, like versions in a versioned read collection, have no related items
+							if (getRowIdentity(schema, relation!.related_collection!).length > 1) {
+								dbQuery[logical].where((query) => {
+									query.whereNotIn(pkField as string, subQuery).orWhereNull(pkField as string);
+								});
+							} else {
+								dbQuery[logical].whereNotIn(pkField as string, subQuery);
+							}
 
 							continue;
 						} else if (childKey === '_some') {

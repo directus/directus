@@ -617,7 +617,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 
 		validateKeys(this.schema, this.collection, primaryKeyField, key);
 
-		// With versions, a key refers to the live item, or its latest archived version once the item is gone. Never drafts
+		// With versions, a key refers to the live item, or its archived version once the item is gone. Never drafts
 		if (isVersionedQuery(query) && this.schema.collections[this.collection]?.versioned) {
 			const filter = mergeFilters([
 				{ [primaryKeyField]: { _eq: key } },
@@ -651,12 +651,12 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const primaryKeyField = getCollectionFromSchema(this.schema, this.collection).primary;
 		validateKeys(this.schema, this.collection, primaryKeyField, keys);
 
-		const filterWithKey = { _and: [{ [primaryKeyField]: { _in: keys } }, query.filter ?? {}] };
+		const filterWithKey = mergeFilters([{ [primaryKeyField]: { _in: keys } }, query.filter]);
 		const queryWithKey = assign({}, query, { filter: filterWithKey });
 
-		// Set query limit as the number of keys
-		if (Array.isArray(keys) && keys.length > 0 && !queryWithKey.limit) {
-			queryWithKey.limit = keys.length;
+		// The key filter bounds the result, don't let the default limit truncate it
+		if (!queryWithKey.limit) {
+			queryWithKey.limit = -1;
 		}
 
 		return await this.readByQuery(queryWithKey, opts);

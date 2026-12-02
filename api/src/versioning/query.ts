@@ -1,3 +1,4 @@
+import { InvalidQueryError } from '@directus/errors';
 import type { Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { getHelpers } from '../database/helpers/index.js';
@@ -95,8 +96,12 @@ export function splitVersionFields(schema: SchemaOverview, collection: string, f
 		const prefix = path.slice(0, index);
 		const related = prefix.length > 0 ? getRelatedCollection(schema, collection, prefix) : collection;
 
-		// Version system fields of a2o related items require the related collection, `item:articles`
-		if (!related) continue;
+		// Aliases aren't resolved here, and a2o related items require the related collection, `item:articles`
+		if (!related) {
+			throw new InvalidQueryError({
+				reason: `"${field}" doesn't point to a related collection, aliases and a2o fields without a collection aren't supported for "${VERSION_FIELD}"`,
+			});
+		}
 
 		const key = prefix.join('.');
 		const keys = systemFields.get(key) ?? new Set<string>();

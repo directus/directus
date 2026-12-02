@@ -15,7 +15,7 @@ test('countDistinct on a non-unique field uses COUNT(DISTINCT ...)', async () =>
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applyAggregate(schema, queryBuilder, { countDistinct: ['title'] }, 'articles', {
+	applyAggregate(db, schema, queryBuilder, { countDistinct: ['title'] }, 'articles', {
 		hasJoins: false,
 		hasMultiRelationalFilter: false,
 		hasMultiRelationalSort: false,
@@ -31,7 +31,7 @@ test('countDistinct on the primary key optimizes to a plain COUNT when there are
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applyAggregate(schema, queryBuilder, { countDistinct: ['id'] }, 'articles', {
+	applyAggregate(db, schema, queryBuilder, { countDistinct: ['id'] }, 'articles', {
 		hasJoins: false,
 		hasMultiRelationalFilter: false,
 		hasMultiRelationalSort: false,

@@ -1,5 +1,6 @@
 import type { Aggregate, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
+import { getRowIdentity } from '../../../../versioning/schema.js';
 
 interface ApplyAggregateOptions {
 	hasJoins: boolean;
@@ -8,6 +9,7 @@ interface ApplyAggregateOptions {
 }
 
 export function applyAggregate(
+	knex: Knex,
 	schema: SchemaOverview,
 	dbQuery: Knex.QueryBuilder,
 	aggregate: Aggregate,
@@ -20,12 +22,30 @@ export function applyAggregate(
 	// Count distinct primary keys for the "count items" operations, matching the data query's dedup.
 	const primaryKey = schema.collections[collection]!.primary;
 	const dedupeCount = hasMultiRelationalFilter || hasMultiRelationalSort;
+	const [key, id] = getRowIdentity(schema, collection) as [string, string | undefined];
+
+	const countRows = (alias: string) => {
+		if (!id) {
+			dbQuery.countDistinct(`${collection}.${key}`, { as: alias });
+			return;
+		}
+
+		// Rows without a key are counted by their id
+		dbQuery.select(
+			knex.raw('count(distinct ??) + count(distinct case when ?? is null then ?? end) as ??', [
+				`${collection}.${key}`,
+				`${collection}.${key}`,
+				`${collection}.${id}`,
+				alias,
+			]),
+		);
+	};
 
 	for (const [operation, fields] of Object.entries(aggregate)) {
 		if (!fields) continue;
 
 		if (operation === 'countAll' && dedupeCount) {
-			dbQuery.countDistinct(`${collection}.${primaryKey}`, { as: 'countAll' });
+			countRows('countAll');
 			continue;
 		}
 
@@ -36,7 +56,7 @@ export function applyAggregate(
 
 		for (const field of fields) {
 			if (operation === 'count' && dedupeCount && field === '*') {
-				dbQuery.countDistinct(`${collection}.${primaryKey}`, { as: 'count' });
+				countRows('count');
 				continue;
 			}
 

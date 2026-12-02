@@ -162,11 +162,11 @@ export function applyVersionedParentFilter(
 		// The parent holds the key of the related live item, or the id of the referenced version
 		keyColumn = schema.collections[node.relation.related_collection!]!.primary;
 		idColumn = VERSION_SYSTEM_FIELDS.id;
-		keys = getValues(parents, field);
+		keys = getValues(parents, (parent) => getRelatedKey(parent, field, keyColumn));
 
 		if (reference) {
 			ids = getValues(
-				parents.filter((parent) => isNil(parent[field])),
+				parents.filter((parent) => isNil(getRelatedKey(parent, field, keyColumn))),
 				reference,
 			);
 		}
@@ -203,17 +203,16 @@ export function applyVersionedA2OParentFilter(node: A2MNode, parents: Item[], sc
 
 		if (!versioning) continue;
 
+		const keyColumn = schema.collections[collection]!.primary;
 		const related = parents.filter((parent) => parent[collectionField] === collection);
-		const keys = getValues(related, field);
+		const keys = getValues(related, (parent) => getRelatedKey(parent, field, keyColumn));
 
 		const ids = versioning.reference
 			? getValues(
-					related.filter((parent) => isNil(parent[field])),
+					related.filter((parent) => isNil(getRelatedKey(parent, field, keyColumn))),
 					versioning.reference,
 				)
 			: [];
-
-		const keyColumn = schema.collections[collection]!.primary;
 
 		versioning.query.filter = mergeFilters(
 			versioning.query.filter ?? null,
@@ -224,8 +223,22 @@ export function applyVersionedA2OParentFilter(node: A2MNode, parents: Item[], sc
 	}
 }
 
-function getValues(rows: Item[], column: string) {
-	return uniq(rows.map((row) => row[column])).filter((value) => !isNil(value));
+function getValues(rows: Item[], column: string | ((row: Item) => unknown)) {
+	const getValue = typeof column === 'string' ? (row: Item) => row[column] : column;
+
+	return uniq(rows.map(getValue)).filter((value) => !isNil(value));
+}
+
+/**
+ * Key of the live item an m2o or a2o field of a row links to. Another node on the same field may already have replaced
+ * the key with the related row, which is a version if the row doesn't link to a live item.
+ */
+function getRelatedKey(row: Item, field: string, primary: string) {
+	const value = row[field];
+
+	if (!isPlainObject(value)) return value;
+
+	return isLiveRow(value) ? value[primary] : null;
 }
 
 /** Live items with one of the keys, or versions with one of the ids */
@@ -268,7 +281,7 @@ export function mergeVersionedM2O(
 	}
 
 	for (const parent of parents) {
-		const key = parent[node.relation.field];
+		const key = getRelatedKey(parent, node.relation.field, primary);
 		const id = reference ? parent[reference] : null;
 
 		if (!isNil(key)) {
@@ -329,7 +342,7 @@ export function findVersionedA2OItem(
 ): Item | null {
 	const reference = node.versioning?.[collection]?.reference;
 	const primary = schema.collections[collection]!.primary;
-	const key = parent[node.relation.field];
+	const key = getRelatedKey(parent, node.relation.field, primary);
 
 	if (!isNil(key)) {
 		return items.find((item) => isLiveRow(item) && String(item[primary]) === String(key)) ?? null;

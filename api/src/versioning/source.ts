@@ -1,7 +1,5 @@
 import type { CollectionOverview, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { getHelpers } from '../database/helpers/index.js';
-import { getDatabaseClient } from '../database/index.js';
 import { VERSION_SYSTEM_FIELDS, VERSIONED_KEY_FIELD } from '../services/version-tables/constants.js';
 
 const ROWS_ALIAS = 'directus_versioned_rows';
@@ -11,10 +9,9 @@ const ROWS_ALIAS = 'directus_versioned_rows';
  * version references, followed by their unpublished versions from the shadow table.
  */
 export function getVersionedSource(knex: Knex, schema: SchemaOverview, collection: string): Knex.QueryBuilder {
-	const { collection: read, shadow, link, referenceFields, a2oReferences } = schema.versioning![collection]!;
+	const { shadow, link, referenceFields, a2oReferences } = schema.versioning![collection]!;
 	const live = schema.collections[collection]!;
 	const { primary } = live;
-	const isNumericKey = read.fields[VERSIONED_KEY_FIELD]!.type !== 'string';
 	const systemFields: string[] = Object.values(VERSION_SYSTEM_FIELDS);
 
 	const columns = Object.values(live.fields)
@@ -30,17 +27,6 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 		return knex.raw('NULL as ??', [field]);
 	}
 
-	/** Selects the given expression as the versioned key, cast to string for non-numeric keys */
-	function key(sql: string, binding: string) {
-		let expression = sql;
-
-		if (!isNumericKey) {
-			expression = getHelpers(knex).schema.castToString(sql);
-		}
-
-		return knex.raw(`${expression} as ??`, [binding, VERSIONED_KEY_FIELD]);
-	}
-
 	const rows = knex
 		.select([
 			...columns.map((field) => column(collection, live, field)),
@@ -50,7 +36,7 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 					: column('published', shadow, field),
 			),
 			...referenceFields.map((field) => column(link?.collection ?? '', link, field)),
-			key('??', `${collection}.${primary}`),
+			knex.ref(`${collection}.${primary}`).as(VERSIONED_KEY_FIELD),
 		])
 		.from(collection);
 
@@ -70,15 +56,13 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 
 	if (shadow) {
 		const table = shadow.collection;
-		// MySQL version ids are unsigned, so they need to be signed before they can be negated
-		const negatedId = getDatabaseClient(knex) === 'mysql' ? '-1 * CAST(?? AS SIGNED)' : '-1 * ??';
 
-		// Versions use their negative id as key so o2m relations of live rows still work; published versions are the live row
+		// Versions have no key, so relations only ever match live rows; published versions are the live row
 		rows.unionAll([
 			knex
 				.select([
 					...[...columns, ...systemFields, ...referenceFields].map((field) => column(table, shadow, field)),
-					key(negatedId, `${table}.${VERSION_SYSTEM_FIELDS.id}`),
+					knex.raw('NULL as ??', [VERSIONED_KEY_FIELD]),
 				])
 				.from(table)
 				.whereNot(`${table}.${VERSION_SYSTEM_FIELDS.type}`, 'published'),

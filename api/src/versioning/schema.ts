@@ -76,6 +76,16 @@ export function getVersionTablesSchema(schema: SchemaOverview): SchemaOverview {
 	return merged;
 }
 
+/**
+ * Columns that identify a row of the collection. Versions in a versioned read collection have no key, so their rows
+ * are identified by the key together with the version id.
+ */
+export function getRowIdentity(schema: SchemaOverview, collection: string): string[] {
+	const { primary } = schema.collections[collection]!;
+
+	return primary === VERSIONED_KEY_FIELD ? [primary, VERSION_SYSTEM_FIELDS.id] : [primary];
+}
+
 const readSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
 const builtReadSchemas = new WeakSet<SchemaOverview>();
 
@@ -165,8 +175,6 @@ function createCollectionVersioning(
 			: { ...live.fields[primary]!, field, type: 'string', special: [], defaultValue: null, nullable: true };
 	};
 
-	const isNumericKey = ['integer', 'bigInteger'].includes(live.fields[primary]?.type ?? '');
-
 	const fields: Record<string, FieldOverview> = {
 		...live.fields,
 		...Object.fromEntries(
@@ -175,9 +183,9 @@ function createCollectionVersioning(
 		[VERSIONED_KEY_FIELD]: {
 			...live.fields[primary]!,
 			field: VERSIONED_KEY_FIELD,
-			type: isNumericKey ? live.fields[primary]!.type : 'string',
 			special: [],
 			defaultValue: null,
+			nullable: true,
 		},
 	};
 

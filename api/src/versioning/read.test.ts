@@ -231,7 +231,7 @@ describe('source of the versioned read collection', () => {
 			      "directus_shadow_articles"."version_user_created" as "version_user_created",
 			      "directus_shadow_articles"."version_user_updated" as "version_user_updated",
 			      "directus_shadow_articles"."version_ref_author" as "version_ref_author",
-			      -1 * "directus_shadow_articles"."version_id" as "directus_version_key"
+			      NULL as "directus_version_key"
 			    from
 			      "directus_shadow_articles"
 			    where
@@ -303,7 +303,7 @@ describe('source of the versioned read collection', () => {
 			      "directus_shadow_tags"."version_user_created" as "version_user_created",
 			      "directus_shadow_tags"."version_user_updated" as "version_user_updated",
 			      "directus_shadow_tags"."version_ref_article" as "version_ref_article",
-			      -1 * "directus_shadow_tags"."version_id" as "directus_version_key"
+			      NULL as "directus_version_key"
 			    from
 			      "directus_shadow_tags"
 			    where
@@ -326,7 +326,7 @@ describe('source of the versioned read collection', () => {
 		`);
 	});
 
-	test('casts string keys and selects null for columns missing in the shadow table', async () => {
+	test('keeps string keys and selects null for columns missing in the shadow table', async () => {
 		const { sql, bindings } = await read('pages', { fields: ['slug', 'body'] }, { source: true });
 
 		expect(sql).toMatchInlineSnapshot(`
@@ -353,7 +353,7 @@ describe('source of the versioned read collection', () => {
 			      "published"."version_date_updated" as "version_date_updated",
 			      "published"."version_user_created" as "version_user_created",
 			      "published"."version_user_updated" as "version_user_updated",
-			      CAST("pages"."slug" AS VARCHAR(255)) as "directus_version_key"
+			      "pages"."slug" as "directus_version_key"
 			    from
 			      "pages"
 			      left join "directus_shadow_pages" as "published" on "published"."slug" = "pages"."slug"
@@ -369,9 +369,7 @@ describe('source of the versioned read collection', () => {
 			      "directus_shadow_pages"."version_date_updated" as "version_date_updated",
 			      "directus_shadow_pages"."version_user_created" as "version_user_created",
 			      "directus_shadow_pages"."version_user_updated" as "version_user_updated",
-			      CAST(
-			        -1 * "directus_shadow_pages"."version_id" AS VARCHAR(255)
-			      ) as "directus_version_key"
+			      NULL as "directus_version_key"
 			    from
 			      "directus_shadow_pages"
 			    where
@@ -394,16 +392,15 @@ describe('source of the versioned read collection', () => {
 		`);
 	});
 
-	test.each([
-		['mysql', 'CHAR(255)'],
-		['mssql', 'NVARCHAR(255)'],
-		['oracle', 'VARCHAR2(255)'],
-	] as const)('casts string keys to %s string type', async (client, type) => {
-		const { sql } = await read('pages', { fields: ['slug'] }, { source: true, client });
+	test.each(['mysql', 'mssql', 'oracle'] as const)(
+		'keeps keys uncast and versions without a key on %s',
+		async (client) => {
+			const { sql } = await read('pages', { fields: ['slug'] }, { source: true, client });
 
-		// The formatter doesn't know every type, so whitespace within the cast may differ
-		expect(sql.replace(/\s+/g, '')).toContain(`CAST("pages"."slug"AS${type})`);
-	});
+			expect(sql).not.toContain('CAST');
+			expect(sql).toMatch(/NULL as .directus_version_key./);
+		},
+	);
 });
 
 describe('fields', () => {
@@ -475,6 +472,16 @@ describe('fields', () => {
 			  ],
 			]
 		`);
+	});
+
+	test.each([
+		[{ fields: ['writer.directus_version.type'], alias: { writer: 'author' } }],
+		[{ fields: ['item.directus_version.type'] }],
+		[{ fields: ['title.directus_version.type'] }],
+	] as [Query][])('throws on version system fields of paths that are no relation, %o', async (query) => {
+		const collection = query.fields![0]!.startsWith('item') ? 'posts' : 'articles';
+
+		await expect(read(collection, query)).rejects.toThrow("doesn't point to a related collection");
 	});
 });
 
@@ -965,6 +972,7 @@ describe('filter', () => {
 			  inner join (
 			    select distinct
 			      "directus_versioned_articles"."directus_version_key",
+			      "directus_versioned_articles"."version_id",
 			      "directus_versioned_articles"."id" as "iiqmb"
 			    from
 			      "directus_versioned_articles"
@@ -984,6 +992,11 @@ describe('filter', () => {
 			    limit
 			      ?
 			  ) as "inner" on "directus_versioned_articles"."directus_version_key" = "inner"."directus_version_key"
+			  or (
+			    "directus_versioned_articles"."version_id" = "inner"."version_id"
+			    and "directus_versioned_articles"."directus_version_key" is null
+			    and "inner"."directus_version_key" is null
+			  )
 			order by
 			  "inner"."iiqmb" asc"
 		`);
@@ -1000,6 +1013,26 @@ describe('filter', () => {
 			  ],
 			]
 		`);
+	});
+
+	test('matches versions, which have no key, with o2m _none filters', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { tags: { _none: { label: { _eq: 'news' } } } },
+		});
+
+		const compact = sql.replace(/\s+/g, ' ');
+
+		expect(compact).toContain('( "directus_versioned_articles"."directus_version_key" not in (');
+		expect(compact).toContain(') or "directus_versioned_articles"."directus_version_key" is null )');
+	});
+
+	test('partitions o2m sorts by the key and version id', async () => {
+		const { sql } = await read('articles', { fields: ['id'], sort: ['tags.label'] });
+
+		expect(sql.replace(/\s+/g, ' ')).toContain(
+			'partition by "directus_versioned_articles"."directus_version_key", "directus_versioned_articles"."version_id" order by',
+		);
 	});
 
 	test('throws on unknown version system fields', async () => {
@@ -1091,6 +1124,28 @@ describe('aggregate', () => {
 		`);
 	});
 
+	test('ignores the sort without a group', async () => {
+		const { sql } = await read('articles', {
+			aggregate: { count: ['*'] },
+			sort: ['title', '-directus_version.date_created'],
+		});
+
+		expect(sql).not.toContain('order by');
+	});
+
+	test('counts versions, which have no key, by their id with o2m filters', async () => {
+		const { sql } = await read('articles', {
+			aggregate: { count: ['*'] },
+			filter: { tags: { _some: { label: { _eq: 'news' } } } },
+		});
+
+		const compact = sql.replace(/\s+/g, ' ');
+
+		expect(compact).toContain(
+			'count( distinct "directus_versioned_articles"."directus_version_key" ) + count( distinct case when "directus_versioned_articles"."directus_version_key" is null then "directus_versioned_articles"."version_id" end ) as "count"',
+		);
+	});
+
 	test('formats aggregated version system fields like the query', async () => {
 		const { items } = await read(
 			'articles',
@@ -1156,11 +1211,11 @@ describe('version references', () => {
 								version_ref_author: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
+								directus_version_key: null,
 							},
 						],
 					],
-					['directus_versioned_authors', [{ id: 2, name: 'Jane', version_id: 7, directus_version_key: -7 }]],
+					['directus_versioned_authors', [{ id: 2, name: 'Jane', version_id: 7, directus_version_key: null }]],
 				],
 			},
 		);
@@ -1226,7 +1281,10 @@ describe('version references', () => {
 			{ fields: ['id', 'tags.label'] },
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
+					[
+						'directus_versioned_articles',
+						[{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: null }],
+					],
 					[
 						'directus_versioned_tags',
 						[
@@ -1237,7 +1295,7 @@ describe('version references', () => {
 								version_id: 12,
 								version_type: 'draft',
 								version_ref_article: 3,
-								directus_version_key: -12,
+								directus_version_key: null,
 							},
 						],
 					],
@@ -1314,7 +1372,7 @@ describe('version references', () => {
 				responses: [
 					[
 						'directus_versioned_articles',
-						[{ id: 1, author: null, version_ref_author: 7, version_type: 'draft', directus_version_key: -3 }],
+						[{ id: 1, author: null, version_ref_author: 7, version_type: 'draft', directus_version_key: null }],
 					],
 				],
 			},
@@ -1330,12 +1388,15 @@ describe('version references', () => {
 			{ fields: ['id', 'tags'] },
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
+					[
+						'directus_versioned_articles',
+						[{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: null }],
+					],
 					[
 						'directus_versioned_tags',
 						[
 							{ id: 10, version_type: 'published', version_ref_article: 3, directus_version_key: 10 },
-							{ id: null, version_id: 12, version_type: 'draft', version_ref_article: 3, directus_version_key: -12 },
+							{ id: null, version_id: 12, version_type: 'draft', version_ref_article: 3, directus_version_key: null },
 						],
 					],
 				],
@@ -1380,7 +1441,7 @@ describe('version references', () => {
 								version_ref_author: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
+								directus_version_key: null,
 							},
 							{
 								id: 4,
@@ -1388,7 +1449,7 @@ describe('version references', () => {
 								version_ref_author: 9,
 								version_id: 5,
 								version_type: 'draft',
-								directus_version_key: -5,
+								directus_version_key: null,
 							},
 						],
 					],
@@ -1396,7 +1457,7 @@ describe('version references', () => {
 						'directus_versioned_authors',
 						[
 							{ id: 2, name: 'Live', version_id: 9, version_type: 'published', directus_version_key: 2 },
-							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft', directus_version_key: -7 },
+							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft', directus_version_key: null },
 						],
 					],
 				],
@@ -1407,6 +1468,45 @@ describe('version references', () => {
 
 		// A reference to the published version resolves to the live item
 		expect(items.map((item) => item['author'])).toEqual([{ name: 'Live' }, { name: 'Draft' }, { name: 'Live' }]);
+	});
+
+	test('links aliased m2o related items of the same field after the first one is merged', async () => {
+		const authors: Record<string, unknown>[] = [
+			{ id: 2, name: 'Live', version_id: 9, version_type: 'published', directus_version_key: 2 },
+			{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft', directus_version_key: null },
+		];
+
+		const { items, bindings } = await read(
+			'articles',
+			{ fields: ['id', 'author.name', 'writer.name'], alias: { writer: 'author' } },
+			{
+				responses: [
+					[
+						'directus_versioned_articles',
+						[
+							{ id: 1, author: 2, version_type: 'published', directus_version_key: 1 },
+							{
+								id: 1,
+								author: null,
+								version_ref_author: 7,
+								version_id: 3,
+								version_type: 'draft',
+								directus_version_key: null,
+							},
+						],
+					],
+					['directus_versioned_authors', authors],
+					['directus_versioned_authors', authors],
+				],
+			},
+		);
+
+		expect(bindings[2]).toEqual(bindings[1]);
+
+		expect(items.map((item) => [item['author'], item['writer']])).toEqual([
+			[{ name: 'Live' }, { name: 'Live' }],
+			[{ name: 'Draft' }, { name: 'Draft' }],
+		]);
 	});
 
 	test('applies deep queries with version system fields to versions of related items', async () => {
@@ -1423,7 +1523,10 @@ describe('version references', () => {
 			} as Query,
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
+					[
+						'directus_versioned_articles',
+						[{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: null }],
+					],
 					[
 						'directus_versioned_tags',
 						[
@@ -1486,7 +1589,10 @@ describe('version references', () => {
 			{ fields: ['id', 'comments.body', 'comments.directus_version.type'] },
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
+					[
+						'directus_versioned_articles',
+						[{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: null }],
+					],
 					[
 						'directus_versioned_comments',
 						[{ id: 5, body: 'Hi', version_type: 'published', version_ref_article: 3, directus_version_key: 5 }],
@@ -1515,7 +1621,7 @@ describe('version references', () => {
 								version_ref_item: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
+								directus_version_key: null,
 							},
 							{
 								id: 4,
@@ -1524,7 +1630,7 @@ describe('version references', () => {
 								version_ref_item: 9,
 								version_id: 5,
 								version_type: 'draft',
-								directus_version_key: -5,
+								directus_version_key: null,
 							},
 							{ id: 6, collection: 'categories', item: '5', version_type: 'published', directus_version_key: 6 },
 						],
@@ -1533,7 +1639,7 @@ describe('version references', () => {
 						'directus_versioned_authors',
 						[
 							{ id: 2, name: 'Live', version_id: 9, version_type: 'published', directus_version_key: 2 },
-							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft', directus_version_key: -7 },
+							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft', directus_version_key: null },
 						],
 					],
 					[
@@ -1707,7 +1813,7 @@ describe('version references', () => {
 								version_ref_item: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
+								directus_version_key: null,
 							},
 						],
 					],
