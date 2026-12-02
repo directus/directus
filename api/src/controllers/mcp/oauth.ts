@@ -230,17 +230,22 @@ async function loadOAuthPageOpts(
 			fields: ['project_name', 'project_color', 'project_logo', 'default_appearance'],
 		}),
 		authenticatedUserId
-			? getDatabase()('directus_users').where('id', authenticatedUserId).select('appearance').first()
+			? getDatabase()('directus_users')
+					.where('id', authenticatedUserId)
+					.select('appearance', 'first_name', 'last_name', 'email')
+					.first()
 			: null,
 	]);
 
 	const projectLogo = settings?.project_logo;
+	const userName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email;
 
 	return {
 		projectName: settings?.project_name ?? 'Directus',
 		projectColor: settings?.project_color ?? '#6644ff',
 		logoUrl: projectLogo ? new Url(env.PUBLIC_URL).addPath('assets', projectLogo).toString() : null,
 		appearance: (user?.appearance ?? settings?.default_appearance ?? 'auto') as string,
+		...(userName && { account: { name: userName, email: user?.email ?? null } }),
 	};
 }
 
