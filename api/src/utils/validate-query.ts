@@ -93,8 +93,12 @@ function validateFilter(filter: Filter) {
 					break;
 				case '_eq':
 				case '_neq':
+				case '_ieq':
+				case '_nieq':
 				case '_contains':
 				case '_ncontains':
+				case '_icontains':
+				case '_nicontains':
 				case '_starts_with':
 				case '_nstarts_with':
 				case '_istarts_with':
@@ -254,8 +258,14 @@ function validateSort(sort: string[]) {
 	}
 }
 
+/** The deepest relational path a query may reference, never less than 2 */
+export function getMaxRelationalDepth(): number {
+	const configured = Number(useEnv()['MAX_RELATIONAL_DEPTH']);
+	return configured > 2 ? configured : 2;
+}
+
 function validateRelationalDepth(query: Query) {
-	const maxRelationalDepth = env.MAX_RELATIONAL_DEPTH > 2 ? env.MAX_RELATIONAL_DEPTH : 2;
+	const maxRelationalDepth = getMaxRelationalDepth();
 
 	// Process the fields in the same way as api/src/utils/get-ast-from-query.ts
 	let fields = ['*'];

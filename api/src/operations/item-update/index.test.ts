@@ -260,3 +260,12 @@ describe('Operations / Item Update', () => {
 		});
 	});
 });
+
+test('should fall back to ItemsService for system collections without a dedicated service', async () => {
+	await config.handler(
+		{ collection: 'directus_fields', key: 1, payload: { test: 'test' } } as any,
+		{ accountability: testAccountability, getSchema } as any,
+	);
+
+	expect(vi.mocked(ItemsService)).toHaveBeenCalledWith('directus_fields', expect.anything());
+});
