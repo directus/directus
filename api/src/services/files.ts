@@ -516,7 +516,7 @@ export class FilesService extends ItemsService<File> {
 	/**
 	 * Delete multiple files
 	 */
-	override async deleteMany(keys: PrimaryKey[]): Promise<PrimaryKey[]> {
+	override async deleteMany(keys: PrimaryKey[], opts: MutationOptions = {}): Promise<PrimaryKey[]> {
 		const storage = await getStorage();
 
 		const sudoFilesItemsService = new FilesService({
@@ -526,7 +526,7 @@ export class FilesService extends ItemsService<File> {
 
 		const files = await sudoFilesItemsService.readMany(keys, { fields: ['id', 'storage', 'filename_disk'], limit: -1 });
 
-		await super.deleteMany(keys);
+		await super.deleteMany(keys, opts);
 
 		for (const file of files) {
 			const disk = storage.location(file['storage']);
