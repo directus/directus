@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { ReadableStream } from 'node:stream/web';
 import { useEnv } from '@directus/env';
-import { ErrorCode, isDirectusError, ServiceUnavailableError } from '@directus/errors';
+import { ErrorCode, InvalidPayloadError, isDirectusError, ServiceUnavailableError } from '@directus/errors';
 import { EXTENSION_PKG_KEY, ExtensionManifest } from '@directus/extensions';
 import { download, type DownloadOptions } from '@directus/extensions-registry';
 import DriverLocal from '@directus/storage-driver-local';
@@ -16,10 +16,17 @@ import { getExtensionsPath } from '../get-extensions-path.js';
 
 const env = useEnv();
 
+// Registry folders are named after the version id; reject anything that could escape the registry directory
+const SAFE_FOLDER_REGEX = /^[\w-]+$/;
+
 export class InstallationManager {
 	extensionPath = getExtensionsPath();
 
 	async install(versionId: string) {
+		if (!SAFE_FOLDER_REGEX.test(versionId)) {
+			throw new InvalidPayloadError({ reason: 'Invalid extension version id' });
+		}
+
 		const logger = useLogger();
 		const tempDir = join(env.TEMP_PATH, 'marketplace', versionId);
 		const tmpStorage = new DriverLocal({ root: tempDir });
@@ -118,6 +125,10 @@ export class InstallationManager {
 	}
 
 	async uninstall(folder: string) {
+		if (!SAFE_FOLDER_REGEX.test(folder)) {
+			throw new InvalidPayloadError({ reason: 'Invalid extension folder' });
+		}
+
 		if (env.EXTENSIONS_LOCATION) {
 			const storage = await getStorage();
 			const remoteDisk = storage.location(env.EXTENSIONS_LOCATION);

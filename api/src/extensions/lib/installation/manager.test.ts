@@ -108,4 +108,31 @@ describe('InstallationManager', () => {
 			expect(mockLogger.warn).toHaveBeenCalled();
 		});
 	});
+
+	describe('Path validation', () => {
+		test.each(['../evil', '..', 'a/b', 'a\\b', ''])(
+			'should reject install of unsafe version id %j',
+			async (versionId) => {
+				await expect(manager.install(versionId)).rejects.toThrow('Invalid payload');
+
+				expect(download).not.toHaveBeenCalled();
+				expect(rm).not.toHaveBeenCalled();
+			},
+		);
+
+		test.each(['../evil', '..', 'a/b', ''])('should reject uninstall of unsafe folder %j', async (folder) => {
+			await expect(manager.uninstall(folder)).rejects.toThrow('Invalid payload');
+
+			expect(rm).not.toHaveBeenCalled();
+		});
+
+		test('should remove the registry folder on uninstall', async () => {
+			await manager.uninstall('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d');
+
+			expect(rm).toHaveBeenCalledWith('/extensions/.registry/a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', {
+				recursive: true,
+				force: true,
+			});
+		});
+	});
 });
