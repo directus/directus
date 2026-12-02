@@ -1,7 +1,7 @@
 import { createTestingPinia } from '@pinia/testing';
 import { mount } from '@vue/test-utils';
 import { setActivePinia } from 'pinia';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import LicenseResolutionPrompt from './license-resolution-prompt.vue';
 import { mockedStore } from '@/__utils__/store';
 import { useLicenseStore } from '@/stores/license';
@@ -34,6 +34,10 @@ function setupStores() {
 	return { licenseStore, userStore };
 }
 
+beforeEach(() => {
+	document.cookie = 'license-resolution-acknowledged=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+});
+
 describe('license-resolution-prompt', () => {
 	test('a downgrade during core grace can be dismissed', async () => {
 		setupStores();
@@ -46,6 +50,18 @@ describe('license-resolution-prompt', () => {
 		await wrapper.vm.$nextTick();
 
 		expect(wrapper.find('.resolution-dialog').attributes('data-open')).toBe('false');
+	});
+
+	test('a dismissed core grace downgrade stays closed after a reload', async () => {
+		setupStores();
+
+		const first = mount(LicenseResolutionPrompt, { global });
+		first.findComponent({ name: 'LicenseResolutionDialog' }).vm.$emit('update:modelValue', false);
+		first.unmount();
+
+		const second = mount(LicenseResolutionPrompt, { global });
+
+		expect(second.find('.resolution-dialog').attributes('data-open')).toBe('false');
 	});
 
 	test('a downgrade outside core grace cannot be dismissed', async () => {

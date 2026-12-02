@@ -258,7 +258,7 @@ async function handleResolveViolationsClick() {
 	resolveViolationsLoading.value = true;
 
 	try {
-		await licenseStore.hydratePendingResolution();
+		await licenseStore.hydratePendingResolution({ license_key: null });
 
 		if ((licenseStore.pendingResolution?.length ?? 0) === 0) {
 			await licenseStore.hydrate();
@@ -341,11 +341,11 @@ async function handleDeactivateConfirm() {
 
 				<StatusNotice class="status-notice" />
 
-				<LicenseSection v-if="isCoreGrace" icon="rule" :title="t('licensing.resolve_core_grace_title')">
-					<div class="restore-content">
-						<p>{{ t('licensing.resolve_core_grace_description') }}</p>
+				<LicenseSection v-if="isCoreGrace" icon="rule" :title="t('licensing.resolve_entry')">
+					<div class="section-content">
+						<p>{{ t('licensing.resolve_entry_description') }}</p>
 						<VButton secondary :loading="resolveViolationsLoading" @click="handleResolveViolationsClick">
-							{{ t('licensing.resolve_core_grace_action') }}
+							{{ t('licensing.resolve_entry_action') }}
 						</VButton>
 					</div>
 				</LicenseSection>
@@ -378,7 +378,7 @@ async function handleDeactivateConfirm() {
 				</LicenseSection>
 
 				<LicenseSection v-if="resolvedCount > 0" icon="restore" :title="t('licensing.restore_entry')">
-					<div class="restore-content">
+					<div class="section-content">
 						<VNotice type="info" class="restore-notice">{{ t('licensing.restore_entry_description') }}</VNotice>
 						<VButton secondary @click="restoreDialogOpen = true">{{ t('licensing.restore_title') }}</VButton>
 					</div>
@@ -561,7 +561,7 @@ async function handleDeactivateConfirm() {
 	margin-inline-start: 0.25rem;
 }
 
-.restore-content {
+.section-content {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;

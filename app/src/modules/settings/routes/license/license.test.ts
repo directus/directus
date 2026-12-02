@@ -107,7 +107,7 @@ describe('settings license page', () => {
 		expect(resolveSection(wrapper).exists()).toBe(false);
 	});
 
-	test('loads pending resolution against the current license and opens the dialog', async () => {
+	test('loads pending resolution against Core limits and opens the dialog', async () => {
 		const { licenseStore } = setupStores();
 
 		licenseStore.hydratePendingResolution.mockImplementation(async () => {
@@ -119,7 +119,7 @@ describe('settings license page', () => {
 		await resolveSection(wrapper).find('button').trigger('click');
 		await flushPromises();
 
-		expect(licenseStore.hydratePendingResolution).toHaveBeenCalledWith();
+		expect(licenseStore.hydratePendingResolution).toHaveBeenCalledWith({ license_key: null });
 		expect(wrapper.find('.resolution-dialog').attributes('data-open')).toBe('true');
 	});
 
