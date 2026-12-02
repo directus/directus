@@ -1,15 +1,12 @@
-import { pathExists } from '@directus/utils/node';
+import { pathExists, readJson } from '@directus/utils/node';
 import type { Ora } from 'ora';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Report } from '../../types.js';
-import { readJson } from '../../utils/json.js';
 import checkDirectusConfig from './check-directus-config.js';
 
-vi.mock('@directus/utils/node', () => ({
+vi.mock('@directus/utils/node', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@directus/utils/node')>()),
 	pathExists: vi.fn(),
-}));
-
-vi.mock('../../utils/json.js', () => ({
 	readJson: vi.fn(),
 }));
 

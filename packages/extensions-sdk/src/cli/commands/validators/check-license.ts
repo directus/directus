@@ -1,7 +1,7 @@
 import path from 'node:path';
+import { readJson } from '@directus/utils/node';
 import { type Ora } from 'ora';
 import type { Report } from '../../types.js';
-import { readJson } from '../../utils/json.js';
 
 const checkLicense = {
 	name: 'license',

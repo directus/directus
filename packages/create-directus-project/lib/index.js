@@ -3,7 +3,7 @@
 
 /* eslint-disable no-console */
 
-import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, readdir, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import chalk from 'chalk';
 import { Command } from 'commander';
@@ -11,9 +11,8 @@ import { execa } from 'execa';
 import logSymbols from 'log-symbols';
 import ora from 'ora';
 import checkForUpdate from 'update-check';
+import pkg from '../package.json' with { type: 'json' };
 import checkRequirements from './check-requirements.js';
-
-const pkg = JSON.parse(await readFile(join(import.meta.dirname, '../package.json'), 'utf8'));
 
 const program = new Command(pkg.name)
 	.version(pkg.version)

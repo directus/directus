@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { ReadableStream } from 'node:stream/web';
@@ -7,6 +7,7 @@ import { ErrorCode, InvalidPayloadError, isDirectusError, ServiceUnavailableErro
 import { EXTENSION_PKG_KEY, ExtensionManifest } from '@directus/extensions';
 import { download, type DownloadOptions } from '@directus/extensions-registry';
 import DriverLocal from '@directus/storage-driver-local';
+import { readJson } from '@directus/utils/node';
 import Queue from 'p-queue';
 import { extract } from 'tar';
 import { EXTENSIONS } from '../../../constants.js';
@@ -18,6 +19,24 @@ const env = useEnv();
 
 // Registry folders are named after the version id; reject anything that could escape the registry directory
 const SAFE_FOLDER_REGEX = /^[\w-]+$/;
+
+/**
+ * Atomic rename, falling back to a copy when source and destination are on different devices (EXDEV)
+ */
+async function moveDir(src: string, dest: string) {
+	try {
+		await rename(src, dest);
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err;
+
+		try {
+			await cp(src, dest, { recursive: true });
+		} catch (copyErr) {
+			await rm(dest, { recursive: true, force: true });
+			throw copyErr;
+		}
+	}
+}
 
 export class InstallationManager {
 	extensionPath = getExtensionsPath();
@@ -69,9 +88,7 @@ export class InstallationManager {
 				cwd: tempDir,
 			});
 
-			const packageFile = JSON.parse(
-				await readFile(join(tempDir, extractedPath, 'package.json'), { encoding: 'utf-8' }),
-			);
+			const packageFile = await readJson(join(tempDir, extractedPath, 'package.json'));
 
 			const extensionManifest = await ExtensionManifest.parseAsync(packageFile);
 
@@ -106,7 +123,7 @@ export class InstallationManager {
 			const dest = join(this.extensionPath, '.registry', versionId);
 			await rm(dest, { recursive: true, force: true });
 			await mkdir(dirname(dest), { recursive: true });
-			await cp(join(tempDir, extractedPath), dest, { recursive: true });
+			await moveDir(join(tempDir, extractedPath), dest);
 		} catch (err) {
 			logger.warn(err);
 

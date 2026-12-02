@@ -1,9 +1,8 @@
 import path from 'node:path';
 import { EXTENSION_PKG_KEY } from '@directus/extensions';
-import { pathExists } from '@directus/utils/node';
+import { pathExists, readJson } from '@directus/utils/node';
 import { type Ora } from 'ora';
 import type { Report } from '../../types.js';
-import { readJson } from '../../utils/json.js';
 
 const checkBuiltCode = {
 	name: 'built-code',

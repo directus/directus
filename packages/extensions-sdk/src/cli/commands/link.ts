@@ -3,7 +3,7 @@ import { readlink, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { ExtensionManifest } from '@directus/extensions';
 import { pathExists } from '@directus/utils/node';
-import { readJson } from '../utils/json.js';
+import { readJson } from '@directus/utils/node';
 import { log } from '../utils/logger.js';
 
 export default async function link(extensionsPath: string): Promise<void> {

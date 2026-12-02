@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import spec from './dist/openapi.json' with { type: 'json' };
 
-export const spec = JSON.parse(readFileSync(resolve(import.meta.dirname, './dist/openapi.json'), 'utf8'));
+export { spec };

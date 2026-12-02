@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
-const pkg = JSON.parse(await readFile(join(import.meta.dirname, 'package.json'), 'utf8'));
+import pkg from './package.json' with { type: 'json' };
 
 export const version = pkg.version;

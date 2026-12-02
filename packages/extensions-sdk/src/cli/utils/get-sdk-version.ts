@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readJson } from '@directus/utils/node';
 
-const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../package.json'), 'utf8'));
+const pkg = await readJson<{ version: string }>(resolve(import.meta.dirname, '../../../package.json'));
 
 export default function getSdkVersion(): string {
 	return pkg.version;
