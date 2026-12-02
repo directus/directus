@@ -890,7 +890,7 @@ describe('Service / Files', () => {
 
 			await service.deleteMany([1]);
 
-			expect(ItemsService.prototype.deleteMany).toHaveBeenCalledWith([1]);
+			expect(ItemsService.prototype.deleteMany).toHaveBeenCalledWith([1], {});
 			expect(mockDriver.delete).toHaveBeenCalledWith('test-file.jpg');
 			expect(mockDriver.delete).toHaveBeenCalledWith('test-file-thumbnail-small.jpg');
 			expect(mockDriver.delete).toHaveBeenCalledWith('test-file-thumbnail-large.jpg');
@@ -915,9 +915,25 @@ describe('Service / Files', () => {
 
 			await service.deleteMany([1, 2]);
 
-			expect(ItemsService.prototype.deleteMany).toHaveBeenCalledWith([1, 2]);
+			expect(ItemsService.prototype.deleteMany).toHaveBeenCalledWith([1, 2], {});
 			expect(mockDriver.delete).toHaveBeenCalledWith('file1.jpg');
 			expect(mockDriver.delete).toHaveBeenCalledWith('file2.png');
+		});
+
+		test('should forward mutation options to ItemsService.deleteMany', async () => {
+			vi.spyOn(ItemsService.prototype, 'readMany').mockResolvedValue([
+				{ id: 1, storage: 'local', filename_disk: 'test-file.jpg' },
+			]);
+
+			vi.mocked(mockDriver.list).mockImplementation(async function* () {
+				yield 'test-file.jpg';
+			});
+
+			const opts = { emitEvents: false };
+
+			await service.deleteMany([1], opts);
+
+			expect(ItemsService.prototype.deleteMany).toHaveBeenCalledWith([1], opts);
 		});
 	});
 

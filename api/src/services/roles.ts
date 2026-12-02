@@ -94,6 +94,7 @@ export class RolesService extends ItemsService {
 					filter: { parent: { _in: keys } },
 				},
 				{ parent: null },
+				{ ...opts, bypassLimits: true },
 			);
 
 			await rolesItemsService.deleteMany(keys, opts);
