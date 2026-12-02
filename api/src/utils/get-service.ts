@@ -27,11 +27,22 @@ import {
 	VersionsService,
 } from '../services/index.js';
 
+export type GetServiceOptions = {
+	/**
+	 * Fall back to `ItemsService` for system collections without a dedicated service instead of throwing
+	 */
+	allowGenericSystemCollections?: boolean;
+};
+
 /**
  * Select the correct service for the given collection. This allows the individual services to run
  * their custom checks (f.e. it allows `UsersService` to prevent updating TFA secret from outside).
  */
-export function getService(collection: string, opts: AbstractServiceOptions): ItemsService {
+export function getService(
+	collection: string,
+	opts: AbstractServiceOptions,
+	{ allowGenericSystemCollections = false }: GetServiceOptions = {},
+): ItemsService {
 	switch (collection) {
 		case 'directus_access':
 			return new AccessService(opts);
@@ -81,7 +92,7 @@ export function getService(collection: string, opts: AbstractServiceOptions): It
 			return new DeploymentRunsService(opts);
 		default:
 			// Deny usage of other system collections via ItemsService
-			if (collection.startsWith('directus_')) throw new ForbiddenError();
+			if (collection.startsWith('directus_') && !allowGenericSystemCollections) throw new ForbiddenError();
 
 			return new ItemsService(collection, opts);
 	}
