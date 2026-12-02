@@ -483,6 +483,24 @@ describe('fields', () => {
 
 		await expect(read(collection, query)).rejects.toThrow("doesn't point to a related collection");
 	});
+
+	test.each(['version_type', 'version_ref_author', 'directus_version_key', 'directus_version'])(
+		'throws on aliases named like the columns versions are read with, %s',
+		async (alias) => {
+			await expect(read('articles', { fields: ['id', alias], alias: { [alias]: 'title' } })).rejects.toThrow(
+				`"${alias}" can't be used as an alias when reading versions`,
+			);
+		},
+	);
+
+	test('throws on reserved aliases of nested versioned nodes', async () => {
+		await expect(
+			read('articles', {
+				fields: ['id', 'author.version_id'],
+				deep: { author: { _alias: { version_id: 'name' } } },
+			}),
+		).rejects.toThrow(`"version_id" can't be used as an alias when reading versions`);
+	});
 });
 
 describe('filter', () => {
@@ -1143,6 +1161,19 @@ describe('aggregate', () => {
 
 		expect(compact).toContain(
 			'count( distinct "directus_versioned_articles"."directus_version_key" ) + count( distinct case when "directus_versioned_articles"."directus_version_key" is null then "directus_versioned_articles"."version_id" end ) as "count"',
+		);
+	});
+
+	test('counts the live primary key of versions with o2m filters once per row', async () => {
+		const { sql } = await read('articles', {
+			aggregate: { count: ['id'] },
+			filter: { tags: { _some: { label: { _eq: 'news' } } } },
+		});
+
+		const compact = sql.replace(/\s+/g, ' ');
+
+		expect(compact).toContain(
+			'count( distinct "directus_versioned_articles"."directus_version_key" ) + count( distinct case when "directus_versioned_articles"."directus_version_key" is null and "directus_versioned_articles"."id" is not null then "directus_versioned_articles"."version_id" end ) as "count->id"',
 		);
 	});
 
@@ -1992,7 +2023,10 @@ describe('a2o filter', () => {
 			context,
 		);
 
-		expect(ast.versioning?.shadows).toEqual({ directus_shadow_authors: ['name'] });
+		expect(ast.versioning?.shadows).toEqual({
+			directus_shadow_authors: ['name'],
+			directus_shadow_posts: ['item'],
+		});
 	});
 });
 
@@ -2091,6 +2125,40 @@ describe('permissions', () => {
 		);
 
 		await expect(read('articles', query, { permissions: permissions(['name']) })).resolves.toBeDefined();
+	});
+
+	test('rejects filtering and sorting version rows on fields of the shadow table without access to them', async () => {
+		const permissions = (fields: string[]) => [
+			{ collection: 'articles', fields: ['*'] },
+			{ collection: 'directus_shadow_articles', fields },
+		];
+
+		for (const query of [
+			{ fields: ['id'], filter: { title: { _eq: 'secret' } } },
+			{ fields: ['id'], sort: ['-title'] },
+		]) {
+			await expect(read('articles', query, { permissions: permissions(['id']) })).rejects.toThrow(
+				'You don\'t have permission to access field "title" in collection "directus_shadow_articles" or it does not exist. Queried in root.',
+			);
+
+			await expect(read('articles', query, { permissions: permissions(['id', 'title']) })).resolves.toBeDefined();
+		}
+	});
+
+	test('reads version references with the access cases of their m2o field', async () => {
+		const { sql } = await read(
+			'articles',
+			{ fields: ['id', 'author'] },
+			{
+				permissions: [
+					{ collection: 'articles', fields: ['*'] },
+					{ collection: 'directus_shadow_articles', fields: ['id'] },
+				],
+			},
+		);
+
+		expect(sql).toContain('THEN "directus_versioned_articles"."version_ref_author"');
+		expect(sql).not.toContain('"directus_versioned_articles"."version_ref_author",');
 	});
 
 	test('rejects reading versions without access to the shadow table', async () => {

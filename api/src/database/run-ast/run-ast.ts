@@ -105,14 +105,16 @@ export async function runAst(
 		if (level.versioning) {
 			read = schema.versioning![level.collection]!;
 			applyVersionedRead(level, schema, knex);
-			schema = getVersionedReadSchema(schema);
 		}
+
+		// Kept per level, as the other collections of an a2o node may not be versioned
+		const levelSchema = level.versioning ? getVersionedReadSchema(schema) : schema;
 
 		const { collection, children, query, cases, source } = level;
 
 		// Retrieve the database columns to select in the current AST
 		const { fieldNodes, primaryKeyField, nestedCollectionNodes } = await parseCurrentLevel(
-			schema,
+			levelSchema,
 			collection,
 			children,
 			query,
@@ -123,8 +125,8 @@ export async function runAst(
 		let permissions: Permission[] = [];
 
 		if (accountability && !accountability.admin) {
-			const policies = await fetchPolicies(accountability, { schema, knex });
-			permissions = await fetchPermissions({ action: 'read', accountability, policies }, { schema, knex });
+			const policies = await fetchPolicies(accountability, { schema: levelSchema, knex });
+			permissions = await fetchPermissions({ action: 'read', accountability, policies }, { schema: levelSchema, knex });
 		}
 
 		// The actual knex query builder instance. This is a promise that resolves with the raw items from the db
@@ -138,7 +140,7 @@ export async function runAst(
 				permissions,
 				source,
 			},
-			{ schema, knex },
+			{ schema: levelSchema, knex },
 		);
 
 		const rawItems: Item | Item[] = await dbQuery;
@@ -146,7 +148,7 @@ export async function runAst(
 		if (!rawItems) return null;
 
 		// Run the items through the special transforms
-		const payloadService = new PayloadService(collection, { accountability, knex, schema });
+		const payloadService = new PayloadService(collection, { accountability, knex, schema: levelSchema });
 
 		// Build alias map that includes auto-generated json function field mappings
 		// so processJsonFunctionResults can detect and parse stringified JSON values
@@ -169,7 +171,7 @@ export async function runAst(
 		if (!items || (Array.isArray(items) && items.length === 0)) return items;
 
 		// Apply the `_in` filters to the nested collection batches
-		const nestedNodes = applyParentFilters(schema, nestedCollectionNodes, items);
+		const nestedNodes = applyParentFilters(levelSchema, nestedCollectionNodes, items);
 
 		for (const nestedNode of nestedNodes) {
 			let nestedItems: Item[] | null;
@@ -209,10 +211,10 @@ export async function runAst(
 						},
 					});
 
-					nestedItems = (await runAst(node, schema, accountability, { knex, nested: true })) as Item[] | null;
+					nestedItems = (await runAst(node, levelSchema, accountability, { knex, nested: true })) as Item[] | null;
 
 					if (nestedItems) {
-						items = mergeWithParentItems(schema, nestedItems, items!, nestedNode, fieldAllowed)!;
+						items = mergeWithParentItems(levelSchema, nestedItems, items!, nestedNode, fieldAllowed)!;
 					}
 
 					if (!nestedItems || nestedItems.length < env.RELATIONAL_BATCH_SIZE) {
@@ -226,11 +228,11 @@ export async function runAst(
 					query: { limit: -1 },
 				});
 
-				nestedItems = (await runAst(node, schema, accountability, { knex, nested: true })) as Item[] | null;
+				nestedItems = (await runAst(node, levelSchema, accountability, { knex, nested: true })) as Item[] | null;
 
 				if (nestedItems) {
 					// Merge all fetched nested records with the parent items
-					items = mergeWithParentItems(schema, nestedItems, items!, nestedNode, true)!;
+					items = mergeWithParentItems(levelSchema, nestedItems, items!, nestedNode, true)!;
 				}
 			}
 		}
@@ -244,7 +246,7 @@ export async function runAst(
 		// The field allowed flags injected in `getDBQuery` are already removed while processing the nested nodes in
 		// the previous step.
 		if (options?.nested !== true && options?.stripNonRequested !== false) {
-			items = removeTemporaryFields(schema, items, originalAST, primaryKeyField);
+			items = removeTemporaryFields(levelSchema, items, originalAST, primaryKeyField);
 		}
 
 		return items;

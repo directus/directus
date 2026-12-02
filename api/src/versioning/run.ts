@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { isNil, isPlainObject, mapKeys, pick, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
 import type { Level } from '../database/run-ast/run-ast.js';
+import { getUnaliasedFieldKey } from '../permissions/utils/get-unaliased-field-key.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { A2MNode, FieldNode, M2ONode, O2MNode, VersionedNode } from '../types/ast.js';
 import { getVersionedSource } from './source.js';
@@ -59,6 +60,18 @@ export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: K
 		if (child.type === 'field') selected.delete(child.fieldKey);
 	}
 
+	// A version reference reveals the relation of its m2o or a2o field, so it is read with the same access cases
+	const { versioning } = getHelpers(knex);
+	const referenceCases = new Map<string, number[]>();
+
+	for (const child of children) {
+		if (child.type !== 'field' && child.type !== 'm2o' && child.type !== 'a2o') continue;
+
+		const reference = versioning.getVersionReferenceField(getUnaliasedFieldKey(child));
+
+		if (!referenceCases.has(reference)) referenceCases.set(reference, child.whenCase);
+	}
+
 	level.source = getVersionedSource(knex, schema, level.collection);
 	level.collection = collection;
 	level.query = query;
@@ -66,7 +79,13 @@ export function applyVersionedRead(level: Level, schema: SchemaOverview, knex: K
 	level.children = [
 		...children,
 		...[...selected].map(
-			(field): FieldNode => ({ type: 'field', name: field, fieldKey: field, whenCase: [], alias: false }),
+			(field): FieldNode => ({
+				type: 'field',
+				name: field,
+				fieldKey: field,
+				whenCase: referenceCases.get(field) ?? [],
+				alias: false,
+			}),
 		),
 	];
 }

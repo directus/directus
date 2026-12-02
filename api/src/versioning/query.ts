@@ -2,9 +2,11 @@ import { InvalidQueryError } from '@directus/errors';
 import type { Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { getHelpers } from '../database/helpers/index.js';
-import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
+import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
+import { VERSION_FIELD, VERSION_SYSTEM_FIELDS, VERSIONED_KEY_FIELD } from '../services/version-tables/constants.js';
 import type { AST, NestedCollectionNode, VersionedNode } from '../types/ast.js';
 import { getAstLevels } from '../utils/get-ast-levels.js';
+import { parseFilterKey } from '../utils/parse-filter-key.js';
 import {
 	getRelatedCollection,
 	getSystemColumn,
@@ -47,19 +49,50 @@ export function splitVersionedQuery(collection: string, query: Query, context: C
 	delete liveQuery.version;
 
 	const read = schema.versioning![collection]!;
-	const shadows: FilterLevel['shadows'] = new Map();
+	const readCollection = read.collection.collection;
+
+	// Versioned rows are linked and formatted by these columns, which an alias of the same name would replace
+	const reserved = [
+		VERSION_FIELD,
+		VERSIONED_KEY_FIELD,
+		...Object.values(VERSION_SYSTEM_FIELDS),
+		...read.referenceFields,
+	];
+
+	for (const alias of Object.keys(query.alias ?? {})) {
+		if (reserved.includes(alias)) {
+			throw new InvalidQueryError({ reason: `"${alias}" can't be used as an alias when reading versions` });
+		}
+	}
+
+	// The fields the filter reads from the version rows of the level itself are collected under the read collection
+	const shadows: FilterLevel['shadows'] = new Map([[readCollection, new Set<string>()]]);
 
 	// Filters on versions of related items require access to them
 	const filter = query.filter
 		? rewriteFilter(query.filter, {
 				schema: getVersionedReadSchema(schema),
 				versioning,
-				collection: read.collection.collection,
+				collection: readCollection,
 				hasSystemFields: true,
 				references: true,
 				shadows,
 			})
 		: null;
+
+	const ownFields = shadows.get(readCollection)!;
+	shadows.delete(readCollection);
+
+	// Sorting, grouping and aggregating version rows reads the fields from the shadow table as well
+	const { readPaths, actionPaths } = extractPathsFromQuery({ ...liveQuery, filter: null });
+
+	for (const [part] of [...readPaths, ...actionPaths]) {
+		if (part) ownFields.add(parseFilterKey(part.split(':')[0]!).fieldName);
+	}
+
+	const own = read.shadow?.collection;
+
+	if (own && ownFields.size > 0) shadows.set(own, new Set([...(shadows.get(own) ?? []), ...ownFields]));
 
 	const versioned: Omit<VersionedNode, 'fields' | 'reference'> = {
 		query: {

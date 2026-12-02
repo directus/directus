@@ -4,6 +4,7 @@ import { getRelationInfo, toArray } from '@directus/utils';
 import { isPlainObject, mapKeys } from 'lodash-es';
 import type { VersioningHelper } from '../database/helpers/versioning/types.js';
 import { VERSION_FIELD } from '../services/version-tables/constants.js';
+import { parseFilterKey } from '../utils/parse-filter-key.js';
 import { getSystemColumn, PUBLISHED_SYSTEM_FIELDS } from './fields.js';
 
 /**
@@ -77,7 +78,7 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 				conditions.push({ [level.schema.collections[level.collection]!.primary]: { _in: [] } } as Filter);
 			}
 		} else {
-			level.shadows.get(level.collection)?.add(key.split(':')[0]!);
+			level.shadows.get(level.collection)?.add(parseFilterKey(key.split(':')[0]!).fieldName);
 
 			const rewritten = rewriteField(key, value, level);
 
