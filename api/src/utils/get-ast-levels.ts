@@ -31,11 +31,9 @@ export type AstLevel = {
 /**
  * Levels of the AST, parents before their children. The children of a level are read after it has been handled, so
  * they can be replaced while iterating.
- *
- * @param path - Query path of the root, for ASTs that are nested in a query
  */
-export function* getAstLevels(ast: AST, path: string[] = []): Generator<AstLevel> {
-	yield* walk(createLevel(ast, ast.name, path, null));
+export function* getAstLevels(ast: AST): Generator<AstLevel> {
+	yield* walk(createLevel(ast, ast.name, [], null));
 }
 
 function* walk(level: AstLevel): Generator<AstLevel> {

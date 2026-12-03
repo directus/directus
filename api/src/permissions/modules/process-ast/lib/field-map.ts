@@ -1,3 +1,4 @@
+import { uniq } from 'lodash-es';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 
 /**
@@ -66,6 +67,6 @@ export function* fieldMapEntries(fieldMap: FieldMap): Generator<[string, FieldMa
 /**
  * Collections of the paths of both groups
  */
-export function collectionsInFieldMap(fieldMap: FieldMap): Set<CollectionKey> {
-	return new Set([...fieldMapEntries(fieldMap)].map(([, { collection }]) => collection));
+export function collectionsInFieldMap(fieldMap: FieldMap): CollectionKey[] {
+	return uniq([...fieldMapEntries(fieldMap)].map(([, { collection }]) => collection));
 }

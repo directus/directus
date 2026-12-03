@@ -1,6 +1,7 @@
+import { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@directus/constants';
 import { InvalidQueryError } from '@directus/errors';
 import type { Filter, Permission, Relation, SchemaOverview } from '@directus/types';
-import { getRelationInfo, isObject } from '@directus/utils';
+import { getRelationInfo, isIn, isObject } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getCases } from '../../../../../permissions/modules/process-ast/lib/get-cases.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../../../services/version-tables/constants.js';
@@ -13,6 +14,7 @@ import { getFilterPath } from '../get-filter-path.js';
 import { getOperation } from '../get-operation.js';
 import applyQuery from '../index.js';
 import { getFilterType } from './get-filter-type.js';
+import { isRelationalFilter } from './is-relational-filter.js';
 import { applyOperator } from './operator.js';
 import { validateOperator } from './validate-operator.js';
 
@@ -38,7 +40,7 @@ export function applyFilter(
 	function addJoins(dbQuery: Knex.QueryBuilder, filter: Filter, collection: string) {
 		// eslint-disable-next-line prefer-const
 		for (let [key, value] of Object.entries(filter)) {
-			if (key === '_or' || key === '_and') {
+			if (isIn(key, LOGICAL_FILTER_OPERATORS)) {
 				// If the _or array contains an empty object (full permissions), we should short-circuit and ignore all other
 				// permission checks, as {} already matches full permissions.
 				if (key === '_or' && value.some((subFilter: Record<string, any>) => Object.keys(subFilter).length === 0)) {
@@ -63,10 +65,7 @@ export function applyFilter(
 
 			const filterPath = getFilterPath(key, value);
 
-			if (
-				filterPath.length > 1 ||
-				(!(key.includes('(') && key.includes(')')) && schema.collections[collection]?.fields[key]?.type === 'alias')
-			) {
+			if (isRelationalFilter(schema, collection, filterPath)) {
 				const { hasMultiRelational, isJoinAdded } = addJoin({
 					path: filterPath,
 					collection,
@@ -95,7 +94,7 @@ export function applyFilter(
 		logical: 'and' | 'or' = 'and',
 	) {
 		for (const [key, value] of Object.entries(filter)) {
-			if (key === '_or' || key === '_and') {
+			if (isIn(key, LOGICAL_FILTER_OPERATORS)) {
 				// If the _or array contains an empty object (full permissions), we should short-circuit and ignore all other
 				// permission checks, as {} already matches full permissions.
 				if (key === '_or' && value.some((subFilter: Record<string, any>) => Object.keys(subFilter).length === 0)) {
@@ -114,115 +113,77 @@ export function applyFilter(
 
 			const filterPath = getFilterPath(key, value);
 
-			/**
-			 * For A2M fields, the path can contain an optional collection scope <field>:<scope>
-			 */
+			// For A2M fields, the path can contain an optional collection scope <field>:<scope>
 			const pathRoot = filterPath[0]!.split(':')[0]!;
 
-			const { relation, relationType } = getRelationInfo(relations, collection, pathRoot);
+			const relationalOperator = filterPath.find((segment) => isIn(segment, RELATIONAL_FILTER_OPERATORS));
 
-			const operation = getOperation(key, value);
-			const childKey = isObject(value) ? Object.keys(value)[0] : undefined;
+			// _some/_none apply a sub-filter, not a field operation; using getOperation (as we do for regular operators) would skip it
+			if (relationalOperator) {
+				const { relation, relationType } = getRelationInfo(relations, collection, pathRoot);
 
-			// `_some` and `_none` apply their whole filter in a subquery, which may start with a logical operator
-			if (!operation && childKey !== '_some' && childKey !== '_none') continue;
+				const isTopLevel = filterPath[1] === relationalOperator;
+				const isToMany = relationType === 'o2m' || relationType === 'o2a';
 
-			if (
-				filterPath.length > 1 ||
-				(!(key.includes('(') && key.includes(')')) && schema.collections[collection]?.fields[key]?.type === 'alias')
-			) {
-				if (!relation) continue;
-
-				if (relationType === 'o2m' || relationType === 'o2a') {
-					let pkField: Knex.Raw<any> | string = `${collection}.${
-						schema.collections[relation!.related_collection!]!.primary
-					}`;
-
-					if (relationType === 'o2a') {
-						pkField = knex.raw(getHelpers(knex).schema.castA2oPrimaryKey(), [pkField]);
-					}
-
-					if (childKey === '_none' || childKey === '_some') {
-						const subQueryBuilder =
-							(filter: Filter, cases: Filter[]) => (subQueryKnex: Knex.QueryBuilder<any, unknown[]>) => {
-								const field = relation!.field;
-								const collection = relation!.collection;
-								const column = `${collection}.${field}`;
-
-								subQueryKnex
-									.select({ [field]: column })
-									.from(collection)
-									.whereNotNull(column);
-
-								applyQuery(knex, relation!.collection, subQueryKnex, { filter }, schema, cases, permissions);
-							};
-
-						const { cases: subCases } = getCases(relation!.collection, permissions, []);
-
-						const subQuery = subQueryBuilder(Object.values(value)[0] as Filter, subCases);
-
-						// Versions share the key of their live item, but only the live item is related
-						const liveOnly = isUnionCollection(relation!.related_collection!);
-						const typeColumn = `${collection}.${VERSION_SYSTEM_FIELDS.type}`;
-
-						if (childKey === '_none') {
-							if (liveOnly) {
-								dbQuery[logical].where((query) => {
-									query.whereNotIn(pkField as string, subQuery).orWhere(typeColumn, '<>', 'published');
-								});
-							} else {
-								dbQuery[logical].whereNotIn(pkField as string, subQuery);
-							}
-						} else if (liveOnly) {
-							dbQuery[logical].where((query) => {
-								query.whereIn(pkField as string, subQuery).andWhere(typeColumn, '=', 'published');
-							});
-						} else {
-							dbQuery[logical].whereIn(pkField as string, subQuery);
-						}
-
-						continue;
-					}
-				}
-
-				if (filterPath.includes('_none') || filterPath.includes('_some') || !operation) {
+				if (!relation || !isTopLevel || !isToMany) {
 					throw new InvalidQueryError({
-						reason: `"${
-							filterPath.includes('_none') ? '_none' : '_some'
-						}" can only be used with top level relational alias field`,
+						reason: `"${relationalOperator}" can only be used with top level relational alias field`,
 					});
 				}
 
-				const { operator: filterOperator, value: filterValue } = operation;
+				const subFilter = value[relationalOperator] as Filter;
 
-				const { columnPath, targetCollection, addNestedPkField } = getColumnPath({
-					path: filterPath,
-					collection,
-					relations,
-					aliasMap,
-					schema,
-				});
+				// An empty sub-filter is a no-op
+				if (isObject(subFilter) && Object.keys(subFilter).length === 0) continue;
 
-				if (addNestedPkField) {
-					filterPath.push(addNestedPkField);
+				let pkField: Knex.Raw | string = `${collection}.${schema.collections[relation.related_collection!]!.primary}`;
+
+				if (relationType === 'o2a') {
+					pkField = knex.raw(getHelpers(knex).schema.castA2oPrimaryKey(), [pkField]);
 				}
 
-				if (!columnPath) continue;
+				const foreignKeyColumn = `${relation.collection}.${relation.field}`;
+				const { cases: subCases } = getCases(relation.collection, permissions, []);
 
-				const { type, special } = getFilterType(
-					schema.collections[targetCollection]!.fields,
-					filterPath.at(-1)!,
-					targetCollection,
-				)!;
+				const relatedKeysQuery = (subQueryKnex: Knex.QueryBuilder) => {
+					subQueryKnex
+						.select({ [relation.field]: foreignKeyColumn })
+						.from(relation.collection)
+						.whereNotNull(foreignKeyColumn);
 
-				validateOperator(type, filterOperator, special);
+					applyQuery(knex, relation.collection, subQueryKnex, { filter: subFilter }, schema, subCases, permissions);
+				};
 
-				applyOperator(knex, dbQuery, schema, columnPath, filterOperator, filterValue, logical, targetCollection);
-			} else {
-				if (!operation) continue;
+				// Versions share the key of their live item, but only the live item is related
+				const liveOnly = isUnionCollection(relation.related_collection!);
+				const typeColumn = `${collection}.${VERSION_SYSTEM_FIELDS.type}`;
 
-				const { operator: filterOperator, value: filterValue } = operation;
+				if (relationalOperator === '_none') {
+					if (liveOnly) {
+						dbQuery[logical].where((query) => {
+							query.whereNotIn(pkField as string, relatedKeysQuery).orWhere(typeColumn, '<>', 'published');
+						});
+					} else {
+						dbQuery[logical].whereNotIn(pkField as string, relatedKeysQuery);
+					}
+				} else if (liveOnly) {
+					dbQuery[logical].where((query) => {
+						query.whereIn(pkField as string, relatedKeysQuery).andWhere(typeColumn, '=', 'published');
+					});
+				} else {
+					dbQuery[logical].whereIn(pkField as string, relatedKeysQuery);
+				}
 
+				continue;
+			}
+
+			const operation = getOperation(key, value);
+
+			if (!operation) continue;
+
+			const { operator: filterOperator, value: filterValue } = operation;
+
+			if (!isRelationalFilter(schema, collection, filterPath)) {
 				const { type, special } = getFilterType(schema.collections[collection]!.fields, filterPath[0]!, collection)!;
 
 				validateOperator(type, filterOperator, special);
@@ -239,7 +200,37 @@ export function applyFilter(
 					logical,
 					collection,
 				);
+
+				continue;
 			}
+
+			const { relation } = getRelationInfo(relations, collection, pathRoot);
+
+			if (!relation) continue;
+
+			const { columnPath, targetCollection, addNestedPkField } = getColumnPath({
+				path: filterPath,
+				collection,
+				relations,
+				aliasMap,
+				schema,
+			});
+
+			if (addNestedPkField) {
+				filterPath.push(addNestedPkField);
+			}
+
+			if (!columnPath) continue;
+
+			const { type, special } = getFilterType(
+				schema.collections[targetCollection]!.fields,
+				filterPath.at(-1)!,
+				targetCollection,
+			)!;
+
+			validateOperator(type, filterOperator, special);
+
+			applyOperator(knex, dbQuery, schema, columnPath, filterOperator, filterValue, logical, targetCollection);
 		}
 	}
 }

@@ -298,6 +298,7 @@ test('Processes a2o children recursively', () => {
 				fieldKey: 'test-field-b',
 				names: ['test-collection-b', 'test-collection-c'],
 				cases: {},
+				query: { 'test-collection-b': {}, 'test-collection-c': {} },
 				children: {
 					'test-collection-b': [
 						{ fieldKey: 'test-field-related-a', whenCase: [] },
@@ -340,6 +341,7 @@ test('Processes a2o children recursively', () => {
 			type: 'a2o',
 			fieldKey: 'test-field-b',
 			names: ['test-collection-b', 'test-collection-c'],
+			query: { 'test-collection-b': {}, 'test-collection-c': {} },
 			cases: {
 				'test-collection-b': [{ status: { _eq: 'draft' } }, { status: { _eq: 'under-review' } }],
 				'test-collection-c': [{}],

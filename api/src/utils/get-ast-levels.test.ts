@@ -66,17 +66,23 @@ describe('getAstLevels', () => {
 		]);
 	});
 
-	test('prefixes the paths with the given path', () => {
-		const [root] = getAstLevels(createAst(), ['parent']);
+	test('writes the cases to the node of the level', () => {
+		const ast = createAst();
+		const levels = [...getAstLevels(ast)];
 
-		expect(root!.path).toEqual(['parent']);
+		levels[0]!.cases = [{ id: { _eq: 0 } }];
+		levels[1]!.cases = [{ id: { _eq: 1 } }];
+		levels.find(({ collection }) => collection === 'pages')!.cases = [{ id: { _eq: 2 } }];
+
+		expect(ast.cases).toEqual([{ id: { _eq: 0 } }]);
+		expect((ast.children[1] as any).cases).toEqual([{ id: { _eq: 1 } }]);
+		expect((ast.children[2] as any).cases).toEqual({ pages: [{ id: { _eq: 2 } }] });
 	});
 
-	test('writes to the related collection of a2o nodes', () => {
+	test('writes the query and versioning to the related collection of a2o nodes', () => {
 		const ast = createAst();
 		const pages = [...getAstLevels(ast)].find(({ collection }) => collection === 'pages')!;
 
-		pages.cases = [{ id: { _eq: 1 } }];
 		pages.query = { limit: 1 };
 
 		pages.versioning = {
@@ -88,7 +94,6 @@ describe('getAstLevels', () => {
 
 		const a2o = ast.children[2] as any;
 
-		expect(a2o.cases).toEqual({ pages: [{ id: { _eq: 1 } }] });
 		expect(a2o.query).toEqual({ pages: { limit: 1 }, posts: {} });
 		expect(a2o.versioning).toEqual({ pages: pages.versioning });
 	});

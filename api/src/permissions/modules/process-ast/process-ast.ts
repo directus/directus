@@ -61,12 +61,12 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 
 		for (const [shadow, fields] of Object.entries(levelShadows)) {
 			shadows.push({ path: path.join('.'), shadow, fields: new Set(fields) });
-			collections.add(shadow);
+			if (!collections.includes(shadow)) collections.push(shadow);
 		}
 	}
 
 	const permissions = await fetchPermissions(
-		{ action: options.action, policies, collections: [...collections], accountability: options.accountability },
+		{ action: options.action, policies, collections, accountability: options.accountability },
 		context,
 	);
 
@@ -74,7 +74,7 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 		options.action === 'read'
 			? permissions
 			: await fetchPermissions(
-					{ action: 'read', policies, collections: [...collections], accountability: options.accountability },
+					{ action: 'read', policies, collections, accountability: options.accountability },
 					context,
 				);
 
