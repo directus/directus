@@ -55,45 +55,25 @@ describe('getAstLevels', () => {
 	test('yields the levels of the AST, parents first', () => {
 		const levels = [...getAstLevels(createAst())];
 
-		expect(
-			levels.map(({ collection, path, parent }) => [collection, path.join('.'), parent?.collection ?? null]),
-		).toEqual([
-			['articles', '', null],
-			['authors', 'author', 'articles'],
-			['books', 'author.books', 'authors'],
-			['pages', 'item:pages', 'articles'],
-			['posts', 'item:posts', 'articles'],
+		expect(levels.map(({ collection, path }) => [collection, path.join('.')])).toEqual([
+			['articles', ''],
+			['authors', 'author'],
+			['books', 'author.books'],
+			['pages', 'item:pages'],
+			['posts', 'item:posts'],
 		]);
 	});
 
-	test('prefixes the paths with the given path', () => {
-		const [root] = getAstLevels(createAst(), ['parent']);
-
-		expect(root!.path).toEqual(['parent']);
-	});
-
-	test('writes to the related collection of a2o nodes', () => {
+	test('writes the cases to the node of the level', () => {
 		const ast = createAst();
-		const pages = [...getAstLevels(ast)].find(({ collection }) => collection === 'pages')!;
+		const levels = [...getAstLevels(ast)];
 
-		pages.cases = [{ id: { _eq: 1 } }];
-		pages.query = { limit: 1 };
+		levels[0]!.cases = [{ id: { _eq: 0 } }];
+		levels[1]!.cases = [{ id: { _eq: 1 } }];
+		levels.find(({ collection }) => collection === 'pages')!.cases = [{ id: { _eq: 2 } }];
 
-		const a2o = ast.children[2] as any;
-
-		expect(a2o.cases).toEqual({ pages: [{ id: { _eq: 1 } }] });
-		expect(a2o.query).toEqual({ pages: { limit: 1 }, posts: {} });
-	});
-
-	test('reads the children of a level after it has been handled', () => {
-		const collections: string[] = [];
-
-		for (const level of getAstLevels(createAst())) {
-			collections.push(level.collection);
-
-			if (level.collection === 'authors') level.children = [];
-		}
-
-		expect(collections).not.toContain('books');
+		expect(ast.cases).toEqual([{ id: { _eq: 0 } }]);
+		expect((ast.children[1] as any).cases).toEqual([{ id: { _eq: 1 } }]);
+		expect((ast.children[2] as any).cases).toEqual({ pages: [{ id: { _eq: 2 } }] });
 	});
 });

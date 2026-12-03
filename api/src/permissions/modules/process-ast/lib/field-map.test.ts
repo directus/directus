@@ -50,5 +50,5 @@ test('collectionsInFieldMap returns the collections of both groups', () => {
 	addToFieldMap(fieldMap, 'read', [], 'articles');
 	addToFieldMap(fieldMap, 'read', ['author'], 'authors');
 
-	expect(collectionsInFieldMap(fieldMap)).toEqual(new Set(['articles', 'authors']));
+	expect(collectionsInFieldMap(fieldMap)).toEqual(['articles', 'authors']);
 });

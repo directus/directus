@@ -49,7 +49,7 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 	const policies = await fetchPolicies(options.accountability, context);
 
 	const permissions = await fetchPermissions(
-		{ action: options.action, policies, collections: [...collections], accountability: options.accountability },
+		{ action: options.action, policies, collections, accountability: options.accountability },
 		context,
 	);
 
@@ -57,7 +57,7 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 		options.action === 'read'
 			? permissions
 			: await fetchPermissions(
-					{ action: 'read', policies, collections: [...collections], accountability: options.accountability },
+					{ action: 'read', policies, collections, accountability: options.accountability },
 					context,
 				);
 
