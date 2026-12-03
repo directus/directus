@@ -19,7 +19,6 @@ import type { DirectusRelation } from './relation.js';
 import type { DirectusRevision } from './revision.js';
 import type { DirectusRole } from './role.js';
 import type { DirectusSettings } from './settings.js';
-import type { DirectusShare } from './share.js';
 import type { DirectusTranslation } from './translation.js';
 import type { DirectusUser } from './user.js';
 import type { DirectusVersion } from './version.js';
@@ -48,7 +47,6 @@ export interface CoreSchema<Schema = any> {
 	directus_revisions: DirectusRevision<Schema>[];
 	directus_roles: DirectusRole<Schema>[];
 	directus_settings: DirectusSettings<Schema>;
-	directus_shares: DirectusShare<Schema>[];
 	directus_translations: DirectusTranslation<Schema>[];
 	directus_users: DirectusUser<Schema>[];
 	directus_versions: DirectusVersion<Schema>[];
