@@ -1647,7 +1647,7 @@ licensing:
   restore_partial:
     '{count} item could not be restored and is still listed | {count} items could not be restored and are still listed'
   restore_entry: Deactivated Items
-  restore_entry_description: These items were deactivated to resolve license limits.
+  restore_entry_description: Some items were deactivated to resolve license limits.
   restore_section_collections_caption: Select collection(s) to restore
   restore_section_seats_caption: Select user(s) to restore
   restore_section_flows_caption: Select flow(s) to restore
