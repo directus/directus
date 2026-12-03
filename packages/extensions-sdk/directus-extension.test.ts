@@ -3,11 +3,12 @@ import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { JAVASCRIPT_FILE_EXTS } from '@directus/constants';
 import { EXTENSION_LANGUAGES } from '@directus/extensions';
+import { readJson } from '@directus/utils/node';
 import { execa } from 'execa';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import add from './src/cli/commands/add.js';
 import { create } from './src/cli/index.js';
-import { readJson, writeJson } from './src/cli/utils/json.js';
+import { writeJson } from './src/cli/utils/json.js';
 import { languageToShort } from './src/cli/utils/languages.js';
 
 const { prompt } = vi.hoisted(() => ({ prompt: vi.fn() }));
