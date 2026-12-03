@@ -854,6 +854,7 @@ copy: Copy
 copy_to: Copy To...
 no_other_dashboards_copy: You don't have any other Dashboards yet.
 inactive: Inactive
+inactive_license: Inactive (License Exceeded)
 users: Users
 roles: Roles
 activity: Activity
@@ -1637,7 +1638,7 @@ licensing:
   resolve_acknowledge: Acknowledge
   resolve_submit: Deactivate Selected Items
   resolve_show_n_more: 'Show {count} more'
-  resolve_available: Available
+  resolve_in_use: In Use
   resolve_section_collections: Data Collections
   resolve_section_seats: User Seats
   resolve_section_flows: Flows
@@ -1645,6 +1646,21 @@ licensing:
   resolve_section_seats_users_caption: Select user seat(s) to deactivate
   resolve_section_seats_admins_caption: Select admin(s) to deactivate
   resolve_section_flows_caption: Select flow(s) to deactivate
+  restore_title: Restore Deactivated Items
+  restore_subtitle:
+    Only items deactivated to resolve license limits are listed. Select the items to turn back on. Items you leave
+    unselected stay inactive.
+  restore_submit: Restore Selected Items
+  restore_partial:
+    '{count} item could not be restored and is still listed | {count} items could not be restored and are still listed'
+  restore_entry: Deactivated Items
+  restore_entry_description: Some items were deactivated to resolve license limits.
+  restore_section_collections_caption: Select collection(s) to restore
+  restore_section_seats_caption: Select user(s) to restore
+  restore_section_flows_caption: Select flow(s) to restore
+  restore_section_sso: SSO Users
+  restore_section_sso_caption: SSO users also use a seat
+  restore_sso_not_entitled: Your plan does not include SSO. These users can be restored after you upgrade.
   resolve_section_sso: SSO Deactivation
   resolve_sso_confirm: Confirm SSO Deactivation
   resolve_sso_caption:
