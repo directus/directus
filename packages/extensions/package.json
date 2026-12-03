@@ -1,6 +1,6 @@
 {
 	"name": "@directus/extensions",
-	"version": "4.0.5",
+	"version": "4.1.2",
 	"description": "Utilities and types for Directus extensions",
 	"homepage": "https://directus.com",
 	"repository": {
@@ -35,13 +35,13 @@
 		"@directus/constants": "workspace:*",
 		"@directus/types": "workspace:*",
 		"@directus/utils": "workspace:*",
-		"fs-extra": "catalog:",
 		"lodash-es": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@directus/tsconfig": "catalog:",
-		"@types/fs-extra": "catalog:",
+		"@tiptap/core": "catalog:",
+		"@tiptap/pm": "catalog:",
 		"@types/lodash-es": "catalog:",
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
@@ -54,12 +54,16 @@
 		"vue-router": "catalog:"
 	},
 	"peerDependencies": {
+		"@tiptap/core": "catalog:",
 		"knex": "catalog:",
 		"pino": "catalog:",
 		"vue": "catalog:",
 		"vue-router": "catalog:"
 	},
 	"peerDependenciesMeta": {
+		"@tiptap/core": {
+			"optional": true
+		},
 		"knex": {
 			"optional": true
 		},

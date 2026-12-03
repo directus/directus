@@ -1,24 +1,24 @@
-import { spawn, spawnSync } from 'child_process';
-import { existsSync } from 'fs';
-import { unlink } from 'fs/promises';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { unlink } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import chalk from 'chalk';
 import { type Env } from '../config.js';
 import { type Logger } from '../logger.js';
 import type { Database, Options } from '../sandbox.js';
 
-const fileName = fileURLToPath(import.meta.url);
+const fileName = import.meta.filename;
 const folderName = dirname(fileName);
 
 export async function dockerUp(database: Database, opts: Options, env: Env, logger: Logger) {
-	const { license: _, ...extras } = opts.extras;
+	const extras = opts.extras;
 
 	const extrasList = Object.entries(extras)
 		.filter(([_, value]) => value)
 		.map(([key, _]) => key);
 
-	const files = database === 'sqlite' ? extrasList : [database, ...extrasList];
+	// Shared databases run in their own compose project
+	const files = database === 'sqlite' || opts.docker.shared ? extrasList : [database, ...extrasList];
 
 	let project: string | undefined = undefined;
 
@@ -46,51 +46,16 @@ export async function dockerUp(database: Database, opts: Options, env: Env, logg
 			await dockerDown(project, env, logger);
 		}
 
-		const docker = spawn(
-			'docker',
-			[
-				'compose',
-				'-p',
-				project,
-				...files.flatMap((file) => ['-f', join(folderName, '..', 'docker', `${file}.yml`)]),
-				'up',
-				'-d',
-				'--wait',
-			],
-			{
-				env: {
-					...env,
-					COMPOSE_STATUS_STDOUT: '1', //Ref: https://github.com/docker/compose/issues/7346
-				},
-			},
-		);
-
-		docker.on('error', (err) => {
-			docker.kill();
-			throw err;
-		});
-
-		let output = '';
-		docker.stdout.on('data', (data: unknown) => (output += String(data)));
-		docker.stderr.on('data', (data: unknown) => (output += String(data)));
-
-		logger.pipe(docker.stdout, 'debug');
-		logger.pipe(docker.stderr, 'debug');
-
-		const code = await new Promise<number | null>((resolve) => docker.on('close', resolve));
-
-		if (code !== 0) {
-			const details = output.trim();
-			logger.error(`Docker compose failed with exit code ${code}`);
-			throw new Error(`Docker compose failed with exit code ${code}${details ? `:\n${details}` : ''}`);
-		}
+		await composeUp(project, files, env, logger);
 	}
 
 	const time = chalk.gray(`(${Math.round(performance.now() - start)}ms)`);
 
 	if ('DB_PORT' in env) {
-		logger.info(`Database started at ${env.DB_HOST}:${env.DB_PORT}/${env.DB_DATABASE} ${time}`);
-		logger.info(`User: ${chalk.cyan(env.DB_USER)} Password: ${chalk.cyan(env.DB_PASSWORD)}`);
+		if (!opts.docker.shared) {
+			logger.info(`Database started at ${env.DB_HOST}:${env.DB_PORT}/${env.DB_DATABASE} ${time}`);
+			logger.info(`User: ${chalk.cyan(env.DB_USER)} Password: ${chalk.cyan(env.DB_PASSWORD)}`);
+		}
 	} else if ('DB_FILENAME' in env) {
 		if (!opts.docker.keep && existsSync(join(process.cwd(), env.DB_FILENAME))) {
 			await unlink(join(process.cwd(), env.DB_FILENAME));
@@ -102,6 +67,52 @@ export async function dockerUp(database: Database, opts: Options, env: Env, logg
 
 	// Nothing to tear down when no compose file applied (sqlite without extras)
 	return project;
+}
+
+export async function composeUp(
+	project: string,
+	files: string[],
+	env: Record<string, string | undefined>,
+	logger: Logger,
+) {
+	const docker = spawn(
+		'docker',
+		[
+			'compose',
+			'-p',
+			project,
+			...files.flatMap((file) => ['-f', join(folderName, '..', 'docker', `${file}.yml`)]),
+			'up',
+			'-d',
+			'--wait',
+		],
+		{
+			env: {
+				...env,
+				COMPOSE_STATUS_STDOUT: '1', //Ref: https://github.com/docker/compose/issues/7346
+			},
+		},
+	);
+
+	docker.on('error', (err) => {
+		docker.kill();
+		throw err;
+	});
+
+	let output = '';
+	docker.stdout.on('data', (data: unknown) => (output += String(data)));
+	docker.stderr.on('data', (data: unknown) => (output += String(data)));
+
+	logger.pipe(docker.stdout, 'debug');
+	logger.pipe(docker.stderr, 'debug');
+
+	const code = await new Promise<number | null>((resolve) => docker.on('close', resolve));
+
+	if (code !== 0) {
+		const details = output.trim();
+		logger.error(`Docker compose failed with exit code ${code}`);
+		throw new Error(`Docker compose failed with exit code ${code}${details ? `:\n${details}` : ''}`);
+	}
 }
 
 export async function dockerDown(project: string, env: Env, logger: Logger) {

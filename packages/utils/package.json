@@ -1,6 +1,6 @@
 {
 	"name": "@directus/utils",
-	"version": "13.5.5",
+	"version": "14.2.0",
 	"description": "Utilities shared between the Directus packages",
 	"homepage": "https://directus.com",
 	"repository": {
@@ -36,12 +36,12 @@
 		"@directus/constants": "workspace:*",
 		"@directus/system-data": "workspace:*",
 		"date-fns": "catalog:",
-		"fs-extra": "catalog:",
 		"ipaddr.js": "catalog:",
 		"joi": "catalog:",
 		"js-yaml": "catalog:",
 		"lodash-es": "catalog:",
-		"micromustache": "catalog:"
+		"micromustache": "catalog:",
+		"ms": "catalog:"
 	},
 	"devDependencies": {
 		"@directus/tsconfig": "catalog:",
@@ -49,14 +49,12 @@
 		"@directus/types": "workspace:*",
 		"@directus/errors": "workspace:*",
 		"@ngneat/falso": "catalog:",
-		"@types/fs-extra": "catalog:",
 		"@types/js-yaml": "catalog:",
 		"@types/lodash-es": "catalog:",
+		"@types/ms": "catalog:",
 		"@types/node": "catalog:",
-		"@types/tmp": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
 		"knex": "catalog:",
-		"tmp": "catalog:",
 		"tsdown": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:",

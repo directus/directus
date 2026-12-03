@@ -212,6 +212,13 @@ properties:
         format: uuid
         nullable: true
       - $ref: '../openapi.yaml#/components/schemas/Folders'
+  default_exports_folder:
+    description: Default folder to place exported files.
+    oneOf:
+      - type: string
+        format: uuid
+        nullable: true
+      - $ref: '../openapi.yaml#/components/schemas/Folders'
   basemaps:
     description: Map basemap definitions.
     type: array
