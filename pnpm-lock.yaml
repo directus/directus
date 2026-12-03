@@ -1044,8 +1044,8 @@ catalogs:
       specifier: 4.0.4
       version: 4.0.4
     tar:
-      specifier: 7.5.23
-      version: 7.5.23
+      specifier: 8.1.0
+      version: 8.1.0
     tedious:
       specifier: 18.6.1
       version: 18.6.1
@@ -1568,7 +1568,7 @@ importers:
         version: 3.7.0
       tar:
         specifier: 'catalog:'
-        version: 7.5.23
+        version: 8.1.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(tsx@4.22.4)(typescript@6.0.3)(unrun@0.2.39)(vue-tsc@3.3.14(typescript@6.0.3))
@@ -12880,9 +12880,13 @@ packages:
   tar-stream@3.2.2:
     resolution: {integrity: sha512-+8NeqHRjQWH9nYlwo2gamAMImZCVzI4UoEgDpWorBt9OEfppiZn+uSkskzQKPWIZyji/C8fpWO7u69G0DX0tbg==}
 
-  tar@7.5.23:
-    resolution: {integrity: sha512-lkukzdoGngZHJZXxW4S/E4Fp9ghTDlyZXrQGRNoJ/LXvDKcXUTq2sg5yQe74po7Voea6n/IN09+wE/QvJMiifA==}
+  tar@7.5.24:
+    resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
+
+  tar@8.1.0:
+    resolution: {integrity: sha512-0QsCa04wk0hddEWM4hSNMtgewhgvFTW+KzMKJzsSIGO2/snEWyaD9s72p9Is8SXHvbd6sxjInzzT39/yxOWTTw==}
+    engines: {node: '>=22'}
 
   tarn@3.1.2:
     resolution: {integrity: sha512-3RTvqKZcK/17jnJ8rMKFXbyNogywTs1z0gVPPwFsJGX46rkmUHOdIaSQ/aVO1rS7nH+soiXiWk7rvUXxndm8Dg==}
@@ -15859,6 +15863,7 @@ snapshots:
   '@isaacs/fs-minipass@4.0.1':
     dependencies:
       minipass: 7.1.3
+    optional: true
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -18891,7 +18896,8 @@ snapshots:
   chownr@1.1.4:
     optional: true
 
-  chownr@3.0.0: {}
+  chownr@3.0.0:
+    optional: true
 
   chroma-js@3.1.2: {}
 
@@ -21454,6 +21460,7 @@ snapshots:
   minizlib@3.1.0:
     dependencies:
       minipass: 7.1.3
+    optional: true
 
   mitt@2.1.0: {}
 
@@ -21586,7 +21593,7 @@ snapshots:
       nopt: 9.0.0
       proc-log: 6.1.0
       semver: 7.8.6
-      tar: 7.5.23
+      tar: 7.5.24
       tinyglobby: 0.2.17
       undici: 6.29.1
       which: 6.0.1
@@ -23452,7 +23459,7 @@ snapshots:
       bindings: 1.5.0
       node-addon-api: 8.9.2
       prebuild-install: 7.1.3
-      tar: 7.5.23
+      tar: 7.5.24
     optionalDependencies:
       node-gyp: 12.4.0
     optional: true
@@ -23791,13 +23798,16 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@7.5.23:
+  tar@7.5.24:
     dependencies:
       '@isaacs/fs-minipass': 4.0.1
       chownr: 3.0.0
       minipass: 7.1.3
       minizlib: 3.1.0
       yallist: 5.0.0
+    optional: true
+
+  tar@8.1.0: {}
 
   tarn@3.1.2: {}
 
@@ -24858,7 +24868,8 @@ snapshots:
 
   yallist@4.0.0: {}
 
-  yallist@5.0.0: {}
+  yallist@5.0.0:
+    optional: true
 
   yaml@2.9.1: {}
 
