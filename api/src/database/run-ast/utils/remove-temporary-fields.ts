@@ -1,7 +1,9 @@
 import type { Item, SchemaOverview } from '@directus/types';
 import { toArray } from '@directus/utils';
 import { cloneDeep, pick } from 'lodash-es';
+import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { AST, NestedCollectionNode } from '../../../types/ast.js';
+import { isLiveRow } from '../../../versioning/run.js';
 import { applyFunctionToColumnName } from './apply-function-to-column-name.js';
 
 export function removeTemporaryFields(
@@ -49,10 +51,12 @@ export function removeTemporaryFields(
 				);
 			}
 
-			const fieldsWithFunctionsApplied = fields[relatedCollection]!.map((field) => applyFunctionToColumnName(field));
+			const versionFields = ast.versioning?.[relatedCollection]?.fields ?? [];
 
 			item =
-				fields[relatedCollection]!.length > 0 ? pick(rawItem, fieldsWithFunctionsApplied) : rawItem[primaryKeyField];
+				fields[relatedCollection]!.length > 0 || versionFields.length > 0
+					? pickFields(rawItem, fields[relatedCollection]!, [], versionFields)
+					: rawItem[primaryKeyField];
 
 			items.push(item);
 		}
@@ -73,9 +77,12 @@ export function removeTemporaryFields(
 			}
 		}
 
+		const query = ast.versioning ? { ...ast.query, ...ast.versioning.query } : ast.query;
+		const versionFields = ast.versioning?.fields ?? [];
+
 		// Aggregate results only hold the requested aggregates, so they're kept as a whole
-		if (ast.query?.aggregate) {
-			fields.push(...Object.keys(ast.query.aggregate));
+		if (query?.aggregate) {
+			fields.push(...Object.keys(query.aggregate));
 		}
 
 		for (const rawItem of rawItems) {
@@ -95,13 +102,29 @@ export function removeTemporaryFields(
 				);
 			}
 
-			const fieldsWithFunctionsApplied = fields.map((field) => applyFunctionToColumnName(field));
-
-			item = fields.length > 0 ? pick(rawItem, fieldsWithFunctionsApplied, aliasFields) : rawItem[primaryKeyField];
+			if (fields.length > 0 || versionFields.length > 0) {
+				item = pickFields(rawItem, fields, aliasFields, versionFields);
+			} else if (ast.versioning && !isLiveRow(rawItem)) {
+				// Versions don't necessarily have a primary key, they're returned by their version id instead
+				item = { [VERSION_FIELD]: { id: rawItem[VERSION_FIELD]?.id ?? null } };
+			} else {
+				item = rawItem[primaryKeyField];
+			}
 
 			items.push(item);
 		}
 	}
 
 	return Array.isArray(rawItem) ? items : items[0]!;
+}
+
+/**
+ * Pick the requested fields of a row, with the requested version system fields under `directus_version`
+ */
+function pickFields(rawItem: Item, fields: string[], aliasFields: string[], versionFields: string[]): Item {
+	const item = pick(rawItem, fields.map(applyFunctionToColumnName), aliasFields);
+
+	if (versionFields.length > 0) item[VERSION_FIELD] = pick(rawItem[VERSION_FIELD] ?? {}, versionFields);
+
+	return item;
 }

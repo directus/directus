@@ -9,6 +9,8 @@ import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
 import { getCases } from '../permissions/modules/process-ast/lib/get-cases.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { isAdmin } from '../utils/is-admin.js';
+import { isVersionedQuery } from '../versioning/query.js';
+import { ItemsService } from './items.js';
 
 export class MetaService {
 	knex: Knex;
@@ -26,6 +28,11 @@ export class MetaService {
 
 		const results = await Promise.all(
 			query.meta.map((metaVal: string) => {
+				if (isVersionedQuery(query) && this.schema.collections[collection]?.versioned) {
+					if (metaVal === 'total_count') return this.versionedCount(collection, {});
+					if (metaVal === 'filter_count') return this.versionedCount(collection, query);
+				}
+
 				if (metaVal === 'total_count') return this.totalCount(collection);
 				if (metaVal === 'filter_count') return this.filterCount(collection, query);
 				return undefined;
@@ -38,6 +45,29 @@ export class MetaService {
 				[query.meta![index]]: value,
 			};
 		}, {});
+	}
+
+	/**
+	 * Count the live items and versions matching the filter and search of the query
+	 */
+	async versionedCount(collection: string, query: Query): Promise<number> {
+		const service = new ItemsService(collection, {
+			knex: this.knex,
+			schema: this.schema,
+			accountability: this.accountability,
+		});
+
+		const [result] = await service.readByQuery(
+			{
+				filter: query.filter ?? null,
+				search: query.search ?? null,
+				aggregate: { count: ['*'] },
+				version: 'true',
+			},
+			{ emitEvents: false },
+		);
+
+		return Number(result?.['count'] ?? 0);
 	}
 
 	async totalCount(collection: string): Promise<number> {

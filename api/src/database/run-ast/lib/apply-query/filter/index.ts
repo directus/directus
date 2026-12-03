@@ -4,6 +4,8 @@ import type { Filter, Permission, Relation, SchemaOverview } from '@directus/typ
 import { getRelationInfo, isIn, isObject } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getCases } from '../../../../../permissions/modules/process-ast/lib/get-cases.js';
+import { VERSION_SYSTEM_FIELDS } from '../../../../../services/version-tables/constants.js';
+import { isUnionCollection } from '../../../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../../../utils/get-column-path.js';
 import { getColumnPath } from '../../../../../utils/get-column-path.js';
 import { getHelpers } from '../../../../helpers/index.js';
@@ -152,8 +154,22 @@ export function applyFilter(
 					applyQuery(knex, relation.collection, subQueryKnex, { filter: subFilter }, schema, subCases, permissions);
 				};
 
+				// Versions share the key of their live item, but only the live item is related
+				const liveOnly = isUnionCollection(relation.related_collection!);
+				const typeColumn = `${collection}.${VERSION_SYSTEM_FIELDS.type}`;
+
 				if (relationalOperator === '_none') {
-					dbQuery[logical].whereNotIn(pkField as string, relatedKeysQuery);
+					if (liveOnly) {
+						dbQuery[logical].where((query) => {
+							query.whereNotIn(pkField as string, relatedKeysQuery).orWhere(typeColumn, '<>', 'published');
+						});
+					} else {
+						dbQuery[logical].whereNotIn(pkField as string, relatedKeysQuery);
+					}
+				} else if (liveOnly) {
+					dbQuery[logical].where((query) => {
+						query.whereIn(pkField as string, relatedKeysQuery).andWhere(typeColumn, '=', 'published');
+					});
 				} else {
 					dbQuery[logical].whereIn(pkField as string, relatedKeysQuery);
 				}

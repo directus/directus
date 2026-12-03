@@ -3,7 +3,10 @@ import type { SchemaOverview } from '@directus/types';
 import { getRelationInfo } from '@directus/utils';
 import type { Knex } from 'knex';
 import { clone } from 'lodash-es';
+import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
+import { isUnionCollection } from '../../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
+import { isPublishedVersionRelation } from '../../../../versioning/schema.js';
 import { getHelpers } from '../../../helpers/index.js';
 import { generateJoinAlias } from '../../utils/generate-alias.js';
 
@@ -140,12 +143,34 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 
 				hasMultiRelational = true;
 				isJoinAdded = true;
+			} else if (relationType === 'o2m' && isPublishedVersionRelation(relation)) {
+				// A live item has at most one published version, so this doesn't multiply the rows
+				rootQuery.leftJoin({ [alias]: relation.collection }, (joinClause) => {
+					joinClause
+						.on(
+							`${aliasedParentCollection}.${schema.collections[relation.related_collection!]!.primary}`,
+							'=',
+							`${alias}.${relation.field}`,
+						)
+						.andOnVal(`${alias}.${VERSION_SYSTEM_FIELDS.type}`, '=', 'published');
+				});
+
+				aliasMap[aliasKey]!.collection = relation.collection;
+
+				isJoinAdded = true;
 			} else if (relationType === 'o2m') {
-				rootQuery.leftJoin(
-					{ [alias]: relation.collection },
-					`${aliasedParentCollection}.${schema.collections[relation.related_collection!]!.primary}`,
-					`${alias}.${relation.field}`,
-				);
+				rootQuery.leftJoin({ [alias]: relation.collection }, (joinClause) => {
+					joinClause.on(
+						`${aliasedParentCollection}.${schema.collections[relation.related_collection!]!.primary}`,
+						'=',
+						`${alias}.${relation.field}`,
+					);
+
+					// Versions share the key of their live item, but only the live item is related
+					if (isUnionCollection(relation.related_collection!)) {
+						joinClause.andOnVal(`${aliasedParentCollection}.${VERSION_SYSTEM_FIELDS.type}`, '=', 'published');
+					}
+				});
 
 				aliasMap[aliasKey]!.collection = relation.collection;
 

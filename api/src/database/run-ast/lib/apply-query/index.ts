@@ -135,7 +135,7 @@ export default function applyQuery(
 	}
 
 	if (query.aggregate) {
-		applyAggregate(schema, dbQuery, query.aggregate, collection, {
+		applyAggregate(knex, schema, dbQuery, query.aggregate, collection, {
 			hasJoins,
 			hasMultiRelationalFilter,
 			hasMultiRelationalSort,

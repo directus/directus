@@ -1,5 +1,6 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import type { AST } from '../../../types/ast.js';
+import { getAstLevels } from '../../../utils/get-ast-levels.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
@@ -19,7 +20,8 @@ export interface ProcessAstOptions {
 /**
  * Second step of reading data: validates an AST from `getAstFromQuery` against the schema and the
  * accountability's permissions, before it is executed with `runAst`.
- * Throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing.
+ * Throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing
+ * (including read access to the shadow tables of versioned nodes and the fields their filters read from them).
  * For non-admins, also injects the permission rules as `cases` into the AST, which `runAst` uses to
  * restrict rows and null out fields the user may not see. Mutates and returns the given AST.
  */
@@ -47,6 +49,21 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 	}
 
 	const policies = await fetchPolicies(options.accountability, context);
+
+	const shadows: { path: string; shadow: string; fields: Set<string> }[] = [];
+
+	for (const { path, collection, versioning } of getAstLevels(options.ast)) {
+		if (!versioning) continue;
+
+		// The version rows of the level are read from its own shadow table
+		const own = context.schema.versioning?.[collection]?.shadow?.collection;
+		const levelShadows = { ...(own ? { [own]: [] } : {}), ...versioning.shadows };
+
+		for (const [shadow, fields] of Object.entries(levelShadows)) {
+			shadows.push({ path: path.join('.'), shadow, fields: new Set(fields) });
+			if (!collections.includes(shadow)) collections.push(shadow);
+		}
+	}
 
 	const permissions = await fetchPermissions(
 		{ action: options.action, policies, collections, accountability: options.accountability },
@@ -76,7 +93,13 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 		validatePathPermissions(path, readPermissions, collection, fields);
 	}
 
-	injectCases(options.ast, permissions);
+	// Shadow tables aren't part of the field map, as their version rows and the versions filters reach are read
+	// through the union collection
+	for (const { path, shadow, fields } of shadows) {
+		validatePathPermissions(path, readPermissions, shadow, fields);
+	}
+
+	injectCases(options.ast, permissions, context.schema);
 
 	return options.ast;
 }

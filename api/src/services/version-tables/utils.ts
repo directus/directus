@@ -2,12 +2,20 @@ import { InvalidPayloadError } from '@directus/errors';
 import {
 	LINK_TABLE_PREFIX,
 	SHADOW_TABLE_PREFIX,
+	UNION_COLLECTION_PREFIX,
 	VERSION_REFERENCE_PREFIX,
 	VERSION_SYSTEM_FIELDS,
 } from './constants.js';
 
 export function isVersioningTable(table: string) {
 	return table.startsWith(SHADOW_TABLE_PREFIX) || table.startsWith(LINK_TABLE_PREFIX);
+}
+
+/**
+ * Whether the collection reads live items together with their versions, which only exists in queries
+ */
+export function isUnionCollection(collection: string) {
+	return collection.startsWith(UNION_COLLECTION_PREFIX);
 }
 
 export function isVersionSystemField(field: string) {

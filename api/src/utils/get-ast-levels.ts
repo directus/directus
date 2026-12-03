@@ -1,35 +1,39 @@
 import type { Filter, Query } from '@directus/types';
-import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../types/ast.js';
+import type {
+	A2MNode,
+	AST,
+	FieldNode,
+	FunctionFieldNode,
+	M2ONode,
+	NestedCollectionNode,
+	O2MNode,
+	VersionedNode,
+} from '../types/ast.js';
+
+type Children = (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
 
 /**
- * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node, so a2o nodes
- * don't need to be handled separately.
+ * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node. Its properties
+ * read and write the node, so a2o nodes don't need to be handled separately.
  */
 export type AstLevel = {
-	readonly collection: string;
+	node: AST | NestedCollectionNode;
+	collection: string;
 	/** Query path of the level, with `field:collection` for the related collections of a2o nodes */
-	readonly path: string[];
-	readonly children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
-	readonly query: Query;
+	path: string[];
+	parent: AstLevel | null;
+	children: Children;
+	query: Query;
+	versioning: VersionedNode | undefined;
 	cases: Filter[];
 };
 
 /**
- * Levels of the AST, parents before their children
+ * Levels of the AST, parents before their children. The children of a level are read after it has been handled, so
+ * they can be replaced while iterating.
  */
 export function* getAstLevels(ast: AST): Generator<AstLevel> {
-	yield* walk({
-		collection: ast.name,
-		path: [],
-		children: ast.children,
-		query: ast.query,
-		get cases() {
-			return ast.cases;
-		},
-		set cases(cases) {
-			ast.cases = cases;
-		},
-	});
+	yield* walk(createLevel(ast, ast.name, [], null));
 }
 
 function* walk(level: AstLevel): Generator<AstLevel> {
@@ -38,32 +42,85 @@ function* walk(level: AstLevel): Generator<AstLevel> {
 	for (const child of level.children) {
 		if (child.type === 'a2o') {
 			for (const collection of child.names) {
-				yield* walk({
-					collection,
-					path: [...level.path, `${child.fieldKey}:${collection}`],
-					children: child.children[collection] ?? [],
-					query: child.query[collection]!,
-					get cases() {
-						return child.cases[collection] ?? [];
-					},
-					set cases(cases) {
-						child.cases[collection] = cases;
-					},
-				});
+				yield* walk(createA2OLevel(child, collection, [...level.path, `${child.fieldKey}:${collection}`], level));
 			}
-		} else if (child.type === 'm2o' || child.type === 'o2m') {
-			yield* walk({
-				collection: child.type === 'm2o' ? child.relation.related_collection! : child.relation.collection,
-				path: [...level.path, child.fieldKey],
-				children: child.children,
-				query: child.query,
-				get cases() {
-					return child.cases;
-				},
-				set cases(cases) {
-					child.cases = cases;
-				},
-			});
+		} else if (child.type === 'm2o') {
+			yield* walk(createLevel(child, child.relation.related_collection!, [...level.path, child.fieldKey], level));
+		} else if (child.type === 'o2m') {
+			yield* walk(createLevel(child, child.relation.collection, [...level.path, child.fieldKey], level));
 		}
 	}
+}
+
+function createLevel(
+	node: AST | M2ONode | O2MNode,
+	collection: string,
+	path: string[],
+	parent: AstLevel | null,
+): AstLevel {
+	return {
+		node,
+		collection,
+		path,
+		parent,
+		get children() {
+			return node.children;
+		},
+		set children(children) {
+			node.children = children;
+		},
+		get query() {
+			return node.query;
+		},
+		set query(query) {
+			node.query = query;
+		},
+		get versioning() {
+			return node.versioning;
+		},
+		set versioning(versioning) {
+			if (versioning) node.versioning = versioning;
+			else delete node.versioning;
+		},
+		get cases() {
+			return node.cases;
+		},
+		set cases(cases) {
+			node.cases = cases;
+		},
+	};
+}
+
+function createA2OLevel(node: A2MNode, collection: string, path: string[], parent: AstLevel): AstLevel {
+	return {
+		node,
+		collection,
+		path,
+		parent,
+		get children() {
+			return node.children[collection] ?? [];
+		},
+		set children(children) {
+			node.children[collection] = children;
+		},
+		get query() {
+			return node.query[collection]!;
+		},
+		set query(query) {
+			node.query[collection] = query;
+		},
+		get versioning() {
+			return node.versioning?.[collection];
+		},
+		set versioning(versioning) {
+			if (versioning) node.versioning = { ...node.versioning, [collection]: versioning };
+			else delete node.versioning?.[collection];
+		},
+		get cases() {
+			return node.cases[collection] ?? [];
+		},
+		set cases(cases) {
+			node.cases[collection] = cases;
+		},
+	};
 }

@@ -14,3 +14,9 @@ export const VERSION_SYSTEM_FIELDS = {
 } as const;
 
 export const VERSION_TYPES = ['draft', 'published', 'archived'] as const;
+
+/** Field that holds the version system fields of an item in the API */
+export const VERSION_FIELD = 'directus_version';
+
+/** Prefix of the collections that read live items together with their versions, which only exist in queries */
+export const UNION_COLLECTION_PREFIX = 'directus_union_';

@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import {
 	LINK_TABLE_PREFIX,
 	SHADOW_TABLE_PREFIX,
+	UNION_COLLECTION_PREFIX,
 	VERSION_REFERENCE_PREFIX,
 } from '../../../services/version-tables/constants.js';
 import type { VersionTableForeignKey } from '../../../services/version-tables/plan-version-tables.js';
@@ -36,10 +37,25 @@ export class VersioningHelper extends DatabaseHelper {
 	}
 
 	/**
+	 * Alias for the UNION of live an shadow collection
+	 */
+	getUnionCollectionName(collection: string): string {
+		return this.prefixName(UNION_COLLECTION_PREFIX, collection);
+	}
+
+	/**
 	 * Name of the column in a shadow table that references a version of the related collection
 	 */
 	getVersionReferenceField(field: string): string {
 		return this.prefixName(VERSION_REFERENCE_PREFIX, field);
+	}
+
+	/**
+	 * Name of the column of a union collection that holds the references of an a2o field to versions of one of
+	 * its related collections, which lets filters follow them like m2o relations
+	 */
+	getA2OVersionReferenceField(field: string, collection: string): string {
+		return this.prefixName(VERSION_REFERENCE_PREFIX, `${field}__${collection}`);
 	}
 
 	/**

@@ -1,6 +1,8 @@
 import type { Filter, Permission, Query, SchemaOverview } from '@directus/types';
 import { parseJSON } from '@directus/utils';
 import type { Knex } from 'knex';
+import { VERSION_SYSTEM_FIELDS } from '../../../services/version-tables/constants.js';
+import { isUnionCollection } from '../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../utils/get-column-path.js';
 import { applyFilter } from '../../run-ast/lib/apply-query/filter/index.js';
 import { generateRelationalQueryAlias } from '../../run-ast/utils/generate-alias.js';
@@ -79,6 +81,11 @@ export abstract class FnHelper extends DatabaseHelper {
 			.count('*')
 			.from({ [alias]: relation.collection })
 			.where(this.knex.raw(`??.??`, [alias, relation.field]), '=', this.knex.raw(`??.??`, [table, currentPrimary]));
+
+		// Versions share the key of their live item, but only the live item is related
+		if (isUnionCollection(collectionName)) {
+			countQuery = countQuery.andWhere(this.knex.raw('??.??', [table, VERSION_SYSTEM_FIELDS.type]), '=', 'published');
+		}
 
 		if (options?.relationalCountOptions?.query.filter) {
 			// set the newly aliased collection in the alias map as the default parent collection, indicated by '', for any nested filters
