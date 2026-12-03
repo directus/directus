@@ -84,6 +84,34 @@ export const LOCAL_TYPES = [
 
 export const RELATIONAL_TYPES = ['file', 'files', 'm2o', 'o2m', 'm2m', 'm2a', 'translations'] as const;
 
+export const SPECIALS = [
+	'hash',
+	'uuid',
+	'conceal',
+	'encrypt',
+	'cast-boolean',
+	'cast-json',
+	'cast-csv',
+	'cast-timestamp',
+	'cast-datetime',
+	'user-created',
+	'user-updated',
+	'role-created',
+	'role-updated',
+	'date-created',
+	'date-updated',
+	'alias',
+	'no-data',
+	'group',
+	'm2o',
+	'o2m',
+	'm2m',
+	'm2a',
+	'file',
+	'files',
+	'translations',
+] as const;
+
 export const GENERATE_SPECIAL = [
 	'uuid',
 	'date-created',
