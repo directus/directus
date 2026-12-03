@@ -20,7 +20,7 @@ properties:
     description: What action this permission applies to.
     example: create
     type: string
-    enum: [create, read, update, delete, share]
+    enum: [create, read, update, delete]
   permissions:
     description: JSON structure containing the permissions checks for this permission.
     type: object
