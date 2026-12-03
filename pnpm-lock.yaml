@@ -1122,10 +1122,11 @@ catalogs:
       specifier: 0.5.0
       version: 0.5.0
     ws:
-      specifier: 8.21.0
-      version: 8.21.0
+      specifier: 8.23.1
+      version: 8.23.1
 
 overrides:
+  pm2>ws: 8.23.1
   js-beautify>editorconfig: 4.0.0
   js-beautify>glob: 14.0.6
   unplugin-yaml>yaml: 2.9.1
@@ -1418,7 +1419,7 @@ importers:
         version: 9.1.0(graphql@16.12.0)
       graphql-ws:
         specifier: 'catalog:'
-        version: 6.0.6(graphql@16.12.0)(ws@8.21.0)
+        version: 6.0.6(graphql@16.12.0)(ws@8.23.1)
       helmet:
         specifier: 'catalog:'
         version: 8.1.0
@@ -1583,7 +1584,7 @@ importers:
         version: 0.5.0
       ws:
         specifier: 'catalog:'
-        version: 8.21.0
+        version: 8.23.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -3257,7 +3258,7 @@ importers:
         version: 4.6.3(vue@3.5.43(typescript@6.0.3))
       ws:
         specifier: 'catalog:'
-        version: 8.21.0
+        version: 8.23.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -13702,8 +13703,8 @@ packages:
     resolution: {integrity: sha512-OTIk8iR8/aCRWBqvxrzxR0hgxWpnYBblY1S5hDWBQfk/VFmJwzmJgQFN3WsoUKHISv2eAwe+PpbUzyL1CKTLXg==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -13714,8 +13715,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -16401,7 +16402,7 @@ snapshots:
       debug: 4.3.7(supports-color@10.2.2)
       eventemitter2: 6.4.9
       extrareqp2: 1.0.0(debug@4.3.7(supports-color@10.2.2))
-      ws: 8.21.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -20315,11 +20316,11 @@ snapshots:
     dependencies:
       graphql: 16.12.0
 
-  graphql-ws@6.0.6(graphql@16.12.0)(ws@8.21.0):
+  graphql-ws@6.0.6(graphql@16.12.0)(ws@8.23.1):
     dependencies:
       graphql: 16.12.0
     optionalDependencies:
-      ws: 8.21.0
+      ws: 8.23.1
 
   graphql@16.12.0: {}
 
@@ -22166,7 +22167,7 @@ snapshots:
       readdirp: 3.6.0
       semver: 7.7.2
       tx2: 1.0.5
-      ws: 8.21.0
+      ws: 8.23.1
     optionalDependencies:
       fsevents: 2.3.3
     transitivePeerDependencies:
@@ -24822,9 +24823,9 @@ snapshots:
     dependencies:
       signal-exit: 4.1.0
 
-  ws@8.21.0: {}
-
   ws@8.23.0: {}
+
+  ws@8.23.1: {}
 
   wsl-utils@0.1.0:
     dependencies:
