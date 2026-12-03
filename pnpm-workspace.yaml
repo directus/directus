@@ -13,6 +13,7 @@ shellEmulator: true
 savePrefix: ''
 
 overrides:
+  terser: 5.51.4
   pm2>ws: 8.23.1
   js-beautify>editorconfig: 4.0.0
   js-beautify>glob: 14.0.6
