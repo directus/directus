@@ -37,10 +37,7 @@ function getLevelCases({ collection, children }: AstLevel, permissions: Permissi
 			throw new Error(`Cannot extract access permissions for field "${fieldKey}" in collection "${collection}"`);
 		}
 
-		// The case/when system only needs to take place if no full access is given on this field,
-		// otherwise we can skip and thus safe some query perf overhead
-		const fieldCases = getFieldCases(access, fieldKey);
-		if (fieldCases) child.whenCase = fieldCases;
+		child.whenCase = getFieldCases(access, fieldKey);
 
 		if (child.type === 'functionField') {
 			child.cases = getCases(child.relatedCollection, permissions, []).cases;
@@ -51,10 +48,11 @@ function getLevelCases({ collection, children }: AstLevel, permissions: Permissi
 }
 
 /**
- * Indexes of the cases that allow reading the field, or null if every row that can be read may read it
+ * Indexes of the cases that allow reading the field, empty if every row that can be read may read it,
+ * which skips the case/when overhead in the query
  */
-function getFieldCases({ caseMap, allowedFields }: Access, fieldKey: string): number[] | null {
-	if (allowedFields.has('*') || allowedFields.has(fieldKey)) return null;
+function getFieldCases({ caseMap, allowedFields }: Access, fieldKey: string): number[] {
+	if (allowedFields.has('*') || allowedFields.has(fieldKey)) return [];
 
 	return [...(caseMap['*'] ?? []), ...(caseMap[fieldKey] ?? [])];
 }
