@@ -5,8 +5,7 @@ import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { fieldMapFromAst } from './lib/field-map-from-ast.js';
-import { collectionsInFieldMap, fieldMapEntries } from './lib/field-map.js';
+import { collectionsInFieldMap, fieldMapFromAst } from './lib/field-map.js';
 import { injectCases } from './lib/inject-cases.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
@@ -26,8 +25,6 @@ export interface ProcessAstOptions {
  * restrict rows and null out fields the user may not see. Mutates and returns the given AST.
  */
 export async function processAst(options: ProcessAstOptions, context: Context) {
-	// FieldMap is a Map of paths in the AST, with each path containing the collection and fields in
-	// that collection that the AST path tries to access
 	const fieldMap = fieldMapFromAst(options.ast, context.schema);
 	const collections = collectionsInFieldMap(fieldMap);
 
@@ -41,8 +38,8 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 
 	if (!options.accountability || options.accountability.admin) {
 		// Validate the field existence, even if no permissions apply to the current accountability
-		for (const [path, { collection, fields }] of fieldMapEntries(fieldMap)) {
-			validatePathExistence(path, collection, fields, context.schema);
+		for (const [path, { collection, action, read }] of fieldMap) {
+			validatePathExistence(path, collection, new Set([...(action ?? []), ...(read ?? [])]), context.schema);
 		}
 
 		return options.ast;
@@ -79,18 +76,13 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 				);
 
 	// Validate field existence first
-	for (const [path, { collection, fields }] of fieldMapEntries(fieldMap)) {
-		validatePathExistence(path, collection, fields, context.schema);
+	for (const [path, { collection, action, read }] of fieldMap) {
+		validatePathExistence(path, collection, new Set([...(action ?? []), ...(read ?? [])]), context.schema);
 	}
 
-	// Validate permissions for the fields
-	for (const [path, { collection, fields }] of fieldMap.action.entries()) {
-		validatePathPermissions(path, permissions, collection, fields);
-	}
-
-	// Validate permission for read only fields
-	for (const [path, { collection, fields }] of fieldMap.read.entries()) {
-		validatePathPermissions(path, readPermissions, collection, fields);
+	for (const [path, { collection, action, read }] of fieldMap) {
+		if (action) validatePathPermissions(path, permissions, collection, action);
+		if (read) validatePathPermissions(path, readPermissions, collection, read);
 	}
 
 	// Shadow tables aren't part of the field map, as their version rows and the versions filters reach are read

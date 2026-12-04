@@ -49,20 +49,7 @@ function getLevelCases(
 			throw new Error(`Cannot extract access permissions for field "${fieldKey}" in collection "${collection}"`);
 		}
 
-		const liveCases = getFieldCases(live, fieldKey);
-		const versionCases = versions ? getFieldCases(versions, fieldKey) : null;
-
-		// The case/when system only needs to take place if no full access is given on this field,
-		// otherwise we can skip and thus safe some query perf overhead
-		if (!versions) {
-			if (liveCases) child.whenCase = liveCases;
-		} else if (liveCases || versionCases) {
-			// Version rows without access to the field return it as null
-			child.whenCase = [
-				...(liveCases ?? range(live.cases.length)),
-				...(versionCases ?? range(versions.cases.length)).map((index) => index + live.cases.length),
-			];
-		}
+		child.whenCase = versions ? getVersionedFieldCases(live, versions, fieldKey) : getFieldCases(live, fieldKey);
 
 		if (child.type === 'functionField') {
 			child.cases = getCases(child.relatedCollection, permissions, []).cases;
@@ -72,13 +59,36 @@ function getLevelCases(
 	return cases;
 }
 
-/**
- * Indexes of the cases that allow reading the field, or null if every row that can be read may read it
- */
-function getFieldCases({ caseMap, allowedFields }: Access, fieldKey: string): number[] | null {
-	if (allowedFields.has('*') || allowedFields.has(fieldKey)) return null;
+function hasFullAccess({ allowedFields }: Access, fieldKey: string): boolean {
+	return allowedFields.has('*') || allowedFields.has(fieldKey);
+}
 
-	return [...(caseMap['*'] ?? []), ...(caseMap[fieldKey] ?? [])];
+/**
+ * Indexes of the cases that allow reading the field, empty if every row that can be read may read it,
+ * which skips the case/when overhead in the query
+ */
+function getFieldCases(access: Access, fieldKey: string): number[] {
+	if (hasFullAccess(access, fieldKey)) return [];
+
+	return [...(access.caseMap['*'] ?? []), ...(access.caseMap[fieldKey] ?? [])];
+}
+
+/**
+ * `getFieldCases` for the combined live and version cases of a versioned level. Version rows without access to the
+ * field return it as null
+ */
+function getVersionedFieldCases(live: Access, versions: Access, fieldKey: string): number[] {
+	const liveFull = hasFullAccess(live, fieldKey);
+	const versionsFull = hasFullAccess(versions, fieldKey);
+
+	if (liveFull && versionsFull) return [];
+
+	return [
+		...(liveFull ? range(live.cases.length) : getFieldCases(live, fieldKey)),
+		...(versionsFull ? range(versions.cases.length) : getFieldCases(versions, fieldKey)).map(
+			(index) => index + live.cases.length,
+		),
+	];
 }
 
 /**
