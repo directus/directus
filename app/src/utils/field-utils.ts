@@ -35,5 +35,6 @@ export function isPresentationField(field: DeepPartial<Field>) {
 
 /** Buttons, headers, notices and dividers, but not groups. They hold no data, so create/update field permissions don't apply to them. */
 export function isNonGroupPresentationField(field: DeepPartial<Field>) {
-	return isPresentationField(field) && !field.meta?.special?.includes('group');
+	const special = field.meta?.special ?? [];
+	return !special.includes('group') && (special.includes('alias') || special.includes('no-data'));
 }
