@@ -1,72 +1,118 @@
+import type { SchemaOverview } from '@directus/types';
+import { getRelationInfo, isImplicitRelation } from '@directus/utils';
 import { uniq } from 'lodash-es';
+import type { AST } from '../../../../types/ast.js';
+import { extractFunctionName } from '../../../../utils/extract-function-name.js';
+import { getAstLevels } from '../../../../utils/get-ast-levels.js';
+import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
+import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
+import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
 
 /**
- * Collection of a path and the fields used within
+ * Collection of a query path and its fields, by the permissions they're validated against.
+ *
+ * - `undefined`: the group doesn't use the path, so it isn't validated against the group's permissions
+ * - empty set: the group uses the path without any of its fields, like relational counts or `$FOLLOW` relations. The
+ *   collection still has to exist, be active and have permissions for the group.
  */
-export type FieldMapEntry = { collection: CollectionKey; fields: Set<FieldKey> };
-
-/**
- * Key is dot-notation QueryPath, f.e. `category.created_by`.
- */
-export type FieldMapEntries = Map<string, FieldMapEntry>;
-
-/**
- * Fields touched by an AST, by query path and grouped by the permissions they're validated against
- */
-export type FieldMap = {
-	/**
-	 * Fields that are only used to find the items, in `filter` and `sort`. They require read permission, whatever the
-	 * action of the request is.
-	 */
-	read: FieldMapEntries;
-	/**
-	 * Fields the action is performed on: fetched fields, including relational fields and function fields, and the fields
-	 * of `aggregate` and `group`. They require permission for the action of the request.
-	 */
-	action: FieldMapEntries;
+export type FieldMapEntry = {
+	collection: CollectionKey;
+	/** Fetched fields and fields of `aggregate`/`group`, which require permission for the action of the request */
+	action?: Set<FieldKey>;
+	/** Fields only used in `filter`/`sort`, which require read permission whatever the action is */
+	read?: Set<FieldKey>;
 };
 
-export type FieldMapGroup = keyof FieldMap;
+export type FieldMapGroup = 'action' | 'read';
 
-export function createFieldMap(): FieldMap {
-	return { read: new Map(), action: new Map() };
+/** Fields touched by an AST, by dot-notation query path, f.e. `category.created_by` */
+export type FieldMap = Map<string, FieldMapEntry>;
+
+/**
+ * Collect the fields each level of the AST touches through its children and its query, to validate them against the
+ * schema and the permissions before the AST is run.
+ *
+ * For example, `fields=title,author.name&filter[category][name][_eq]=News` on `articles` results in:
+ *
+ * ```
+ * ''         → articles   { action: { title, author }, read: { category } }
+ * 'author'   → authors    { action: { name } }
+ * 'category' → categories { read: { name } }
+ * ```
+ */
+export function fieldMapFromAst(ast: AST, schema: SchemaOverview): FieldMap {
+	const fieldMap: FieldMap = new Map();
+
+	for (const { path, collection, children, query } of getAstLevels(ast)) {
+		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
+
+		for (const child of children) {
+			fields.add(getUnaliasedFieldKey(child));
+
+			// Relational counts read the related o2m collection, whose permissions are needed for the cases of the count
+			if (child.type === 'functionField' && extractFunctionName(child.name) !== 'json') {
+				addPathToFieldMap(fieldMap, 'action', [...path, child.fieldKey], child.relatedCollection);
+			}
+		}
+
+		if (!query) continue;
+
+		const { actionPaths, readPaths } = extractPathsFromQuery(query);
+
+		const groupedPaths = [
+			...actionPaths.map((queryPath) => ['action', queryPath] as const),
+			...readPaths.map((queryPath) => ['read', queryPath] as const),
+		];
+
+		// Follow each query path through the relations, adding each part to its collection
+		for (const [group, queryPath] of groupedPaths) {
+			const stack: FieldKey[] = [];
+			let collectionContext = collection;
+
+			for (const part of queryPath) {
+				// a2o parts are scoped to a related collection, `item:pages`
+				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
+
+				const partFields = addPathToFieldMap(fieldMap, group, [...path, ...stack], collectionContext);
+
+				// $FOLLOW isn't a field, its relation is accounted for from the related collection
+				if (!isImplicitRelation(part)) partFields.add(parseFilterKey(field).fieldName);
+
+				const relatedCollection =
+					a2oCollection ?? getRelationInfo(schema.relations, collectionContext, part).oppositeCollection;
+
+				if (!relatedCollection) continue;
+
+				collectionContext = relatedCollection;
+				stack.push(part);
+			}
+		}
+	}
+
+	return fieldMap;
 }
 
 /**
- * Add the field to the path, which is added for the collection if it isn't yet. Without a field, the path is only
- * added, which still requires access to the collection: the collection is checked to be active, its permissions are
- * loaded and a path without any permissions for its collection is rejected.
+ * Add the path to the group if it isn't yet, and return the group's fields of the path
  */
-export function addToFieldMap(
+export function addPathToFieldMap(
 	fieldMap: FieldMap,
 	group: FieldMapGroup,
 	path: QueryPath,
 	collection: CollectionKey,
-	field?: FieldKey,
-) {
+): Set<FieldKey> {
 	const key = path.join('.');
-	let entry = fieldMap[group].get(key);
+	let entry = fieldMap.get(key);
 
 	if (!entry) {
-		entry = { collection, fields: new Set() };
-		fieldMap[group].set(key, entry);
+		entry = { collection };
+		fieldMap.set(key, entry);
 	}
 
-	if (field) entry.fields.add(field);
+	return (entry[group] ??= new Set());
 }
 
-/**
- * Entries of both groups, for checks that don't depend on the permissions
- */
-export function* fieldMapEntries(fieldMap: FieldMap): Generator<[string, FieldMapEntry]> {
-	yield* fieldMap.read.entries();
-	yield* fieldMap.action.entries();
-}
-
-/**
- * Collections of the paths of both groups
- */
 export function collectionsInFieldMap(fieldMap: FieldMap): CollectionKey[] {
-	return uniq([...fieldMapEntries(fieldMap)].map(([, { collection }]) => collection));
+	return uniq([...fieldMap.values()].map(({ collection }) => collection));
 }
