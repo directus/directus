@@ -218,6 +218,56 @@ describe('createApp', async () => {
 
 			expect(mockMcpOAuthGuard).toHaveBeenCalledTimes(1);
 		});
+
+		test.each([
+			'/',
+			'',
+			'cms.example.com',
+			'ftp://cms.example.com',
+			'https:cms.example.com',
+			'https:///cms.example.com',
+			'https://cms.example.com/?x=1',
+			'https://cms.example.com/#admin',
+			'https://cms.example.com?',
+			'https://cms.example.com#',
+			'https://\\cms.example.com',
+			'https://cms.example.com ',
+			'https://cms.example.com\n',
+			'https://cms.example.com/a"b',
+			'https://user:secret@cms.example.com',
+			'https://@cms.example.com',
+			'https://例え.test',
+			'https://cms.example.com\u200b',
+			'https://cms.example.com/a/../b',
+			'https://cms.example.com/<x>',
+		])('Should turn OAuth off when PUBLIC_URL is %j', async (PUBLIC_URL) => {
+			mockAppEnv({ MCP_ENABLED: true, MCP_OAUTH_ENABLED: true, PUBLIC_URL });
+
+			await createApp();
+
+			expect(useEnv().MCP_OAUTH_ENABLED).toBe(false);
+		});
+
+		test.each([
+			'http://localhost:8055/directus',
+			'https://cms.example.com',
+			'https://cms.example.com/',
+			'https://CMS.Example.com:8443/cms/',
+		])('Should keep OAuth on when PUBLIC_URL is %j', async (PUBLIC_URL) => {
+			mockAppEnv({ MCP_ENABLED: true, MCP_OAUTH_ENABLED: true, PUBLIC_URL });
+
+			await createApp();
+
+			expect(useEnv().MCP_OAUTH_ENABLED).toBe(true);
+		});
+
+		test('Should turn OAuth off when MCP is off', async () => {
+			mockAppEnv({ MCP_ENABLED: false, MCP_OAUTH_ENABLED: true });
+
+			await createApp();
+
+			expect(useEnv().MCP_OAUTH_ENABLED).toBe(false);
+		});
 	});
 
 	describe('Custom Endpoints', () => {

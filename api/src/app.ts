@@ -122,8 +122,14 @@ export default async function createApp(): Promise<express.Application> {
 		logger.warn('"PUBLIC_URL" should be a full URL');
 	}
 
-	if (env.MCP_OAUTH_ENABLED === true && env.MCP_ENABLED === false) {
-		logger.warn('MCP_OAUTH_ENABLED requires MCP_ENABLED=true. OAuth disabled.');
+	// OAuth is on by default, so projects that turned MCP off shouldn't be warned about it
+	if (env.MCP_ENABLED === false) {
+		env.MCP_OAUTH_ENABLED = false;
+	}
+
+	// OAuth metadata and redirects are built from PUBLIC_URL, so anything but a full http(s) URL sends clients nowhere
+	if (env.MCP_OAUTH_ENABLED === true && !isFullHttpUrl(env.PUBLIC_URL)) {
+		logger.warn('MCP OAuth is off: set "PUBLIC_URL" to the full URL of this project, like https://cms.example.com.');
 		env.MCP_OAUTH_ENABLED = false;
 	}
 
@@ -425,4 +431,22 @@ export default async function createApp(): Promise<express.Application> {
 	await emitter.emitInit('app.after', { app });
 
 	return app;
+}
+
+function isFullHttpUrl(value: unknown): boolean {
+	const url = String(value);
+
+	if (!/^https?:\/\//i.test(url)) return false;
+
+	try {
+		const { origin, pathname } = new URL(url);
+		// PUBLIC_URL is used as written, so it must already be in the form new URL() would produce. That rules out
+		// queries and fragments (paths get appended), credentials (published in discovery), and anything new URL()
+		// repairs or encodes, like whitespace, backslashes, dot segments and non-ASCII hosts.
+		const canonical = (origin + pathname).toLowerCase();
+		const given = url.toLowerCase();
+		return given === canonical || (pathname === '/' && `${given}/` === canonical);
+	} catch {
+		return false;
+	}
 }
