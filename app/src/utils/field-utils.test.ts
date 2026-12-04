@@ -4,6 +4,7 @@ import {
 	isDateCreated,
 	isDateUpdated,
 	isHidden,
+	isNonGroupPresentationField,
 	isPresentationField,
 	isPrimaryKey,
 	isRelational,
@@ -81,6 +82,18 @@ test('isPresentationField', () => {
 	expect(isPresentationField(dividerField!)).toBe(true);
 	expect(isPresentationField(groupField!)).toBe(true);
 	expect(isPresentationField(wrongField!)).toBe(false);
+});
+
+test('isNonGroupPresentationField', () => {
+	const dividerField = fields.find((f) => f.field === 'divider');
+	const groupField = fields.find((f) => f.field === 'group');
+	const relationalField = fields.find((f) => f.field === 'o2m');
+	const aliasOnlyField = { field: 'custom_alias', type: 'alias', meta: { special: ['alias'] } } as Field;
+
+	expect(isNonGroupPresentationField(dividerField!)).toBe(true);
+	expect(isNonGroupPresentationField(aliasOnlyField)).toBe(true);
+	expect(isNonGroupPresentationField(groupField!)).toBe(false);
+	expect(isNonGroupPresentationField(relationalField!)).toBe(false);
 });
 
 const fields: Field[] = [
