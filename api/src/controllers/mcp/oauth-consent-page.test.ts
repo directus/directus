@@ -58,6 +58,38 @@ describe('consent page escaping', () => {
 	});
 });
 
+describe('consent page account', () => {
+	test('shows the signed-in account, escaped', async () => {
+		const html = await renderConsentPage(baseData, {
+			...baseOpts,
+			account: { name: '<b>Jane</b>', email: 'jane@example.com' },
+		});
+
+		expect(html).toContain('Signed in as <strong>&lt;b&gt;Jane&lt;/b&gt;</strong>');
+		expect(html).toContain('jane@example.com');
+	});
+
+	test('omits the account line without a signed-in user', async () => {
+		const html = await renderConsentPage(baseData, baseOpts);
+		expect(html).not.toContain('Signed in as');
+	});
+});
+
+describe('text on the project color', () => {
+	test.each([
+		['#6644ff', '#fff'],
+		['#000', '#fff'],
+		['#ffffff', '#172940'],
+		['#fe0', '#172940'],
+		['#ffe066cc', '#172940'],
+	])('%s gets %s text and logo', async (projectColor, expected) => {
+		const html = await renderConsentPage(baseData, { ...baseOpts, projectColor });
+
+		expect(html).toContain(`--on-project-color: ${expected};`);
+		expect(html).toContain(encodeURIComponent(`fill="${expected}"`));
+	});
+});
+
 describe('error page escaping', () => {
 	test('description with HTML is escaped', async () => {
 		const html = await renderErrorPage('<img src=x onerror=alert(1)>', baseOpts);

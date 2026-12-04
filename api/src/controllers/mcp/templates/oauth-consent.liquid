@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Authorize - {{ projectName }}</title>
+<title>Allow {{ clientName }} to access {{ projectName }}?</title>
 <style>{{ styles | raw }}</style>
 </head>
 <body>
-<div class="card">
+<main class="card">
   <div class="logo-row">
     <div class="{{ logoClass }}">
       {% if logoUrl %}
@@ -17,46 +17,58 @@
       {% endif %}
     </div>
   </div>
-  <h1><strong>{{ clientName }}</strong> is requesting access</h1>
-  <div class="details">
-    <div class="details-label">Details</div>
-    <div class="detail-row">
-      <span class="detail-key">Name</span>
-      <span class="detail-value name">{{ clientName }}</span>
-    </div>
-    {% if clientDomain %}
-    <div class="detail-row">
-      <span class="detail-key">Domain</span>
-      <span class="detail-value">{{ clientDomain }}</span>
+  <h1>Allow <strong>{{ clientName }}</strong> to access <strong>{{ projectName }}</strong>?</h1>
+  {% if account %}
+  <p class="account">Signed in as <strong>{{ account.name }}</strong>{% if account.email and account.email != account.name %} <span class="email">{{ account.email }}</span>{% endif %}</p>
+  {% endif %}
+
+  <section class="section" aria-labelledby="access-heading">
+    <h2 id="access-heading">What it can do</h2>
+    <p class="body">Read and change content in {{ projectName }} as you, with the same permissions as your account. Admins can revoke this access anytime under MCP OAuth Clients in Settings.</p>
+  </section>
+
+  <section class="section" aria-labelledby="app-heading">
+    <h2 id="app-heading">About this app</h2>
+    <dl class="facts">
+      {% if clientDomain %}
+      <div class="fact">
+        <dt>Identified by</dt>
+        <dd>{{ clientDomain }}</dd>
+      </div>
+      {% endif %}
+      <div class="fact">
+        <dt>Sends you back to</dt>
+        <dd class="mono">{{ redirectUri }}</dd>
+      </div>
+    </dl>
+    {% if redirectIndicator %}
+    <div class="warn" role="note">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M1 21h22L12 2 1 21Zm12-3h-2v-2h2v2Zm0-4h-2v-4h2v4Z"/></svg>
+      <p>
+      {%- if redirectIndicator == 'localhost' -%}
+        This app runs on your computer. Another program on this device could catch the sign-in, so only allow it if you started this sign-in yourself.
+      {%- elsif redirectIndicator == 'cross-origin' -%}
+        It sends you back to a different domain than the one that identifies the app.
+      {%- elsif redirectIndicator == 'ip-address' -%}
+        It sends you back to an IP address instead of a domain name.
+      {%- endif -%}
+      </p>
     </div>
     {% endif %}
-    <div class="detail-row">
-      <span class="detail-key">Redirect URI</span>
-      <span class="detail-value">{{ redirectUri }}</span>
-    </div>
-    {% if redirectIndicator == 'localhost' %}
-    <div class="detail-row">
-      <span class="detail-key"></span>
-      <span class="detail-value redirect-warn">Redirects to your local machine. Another application on this device could intercept this authorization.</span>
-    </div>
-    {% elsif redirectIndicator == 'cross-origin' %}
-    <div class="detail-row">
-      <span class="detail-key"></span>
-      <span class="detail-value redirect-warn">Redirect goes to a different domain than the application.</span>
-    </div>
-    {% elsif redirectIndicator == 'ip-address' %}
-    <div class="detail-row">
-      <span class="detail-key"></span>
-      <span class="detail-value redirect-warn">Redirect uses an IP address.</span>
-    </div>
-    {% endif %}
-  </div>
-  <p class="note">This MCP client is requesting to be authorized. If you approve, it will be able to access data on <strong>{{ projectName }}</strong> on your behalf. This application has not been verified by <strong>{{ projectName }}</strong>.</p>
+    <p class="note">
+      {%- if registrationType == 'cimd' and clientDomain -%}
+        The name {{ clientName }} comes from the app's details on {{ clientDomain }}.
+      {%- else -%}
+        The app chose the name {{ clientName }} itself, so it can't be checked.
+      {%- endif %} {{ projectName }} hasn't reviewed this app. Only allow apps you trust.
+    </p>
+  </section>
+
   <form action="{{ decisionUrl }}" method="POST" class="actions">
     <input type="hidden" name="signed_params" value="{{ signedParams }}">
     <button type="submit" name="approved" value="false" class="btn-cancel">Cancel</button>
-    <button type="submit" name="approved" value="true" class="btn-approve">Approve</button>
+    <button type="submit" name="approved" value="true" class="btn-approve">Allow access</button>
   </form>
-</div>
+</main>
 </body>
 </html>

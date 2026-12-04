@@ -26,7 +26,9 @@ const liquid = new Liquid({
 
 const logoSvg = `<svg width="64" height="39" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill="#FFFFFF" fill-rule="evenodd" clip-rule="evenodd" d="M51.18 24.61c-.3-.07-.55-.15-.77-.25-.16-.07-.3-.16-.42-.26a.31.31 0 0 1-.1-.27c.11-1.24-.02-2.33.1-3.56.5-5 3.64-3.41 6.46-4.23 1.62-.45 3.24-1.35 3.83-3.1.1-.3.01-.61-.19-.84a36.2 36.2 0 0 0-6.12-5.54A36.73 36.73 0 0 0 27.94.36a.46.46 0 0 0-.33.7 13.7 13.7 0 0 0 4.31 4.24c.31.19.19.6-.17.52a8.2 8.2 0 0 1-2.92-1.26.35.35 0 0 0-.33-.04l-1.64.67a.45.45 0 0 0-.12.75A13.7 13.7 0 0 0 42.8 7.3c.3-.19.8.2.7.55a27 27 0 0 0-.54 2.37c-1.26 6.37-4.9 5.87-9.4 4.27-9-3.26-14.12-.48-18.66-5.98-.31-.38-.87-.51-1.24-.19a4.25 4.25 0 0 0 .43 6.8c.14.1.33.05.44-.08.28-.35.5-.59.8-.74.3-.16.46.29.2.52-.97.85-1.25 1.87-1.88 3.87-.99 3.13-.57 6.34-5.2 7.18-2.45.12-2.4 1.78-3.29 4.25-1.03 2.98-2.39 4.3-4.9 6.9-.34.36-.36.93.01 1.25 1 .85 2.04.9 3.09.46 2.6-1.08 4.6-4.44 6.48-6.61 2.1-2.42 7.15-1.39 10.97-3.76 2.05-1.25 3.29-2.86 2.9-5.27-.07-.38.37-.62.53-.26.31.68.51 1.4.6 2.16.02.2.2.34.39.33 4.12-.23 9.46 4.3 14.44 5.53.3.08.52-.27.35-.53a9.17 9.17 0 0 1-1.3-3.02c-.1-.39.47-.5.66-.14a9.2 9.2 0 0 0 7.4 4.71c1.2.1 2.54-.05 3.93-.47 1.66-.5 3.19-1.14 5.02-.79 1.36.25 2.63.94 3.42 2.1 1.1 1.62 3.45 2.04 4.7.35a.81.81 0 0 0 .08-.8c-2.76-6.43-9.75-6.88-12.75-7.65Z"/></svg>`;
 
-const logoDataUri = `data:image/svg+xml,${encodeURIComponent(logoSvg)}`;
+function logoDataUri(fill: string): string {
+	return `data:image/svg+xml,${encodeURIComponent(logoSvg.replace('#FFFFFF', fill))}`;
+}
 
 // ---------------------------------------------------------------------------
 // Theme CSS variables (inlined from @directus/themes to avoid Vue dependency)
@@ -125,12 +127,14 @@ const darkCss = varsToCss(rulesToCssVars(darkRules));
  *
  * @param projectColor - Hex color, already validated by `validateProjectColor`
  */
-function buildStyles(projectColor: string): string {
+function buildStyles(projectColor: string, ink: ProjectColorInk): string {
 	return `
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
   --project-color: ${projectColor};
+  --on-project-color: ${ink.text};
+  --project-color-hover: ${ink.hover};
   ${lightCss}
 }
 
@@ -176,7 +180,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .logo {
@@ -188,6 +192,7 @@ body {
   block-size: 3.125rem;
   border-radius: calc(var(--theme--border-radius) - 0.125rem);
   background: var(--theme--primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme--primary), #000 12%);
   overflow: hidden;
 }
 
@@ -199,104 +204,143 @@ body {
 }
 
 
+::selection {
+  background: var(--theme--primary-subdued);
+  color: var(--theme--foreground-accent);
+}
+
 h1 {
   font-family: var(--theme--fonts--display--font-family);
-  font-weight: var(--theme--fonts--display--font-weight);
-  font-size: 1.25rem;
+  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   text-align: center;
-  margin-bottom: 1.5rem;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--theme--foreground-accent);
 }
 
 h1 strong { font-weight: 700; }
 
-.details {
-  border: var(--theme--border-width) solid var(--theme--form--field--input--border-color);
-  border-radius: var(--theme--border-radius);
-  overflow: hidden;
-  margin-bottom: 1.25rem;
-}
-
-.details-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--theme--foreground-subdued);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.625rem var(--theme--form--field--input--padding);
-  border-bottom: var(--theme--border-width) solid var(--theme--form--field--input--border-color);
-  background: var(--theme--background-subdued);
-}
-
-.detail-row {
-  display: flex;
-  align-items: baseline;
-  padding: 0.5rem var(--theme--form--field--input--padding);
+.account {
+  margin-top: 0.5rem;
+  text-align: center;
   font-size: 0.875rem;
-  border-bottom: var(--theme--border-width) solid var(--theme--border-color-subdued);
+  color: var(--theme--foreground);
+  overflow-wrap: anywhere;
 }
 
-.detail-row:last-child { border-bottom: none; }
+.account strong { color: var(--theme--foreground-accent); font-weight: 600; }
+.account .email::before { content: "("; }
+.account .email::after { content: ")"; }
 
-.detail-key {
-  color: var(--theme--foreground-subdued);
-  min-width: 7rem;
-  flex-shrink: 0;
+.section {
+  margin-top: 1.75rem;
 }
 
-@media (max-width: 479px) {
-  .detail-row { flex-direction: column; gap: 0.125rem; }
-  .detail-key { min-width: 0; }
-}
-
-.detail-value {
+h2 {
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: var(--theme--foreground-accent);
-  word-break: break-all;
+  margin-bottom: 0.5rem;
+}
+
+.body, .note {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--theme--foreground);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.note { margin-top: 0.75rem; }
+
+.facts {
+  border: var(--theme--border-width) solid var(--theme--border-color);
+  border-radius: var(--theme--border-radius);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.fact + .fact { border-top: 1px solid var(--theme--border-color); }
+
+dt { color: var(--theme--foreground); }
+
+dd {
+  color: var(--theme--foreground-accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+dd.mono {
   font-family: var(--theme--fonts--monospace--font-family);
+  font-weight: 500;
   font-size: 0.8125rem;
 }
 
-.detail-value.name {
-  font-family: var(--theme--fonts--sans--font-family);
-  font-size: 0.875rem;
-  font-weight: 600;
+@media (max-width: 479px) {
+  .fact { grid-template-columns: 1fr; gap: 0.125rem; }
 }
 
-.note {
-  margin-bottom: 1.5rem;
-  line-height: 1.6;
-  color: var(--theme--foreground-subdued);
+.warn {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--theme--border-radius);
+  background: color-mix(in srgb, var(--theme--background), var(--theme--danger) 10%);
+  color: var(--theme--foreground-accent);
   font-size: 0.875rem;
+  line-height: 1.5;
 }
 
-.note strong { color: var(--theme--foreground); }
+.warn svg { flex-shrink: 0; margin-top: 0.0625rem; color: var(--theme--danger); }
+
+.card > .warn { margin-top: 1.5rem; }
+.card > .body { margin-top: 1rem; }
 
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.625rem;
+  margin-top: 2rem;
 }
 
 button {
-  padding: 0.5rem 1.25rem;
+  padding: 0.625rem 1.25rem;
   border: var(--theme--border-width) solid transparent;
   border-radius: var(--theme--border-radius);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
-  transition: opacity 0.15s;
+  transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
 }
 
-button:hover { opacity: 0.85; }
-button:active { opacity: 0.7; }
+button:focus-visible {
+  /* Not the project color, which can match the card (white branding on a white card) */
+  outline: 2px solid var(--theme--foreground-accent);
+  outline-offset: 2px;
+}
 
-.btn-approve { background: var(--theme--primary); color: #fff; }
-.btn-cancel { background: var(--theme--background); color: var(--theme--foreground); border-color: var(--theme--border-color-accent); }
+/* The darker edge keeps the button's shape when the project color matches the card */
+.btn-approve { background: var(--theme--primary); color: var(--on-project-color); border-color: color-mix(in srgb, var(--theme--primary), #000 12%); }
+.btn-approve:hover { background: var(--project-color-hover); }
+.btn-cancel { background: var(--theme--background); color: var(--theme--foreground-accent); border-color: var(--theme--border-color-accent); }
+.btn-cancel:hover { background: var(--theme--background-normal); }
 
-.redirect-warn {
-  font-size: 0.75rem;
-  color: var(--theme--danger);
-  font-family: var(--theme--fonts--sans--font-family);
+@media (max-width: 479px) {
+  .actions { flex-direction: column-reverse; }
+  button { width: 100%; padding-block: 0.75rem; }
 }`;
 }
 
@@ -310,6 +354,8 @@ export interface PageOpts {
 	projectColor: string;
 	logoUrl: string | null;
 	appearance: string;
+	/** The signed-in user, shown on the consent page so they can tell which account they're granting */
+	account?: { name: string; email: string | null };
 }
 
 export type RegistrationType = 'dcr' | 'cimd';
@@ -334,6 +380,45 @@ function validateProjectColor(color: string): string {
 	return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : DEFAULT_PROJECT_COLOR;
 }
 
+const DARK_TEXT = '#172940';
+
+interface ProjectColorInk {
+	text: string;
+	hover: string;
+}
+
+/**
+ * White or dark text, whichever contrasts more with the project color (light branding would hide white text), and a
+ * hover background that keeps the text readable. Near-white colors can't get lighter, so they darken a little.
+ */
+function projectColorInk(hex: string): ProjectColorInk {
+	const digits = hex.slice(1);
+
+	const rgb =
+		digits.length < 6 ? [...digits.slice(0, 3)].map((d) => d + d) : [0, 2, 4].map((i) => digits.slice(i, i + 2));
+
+	const luminance = relativeLuminance(rgb.map((pair) => parseInt(pair, 16)) as [number, number, number]);
+	const dark = relativeLuminance([0x17, 0x29, 0x40]);
+
+	// WCAG contrast ratios against white (luminance 1) and the dark text
+	if ((1 + 0.05) / (luminance + 0.05) >= (luminance + 0.05) / (dark + 0.05)) {
+		return { text: '#fff', hover: 'var(--theme--primary-accent)' };
+	}
+
+	const mix = luminance > 0.8 ? `${DARK_TEXT} 8%` : '#fff 25%';
+
+	return { text: DARK_TEXT, hover: `color-mix(in srgb, var(--project-color), ${mix})` };
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+	const [lr, lg, lb] = [r, g, b].map((value) => {
+		const c = value / 255;
+		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	}) as [number, number, number];
+
+	return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
 /**
  * Build shared template variables from page options.
  *
@@ -352,15 +437,17 @@ function buildTemplateData(opts: PageOpts) {
 	else if (opts.appearance === 'light') themeAttr = ' data-theme="light"';
 
 	const validColor = validateProjectColor(opts.projectColor);
+	const ink = projectColorInk(validColor);
 
 	return {
 		projectName: opts.projectName,
-		styles: buildStyles(validColor),
+		styles: buildStyles(validColor, ink),
 		themeAttr,
 		logoClass: 'logo',
 		logoUrl: customLogo ? opts.logoUrl : null,
-		logoDataUri: !customLogo ? logoDataUri : null,
+		logoDataUri: !customLogo ? logoDataUri(ink.text) : null,
 		logoAlt: customLogo ? opts.projectName : 'Directus',
+		account: opts.account,
 	};
 }
 
