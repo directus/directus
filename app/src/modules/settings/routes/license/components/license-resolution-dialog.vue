@@ -235,6 +235,9 @@ async function submit() {
 
 	submitting.value = true;
 
+	// resolve() re-hydrates the license, which changes the scope
+	const submittedScope = scope.value;
+
 	try {
 		// Feature gates custom_llms_enabled and custom_permission_rules_enabled are
 		// locked server-side without user action and are intentionally not submitted.
@@ -245,7 +248,7 @@ async function submit() {
 			...(sso.value ? { sso_enabled: { admin: { ...adminCreds.value } } } : {}),
 		});
 
-		if (scope.value === 'manual') {
+		if (submittedScope === 'manual') {
 			emit('confirm');
 		} else {
 			emit('update:modelValue', false);

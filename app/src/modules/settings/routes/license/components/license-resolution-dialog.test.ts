@@ -56,6 +56,7 @@ function setupStores() {
 		name: 'Core',
 		expires_at: Math.floor(Date.now() / 1000) - DAY,
 		grace_period: 30 * DAY,
+		entitlements: {},
 	} as any;
 
 	licenseStore.isCoreGrace = true;
@@ -119,6 +120,11 @@ describe('license-resolution-dialog', () => {
 
 	test('core grace submit resolves and closes without confirm', async () => {
 		const { licenseStore } = setupStores();
+
+		licenseStore.resolve.mockImplementation(async () => {
+			licenseStore.info = { ...licenseStore.info, status: 'active' } as any;
+			licenseStore.isCoreGrace = false;
+		});
 
 		const wrapper = mount(LicenseResolutionDialog, { props: { modelValue: true }, global });
 
