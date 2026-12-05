@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isSystemCollection } from './collections/index.js';
 import { ACCOUNTABILITY_REQUIREMENTS } from './accountability-requirements.js';
+import { isSystemCollection } from './collections/index.js';
 import type { PermissionsAction } from './types.js';
 
 describe('ACCOUNTABILITY_REQUIREMENTS', () => {
