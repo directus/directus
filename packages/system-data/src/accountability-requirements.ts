@@ -1,12 +1,6 @@
 /**
- * What the service layer demands of the request for a collection + action, regardless of RBAC.
- *
- * - `admin`: requires `accountability.admin` (internal calls with no `accountability` pass).
- * - `user`: requires an authenticated request (`accountability.user`).
- *
- * Gated in the service layer, except `directus_extensions`, which is gated in its route handlers.
- * Consumers decide what to do with an entry. Operations without a collection + action key
- * are not listed.
+ * Actions the API restricts to an `admin` or an authenticated `user`, regardless of RBAC.
+ * Gated in the services, except `directus_extensions`, which is gated in its route handlers.
  */
 export const ACCOUNTABILITY_REQUIREMENTS = [
 	{ collection: 'directus_collections', action: 'create', requires: 'admin' },
