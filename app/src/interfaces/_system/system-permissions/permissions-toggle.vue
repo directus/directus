@@ -19,6 +19,7 @@ const props = defineProps<{
 	permission?: Permission;
 	loading?: boolean;
 	appMinimal?: Partial<Permission>;
+	disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -74,11 +75,15 @@ const appMinimalLevel = computed(() => {
 <template>
 	<div
 		v-tooltip="
-			(appMinimal && $t('required_for_app_access')) || $t(`permissionsLevel.${permissionLevel}`, { action: $t(action) })
+			(disabled && $t('hardcoded_admin_only_action_note', { action: $t(action), collection: collection.collection })) ||
+			(appMinimal && $t('required_for_app_access')) ||
+			$t(`permissionsLevel.${permissionLevel}`, { action: $t(action) })
 		"
 		:class="[{ 'has-app-minimal': !!appMinimal }, appMinimalLevel]"
 	>
-		<VChip v-if="appMinimalLevel === 'full'" small class="toggle all">{{ $t(action) }}</VChip>
+		<VChip v-if="disabled" small disabled class="toggle">{{ $t(action) }}</VChip>
+
+		<VChip v-else-if="appMinimalLevel === 'full'" small class="toggle all">{{ $t(action) }}</VChip>
 
 		<VMenu v-else show-arrow>
 			<template #activator="{ toggle, active }">
