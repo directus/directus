@@ -2,4 +2,4 @@
 '@directus/system-data': minor
 ---
 
-Added `HARDCODED_AUTH_REQUIREMENTS`, listing the collection/action pairs gated by an explicit accountability check outside of RBAC
+Added `ACCOUNTABILITY_REQUIREMENTS`, listing the collection and action pairs whose service layer requires an admin or authenticated user regardless of RBAC
