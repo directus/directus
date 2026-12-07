@@ -67,6 +67,6 @@ function uniqueKeys(items: Item[], field: string) {
 }
 
 function ensureField(node: O2MNode, field: string) {
-	if (node.children.some((child) => child.type === 'field' && child.name === field)) return;
+	if (node.children.some((child) => child.type === 'field' && child.fieldKey === field)) return;
 	node.children.push({ type: 'field', name: field, fieldKey: field, whenCase: [], alias: false });
 }

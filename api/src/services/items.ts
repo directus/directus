@@ -614,11 +614,13 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const filterWithKey = assign({}, query.filter, { [primaryKeyField]: { _eq: key } });
 		const queryWithKey = assign({}, query, { filter: filterWithKey });
 
-		const [result] = (await this.readByQuery(queryWithKey, { ...opts, key })) as Item[];
+		const results: Item[] = await this.readByQuery(queryWithKey, { ...opts, key });
 
-		if (!result) throw new ForbiddenError();
+		if (results.length === 0) {
+			throw new ForbiddenError();
+		}
 
-		return result;
+		return results[0]!;
 	}
 
 	/**
