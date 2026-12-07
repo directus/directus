@@ -4,7 +4,7 @@ import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { collectionsInFieldMap, fieldMapFromAst } from './lib/field-map.js';
+import { collectionsInFieldMap, getFieldsByPath } from './lib/field-map.js';
 import { injectCases } from './lib/inject-cases.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
@@ -23,7 +23,7 @@ export interface ProcessAstOptions {
  * restrict rows and null out fields the user may not see. Mutates and returns the given AST.
  */
 export async function processAst(options: ProcessAstOptions, context: Context) {
-	const fieldMap = fieldMapFromAst(options.ast, context.schema);
+	const fieldMap = getFieldsByPath(options.ast, context.schema);
 	const collections = collectionsInFieldMap(fieldMap);
 
 	// Every collection the query traverses into has to be active, not just the one it is addressed at.

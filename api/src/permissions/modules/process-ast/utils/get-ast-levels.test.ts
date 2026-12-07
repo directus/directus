@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { AST } from '../types/ast.js';
-import { getAstLevels } from './get-ast-levels.js';
+import type { AST } from '../../../../types/ast.js';
+import { walkAst } from './get-ast-levels.js';
 
 function createAst(): AST {
 	return {
@@ -53,7 +53,7 @@ function createAst(): AST {
 
 describe('getAstLevels', () => {
 	test('yields the levels of the AST, parents first', () => {
-		const levels = [...getAstLevels(createAst())];
+		const levels = [...walkAst(createAst())];
 
 		expect(levels.map(({ collection, path }) => [collection, path.join('.')])).toEqual([
 			['articles', ''],
@@ -66,7 +66,7 @@ describe('getAstLevels', () => {
 
 	test('writes the cases to the node of the level', () => {
 		const ast = createAst();
-		const levels = [...getAstLevels(ast)];
+		const levels = [...walkAst(ast)];
 
 		levels[0]!.cases = [{ id: { _eq: 0 } }];
 		levels[1]!.cases = [{ id: { _eq: 1 } }];

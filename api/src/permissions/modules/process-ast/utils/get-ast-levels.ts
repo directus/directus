@@ -1,11 +1,11 @@
 import type { Filter, Query } from '@directus/types';
-import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../types/ast.js';
+import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
 
 /**
  * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node, so a2o nodes
  * don't need to be handled separately.
  */
-export type AstLevel = {
+export type CollectionNode = {
 	readonly collection: string;
 	/** Query path of the level, with `field:collection` for the related collections of a2o nodes */
 	readonly path: string[];
@@ -17,8 +17,8 @@ export type AstLevel = {
 /**
  * Levels of the AST, parents before their children
  */
-export function* getAstLevels(ast: AST): Generator<AstLevel> {
-	yield* walk({
+export function* walkAst(ast: AST, node?: CollectionNode): Generator<CollectionNode> {
+	node ??= {
 		collection: ast.name,
 		path: [],
 		children: ast.children,
@@ -29,18 +29,16 @@ export function* getAstLevels(ast: AST): Generator<AstLevel> {
 		set cases(cases) {
 			ast.cases = cases;
 		},
-	});
-}
+	};
 
-function* walk(level: AstLevel): Generator<AstLevel> {
-	yield level;
+	yield node;
 
-	for (const child of level.children) {
+	for (const child of node.children) {
 		if (child.type === 'a2o') {
 			for (const collection of child.names) {
-				yield* walk({
+				yield* walkAst(ast, {
 					collection,
-					path: [...level.path, `${child.fieldKey}:${collection}`],
+					path: [...node.path, `${child.fieldKey}:${collection}`],
 					children: child.children[collection] ?? [],
 					query: child.query[collection]!,
 					get cases() {
@@ -52,9 +50,9 @@ function* walk(level: AstLevel): Generator<AstLevel> {
 				});
 			}
 		} else if (child.type === 'm2o' || child.type === 'o2m') {
-			yield* walk({
+			yield* walkAst(ast, {
 				collection: child.type === 'm2o' ? child.relation.related_collection! : child.relation.collection,
-				path: [...level.path, child.fieldKey],
+				path: [...node.path, child.fieldKey],
 				children: child.children,
 				query: child.query,
 				get cases() {
