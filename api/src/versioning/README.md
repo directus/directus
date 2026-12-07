@@ -30,7 +30,7 @@ shadow row is never returned as a row of its own. Its system fields are attached
 From there, a read goes through the usual three steps. Each step has a versioning part:
 
 ```
-getAstFromQuery ──► processAst ──► runAst
+getAstFromQuery ──► validateAst ──► runAst
   split query         validate        read from the union collection,
   annotate nodes      shadow access   link + merge nested rows,
                       inject cases    format directus_version
@@ -77,7 +77,7 @@ list, so a lookup that matches both a live and a union relation finds the live o
 With `versioning: true`, [query.ts](./query.ts) splits every node's query in two:
 
 - **The live query** stays on the node. Version system fields are removed from it (`stripSystemFilter`, filtered `sort`
-  / `group` / `aggregate`). This is the part `processAst` validates against the live collection's permissions, exactly
+  / `group` / `aggregate`). This is the part `validateAst` validates against the live collection's permissions, exactly
   like a normal read.
 - **The versioned query** goes on `node.versioning.query` (`VersionedNode`). It holds `filter`, `sort`, `group` and
   `aggregate` with `directus_version.<key>` mapped to `version_<key>` columns, and relational filters rewritten to also
@@ -87,7 +87,7 @@ With `versioning: true`, [query.ts](./query.ts) splits every node's query in two
 `VersionedNode.fields`. A relation that only requests version fields (`author.directus_version.id`) selects its primary
 key instead, so the node still exists.
 
-`annotateVersionedNodes` then walks every level (`getAstLevels`) and sets `level.versioning`. Every m2o, o2m and per
+`annotateVersionedNodes` then walks every level (`walkAst`) and sets `level.versioning`. Every m2o, o2m and per
 collection a2o node gets one, along with the `reference` column that links it to its parent:
 
 | Node | `reference` lives on | Example                                                   |
@@ -101,7 +101,7 @@ collection a2o node gets one, along with the `reference` column that links it to
 Aliases named like a system column, a reference field or `directus_version` are rejected, as they would overwrite the
 columns used to link and format the rows.
 
-## 3. `processAst`: permissions
+## 3. `validateAst`: permissions
 
 Permissions are still validated against the **live** collection, using the live query. On top of that:
 
@@ -406,7 +406,7 @@ where (T."version_type" = 'published')
    or (T."version_user_created" = 'user' and not T."version_type" = 'published')
 ```
 
-Without any read permission on `directus_shadow_articles`, the request fails in `processAst`, like any read without
+Without any read permission on `directus_shadow_articles`, the request fails in `validateAst`, like any read without
 access.
 
 ### Counting

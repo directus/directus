@@ -3,11 +3,11 @@ import { getRelationInfo, isImplicitRelation } from '@directus/utils';
 import { uniq } from 'lodash-es';
 import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
-import { getAstLevels } from '../../../../utils/get-ast-levels.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
+import { walkAst } from '../utils/get-ast-levels.js';
 
 /**
  * Collection of a query path and its fields, by the permissions they're validated against.
@@ -41,10 +41,10 @@ export type FieldMap = Map<string, FieldMapEntry>;
  * 'category' → categories { read: { name } }
  * ```
  */
-export function fieldMapFromAst(ast: AST, schema: SchemaOverview): FieldMap {
+export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
 	const fieldMap: FieldMap = new Map();
 
-	for (const { path, collection, children, query } of getAstLevels(ast)) {
+	for (const { path, collection, children, query } of walkAst(ast)) {
 		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
 
 		for (const child of children) {

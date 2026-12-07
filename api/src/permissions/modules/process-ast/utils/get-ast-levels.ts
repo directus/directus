@@ -8,7 +8,7 @@ import type {
 	NestedCollectionNode,
 	O2MNode,
 	VersionedNode,
-} from '../types/ast.js';
+} from '../../../../types/ast.js';
 
 type Children = (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
 
@@ -16,12 +16,12 @@ type Children = (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
  * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node. Its properties
  * read and write the node, so a2o nodes don't need to be handled separately.
  */
-export type AstLevel = {
+export type CollectionNode = {
 	node: AST | NestedCollectionNode;
 	collection: string;
 	/** Query path of the level, with `field:collection` for the related collections of a2o nodes */
 	path: string[];
-	parent: AstLevel | null;
+	parent: CollectionNode | null;
 	children: Children;
 	query: Query;
 	versioning: VersionedNode | undefined;
@@ -32,11 +32,11 @@ export type AstLevel = {
  * Levels of the AST, parents before their children. The children of a level are read after it has been handled, so
  * they can be replaced while iterating.
  */
-export function* getAstLevels(ast: AST): Generator<AstLevel> {
+export function* walkAst(ast: AST): Generator<CollectionNode> {
 	yield* walk(createLevel(ast, ast.name, [], null));
 }
 
-function* walk(level: AstLevel): Generator<AstLevel> {
+function* walk(level: CollectionNode): Generator<CollectionNode> {
 	yield level;
 
 	for (const child of level.children) {
@@ -56,8 +56,8 @@ function createLevel(
 	node: AST | M2ONode | O2MNode,
 	collection: string,
 	path: string[],
-	parent: AstLevel | null,
-): AstLevel {
+	parent: CollectionNode | null,
+): CollectionNode {
 	return {
 		node,
 		collection,
@@ -91,7 +91,7 @@ function createLevel(
 	};
 }
 
-function createA2OLevel(node: A2MNode, collection: string, path: string[], parent: AstLevel): AstLevel {
+function createA2OLevel(node: A2MNode, collection: string, path: string[], parent: CollectionNode): CollectionNode {
 	return {
 		node,
 		collection,

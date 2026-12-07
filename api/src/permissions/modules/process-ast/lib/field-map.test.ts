@@ -2,7 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
 import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
-import { addPathToFieldMap, collectionsInFieldMap, type FieldMap, fieldMapFromAst } from './field-map.js';
+import { addPathToFieldMap, collectionsInFieldMap, type FieldMap, getFieldsByPath } from './field-map.js';
 
 type GroupEntries = Map<string, { collection: string; fields: Set<string> }>;
 
@@ -158,7 +158,7 @@ describe('fieldMapFromAst', () => {
 			],
 		};
 
-		const fieldMap = fieldMapFromAst(ast as AST, schema as SchemaOverview);
+		const fieldMap = getFieldsByPath(ast as AST, schema as SchemaOverview);
 
 		const expectedRead = new Map([
 			['', { collection: 'articles', fields: new Set(['status', 'categories', 'publish_date']) }],
@@ -188,7 +188,7 @@ describe('fieldMapFromAst', () => {
 		children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[],
 		schema: SchemaOverview,
 	) {
-		return fieldMapFromAst({ type: 'root', name: collection, children, query: {}, cases: [] }, schema);
+		return getFieldsByPath({ type: 'root', name: collection, children, query: {}, cases: [] }, schema);
 	}
 
 	function createFieldMap({ read, action }: { read?: GroupEntries; action?: GroupEntries } = {}) {
@@ -575,7 +575,7 @@ describe('fieldMapFromAst', () => {
 
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
-			const fieldMap = fieldMapFromAst(
+			const fieldMap = getFieldsByPath(
 				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
 				schema as SchemaOverview,
 			);
@@ -607,7 +607,7 @@ describe('fieldMapFromAst', () => {
 				],
 			};
 
-			const fieldMap = fieldMapFromAst(
+			const fieldMap = getFieldsByPath(
 				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
 				schema as SchemaOverview,
 			);
@@ -647,7 +647,7 @@ describe('fieldMapFromAst', () => {
 				],
 			};
 
-			const fieldMap = fieldMapFromAst(
+			const fieldMap = getFieldsByPath(
 				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
 				schema as SchemaOverview,
 			);
@@ -675,7 +675,7 @@ describe('fieldMapFromAst', () => {
 				relations: [],
 			};
 
-			const fieldMap = fieldMapFromAst(
+			const fieldMap = getFieldsByPath(
 				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
 				schema as SchemaOverview,
 			);
@@ -734,7 +734,7 @@ describe('fieldMapFromAst', () => {
 				],
 			};
 
-			const fieldMap = fieldMapFromAst(
+			const fieldMap = getFieldsByPath(
 				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
 				schema as SchemaOverview,
 			);
@@ -767,7 +767,7 @@ describe('fieldMapFromAst', () => {
 
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
-			const fieldMap = fieldMapFromAst(
+			const fieldMap = getFieldsByPath(
 				{ type: 'root', name: 'articles', query, children: [], cases: [] },
 				schema as SchemaOverview,
 			);

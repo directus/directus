@@ -3,9 +3,9 @@ import type { Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { getHelpers } from '../database/helpers/index.js';
 import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
+import { walkAst } from '../permissions/modules/process-ast/utils/get-ast-levels.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { AST, NestedCollectionNode, VersionedNode } from '../types/ast.js';
-import { getAstLevels } from '../utils/get-ast-levels.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
 import {
 	getRelatedCollection,
@@ -178,7 +178,7 @@ export function annotateVersionedNodes(
 ) {
 	const { versioning } = getHelpers(context.knex);
 
-	for (const level of getAstLevels(ast)) {
+	for (const level of walkAst(ast)) {
 		if (!level.parent) {
 			level.versioning = { ...root.versioning, fields: fields.systemFields.get('') ?? [], reference: null };
 			continue;

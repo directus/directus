@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { processAst } from '../permissions/modules/process-ast/process-ast.js';
+import { validateAst } from '../permissions/modules/process-ast/process-ast.js';
 import { formatSql } from '../test-utils/knex.js';
 import { isVersionedQuery } from './query.js';
 import { extractVersioning } from './schema.js';
@@ -163,7 +163,7 @@ async function read(collection: string, query: Query, options: Options = {}) {
 
 	let ast = await getAstFromQuery({ collection, query, accountability, versioning: true }, context);
 
-	ast = await processAst({ ast, action: 'read', accountability }, context);
+	ast = await validateAst({ ast, action: 'read', accountability }, context);
 
 	const items = (await runAst(ast, context.schema, accountability, { knex: db })) as Item[];
 

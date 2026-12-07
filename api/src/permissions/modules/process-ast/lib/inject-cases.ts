@@ -2,8 +2,8 @@ import type { Filter, Permission, SchemaOverview } from '@directus/types';
 import { range, uniq } from 'lodash-es';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
-import { type AstLevel, getAstLevels } from '../../../../utils/get-ast-levels.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
+import { type CollectionNode, walkAst } from '../utils/get-ast-levels.js';
 import { getCases } from './get-cases.js';
 
 type Access = ReturnType<typeof getCases>;
@@ -15,7 +15,7 @@ type Access = ReturnType<typeof getCases>;
  * @param permissions - Expected to be filtered down for the policies and action already
  */
 export function injectCases(ast: AST, permissions: Permission[], schema: SchemaOverview) {
-	for (const level of getAstLevels(ast)) {
+	for (const level of walkAst(ast)) {
 		level.cases = getLevelCases(level, permissions, schema);
 	}
 }
@@ -25,7 +25,7 @@ export function injectCases(ast: AST, permissions: Permission[], schema: SchemaO
  * table of a versioned level apply to its version rows instead of the ones of the collection.
  */
 function getLevelCases(
-	{ collection, children, versioning }: AstLevel,
+	{ collection, children, versioning }: CollectionNode,
 	permissions: Permission[],
 	schema: SchemaOverview,
 ) {

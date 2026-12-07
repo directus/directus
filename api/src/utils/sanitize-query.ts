@@ -159,6 +159,11 @@ function sanitizeAggregate(rawAggregate: any): Aggregate {
 	}
 
 	for (const [operation, fields] of Object.entries(aggregate)) {
+		// countAll is only exposed through GraphQL, which builds its aggregate after sanitizing
+		if (operation === 'countAll') {
+			throw new InvalidQueryError({ reason: '"countAll" aggregate is only supported in GraphQL' });
+		}
+
 		if (typeof fields === 'string') aggregate[operation as keyof Aggregate] = (fields as string).split(',');
 		else if (Array.isArray(fields)) aggregate[operation as keyof Aggregate] = fields as string[];
 	}

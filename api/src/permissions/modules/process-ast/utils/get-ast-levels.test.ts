@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { AST } from '../types/ast.js';
-import { getAstLevels } from './get-ast-levels.js';
+import type { AST } from '../../../../types/ast.js';
+import { walkAst } from './get-ast-levels.js';
 
 function createAst(): AST {
 	return {
@@ -51,9 +51,9 @@ function createAst(): AST {
 	} as unknown as AST;
 }
 
-describe('getAstLevels', () => {
+describe('walkAst', () => {
 	test('yields the levels of the AST, parents first', () => {
-		const levels = [...getAstLevels(createAst())];
+		const levels = [...walkAst(createAst())];
 
 		expect(
 			levels.map(({ collection, path, parent }) => [collection, path.join('.'), parent?.collection ?? null]),
@@ -68,7 +68,7 @@ describe('getAstLevels', () => {
 
 	test('writes the cases to the node of the level', () => {
 		const ast = createAst();
-		const levels = [...getAstLevels(ast)];
+		const levels = [...walkAst(ast)];
 
 		levels[0]!.cases = [{ id: { _eq: 0 } }];
 		levels[1]!.cases = [{ id: { _eq: 1 } }];
@@ -81,7 +81,7 @@ describe('getAstLevels', () => {
 
 	test('writes the query and versioning to the related collection of a2o nodes', () => {
 		const ast = createAst();
-		const pages = [...getAstLevels(ast)].find(({ collection }) => collection === 'pages')!;
+		const pages = [...walkAst(ast)].find(({ collection }) => collection === 'pages')!;
 
 		pages.query = { limit: 1 };
 
@@ -101,7 +101,7 @@ describe('getAstLevels', () => {
 	test('reads the children of a level after it has been handled', () => {
 		const collections: string[] = [];
 
-		for (const level of getAstLevels(createAst())) {
+		for (const level of walkAst(createAst())) {
 			collections.push(level.collection);
 
 			if (level.collection === 'authors') level.children = [];
