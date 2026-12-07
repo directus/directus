@@ -808,6 +808,7 @@ copy: Kopieren
 copy_to: Kopieren nach...
 no_other_dashboards_copy: Sie haben noch keine anderen Dashboards.
 inactive: Inaktiv
+inactive_license: Inaktiv (überzogen)
 users: Benutzer
 roles: Rollen
 activity: Aktivität
@@ -1455,7 +1456,6 @@ licensing:
   resolve_acknowledge: Anerkennung
   resolve_submit: Ausgewählte Elemente deaktivieren
   resolve_show_n_more: 'Zeige {count} mehr'
-  resolve_available: Verfügbar
   resolve_section_collections: Datensammlungen
   resolve_section_seats: Benutzersitze
   resolve_section_flows: Flows
