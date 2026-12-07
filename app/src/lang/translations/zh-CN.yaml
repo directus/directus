@@ -828,6 +828,7 @@ copy: 复制
 copy_to: 复制到...
 no_other_dashboards_copy: 您还没有任何其他工作台。
 inactive: 非活跃
+inactive_license: 未激活（超出许可限制）
 users: 用户
 roles: 角色
 activity: 操作记录
@@ -1541,7 +1542,6 @@ licensing:
   resolve_acknowledge: 承认
   resolve_submit: 停用选中的条目
   resolve_show_n_more: '显示更多 {count}'
-  resolve_available: 可用
   resolve_section_collections: 数据集合
   resolve_section_seats: 用户席位
   resolve_section_flows: 流程
