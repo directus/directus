@@ -1,10 +1,11 @@
-import type { SchemaOverview } from '@directus/types';
 import { getRelationInfo, isImplicitRelation } from '@directus/utils';
 import { uniq } from 'lodash-es';
 import { VERSION_FIELD } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
+import { getVersionedQueryShadows } from '../../../../versioning/query.js';
+import type { Context } from '../../../types.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
@@ -23,6 +24,11 @@ export type FieldMapEntry = {
 	action?: Set<FieldKey>;
 	/** Fields only used in `filter`/`sort`, which require read permission whatever the action is */
 	read?: Set<FieldKey>;
+	/**
+	 * Shadow tables a versioned level reads its version rows from, and the versions its filters reach, by the fields it
+	 * reads from them. These require read permission, but aren't collections of the schema.
+	 */
+	shadows?: Map<CollectionKey, Set<FieldKey>>;
 };
 
 export type FieldMapGroup = 'action' | 'read';
@@ -42,7 +48,8 @@ export type FieldMap = Map<string, FieldMapEntry>;
  * 'category' → categories { read: { name } }
  * ```
  */
-export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
+export function getFieldsByPath(ast: AST, context: Context): FieldMap {
+	const { schema } = context;
 	const fieldMap: FieldMap = new Map();
 
 	for (const { path, collection, children, query, versioning } of walkAst(ast)) {
@@ -55,6 +62,10 @@ export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
 			if (child.type === 'functionField' && extractFunctionName(child.name) !== 'json') {
 				addPathToFieldMap(fieldMap, 'action', [...path, child.fieldKey], child.relatedCollection);
 			}
+		}
+
+		if (versioning) {
+			fieldMap.get(path.join('.'))!.shadows = getVersionedQueryShadows(collection, query ?? {}, context);
 		}
 
 		if (!query) continue;
@@ -75,7 +86,7 @@ export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
 				// a2o parts are scoped to a related collection, `item:pages`
 				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
 
-				// Version system fields aren't fields of the collection, their shadow tables are validated separately
+				// Version system fields aren't fields of the collection, they're read from the shadow tables
 				if (versioning && field === VERSION_FIELD) break;
 
 				const partFields = addPathToFieldMap(fieldMap, group, [...path, ...stack], collectionContext);
@@ -119,4 +130,8 @@ export function addPathToFieldMap(
 
 export function collectionsInFieldMap(fieldMap: FieldMap): CollectionKey[] {
 	return uniq([...fieldMap.values()].map(({ collection }) => collection));
+}
+
+export function shadowsInFieldMap(fieldMap: FieldMap): CollectionKey[] {
+	return uniq([...fieldMap.values()].flatMap(({ shadows }) => [...(shadows?.keys() ?? [])]));
 }

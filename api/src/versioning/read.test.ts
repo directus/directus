@@ -10,7 +10,7 @@ import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { validateAst } from '../permissions/modules/process-ast/process-ast.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
-import { isVersionedQuery, rewriteVersionedQuery, splitVersionFields } from './query.js';
+import { getVersionedQueryShadows, isVersionedQuery, splitVersionFields } from './query.js';
 import { extractVersioning } from './schema.js';
 
 vi.mock('../permissions/lib/fetch-policies.js', () => ({ fetchPolicies: vi.fn().mockResolvedValue(['policy']) }));
@@ -1327,13 +1327,18 @@ describe('filter', () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
 
-		const { shadows } = rewriteVersionedQuery(
+		const shadows = getVersionedQueryShadows(
 			'articles',
 			{ filter: { author: { directus_version: { date_updated: { _nnull: true } } } } },
 			context,
 		);
 
-		expect(shadows).toEqual({ directus_shadow_articles: ['author'], directus_shadow_authors: [] });
+		expect(shadows).toEqual(
+			new Map([
+				['directus_shadow_articles', new Set(['author'])],
+				['directus_shadow_authors', new Set()],
+			]),
+		);
 	});
 });
 
@@ -2297,16 +2302,18 @@ describe('a2o filter', () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
 
-		const { shadows } = rewriteVersionedQuery(
+		const shadows = getVersionedQueryShadows(
 			'posts',
 			{ filter: { 'item:authors': { name: { _eq: 'Jane' } } } },
 			context,
 		);
 
-		expect(shadows).toEqual({
-			directus_shadow_authors: ['name'],
-			directus_shadow_posts: ['item'],
-		});
+		expect(shadows).toEqual(
+			new Map([
+				['directus_shadow_posts', new Set(['item'])],
+				['directus_shadow_authors', new Set(['name'])],
+			]),
+		);
 	});
 });
 
@@ -2442,5 +2449,45 @@ describe('permissions', () => {
 		await expect(
 			read('articles', { fields: ['id', 'title'] }, { permissions: [{ collection: 'articles', fields: ['*'] }] }),
 		).rejects.toThrow('You don\'t have permission to access collection "directus_shadow_articles"');
+	});
+});
+
+describe('getVersionedQueryShadows', () => {
+	const db = knex.default({ client: CLIENTS.postgres });
+	const context = { knex: db, schema: extractVersioning(db, builtSchema) };
+
+	const shadows = (collection: string, query: Query) =>
+		Object.fromEntries(
+			[...getVersionedQueryShadows(collection, query, context)].map(([shadow, fields]) => [shadow, [...fields]]),
+		);
+
+	test('requires the own shadow table without fields', () => {
+		expect(shadows('articles', {})).toEqual({ directus_shadow_articles: [] });
+	});
+
+	test('requires the fields sorted, grouped and filtered on from the own shadow table, without system fields', () => {
+		expect(
+			shadows('articles', {
+				sort: ['-directus_version.date_created', 'title'],
+				group: ['category'],
+				filter: { _and: [{ id: { _gt: 1 } }, { directus_version: { type: { _eq: 'draft' } } }] },
+			}),
+		).toEqual({ directus_shadow_articles: ['id', 'title', 'category'] });
+	});
+
+	test('requires the fields of referenced versions filters read', () => {
+		expect(
+			shadows('articles', {
+				filter: {
+					_or: [{ author: { name: { _eq: 'Jane' } } }, { author: { directus_version: { type: { _eq: 'draft' } } } }],
+				},
+			}),
+		).toEqual({ directus_shadow_articles: ['author'], directus_shadow_authors: ['name'] });
+	});
+
+	test("doesn't require shadow tables of o2m relations, which are filtered on their live items", () => {
+		expect(shadows('articles', { filter: { tags: { label: { _eq: 'a' } } } })).toEqual({
+			directus_shadow_articles: ['tags'],
+		});
 	});
 });

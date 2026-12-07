@@ -42,23 +42,15 @@ const versioning = new VersioningHelper(
 );
 
 function rewrite(filter: Filter, level: Partial<FilterLevel> = {}) {
-	const shadows: FilterLevel['shadows'] = new Map();
-
-	const result = rewriteFilter(filter, {
-		schema,
-		versioning,
-		collection: 'articles',
-		hasSystemFields: true,
-		references: true,
-		shadow: null,
-		shadows,
-		...level,
-	});
-
 	return {
-		result,
-		shadows: [...shadows.keys()],
-		fields: Object.fromEntries([...shadows].map(([shadow, fields]) => [shadow, [...fields]])),
+		result: rewriteFilter(filter, {
+			schema,
+			versioning,
+			collection: 'articles',
+			hasSystemFields: true,
+			references: true,
+			...level,
+		}),
 	};
 }
 
@@ -126,7 +118,7 @@ describe('rewriteFilter', () => {
 	});
 
 	test('matches m2o filters against the live related item or the referenced version', () => {
-		const { result, shadows } = rewrite({ author: { name: { _eq: 'Jane' } } } as Filter);
+		const { result } = rewrite({ author: { name: { _eq: 'Jane' } } } as Filter);
 
 		expect(result).toEqual({
 			_and: [
@@ -138,16 +130,6 @@ describe('rewriteFilter', () => {
 				},
 			],
 		});
-
-		expect(shadows).toEqual(['directus_shadow_authors']);
-	});
-
-	test('collects the fields filters read from shadow tables', () => {
-		const { fields } = rewrite({
-			_or: [{ author: { name: { _eq: 'Jane' } } }, { author: { directus_version: { type: { _eq: 'draft' } } } }],
-		} as Filter);
-
-		expect(fields).toEqual({ directus_shadow_authors: ['name'] });
 	});
 
 	test('applies version system fields on related items to the live item and the referenced version', () => {
@@ -176,10 +158,9 @@ describe('rewriteFilter', () => {
 	});
 
 	test("doesn't follow references to versions if they're disabled", () => {
-		const { result, shadows } = rewrite({ author: { name: { _eq: 'Jane' } } } as Filter, { references: false });
+		const { result } = rewrite({ author: { name: { _eq: 'Jane' } } } as Filter, { references: false });
 
 		expect(result).toEqual({ author: { name: { _eq: 'Jane' } } });
-		expect(shadows).toEqual([]);
 	});
 
 	test('filters o2m relations on the live related items', () => {
@@ -195,7 +176,7 @@ describe('rewriteFilter', () => {
 		} as unknown as SchemaOverview;
 
 		test('match the system fields of their published version, one condition per column', () => {
-			const { result, shadows } = rewrite(
+			const { result } = rewrite(
 				{ author: { directus_version: { date_updated: { _gt: '2026-01-01' }, id: { _null: true } } } } as Filter,
 				{ schema: versionedSchema, references: false },
 			);
@@ -210,8 +191,6 @@ describe('rewriteFilter', () => {
 					},
 				],
 			});
-
-			expect(shadows).toEqual(['directus_shadow_authors']);
 		});
 
 		test('are always published', () => {

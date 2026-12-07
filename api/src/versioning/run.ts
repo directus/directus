@@ -27,7 +27,7 @@ export function applyVersionedRead(level: ReadLevel, schema: SchemaOverview, kne
 	const collection = collectionVersioning.union.collection;
 	const { primary } = schema.collections[level.collection]!;
 
-	const { query } = rewriteVersionedQuery(level.collection, level.query, { knex, schema });
+	const query = rewriteVersionedQuery(level.collection, level.query, { knex, schema });
 
 	const isAggregate = Boolean(query.group || Object.keys(query.aggregate ?? {}).length > 0);
 

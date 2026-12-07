@@ -2,6 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
 import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
+import type { Context } from '../../../types.js';
 import { addPathToFieldMap, collectionsInFieldMap, type FieldMap, getFieldsByPath } from './field-map.js';
 
 type GroupEntries = Map<string, { collection: string; fields: Set<string> }>;
@@ -158,7 +159,7 @@ describe('fieldMapFromAst', () => {
 			],
 		};
 
-		const fieldMap = getFieldsByPath(ast as AST, schema as SchemaOverview);
+		const fieldMap = getFieldsByPath(ast as AST, { schema } as Context);
 
 		const expectedRead = new Map([
 			['', { collection: 'articles', fields: new Set(['status', 'categories', 'publish_date']) }],
@@ -188,7 +189,7 @@ describe('fieldMapFromAst', () => {
 		children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[],
 		schema: SchemaOverview,
 	) {
-		return getFieldsByPath({ type: 'root', name: collection, children, query: {}, cases: [] }, schema);
+		return getFieldsByPath({ type: 'root', name: collection, children, query: {}, cases: [] }, { schema } as Context);
 	}
 
 	function createFieldMap({ read, action }: { read?: GroupEntries; action?: GroupEntries } = {}) {
@@ -575,10 +576,9 @@ describe('fieldMapFromAst', () => {
 
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
-			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
-				schema as SchemaOverview,
-			);
+			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
+				schema,
+			} as Context);
 
 			expect(splitGroups(fieldMap).read).toEqual(
 				new Map([['', { collection: 'test-collection', fields: new Set(['author', 'id']) }]]),
@@ -607,10 +607,9 @@ describe('fieldMapFromAst', () => {
 				],
 			};
 
-			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
-				schema as SchemaOverview,
-			);
+			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
+				schema,
+			} as Context);
 
 			expect(splitGroups(fieldMap).read).toEqual(
 				new Map([
@@ -647,10 +646,9 @@ describe('fieldMapFromAst', () => {
 				],
 			};
 
-			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
-				schema as SchemaOverview,
-			);
+			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
+				schema,
+			} as Context);
 
 			expect(splitGroups(fieldMap).read).toEqual(
 				new Map([
@@ -675,10 +673,9 @@ describe('fieldMapFromAst', () => {
 				relations: [],
 			};
 
-			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
-				schema as SchemaOverview,
-			);
+			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
+				schema,
+			} as Context);
 
 			expect(splitGroups(fieldMap).read).toEqual(
 				new Map([
@@ -734,10 +731,9 @@ describe('fieldMapFromAst', () => {
 				],
 			};
 
-			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [] },
-				schema as SchemaOverview,
-			);
+			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
+				schema,
+			} as Context);
 
 			expect(splitGroups(fieldMap).read).toEqual(
 				new Map([
@@ -767,10 +763,9 @@ describe('fieldMapFromAst', () => {
 
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
-			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'articles', query, children: [], cases: [] },
-				schema as SchemaOverview,
-			);
+			const fieldMap = getFieldsByPath({ type: 'root', name: 'articles', query, children: [], cases: [] }, {
+				schema,
+			} as Context);
 
 			expect(splitGroups(fieldMap).read).toEqual(
 				new Map([

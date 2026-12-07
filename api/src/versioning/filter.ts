@@ -4,7 +4,6 @@ import { getRelationInfo, toArray } from '@directus/utils';
 import { isPlainObject, mapKeys } from 'lodash-es';
 import type { VersioningHelper } from '../database/helpers/versioning/types.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
-import { parseFilterKey } from '../utils/parse-filter-key.js';
 import { assertSystemColumn, type SystemKey } from './fields.js';
 
 export type FilterLevel = {
@@ -19,25 +18,7 @@ export type FilterLevel = {
 	hasSystemFields: boolean;
 	/** Whether m2o relations can reference versions of related items */
 	references: boolean;
-	/** Shadow table the fields of the filtered rows are read from, if any */
-	shadow: string | null;
-	/** Shadow tables the filter reads from, with the fields it reads from them */
-	shadows: Map<string, Set<string>>;
 };
-
-/**
- * Fields read from a shadow table, which adds the table to the ones read
- */
-export function shadowFields(shadows: FilterLevel['shadows'], shadow: string): Set<string> {
-	let fields = shadows.get(shadow);
-
-	if (!fields) {
-		fields = new Set();
-		shadows.set(shadow, fields);
-	}
-
-	return fields;
-}
 
 /**
  * Map version system fields in the filter to the system columns. An m2o relation to a versioned collection matches either
@@ -65,8 +46,6 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, level));
 			}
 		} else {
-			if (level.shadow) shadowFields(level.shadows, level.shadow).add(parseFilterKey(key.split(':')[0]!).fieldName);
-
 			const rewritten = rewriteField(key, value, level);
 
 			if ('_and' in rewritten || '_or' in rewritten) conditions.push(rewritten);
@@ -106,8 +85,6 @@ function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>
 
 	if (!shadow) return [];
 
-	shadowFields(level.shadows, shadow);
-
 	// One condition per column, as the filter engine only follows the first key below a relation
 	return Object.entries(columns).map(
 		([key, condition]) => ({ [VERSION_FIELD]: { [VERSION_SYSTEM_FIELDS[key as SystemKey]]: condition } }) as Filter,
@@ -140,7 +117,6 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 			collection: target,
 			hasSystemFields: versioned,
 			references: versioned,
-			shadow: versioned ? target : null,
 		});
 
 	let live: Filter;
@@ -176,8 +152,6 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 		: null;
 
 	if (!shadow) return live;
-
-	shadowFields(level.shadows, shadow);
 
 	const version = nestOrExists(referenceField, rewriteAt(shadow, true));
 

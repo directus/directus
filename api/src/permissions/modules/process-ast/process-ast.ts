@@ -1,13 +1,11 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import type { AST } from '../../../types/ast.js';
-import { rewriteVersionedQuery } from '../../../versioning/query.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { collectionsInFieldMap, getFieldsByPath } from './lib/field-map.js';
+import { collectionsInFieldMap, getFieldsByPath, shadowsInFieldMap } from './lib/field-map.js';
 import { injectCases } from './lib/inject-cases.js';
-import { walkAst } from './utils/get-ast-levels.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
 
@@ -26,77 +24,41 @@ export interface ValidateAstOptions {
  * restrict rows and null out fields the user may not see. Mutates and returns the given AST.
  */
 export async function validateAst(options: ValidateAstOptions, context: Context) {
-	const fieldMap = getFieldsByPath(options.ast, context.schema);
+	const { ast, action, accountability } = options;
+	const fieldMap = getFieldsByPath(ast, context);
 	const collections = collectionsInFieldMap(fieldMap);
 
-	// Every collection the query traverses into has to be active, not just the one it is addressed at.
+	// Every collection the query traverses into has to be active, not just the one it is addressed at
 	for (const collection of collections) {
-		await assertCollectionActive(
-			{ accountability: options.accountability, action: options.action, collection },
-			context,
-		);
+		await assertCollectionActive({ accountability, action, collection }, context);
 	}
 
-	if (!options.accountability || options.accountability.admin) {
-		// Validate the field existence, even if no permissions apply to the current accountability
-		for (const [path, { collection, action, read }] of fieldMap) {
-			validatePathExistence(path, collection, new Set([...(action ?? []), ...(read ?? [])]), context.schema);
-		}
-
-		return options.ast;
+	for (const [path, entry] of fieldMap) {
+		const fields = new Set([...(entry.action ?? []), ...(entry.read ?? [])]);
+		validatePathExistence(path, entry.collection, fields, context.schema);
 	}
 
-	const policies = await fetchPolicies(options.accountability, context);
+	if (!accountability || accountability.admin) return ast;
 
-	const shadows: { path: string; shadow: string; fields: Set<string> }[] = [];
+	const policies = await fetchPolicies(accountability, context);
+	const permissionCollections = [...collections, ...shadowsInFieldMap(fieldMap)];
 
-	for (const { path, collection, query, versioning } of walkAst(options.ast)) {
-		if (!versioning) continue;
+	const fetchFor = (action: PermissionsAction) =>
+		fetchPermissions({ action, policies, collections: permissionCollections, accountability }, context);
 
-		// The version rows of the level are read from its own shadow table
-		const own = context.schema.versioning?.[collection]?.shadow?.collection;
+	const permissions = await fetchFor(action);
+	const readPermissions = action === 'read' ? permissions : await fetchFor('read');
 
-		const levelShadows = {
-			...(own ? { [own]: [] } : {}),
-			...rewriteVersionedQuery(collection, query, context).shadows,
-		};
-
-		for (const [shadow, fields] of Object.entries(levelShadows)) {
-			shadows.push({ path: path.join('.'), shadow, fields: new Set(fields) });
-			if (!collections.includes(shadow)) collections.push(shadow);
-		}
-	}
-
-	const permissions = await fetchPermissions(
-		{ action: options.action, policies, collections, accountability: options.accountability },
-		context,
-	);
-
-	const readPermissions =
-		options.action === 'read'
-			? permissions
-			: await fetchPermissions(
-					{ action: 'read', policies, collections, accountability: options.accountability },
-					context,
-				);
-
-	// Validate field existence first
-	for (const [path, { collection, action, read }] of fieldMap) {
-		validatePathExistence(path, collection, new Set([...(action ?? []), ...(read ?? [])]), context.schema);
-	}
-
-	for (const [path, { collection, action, read }] of fieldMap) {
+	for (const [path, { collection, action, read, shadows }] of fieldMap) {
 		if (action) validatePathPermissions(path, permissions, collection, action);
 		if (read) validatePathPermissions(path, readPermissions, collection, read);
+
+		for (const [shadow, fields] of shadows ?? []) {
+			validatePathPermissions(path, readPermissions, shadow, fields);
+		}
 	}
 
-	// Shadow tables aren't part of the field map, as their version rows and the versions filters reach are read
-	// through the union collection
-	for (const { path, shadow, fields } of shadows) {
-		validatePathPermissions(path, readPermissions, shadow, fields);
-	}
+	injectCases(ast, permissions, context.schema);
 
-	injectCases(options.ast, permissions, context.schema);
-
-	return options.ast;
+	return ast;
 }

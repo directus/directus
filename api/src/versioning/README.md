@@ -104,7 +104,8 @@ Permissions are still validated against the **live** collection, ignoring the ve
 - Every versioned level requires read access to **its own shadow table**. Version rows are read with the shadow table's
   permissions.
 - Every shadow table a filter reaches through a version reference requires read access, limited to the fields the filter
-  reads. They're taken from a dry run of `rewriteVersionedQuery` on the query of the level.
+  reads. `getVersionedQueryShadows` collects them by following the paths of the rewritten query through the union
+  schema, so they're the shadow tables the SQL reads.
 - Sorting, grouping or aggregating version rows on a field requires that field on the shadow table as well.
 
 `injectCases` builds the cases of a versioned level from both permission sets, each limited to its kind of row:

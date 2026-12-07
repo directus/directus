@@ -1,5 +1,6 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { Query, Relation, SchemaOverview } from '@directus/types';
+import { getRelationInfo } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getHelpers } from '../database/helpers/index.js';
 import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
@@ -7,7 +8,7 @@ import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables
 import type { VersionedNode } from '../types/ast.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
 import { assertSystemColumn, isSystemField, mapAggregate, rewriteSort, toSystemColumn } from './fields.js';
-import { type FilterLevel, rewriteFilter, shadowFields } from './filter.js';
+import { type FilterLevel, rewriteFilter } from './filter.js';
 import { getUnionSchema } from './schema.js';
 
 type Context = { knex: Knex; schema: SchemaOverview };
@@ -22,50 +23,72 @@ export function isVersionedQuery(query: Query) {
 /**
  * Rewrite the query of a versioned level for the combined rows of live items and versions: version system fields
  * (`directus_version.<key>`) map to their columns, and filters on m2o and a2o relations match referenced versions as
- * well. Also returns the shadow tables the query reads, with the fields it reads from them, which require read access.
+ * well.
  */
-export function rewriteVersionedQuery(collection: string, query: Query, context: Context) {
-	const { knex, schema } = context;
-	const { versioning } = getHelpers(knex);
-	const collectionVersioning = schema.versioning![collection]!;
-	const unionCollection = collectionVersioning.union.collection;
-
-	// The version rows of the level read their fields from its own shadow table
-	const own = collectionVersioning.shadow?.collection ?? null;
-	const shadows: FilterLevel['shadows'] = new Map();
-
-	const filter = query.filter
-		? rewriteFilter(query.filter, {
-				schema: getUnionSchema(schema),
-				versioning,
-				collection: unionCollection,
-				hasSystemFields: true,
-				references: true,
-				shadow: own,
-				shadows,
-			})
-		: null;
-
-	// Sorting, grouping and aggregating version rows reads the fields from the shadow table as well
-	if (own) {
-		const { readPaths, actionPaths } = extractPathsFromQuery({ ...query, filter: null });
-
-		for (const [part] of [...readPaths, ...actionPaths]) {
-			if (part && !isSystemField(part)) shadowFields(shadows, own).add(parseFilterKey(part.split(':')[0]!).fieldName);
-		}
-	}
-
-	const rewritten: Query = {
+export function rewriteVersionedQuery(collection: string, query: Query, context: Context): Query {
+	return {
 		...query,
-		filter,
+		filter: query.filter ? rewriteFilter(query.filter, getFilterLevel(collection, context)) : null,
 		...(query.sort ? { sort: query.sort.map(rewriteSort) } : {}),
 		...(query.group ? { group: query.group.map(toSystemColumn) } : {}),
 		...(query.aggregate ? { aggregate: mapAggregate(query.aggregate, (fields) => fields.map(toSystemColumn)) } : {}),
 	};
+}
 
+/** Shadow tables by name, with the fields read from them */
+export type Shadows = Map<string, Set<string>>;
+
+const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
+
+/**
+ * The shadow tables the query of a versioned level reads, its own one included, with the fields it reads from them,
+ * which require read access. Follows the paths of the rewritten query through the union schema, so the shadow tables
+ * are the ones the SQL reads: the level's own one, the versions referenced by its filters and the published versions of
+ * live items filtered on version system fields.
+ */
+export function getVersionedQueryShadows(collection: string, query: Query, context: Context): Shadows {
+	const { relations } = getUnionSchema(context.schema);
+	const { union, shadow: own } = context.schema.versioning![collection]!;
+
+	const shadowTables = new Set(
+		Object.values(context.schema.versioning!).flatMap(({ shadow }) => shadow?.collection ?? []),
+	);
+
+	const shadows: Shadows = new Map(own ? [[own.collection, new Set()]] : []);
+	const shadowFields = (shadow: string) => shadows.get(shadow) ?? shadows.set(shadow, new Set()).get(shadow)!;
+	const { readPaths, actionPaths } = extractPathsFromQuery(rewriteVersionedQuery(collection, query, context));
+
+	for (const path of [...readPaths, ...actionPaths]) {
+		let current = union.collection;
+		// Shadow table the fields of the current rows are read from, the own one for the version rows of the level
+		let shadow = own?.collection ?? null;
+
+		for (const part of path) {
+			const [field, a2oCollection] = part.split(':') as [string, string | undefined];
+			const related = a2oCollection ?? getRelationInfo(relations, current, field).oppositeCollection;
+			const isReference = !!related && shadowTables.has(related);
+
+			// References to versions and system columns aren't fields that permissions grant
+			if (isReference) shadowFields(related);
+			else if (shadow && !SYSTEM_COLUMNS.includes(field)) shadowFields(shadow).add(parseFilterKey(field).fieldName);
+
+			if (!related) break;
+
+			current = related;
+			shadow = isReference ? related : null;
+		}
+	}
+
+	return shadows;
+}
+
+function getFilterLevel(collection: string, { knex, schema }: Context): FilterLevel {
 	return {
-		query: rewritten,
-		shadows: Object.fromEntries([...shadows].map(([shadow, fields]) => [shadow, [...fields]])),
+		schema: getUnionSchema(schema),
+		versioning: getHelpers(knex).versioning,
+		collection: schema.versioning![collection]!.union.collection,
+		hasSystemFields: true,
+		references: true,
 	};
 }
 
