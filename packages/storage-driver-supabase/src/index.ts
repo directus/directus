@@ -45,7 +45,7 @@ export class DriverSupabase implements TusDriver {
 	private readonly fetch: typeof undiciFetch;
 
 	// TUS specific members
-	private readonly httpStack: tus.HttpStack;
+	private readonly tusHttpStack: tus.HttpStack;
 	private readonly preferredChunkSize: number;
 
 	constructor(config: DriverSupabaseConfig) {
@@ -61,7 +61,7 @@ export class DriverSupabase implements TusDriver {
 		this.fetch = this.getFetch(proxyEnv);
 		this.client = this.getClient();
 		this.bucket = this.getBucket();
-		this.httpStack = this.getHttpStack(proxyEnv);
+		this.tusHttpStack = this.getTusHttpStack(proxyEnv);
 	}
 
 	private get endpoint() {
@@ -111,16 +111,16 @@ export class DriverSupabase implements TusDriver {
 		return (input, init) => undiciFetch(input, { ...init, dispatcher });
 	}
 
-	private getHttpStack(proxyEnv: ProxyEnv): tus.HttpStack {
+	private getTusHttpStack(proxyEnv: ProxyEnv): tus.HttpStack {
 		// Same keep-alive timeout as Node's global agents
 		const agentOptions: HttpAgentOptions = { proxyEnv, keepAlive: true, timeout: 5000 };
-		const http = new tus.DefaultHttpStack({ agent: new HttpAgent(agentOptions) });
-		const https = new tus.DefaultHttpStack({ agent: new HttpsAgent(agentOptions) });
+		const httpStack = new tus.DefaultHttpStack({ agent: new HttpAgent(agentOptions) });
+		const httpsStack = new tus.DefaultHttpStack({ agent: new HttpsAgent(agentOptions) });
 
 		return {
 			createRequest: (method, url) => {
 				// Done per request as scheme can change mid-upload, and Node rejects a mismatched protocol agent
-				const stack = new URL(url).protocol === 'https:' ? https : http;
+				const stack = new URL(url).protocol === 'https:' ? httpsStack : httpStack;
 
 				return stack.createRequest(method, url);
 			},
@@ -323,7 +323,7 @@ export class DriverSupabase implements TusDriver {
 		await new Promise((resolve, reject) => {
 			const upload = new tus.Upload(content, {
 				endpoint: this.getResumableUrl(),
-				httpStack: this.httpStack,
+				httpStack: this.tusHttpStack,
 				// @ts-expect-error
 				fileReader: new FileReader(),
 				headers: {

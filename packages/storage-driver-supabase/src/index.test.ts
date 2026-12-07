@@ -869,7 +869,7 @@ describe('#writeChunk', () => {
 		expect(httpStack!.agent).toBeInstanceOf(HttpAgent);
 		expect(httpsStack!.agent).toBeInstanceOf(HttpsAgent);
 
-		const stack = localDriver['httpStack'];
+		const stack = localDriver['tusHttpStack'];
 
 		stack.createRequest('POST', 'http://example.local/upload');
 		stack.createRequest('HEAD', 'HTTP://example.local/upload');
@@ -893,7 +893,7 @@ describe('#writeChunk', () => {
 
 		expect(Upload).toHaveBeenCalledWith(
 			sample.stream,
-			expect.objectContaining({ httpStack: localDriver['httpStack'] }),
+			expect.objectContaining({ httpStack: localDriver['tusHttpStack'] }),
 		);
 	});
 });
