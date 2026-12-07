@@ -279,10 +279,6 @@ export class DriverSupabase implements TusDriver {
 				throw new Error(`Can't list for prefix "${prefix}"`, { cause: error });
 			}
 
-			if (!data) {
-				break;
-			}
-
 			itemCount = data.length;
 			offset += itemCount;
 
