@@ -1586,12 +1586,20 @@ licensing:
   resolve_title_env_removed: License Removed
   resolve_title_grace: Resolve License Limits
   resolve_title_no_resolution: License Inactive
+  resolve_title_core_grace: Resolve Core Tier Limits
   resolve_subtitle: If you need to update your license key, you can update it in your environment variable.
   resolve_notice_grace:
     Your project usage exceeds your plan limits. Resolve the breach before your grace period ends, otherwise your
     project will be locked. Deactivated items will remained stored but locked in Directus, and custom access rules will
     also be locked.
+  resolve_notice_core_grace:
+    Your project usage exceeds the Core tier limits. Deactivate items now to keep your project unlocked when the grace
+    period ends. Deactivated items stay stored, and you can restore them after you add a license.
   resolve_countdown: '{days} day remaining (until {date}) | {days} days remaining (until {date})'
+  resolve_entry: Usage Over Core Tier Limits
+  resolve_entry_description:
+    Deactivate items now to stay within Core tier limits and keep your project unlocked when the grace period ends.
+  resolve_entry_action: Resolve Violations
   resolve_notice_manual:
     To deactivate your project, it must first comply with Core plan limits. Any items that exceed the Core limits and
     require adjustment are shown below.
