@@ -1,4 +1,4 @@
-import { Agent as HttpAgent, type AgentOptions as HttpAgentOptions } from 'node:http';
+import { Agent as HttpAgent, type AgentOptions as HttpAgentOptions, type ProxyEnv } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -22,8 +22,6 @@ export type DriverSupabaseConfig = {
 		chunkSize?: number;
 	};
 };
-
-type ProxyEnv = { HTTP_PROXY: string | undefined; HTTPS_PROXY: string | undefined; NO_PROXY: string | undefined };
 
 /**
  * Resolved once and handed to both undici and node:http, which would otherwise each read the environment their own
