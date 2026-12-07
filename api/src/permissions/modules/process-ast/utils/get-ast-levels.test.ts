@@ -22,7 +22,12 @@ function createAst(): AST {
 						type: 'o2m',
 						name: 'books',
 						fieldKey: 'books',
-						relation: { collection: 'books', field: 'author', related_collection: 'authors' },
+						relation: {
+							collection: 'books',
+							field: 'author',
+							related_collection: 'authors',
+							meta: { one_field: 'books' },
+						},
 						query: {},
 						cases: [],
 						children: [],

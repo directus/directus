@@ -7,7 +7,10 @@ import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '..
  */
 export type CollectionNode = {
 	readonly collection: string;
-	/** Query path of the level, with `field:collection` for the related collections of a2o nodes */
+	/**
+	 * Query path of the level by real field names, never aliases, so it matches the paths of the query. Uses
+	 * `field:collection` for the related collections of a2o nodes.
+	 */
 	readonly path: string[];
 	readonly children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
 	readonly query: Query;
@@ -38,7 +41,7 @@ export function* walkAst(ast: AST, node?: CollectionNode): Generator<CollectionN
 			for (const collection of child.names) {
 				yield* walkAst(ast, {
 					collection,
-					path: [...node.path, `${child.fieldKey}:${collection}`],
+					path: [...node.path, `${child.relation.field}:${collection}`],
 					children: child.children[collection] ?? [],
 					query: child.query[collection]!,
 					get cases() {
@@ -52,7 +55,7 @@ export function* walkAst(ast: AST, node?: CollectionNode): Generator<CollectionN
 		} else if (child.type === 'm2o' || child.type === 'o2m') {
 			yield* walkAst(ast, {
 				collection: child.type === 'm2o' ? child.relation.related_collection! : child.relation.collection,
-				path: [...node.path, child.fieldKey],
+				path: [...node.path, child.type === 'm2o' ? child.relation.field : child.relation.meta!.one_field!],
 				children: child.children,
 				query: child.query,
 				get cases() {

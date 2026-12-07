@@ -58,13 +58,14 @@ describe('addPathToFieldMap', () => {
 		);
 	});
 
-	test('keeps the collection of the existing path', () => {
+	test('throws when the existing path has a different collection', () => {
 		const fieldMap: FieldMap = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', [], 'articles').add('title');
-		addPathToFieldMap(fieldMap, 'read', [], 'other').add('body');
 
-		expect(fieldMap.get('')).toEqual({ collection: 'articles', action: new Set(['title']), read: new Set(['body']) });
+		expect(() => addPathToFieldMap(fieldMap, 'read', [], 'other')).toThrow(
+			'Query path "" resolves to collection "other", but is already mapped to "articles"',
+		);
 	});
 });
 
@@ -78,7 +79,7 @@ test('collectionsInFieldMap returns the collections of all paths', () => {
 	expect(collectionsInFieldMap(fieldMap)).toEqual(['articles', 'authors']);
 });
 
-describe('fieldMapFromAst', () => {
+describe('getFieldsByPath', () => {
 	test('Extracts fields from children and query', () => {
 		const ast: DeepPartial<AST> = {
 			type: 'root',
@@ -502,7 +503,7 @@ describe('fieldMapFromAst', () => {
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-field-name-a']) }],
-						['year(test-field-key-a)', { collection: 'test-related-collection', fields: new Set([]) }],
+						['test-field-name-a', { collection: 'test-related-collection', fields: new Set([]) }],
 					]),
 				}),
 			);
@@ -558,6 +559,79 @@ describe('fieldMapFromAst', () => {
 				createFieldMap({
 					action: new Map([['', { collection: 'test-collection', fields: new Set(['test-field-name-a']) }]]),
 				}),
+			);
+		});
+	});
+
+	describe('aliases', () => {
+		const schema = {
+			relations: [
+				{ collection: 'articles', field: 'author', related_collection: 'secrets' },
+				{ collection: 'articles', field: 'writer', related_collection: 'writers' },
+				{ collection: 'articles', field: 'hidden', related_collection: 'vault' },
+				{ collection: 'comments', field: 'article', related_collection: 'articles', meta: { one_field: 'comments' } },
+			],
+		} as unknown as SchemaOverview;
+
+		test('keeps a relational count aliased as a filtered m2o apart from it', () => {
+			const children = [
+				{
+					type: 'functionField',
+					fieldKey: 'author',
+					name: 'count(comments)',
+					query: {},
+					relatedCollection: 'comments',
+				},
+			] as FunctionFieldNode[];
+
+			const fieldMap = getFieldsByPath(
+				{
+					type: 'root',
+					name: 'articles',
+					children,
+					query: { filter: { author: { email: { _starts_with: 'alice' } } } },
+					cases: [],
+				},
+				schema,
+			);
+
+			expect(fieldMap).toEqual(
+				new Map([
+					['', { collection: 'articles', action: new Set(['comments']), read: new Set(['author']) }],
+					['comments', { collection: 'comments', action: new Set() }],
+					['author', { collection: 'secrets', read: new Set(['email']) }],
+				]),
+			);
+		});
+
+		test('keeps an m2o aliased as another filtered m2o apart from it', () => {
+			const children = [
+				{
+					type: 'm2o',
+					fieldKey: 'writer',
+					relation: { collection: 'articles', field: 'hidden', related_collection: 'vault' },
+					children: [{ type: 'field', fieldKey: 'email', name: 'email' }],
+					query: {},
+				},
+			] as unknown as NestedCollectionNode[];
+
+			const fieldMap = getFieldsByPath(
+				{
+					type: 'root',
+					name: 'articles',
+					children,
+					query: { filter: { writer: { id: { _nnull: true } } } },
+					cases: [],
+				},
+				schema,
+			);
+
+			expect(fieldMap).toEqual(
+				new Map([
+					['', { collection: 'articles', action: new Set(['hidden']), read: new Set(['writer']) }],
+					['hidden', { collection: 'vault', action: new Set(['email']) }],
+					['writer', { collection: 'writers', read: new Set(['id']) }],
+				]),
 			);
 		});
 	});

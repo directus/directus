@@ -48,11 +48,12 @@ export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
 		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
 
 		for (const child of children) {
-			fields.add(getUnaliasedFieldKey(child));
+			const fieldKey = getUnaliasedFieldKey(child);
+			fields.add(fieldKey);
 
 			// Relational counts read the related o2m collection, whose permissions are needed for the cases of the count
 			if (child.type === 'functionField' && extractFunctionName(child.name) !== 'json') {
-				addPathToFieldMap(fieldMap, 'action', [...path, child.fieldKey], child.relatedCollection);
+				addPathToFieldMap(fieldMap, 'action', [...path, fieldKey], child.relatedCollection);
 			}
 		}
 
@@ -94,7 +95,10 @@ export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
 }
 
 /**
- * Add the path to the group if it isn't yet, and return the group's fields of the path
+ * Add the path to the group if it isn't yet, and return the group's fields of the path.
+ *
+ * Paths are built from real field names, so the schema alone decides their collection. A different collection for an
+ * existing path would validate fields against the wrong permissions, so it throws.
  */
 export function addPathToFieldMap(
 	fieldMap: FieldMap,
@@ -108,6 +112,10 @@ export function addPathToFieldMap(
 	if (!entry) {
 		entry = { collection };
 		fieldMap.set(key, entry);
+	} else if (entry.collection !== collection) {
+		throw new Error(
+			`Query path "${key}" resolves to collection "${collection}", but is already mapped to "${entry.collection}"`,
+		);
 	}
 
 	return (entry[group] ??= new Set());
