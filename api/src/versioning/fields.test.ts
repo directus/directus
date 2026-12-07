@@ -1,31 +1,5 @@
-import { SchemaBuilder } from '@directus/schema-builder';
-import type { SchemaOverview } from '@directus/types';
 import { describe, expect, test } from 'vitest';
-import {
-	getRelatedCollection,
-	getSystemColumn,
-	isSystemField,
-	mapAggregate,
-	rewriteSort,
-	toSystemColumn,
-} from './fields.js';
-
-const schema = new SchemaBuilder()
-	.collection('articles', (c) => {
-		c.field('id').id();
-		c.field('title').string();
-		c.field('author').m2o('authors');
-		c.field('tags').o2m('tags', 'article');
-	})
-	.collection('authors', (c) => {
-		c.field('id').id();
-		c.field('name').string();
-	})
-	.collection('tags', (c) => {
-		c.field('id').id();
-		c.field('label').string();
-	})
-	.build() as SchemaOverview;
+import { assertSystemColumn, isSystemField, mapAggregate, rewriteSort, toSystemColumn } from './fields.js';
 
 describe('isSystemField', () => {
 	test.each([
@@ -39,14 +13,14 @@ describe('isSystemField', () => {
 	});
 });
 
-describe('getSystemColumn', () => {
-	test('returns the shadow table column of a system field', () => {
-		expect(getSystemColumn('type')).toBe('version_type');
-		expect(getSystemColumn('date_created')).toBe('version_date_created');
+describe('assertSystemColumn', () => {
+	test('passes for keys that exist', () => {
+		expect(() => assertSystemColumn('type')).not.toThrow();
+		expect(() => assertSystemColumn('date_created')).not.toThrow();
 	});
 
 	test('throws on unknown keys', () => {
-		expect(() => getSystemColumn('unknown')).toThrow('"directus_version.unknown" doesn\'t exist');
+		expect(() => assertSystemColumn('unknown')).toThrow('"directus_version.unknown" doesn\'t exist');
 	});
 });
 
@@ -76,22 +50,5 @@ describe('mapAggregate', () => {
 		expect(
 			mapAggregate({ count: ['*'], sum: ['a', 'b'] }, (fields) => fields.map((field) => field.toUpperCase())),
 		).toEqual({ count: ['*'], sum: ['A', 'B'] });
-	});
-});
-
-describe('getRelatedCollection', () => {
-	test('follows m2o and o2m relations', () => {
-		expect(getRelatedCollection(schema, 'articles', ['author'])).toBe('authors');
-		expect(getRelatedCollection(schema, 'articles', ['tags'])).toBe('tags');
-		expect(getRelatedCollection(schema, 'tags', ['article', 'author'])).toBe('authors');
-	});
-
-	test('returns the collection itself for an empty path', () => {
-		expect(getRelatedCollection(schema, 'articles', [])).toBe('articles');
-	});
-
-	test('returns null for fields that are no relation', () => {
-		expect(getRelatedCollection(schema, 'articles', ['title'])).toBeNull();
-		expect(getRelatedCollection(schema, 'articles', ['author', 'name'])).toBeNull();
 	});
 });

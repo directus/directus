@@ -79,23 +79,15 @@ describe('walkAst', () => {
 		expect((ast.children[2] as any).cases).toEqual({ pages: [{ id: { _eq: 2 } }] });
 	});
 
-	test('writes the query and versioning to the related collection of a2o nodes', () => {
+	test('writes the query to the related collection of a2o nodes', () => {
 		const ast = createAst();
 		const pages = [...walkAst(ast)].find(({ collection }) => collection === 'pages')!;
 
 		pages.query = { limit: 1 };
 
-		pages.versioning = {
-			query: {},
-			fields: [],
-			reference: null,
-			shadows: {},
-		};
-
 		const a2o = ast.children[2] as any;
 
 		expect(a2o.query).toEqual({ pages: { limit: 1 }, posts: {} });
-		expect(a2o.versioning).toEqual({ pages: pages.versioning });
 	});
 
 	test('reads the children of a level after it has been handled', () => {

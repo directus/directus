@@ -131,15 +131,10 @@ export type VersionedNode = {
 	/** Requested version system fields, returned under `directus_version` */
 	fields: string[];
 	/**
-	 * Column with references to versions, which links the node to its parent next to the live relation. It's on the
-	 * parent rows for m2o and a2o nodes and on the related rows for o2m nodes.
+	 * Column next to the relation field that links to a version instead of a live item, e.g. `version_ref_author`.
+	 * Null on the root and on relations without one.
 	 */
 	reference: string | null;
-	/**
-	 * Shadow tables of related collections the filter reads, with the fields it reads from them. Access to the shadow
-	 * table of the collection itself is required as well, see `schema.versioning`.
-	 */
-	shadows: Record<string, string[]>;
 };
 
 export type AST = {
@@ -167,7 +162,7 @@ export type ReadLevel = {
 	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
 	query: Query;
 	cases: Filter[];
-	versioning: VersionedNode | undefined;
+	readonly versioning: VersionedNode | undefined;
 	/** Subquery the rows are read from instead of the table of the collection */
 	source?: Knex.QueryBuilder | undefined;
 };

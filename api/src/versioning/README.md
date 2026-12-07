@@ -79,13 +79,12 @@ the `directus_version` part of the paths of versioned levels, and `runAst` rewri
 (`rewriteVersionedQuery` in [query.ts](./query.ts)): `directus_version.<key>` maps to the `version_<key>` columns, and
 relational filters are rewritten to also follow version references (see [filter.ts](./filter.ts) and "Filters" below).
 
-`splitVersionFields` removes `directus_version.*` from `fields` and remembers them per relational path in
-`VersionedNode.fields`. A relation that only requests version fields (`author.directus_version.id`) selects its primary
-key instead, so the node still exists.
+Each level splits its own version system fields off its fields (`splitVersionFields`): `getAstFromQuery` for the root
+and `parseFields` for the nodes it creates, before parsing their fields. They are remembered in `VersionedNode.fields`.
+A relation that only requests version fields (`author.directus_version.id`) still gets its node, with no children.
 
-`annotateVersionedNodes` then walks every level (`walkAst`) and sets `level.versioning`, with the shadow tables its
-query reads (`VersionedNode.shadows`, from a dry run of `rewriteVersionedQuery`). Every m2o, o2m and per collection a2o
-node gets one, along with the `reference` column that links it to its parent:
+The same place then marks the node as versioned (`getVersionedNode`). Every m2o, o2m and per collection a2o node gets
+one, along with the `reference` column that links it to its parent:
 
 | Node | `reference` lives on | Example                                                   |
 | ---- | -------------------- | --------------------------------------------------------- |
@@ -105,7 +104,7 @@ Permissions are still validated against the **live** collection, ignoring the ve
 - Every versioned level requires read access to **its own shadow table**. Version rows are read with the shadow table's
   permissions.
 - Every shadow table a filter reaches through a version reference requires read access, limited to the fields the filter
-  reads (`VersionedNode.shadows`).
+  reads. They're taken from a dry run of `rewriteVersionedQuery` on the query of the level.
 - Sorting, grouping or aggregating version rows on a field requires that field on the shadow table as well.
 
 `injectCases` builds the cases of a versioned level from both permission sets, each limited to its kind of row:

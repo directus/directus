@@ -24,7 +24,7 @@ export type CollectionNode = {
 	parent: CollectionNode | null;
 	children: Children;
 	query: Query;
-	versioning: VersionedNode | undefined;
+	readonly versioning: VersionedNode | undefined;
 	cases: Filter[];
 };
 
@@ -78,10 +78,6 @@ function createLevel(
 		get versioning() {
 			return node.versioning;
 		},
-		set versioning(versioning) {
-			if (versioning) node.versioning = versioning;
-			else delete node.versioning;
-		},
 		get cases() {
 			return node.cases;
 		},
@@ -111,10 +107,6 @@ function createA2OLevel(node: A2MNode, collection: string, path: string[], paren
 		},
 		get versioning() {
 			return node.versioning?.[collection];
-		},
-		set versioning(versioning) {
-			if (versioning) node.versioning = { ...node.versioning, [collection]: versioning };
-			else delete node.versioning?.[collection];
 		},
 		get cases() {
 			return node.cases[collection] ?? [];

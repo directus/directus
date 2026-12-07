@@ -3,9 +3,9 @@ import type { Filter, SchemaOverview } from '@directus/types';
 import { getRelationInfo, toArray } from '@directus/utils';
 import { isPlainObject, mapKeys } from 'lodash-es';
 import type { VersioningHelper } from '../database/helpers/versioning/types.js';
-import { VERSION_FIELD } from '../services/version-tables/constants.js';
+import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
-import { getSystemColumn } from './fields.js';
+import { assertSystemColumn, type SystemKey } from './fields.js';
 
 export type FilterLevel = {
 	schema: SchemaOverview;
@@ -56,7 +56,10 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 			if (level.hasSystemFields) {
 				Object.assign(
 					result,
-					mapKeys(value ?? {}, (_, systemKey) => getSystemColumn(systemKey)),
+					mapKeys(value ?? {}, (_, systemKey) => {
+						assertSystemColumn(systemKey);
+						return VERSION_SYSTEM_FIELDS[systemKey];
+					}),
 				);
 			} else {
 				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, level));
@@ -91,7 +94,7 @@ function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>
 	const { type, ...columns } = filter ?? {};
 
 	const keys = Object.keys(columns);
-	keys.forEach(getSystemColumn);
+	keys.forEach(assertSystemColumn);
 
 	if (!shadow && keys.length > 0) {
 		throw new InvalidQueryError({
@@ -107,7 +110,7 @@ function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>
 
 	// One condition per column, as the filter engine only follows the first key below a relation
 	return Object.entries(columns).map(
-		([key, condition]) => ({ [VERSION_FIELD]: { [getSystemColumn(key)]: condition } }) as Filter,
+		([key, condition]) => ({ [VERSION_FIELD]: { [VERSION_SYSTEM_FIELDS[key as SystemKey]]: condition } }) as Filter,
 	);
 }
 

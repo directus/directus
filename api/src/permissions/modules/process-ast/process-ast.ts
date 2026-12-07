@@ -1,5 +1,6 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import type { AST } from '../../../types/ast.js';
+import { rewriteVersionedQuery } from '../../../versioning/query.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
@@ -49,12 +50,16 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 
 	const shadows: { path: string; shadow: string; fields: Set<string> }[] = [];
 
-	for (const { path, collection, versioning } of walkAst(options.ast)) {
+	for (const { path, collection, query, versioning } of walkAst(options.ast)) {
 		if (!versioning) continue;
 
 		// The version rows of the level are read from its own shadow table
 		const own = context.schema.versioning?.[collection]?.shadow?.collection;
-		const levelShadows = { ...(own ? { [own]: [] } : {}), ...versioning.shadows };
+
+		const levelShadows = {
+			...(own ? { [own]: [] } : {}),
+			...rewriteVersionedQuery(collection, query, context).shadows,
+		};
 
 		for (const [shadow, fields] of Object.entries(levelShadows)) {
 			shadows.push({ path: path.join('.'), shadow, fields: new Set(fields) });

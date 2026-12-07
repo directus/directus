@@ -1,6 +1,5 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { Aggregate, SchemaOverview } from '@directus/types';
-import { getRelationInfo } from '@directus/utils';
+import type { Aggregate } from '@directus/types';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 
 /**
@@ -14,18 +13,23 @@ export function isSystemField(field: string) {
  * Column of a `directus_version.<key>` field in the shadow table, other fields are returned as is
  */
 export function toSystemColumn(field: string) {
-	return isSystemField(field) ? getSystemColumn(field.slice(VERSION_FIELD.length + 1)) : field;
+	if (!isSystemField(field)) return field;
+
+	const key = field.slice(VERSION_FIELD.length + 1);
+	assertSystemColumn(key);
+
+	return VERSION_SYSTEM_FIELDS[key];
 }
 
+export type SystemKey = keyof typeof VERSION_SYSTEM_FIELDS;
+
 /**
- * Column of a version system field in the shadow table, throws for keys that don't exist
+ * Throws for keys of `directus_version` that don't exist
  */
-export function getSystemColumn(key: string) {
+export function assertSystemColumn(key: string): asserts key is SystemKey {
 	if (!Object.hasOwn(VERSION_SYSTEM_FIELDS, key)) {
 		throw new InvalidQueryError({ reason: `"${VERSION_FIELD}.${key}" doesn't exist` });
 	}
-
-	return VERSION_SYSTEM_FIELDS[key as keyof typeof VERSION_SYSTEM_FIELDS];
 }
 
 /**
@@ -42,27 +46,4 @@ export function rewriteSort(sort: string) {
  */
 export function mapAggregate(aggregate: Aggregate, map: (fields: string[]) => string[]): Aggregate {
 	return Object.fromEntries(Object.entries(aggregate).map(([func, fields]) => [func, map(fields ?? [])]));
-}
-
-/**
- * Collection at the end of a path of relational fields, or `null` if a segment isn't a relation to a single collection.
- * a2o fields have to be scoped to one of their related collections, `item:articles`.
- */
-export function getRelatedCollection(schema: SchemaOverview, collection: string, path: string[]) {
-	let current: string | null = collection;
-
-	for (const segment of path) {
-		const [field, scope] = segment.split(':');
-		const { relation, relationType, oppositeCollection } = getRelationInfo(schema.relations, current!, field);
-
-		if (relationType === 'a2o') {
-			current = scope && relation?.meta?.one_allowed_collections?.includes(scope) ? scope : null;
-		} else {
-			current = scope ? null : oppositeCollection;
-		}
-
-		if (!current) return null;
-	}
-
-	return current;
 }

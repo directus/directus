@@ -8,8 +8,9 @@ import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-que
 import { runAst } from '../database/run-ast/run-ast.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { validateAst } from '../permissions/modules/process-ast/process-ast.js';
+import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
-import { isVersionedQuery } from './query.js';
+import { isVersionedQuery, rewriteVersionedQuery, splitVersionFields } from './query.js';
 import { extractVersioning } from './schema.js';
 
 vi.mock('../permissions/lib/fetch-policies.js', () => ({ fetchPolicies: vi.fn().mockResolvedValue(['policy']) }));
@@ -148,6 +149,15 @@ function setup(options: Options = {}) {
 	return { db, queries };
 }
 
+function getAst(collection: string, query: Query) {
+	const db = knex.default({ client: CLIENTS.postgres });
+
+	return getAstFromQuery(
+		{ collection, query, accountability: null, versioning: true },
+		{ knex: db, schema: extractVersioning(db, builtSchema) },
+	);
+}
+
 async function read(collection: string, query: Query, options: Options = {}) {
 	const { db, queries } = setup(options);
 
@@ -177,6 +187,29 @@ describe('isVersionedQuery', () => {
 		[{}, false],
 	] as [Query, boolean][])('%o → %s', (query, expected) => {
 		expect(isVersionedQuery(query)).toBe(expected);
+	});
+});
+
+describe('splitVersionFields', () => {
+	test('splits version system fields off the other fields', () => {
+		expect(splitVersionFields(['id', 'directus_version.type', 'author.name'])).toEqual({
+			fields: ['id', 'author.name'],
+			keys: ['type'],
+		});
+	});
+
+	test('returns every key for directus_version.*, without duplicates', () => {
+		const { versionFields: keys } = splitVersionFields(['directus_version.type', 'directus_version.*']);
+
+		expect(keys.sort()).toEqual(Object.keys(VERSION_SYSTEM_FIELDS).sort());
+	});
+
+	test('throws on directus_version without a key', () => {
+		expect(() => splitVersionFields(['directus_version'])).toThrow('"directus_version" can\'t be requested directly');
+	});
+
+	test("throws for keys that don't exist", () => {
+		expect(() => splitVersionFields(['directus_version.unknown'])).toThrow('"directus_version.unknown" doesn\'t exist');
 	});
 });
 
@@ -459,20 +492,41 @@ describe('fields', () => {
 		`);
 	});
 
-	test.each([
-		[{ fields: ['writer.directus_version.type'], alias: { writer: 'author' } }],
-		[{ fields: ['item.directus_version.type'] }],
-		[{ fields: ['title.directus_version.type'] }],
-	] as [Query][])('throws on version system fields of paths that are no relation, %o', async (query) => {
-		const collection = query.fields![0]!.startsWith('item') ? 'posts' : 'articles';
+	test('returns version system fields through aliased relations', async () => {
+		const ast = await getAst('articles', { fields: ['writer.directus_version.type'], alias: { writer: 'author' } });
+		const node = ast.children.find((child) => child.type === 'm2o')!;
 
-		await expect(read(collection, query)).rejects.toThrow("doesn't point to a related collection");
+		expect(node.fieldKey).toBe('writer');
+		expect(node.versioning?.fields).toEqual(['type']);
+		expect(node.children).toEqual([]);
+	});
+
+	test('returns version system fields of every related collection of unscoped a2o fields', async () => {
+		const ast = await getAst('posts', { fields: ['item.directus_version.type'] });
+		const node = ast.children.find((child) => child.type === 'a2o')!;
+
+		expect(node.type === 'a2o' && node.versioning).toEqual({
+			authors: expect.objectContaining({ fields: ['type'] }),
+			categories: expect.objectContaining({ fields: ['type'] }),
+		});
+	});
+
+	test('throws on directus_version without a key', async () => {
+		await expect(read('articles', { fields: ['id', 'directus_version'] })).rejects.toThrow(
+			'"directus_version" can\'t be requested directly',
+		);
+	});
+
+	test('ignores version system fields of paths that are no relation', async () => {
+		const ast = await getAst('articles', { fields: ['id', 'title.directus_version.type'] });
+
+		expect(ast.children).toEqual([expect.objectContaining({ type: 'field', name: 'id' })]);
 	});
 
 	test.each(['version_type', 'version_ref_author', 'directus_version'])(
 		'throws on aliases named like the columns versions are read with, %s',
 		async (alias) => {
-			await expect(read('articles', { fields: ['id', alias], alias: { [alias]: 'title' } })).rejects.toThrow(
+			await expect(read('articles', { fields: ['id'], alias: { [alias]: 'title' } })).rejects.toThrow(
 				`"${alias}" can't be used as an alias when reading versions`,
 			);
 		},
@@ -1273,17 +1327,13 @@ describe('filter', () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
 
-		const ast = await getAstFromQuery(
-			{
-				collection: 'articles',
-				query: { fields: ['id'], filter: { author: { directus_version: { date_updated: { _nnull: true } } } } },
-				accountability: null,
-				versioning: true,
-			},
+		const { shadows } = rewriteVersionedQuery(
+			'articles',
+			{ filter: { author: { directus_version: { date_updated: { _nnull: true } } } } },
 			context,
 		);
 
-		expect(ast.versioning?.shadows).toEqual({ directus_shadow_articles: ['author'], directus_shadow_authors: [] });
+		expect(shadows).toEqual({ directus_shadow_articles: ['author'], directus_shadow_authors: [] });
 	});
 });
 
@@ -1979,25 +2029,14 @@ describe('version references', () => {
 		expect(items[0]!['item']).toEqual({ name: 'News' });
 	});
 
-	test('marks each related collection of a2o nodes as versioned, with the shadow tables they read', async () => {
-		const db = knex.default({ client: CLIENTS.postgres });
-		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
-
-		const ast = await getAstFromQuery(
-			{
-				collection: 'posts',
-				query: { fields: ['item:authors.name', 'item:categories.name'] },
-				accountability: null,
-				versioning: true,
-			},
-			context,
-		);
+	test('marks each related collection of a2o nodes as versioned', async () => {
+		const ast = await getAst('posts', { fields: ['item:authors.name', 'item:categories.name'] });
 
 		const node = ast.children.find((child) => child.type === 'a2o')!;
 
 		expect(node.type === 'a2o' && node.versioning).toEqual({
-			authors: expect.objectContaining({ reference: 'version_ref_item', shadows: {} }),
-			categories: expect.objectContaining({ reference: 'version_ref_item', shadows: {} }),
+			authors: expect.objectContaining({ reference: 'version_ref_item' }),
+			categories: expect.objectContaining({ reference: 'version_ref_item' }),
 		});
 	});
 
@@ -2258,17 +2297,13 @@ describe('a2o filter', () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
 
-		const ast = await getAstFromQuery(
-			{
-				collection: 'posts',
-				query: { fields: ['id'], filter: { 'item:authors': { name: { _eq: 'Jane' } } } },
-				accountability: null,
-				versioning: true,
-			},
+		const { shadows } = rewriteVersionedQuery(
+			'posts',
+			{ filter: { 'item:authors': { name: { _eq: 'Jane' } } } },
 			context,
 		);
 
-		expect(ast.versioning?.shadows).toEqual({
+		expect(shadows).toEqual({
 			directus_shadow_authors: ['name'],
 			directus_shadow_posts: ['item'],
 		});
