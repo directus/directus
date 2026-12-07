@@ -1019,8 +1019,8 @@ describe('filter', () => {
 
 		const compact = sql.replace(/\s+/g, ' ');
 
-		expect(compact).toContain('( "directus_union_articles"."id" not in (');
-		expect(compact).toContain(') or "directus_union_articles"."version_type" <> ? )');
+		expect(compact).toContain('where not ( "directus_union_articles"."id" in (');
+		expect(compact).toContain(') and "directus_union_articles"."version_type" = ? )');
 	});
 
 	test('only matches the live item with o2m _some filters', async () => {
@@ -1390,7 +1390,7 @@ describe('aggregate', () => {
 		const compact = sql.replace(/\s+/g, ' ');
 
 		expect(compact).toContain(
-			'count( distinct case when "directus_union_articles"."version_id" is not null and "directus_union_articles"."id" is not null then "directus_union_articles"."version_id" end ) + count( distinct case when "directus_union_articles"."version_id" is null and "directus_union_articles"."id" is not null then "directus_union_articles"."id" end ) as "count->id"',
+			'count( distinct case when "directus_union_articles"."version_id" is not null and "directus_union_articles"."id" is not null then "directus_union_articles"."version_id" end ) + count( distinct case when "directus_union_articles"."version_id" is null then "directus_union_articles"."id" end ) as "count->id"',
 		);
 	});
 

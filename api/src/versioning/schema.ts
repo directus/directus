@@ -50,7 +50,7 @@ type VersioningHelper = ReturnType<typeof getHelpers>['versioning'];
  * repeats on the versions of an item, so its rows are identified by their version id, or by the primary key for live
  * items without a published version.
  */
-export function getRowIdentity(schema: SchemaOverview, collection: string): string[] {
+export function getRowKeyColumns(schema: SchemaOverview, collection: string): string[] {
 	const { primary } = schema.collections[collection]!;
 
 	return isUnionCollection(collection) ? [VERSION_SYSTEM_FIELDS.id, primary] : [primary];
