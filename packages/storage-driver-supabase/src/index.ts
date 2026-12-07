@@ -120,7 +120,7 @@ export class DriverSupabase implements TusDriver {
 		return {
 			createRequest: (method, url) => {
 				// Done per request as scheme can change mid-upload, and Node rejects a mismatched protocol agent
-				const stack = url.startsWith('http://') ? http : https;
+				const stack = new URL(url).protocol === 'https:' ? https : http;
 
 				return stack.createRequest(method, url);
 			},

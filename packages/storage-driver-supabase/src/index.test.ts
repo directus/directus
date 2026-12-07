@@ -872,11 +872,13 @@ describe('#writeChunk', () => {
 		const stack = localDriver['httpStack'];
 
 		stack.createRequest('POST', 'http://example.local/upload');
+		stack.createRequest('HEAD', 'HTTP://example.local/upload');
 		stack.createRequest('PATCH', 'https://example.local/upload');
 
 		const [httpInstance, httpsInstance] = vi.mocked(DefaultHttpStack).mock.instances.slice(-2);
 
 		expect(httpInstance!.createRequest).toHaveBeenCalledWith('POST', 'http://example.local/upload');
+		expect(httpInstance!.createRequest).toHaveBeenCalledWith('HEAD', 'HTTP://example.local/upload');
 		expect(httpsInstance!.createRequest).toHaveBeenCalledWith('PATCH', 'https://example.local/upload');
 	});
 
