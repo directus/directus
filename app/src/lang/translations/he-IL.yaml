@@ -776,6 +776,7 @@ copy: העתק
 copy_to: העתק אל...
 no_other_dashboards_copy: אין לך עדיין מרכזי בקרה אחרים.
 inactive: לא פעיל
+inactive_license: לא פעיל (חריגה מרישיון)
 users: משתמשים
 roles: תפקידים
 activity: פעילות
@@ -1416,7 +1417,6 @@ licensing:
   resolve_acknowledge: אשר
   resolve_submit: השבת פריטים נבחרים
   resolve_show_n_more: 'הצג {count} נוספים'
-  resolve_available: זמין
   resolve_section_collections: אוספי נתונים
   resolve_section_seats: מושבי משתמשים
   resolve_section_flows: תהליכים
