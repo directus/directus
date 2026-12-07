@@ -24,8 +24,10 @@ export type DriverSupabaseConfig = {
 };
 
 /**
- * Resolved once and handed to both undici and node:http, which would otherwise each read the environment their own
- * way.
+ * Returns proxy env variables
+ *
+ * The supabase client and `read()` go through undici, TUS uploads through node:http, each with its own proxy support.
+ * Both get the same resolved values, to ensure the proxy settings are the same for all requests.
  */
 function getProxyEnv(): ProxyEnv {
 	const getEnv = (key: string) => process.env[key] || process.env[key.toLowerCase()];
@@ -95,11 +97,6 @@ export class DriverSupabase implements TusDriver {
 		return this.client.from(this.config.bucket);
 	}
 
-	/**
-	 * The SDK and `read()` go through undici, the TUS uploads through node:http.
-	 *
-	 * The two don't share a proxy mechanism and therefore require different implementations
-	 */
 	private getFetch(proxyEnv: ProxyEnv): typeof undiciFetch {
 		// Empty strings rather than undefined, as undici would otherwise read the environment itself
 		const dispatcher = new EnvHttpProxyAgent({
@@ -112,7 +109,7 @@ export class DriverSupabase implements TusDriver {
 	}
 
 	private getTusHttpStack(proxyEnv: ProxyEnv): tus.HttpStack {
-		// Same keep-alive timeout as Node's global agents
+		// Same keep-alive settings as Node's global agents
 		const agentOptions: HttpAgentOptions = { proxyEnv, keepAlive: true, timeout: 5000 };
 		const httpStack = new tus.DefaultHttpStack({ agent: new HttpAgent(agentOptions) });
 		const httpsStack = new tus.DefaultHttpStack({ agent: new HttpsAgent(agentOptions) });
