@@ -1,13 +1,13 @@
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, rename, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
-import { join } from 'path';
-import type { ReadableStream } from 'stream/web';
+import type { ReadableStream } from 'node:stream/web';
 import { useEnv } from '@directus/env';
-import { ErrorCode, isDirectusError, ServiceUnavailableError } from '@directus/errors';
+import { ErrorCode, InvalidPayloadError, isDirectusError, ServiceUnavailableError } from '@directus/errors';
 import { EXTENSION_PKG_KEY, ExtensionManifest } from '@directus/extensions';
 import { download, type DownloadOptions } from '@directus/extensions-registry';
 import DriverLocal from '@directus/storage-driver-local';
-import { move, remove } from 'fs-extra';
+import { readJson } from '@directus/utils/node';
 import Queue from 'p-queue';
 import { extract } from 'tar';
 import { EXTENSIONS } from '../../../constants.js';
@@ -17,10 +17,35 @@ import { getExtensionsPath } from '../get-extensions-path.js';
 
 const env = useEnv();
 
+// Registry folders are named after the version id; reject anything that could escape the registry directory
+const SAFE_FOLDER_REGEX = /^[\w-]+$/;
+
+/**
+ * Atomic rename, falling back to a copy when source and destination are on different devices (EXDEV)
+ */
+async function moveDir(src: string, dest: string) {
+	try {
+		await rename(src, dest);
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err;
+
+		try {
+			await cp(src, dest, { recursive: true });
+		} catch (copyErr) {
+			await rm(dest, { recursive: true, force: true });
+			throw copyErr;
+		}
+	}
+}
+
 export class InstallationManager {
 	extensionPath = getExtensionsPath();
 
 	async install(versionId: string) {
+		if (!SAFE_FOLDER_REGEX.test(versionId)) {
+			throw new InvalidPayloadError({ reason: 'Invalid extension version id' });
+		}
+
 		const logger = useLogger();
 		const tempDir = join(env.TEMP_PATH, 'marketplace', versionId);
 		const tmpStorage = new DriverLocal({ root: tempDir });
@@ -63,9 +88,7 @@ export class InstallationManager {
 				cwd: tempDir,
 			});
 
-			const packageFile = JSON.parse(
-				await readFile(join(tempDir, extractedPath, 'package.json'), { encoding: 'utf-8' }),
-			);
+			const packageFile = await readJson(join(tempDir, extractedPath, 'package.json'));
 
 			const extensionManifest = await ExtensionManifest.parseAsync(packageFile);
 
@@ -98,7 +121,9 @@ export class InstallationManager {
 
 			// move to regular local extensions folder
 			const dest = join(this.extensionPath, '.registry', versionId);
-			await move(join(tempDir, extractedPath), dest, { overwrite: true });
+			await rm(dest, { recursive: true, force: true });
+			await mkdir(dirname(dest), { recursive: true });
+			await moveDir(join(tempDir, extractedPath), dest);
 		} catch (err) {
 			logger.warn(err);
 
@@ -117,6 +142,10 @@ export class InstallationManager {
 	}
 
 	async uninstall(folder: string) {
+		if (!SAFE_FOLDER_REGEX.test(folder)) {
+			throw new InvalidPayloadError({ reason: 'Invalid extension folder' });
+		}
+
 		if (env.EXTENSIONS_LOCATION) {
 			const storage = await getStorage();
 			const remoteDisk = storage.location(env.EXTENSIONS_LOCATION);
@@ -133,6 +162,6 @@ export class InstallationManager {
 		}
 
 		const path = join(this.extensionPath, '.registry', folder);
-		await remove(path);
+		await rm(path, { recursive: true, force: true });
 	}
 }

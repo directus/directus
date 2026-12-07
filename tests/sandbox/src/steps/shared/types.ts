@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { randomBytes } from 'node:crypto';
 import chalk from 'chalk';
 import type { Knex } from 'knex';
 import { type Env } from '../../config.js';
