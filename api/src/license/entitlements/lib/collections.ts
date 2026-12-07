@@ -1,3 +1,4 @@
+import { INACTIVE_LICENSE_STATUS } from '@directus/constants';
 import { useEnv } from '@directus/env';
 import { isSystemCollection } from '@directus/system-data';
 import type { Accountability } from '@directus/types';
@@ -43,7 +44,7 @@ export async function resolveCollections(collections: string[], ctx?: { accounta
 	await Promise.allSettled(
 		collections.map((collection) => {
 			return collectionsService.updateOne(collection, {
-				meta: { status: 'inactive' },
+				meta: { status: INACTIVE_LICENSE_STATUS },
 			});
 		}),
 	);
