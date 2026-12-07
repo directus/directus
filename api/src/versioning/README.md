@@ -72,23 +72,20 @@ swaps to this schema on versioned levels, so the existing query builder (`applyQ
 join and filter through all of them without knowing about versioning. The relations of the project come first in the
 list, so a lookup that matches both a live and a union relation finds the live one.
 
-## 2. `getAstFromQuery`: splitting the query
+## 2. `getAstFromQuery`: annotating the nodes
 
-With `versioning: true`, [query.ts](./query.ts) splits every node's query in two:
-
-- **The live query** stays on the node. Version system fields are removed from it (`stripSystemFilter`, filtered `sort`
-  / `group` / `aggregate`). This is the part `validateAst` validates against the live collection's permissions, exactly
-  like a normal read.
-- **The versioned query** goes on `node.versioning.query` (`VersionedNode`). It holds `filter`, `sort`, `group` and
-  `aggregate` with `directus_version.<key>` mapped to `version_<key>` columns, and relational filters rewritten to also
-  follow version references (see [filter.ts](./filter.ts) and "Filters" below).
+With `versioning: true`, every node keeps the query as requested, `directus_version.<key>` included. `validateAst` skips
+the `directus_version` part of the paths of versioned levels, and `runAst` rewrites the query when it reads the level
+(`rewriteVersionedQuery` in [query.ts](./query.ts)): `directus_version.<key>` maps to the `version_<key>` columns, and
+relational filters are rewritten to also follow version references (see [filter.ts](./filter.ts) and "Filters" below).
 
 `splitVersionFields` removes `directus_version.*` from `fields` and remembers them per relational path in
 `VersionedNode.fields`. A relation that only requests version fields (`author.directus_version.id`) selects its primary
 key instead, so the node still exists.
 
-`annotateVersionedNodes` then walks every level (`walkAst`) and sets `level.versioning`. Every m2o, o2m and per
-collection a2o node gets one, along with the `reference` column that links it to its parent:
+`annotateVersionedNodes` then walks every level (`walkAst`) and sets `level.versioning`, with the shadow tables its
+query reads (`VersionedNode.shadows`, from a dry run of `rewriteVersionedQuery`). Every m2o, o2m and per collection a2o
+node gets one, along with the `reference` column that links it to its parent:
 
 | Node | `reference` lives on | Example                                                   |
 | ---- | -------------------- | --------------------------------------------------------- |
@@ -103,7 +100,7 @@ columns used to link and format the rows.
 
 ## 3. `validateAst`: permissions
 
-Permissions are still validated against the **live** collection, using the live query. On top of that:
+Permissions are still validated against the **live** collection, ignoring the version system fields. On top of that:
 
 - Every versioned level requires read access to **its own shadow table**. Version rows are read with the shadow table's
   permissions.
@@ -130,8 +127,9 @@ logic continues:
 
 1. `collection` becomes the union collection, and `source` becomes the `UNION ALL` subquery from `getUnionSource`
    ([source.ts](./source.ts)).
-2. `query` becomes `{ ...liveQuery, ...versioning.query }`. Paging, search, aliases and so on come from the live query.
-   Filter, sort, group and aggregate come from the versioned query.
+2. `query` is rewritten by `rewriteVersionedQuery`: filter, sort, group and aggregate map version system fields to their
+   columns, and relational filters follow version references. The parent filter `applyParentFilters` added to the node
+   is on raw columns already and stays as it is.
 3. Nested nodes have their relation re-pointed at the union collection.
 4. The live primary key, all system columns and all reference fields are always selected, because merging and formatting
    need them. Reference fields get the access cases of their m2o/a2o field, as they reveal the relation.
@@ -186,8 +184,9 @@ is scoped with `applyVersionedParentFilter` instead of a plain `pk in (…)`:
   `version_ref_<parent>` points at their `version_id`.
 - **a2o**: like m2o, per related collection (`applyVersionedA2OParentFilter`).
 
-`mergeVersionedM2O`, `mergeVersionedO2M` and `findVersionedA2OItem` attach the related rows using the same rules. A
-reference to a **published** version resolves to its live item.
+`mergeVersionedM2O`, `mergeVersionedO2M` and `createVersionedA2OLookup` attach the related rows using the same rules,
+m2o and a2o through one shared lookup (`createSingleRelatedLookup`). A reference to a **published** version resolves to
+its live item.
 
 ## The source subquery
 
@@ -245,9 +244,10 @@ same.
 - **o2m** filters (`_some` / `_none` and nested fields) only follow the live relation, so they only match the live rows
   of the union collection (see "Row identity and live relations").
 - **System fields on live related items** (rows read from the live table) are matched against their published version.
-  For a versioned collection, that goes through a join on the synthetic published-version relation. For an unversioned
-  collection, it's evaluated in memory against `PUBLISHED_SYSTEM_FIELDS` (`type = 'published'`, everything else `null`).
-  The result is either no condition or a condition that never matches (`pk in ()`).
+  Their `type` is always `published`, so a `type` condition (`_eq`, `_neq`, `_in`, `_nin`) results in either no
+  condition or one that never matches (`pk in ()`). For a versioned collection, the other system fields go through a
+  join on the synthetic published-version relation. An unversioned collection has no system columns, so filtering on any
+  other system field throws.
 - Logical operators below a relation are lifted above it (`nestFilter`), because the filter engine only follows the
   first key under a relation.
 

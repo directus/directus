@@ -1,6 +1,7 @@
 import type { SchemaOverview } from '@directus/types';
 import { getRelationInfo, isImplicitRelation } from '@directus/utils';
 import { uniq } from 'lodash-es';
+import { VERSION_FIELD } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
@@ -44,7 +45,7 @@ export type FieldMap = Map<string, FieldMapEntry>;
 export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
 	const fieldMap: FieldMap = new Map();
 
-	for (const { path, collection, children, query } of walkAst(ast)) {
+	for (const { path, collection, children, query, versioning } of walkAst(ast)) {
 		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
 
 		for (const child of children) {
@@ -73,6 +74,9 @@ export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
 			for (const part of queryPath) {
 				// a2o parts are scoped to a related collection, `item:pages`
 				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
+
+				// Version system fields aren't fields of the collection, their shadow tables are validated separately
+				if (versioning && field === VERSION_FIELD) break;
 
 				const partFields = addPathToFieldMap(fieldMap, group, [...path, ...stack], collectionContext);
 

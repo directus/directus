@@ -2,7 +2,7 @@ import type { Accountability, Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { cloneDeep, uniq } from 'lodash-es';
 import type { AST } from '../../types/index.js';
-import { annotateVersionedNodes, splitVersionedQuery, splitVersionFields } from '../../versioning/query.js';
+import { annotateVersionedNodes, rewriteVersionedQuery, splitVersionFields } from '../../versioning/query.js';
 import { parseFields } from './lib/parse-fields.js';
 import { getAllowedSort } from './utils/get-allowed-sort.js';
 
@@ -24,8 +24,8 @@ export interface GetAstFromQueryContext {
 /**
  * First step of reading data: turns a collection + query into an AST.
  * Resolves the requested fields (wildcards, aliases, functions, nested relations) into a tree of nodes,
- * each holding the query for its level. With `versioning`, version fields and filters are split off and
- * versioned nodes are annotated with the shadow tables they read from.
+ * each holding the query for its level. With `versioning`, version system fields are split off the requested fields
+ * and the nodes are annotated with the shadow tables their query reads from.
  * Performs no permission checks; the result is meant to go through `validateAst` before `runAst`.
  */
 export async function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): Promise<AST> {
@@ -55,12 +55,16 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 
 	fields = uniq(fields);
 
-	// Version system fields and filters are taken out of the query on the live collection and kept on the nodes
+	// Version system fields are returned under `directus_version` of each level instead of being selected
 	const versionFields = options.versioning ? splitVersionFields(context.schema, options.collection, fields) : null;
-	const versionedQuery = options.versioning ? splitVersionedQuery(options.collection, options.query, context) : null;
 
-	if (versionFields) fields = versionFields.fields;
-	if (versionedQuery) options.query = versionedQuery.query;
+	if (versionFields) {
+		fields = versionFields.fields;
+		delete options.query.version;
+	}
+
+	// Taken before the default sort is added, which doesn't require access to the shadow table of the root
+	const rootShadows = versionFields ? rewriteVersionedQuery(options.collection, options.query, context).shadows : null;
 
 	const ast: AST = {
 		type: 'root',
@@ -82,7 +86,6 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 	// returned. In those cases, we'll ignore the sort field altogether
 	if (options.query.aggregate && Object.keys(options.query.aggregate).length && !options.query.group?.[0]) {
 		delete options.query.sort;
-		if (versionedQuery) delete versionedQuery.versioning.query.sort;
 	}
 
 	ast.children = await parseFields(
@@ -96,7 +99,7 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 		context,
 	);
 
-	if (versionFields && versionedQuery) annotateVersionedNodes(ast, versionedQuery, versionFields, context);
+	if (versionFields) annotateVersionedNodes(ast, rootShadows!, versionFields, context);
 
 	return ast;
 }

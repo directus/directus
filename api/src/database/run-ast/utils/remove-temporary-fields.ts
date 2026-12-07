@@ -77,12 +77,11 @@ export function removeTemporaryFields(
 			}
 		}
 
-		const query = ast.versioning ? { ...ast.query, ...ast.versioning.query } : ast.query;
 		const versionFields = ast.versioning?.fields ?? [];
 
 		// Aggregate results only hold the requested aggregates, so they're kept as a whole
-		if (query?.aggregate) {
-			fields.push(...Object.keys(query.aggregate));
+		if (ast.query?.aggregate) {
+			fields.push(...Object.keys(ast.query.aggregate));
 		}
 
 		for (const rawItem of rawItems) {

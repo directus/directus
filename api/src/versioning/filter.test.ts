@@ -4,16 +4,7 @@ import type { Knex } from 'knex';
 import { describe, expect, test } from 'vitest';
 import type { SchemaHelper } from '../database/helpers/schema/types.js';
 import { VersioningHelper } from '../database/helpers/versioning/types.js';
-import {
-	type FilterLevel,
-	isFieldCondition,
-	matchesOperator,
-	matchesPublishedSystemFields,
-	nestFilter,
-	nestOrExists,
-	rewriteFilter,
-	stripSystemFilter,
-} from './filter.js';
+import { type FilterLevel, isFieldCondition, nestFilter, nestOrExists, rewriteFilter } from './filter.js';
 
 // `articles` stands in for the virtual collection, which has the system columns and references to versions
 const schema = new SchemaBuilder()
@@ -59,6 +50,7 @@ function rewrite(filter: Filter, level: Partial<FilterLevel> = {}) {
 		collection: 'articles',
 		hasSystemFields: true,
 		references: true,
+		shadow: null,
 		shadows,
 		...level,
 	});
@@ -69,37 +61,6 @@ function rewrite(filter: Filter, level: Partial<FilterLevel> = {}) {
 		fields: Object.fromEntries([...shadows].map(([shadow, fields]) => [shadow, [...fields]])),
 	};
 }
-
-describe('stripSystemFilter', () => {
-	test('returns null for empty filters', () => {
-		expect(stripSystemFilter(null)).toBeNull();
-		expect(stripSystemFilter(undefined)).toBeNull();
-	});
-
-	test('removes version system fields at any depth', () => {
-		expect(
-			stripSystemFilter({
-				title: { _eq: 'a' },
-				directus_version: { type: { _eq: 'draft' } },
-				author: { name: { _eq: 'Jane' }, directus_version: { type: { _eq: 'draft' } } },
-			} as Filter),
-		).toEqual({ title: { _eq: 'a' }, author: { name: { _eq: 'Jane' } } });
-	});
-
-	test('removes objects and logical operators left empty', () => {
-		expect(
-			stripSystemFilter({
-				_and: [{ directus_version: { type: { _eq: 'draft' } } }, { title: { _eq: 'a' } }],
-				_or: [{ directus_version: { id: { _eq: 1 } } }],
-				author: { directus_version: { type: { _eq: 'draft' } } },
-			} as Filter),
-		).toEqual({ _and: [{ title: { _eq: 'a' } }] });
-	});
-
-	test('keeps array arguments of operators', () => {
-		expect(stripSystemFilter({ id: { _in: [1, 2] } })).toEqual({ id: { _in: [1, 2] } });
-	});
-});
 
 describe('rewriteFilter', () => {
 	test('maps version system fields to the system columns', () => {
@@ -137,6 +98,29 @@ describe('rewriteFilter', () => {
 		).toEqual({ title: { _eq: 'a' } });
 	});
 
+	test('matches every equality operator on the type of live items against published', () => {
+		const matches = (condition: Record<string, unknown>) =>
+			Object.keys(rewrite({ directus_version: { type: condition } } as Filter, { hasSystemFields: false }).result)
+				.length === 0;
+
+		expect(matches({ _eq: 'published' })).toBe(true);
+		expect(matches({ _neq: 'published' })).toBe(false);
+		expect(matches({ _in: ['draft', 'published'] })).toBe(true);
+		expect(matches({ _nin: ['published'] })).toBe(false);
+	});
+
+	test('throws on other operators on the type of live items', () => {
+		expect(() =>
+			rewrite({ directus_version: { type: { _contains: 'pub' } } } as Filter, { hasSystemFields: false }),
+		).toThrow('Operator "_contains" isn\'t supported on "directus_version.type" of live items');
+	});
+
+	test("throws on version system fields other than type of collections that aren't versioned", () => {
+		expect(() =>
+			rewrite({ directus_version: { name: { _eq: 'Spring' } } } as Filter, { hasSystemFields: false }),
+		).toThrow('Only "directus_version.type" can be filtered on');
+	});
+
 	test('keeps operators directly on relational fields', () => {
 		expect(rewrite({ author: { _null: true } }).result).toEqual({ author: { _null: true } });
 	});
@@ -160,7 +144,7 @@ describe('rewriteFilter', () => {
 
 	test('collects the fields filters read from shadow tables', () => {
 		const { fields } = rewrite({
-			_or: [{ author: { name: { _eq: 'Jane' } } }, { author: { directus_version: { name: { _eq: 'draft' } } } }],
+			_or: [{ author: { name: { _eq: 'Jane' } } }, { author: { directus_version: { type: { _eq: 'draft' } } } }],
 		} as Filter);
 
 		expect(fields).toEqual({ directus_shadow_authors: ['name'] });
@@ -289,50 +273,5 @@ describe('isFieldCondition', () => {
 		[{ _some: {} }, false],
 	])('%o → %s', (value, expected) => {
 		expect(isFieldCondition(value)).toBe(expected);
-	});
-});
-
-describe('matchesPublishedSystemFields', () => {
-	test('matches conditions met by published system fields', () => {
-		expect(matchesPublishedSystemFields({ type: { _eq: 'published' }, id: { _null: true } })).toBe(true);
-		expect(matchesPublishedSystemFields({})).toBe(true);
-	});
-
-	test("doesn't match conditions published system fields don't meet", () => {
-		expect(matchesPublishedSystemFields({ type: { _eq: 'published' }, id: { _nnull: true } })).toBe(false);
-	});
-
-	test('throws on unknown keys', () => {
-		expect(() => matchesPublishedSystemFields({ unknown: { _eq: 1 } })).toThrow();
-	});
-});
-
-describe('matchesOperator', () => {
-	test.each([
-		['published', '_eq', 'published', true],
-		['published', '_eq', 'draft', false],
-		['published', '_neq', 'draft', true],
-		['published', '_in', ['draft', 'published'], true],
-		['published', '_in', 'published', true],
-		['published', '_nin', ['draft'], true],
-		[null, '_null', true, true],
-		[null, '_null', 'false', false],
-		[null, '_empty', '1', true],
-		[null, '_nnull', true, false],
-		['published', '_nempty', true, true],
-		['published', '_contains', 'PUB', true],
-		['published', '_icontains', 'xyz', false],
-		['published', '_starts_with', 'pub', true],
-		['published', '_iends_with', 'SHED', true],
-		[null, '_contains', 'a', false],
-		[null, '_gt', 1, false],
-	])('%s %s %o → %s', (value, operator, argument, expected) => {
-		expect(matchesOperator(value, operator, argument)).toBe(expected);
-	});
-
-	test('throws on unsupported operators for non null values', () => {
-		expect(() => matchesOperator('published', '_gt', 'a')).toThrow(
-			'Operator "_gt" isn\'t supported on "directus_version" of live items',
-		);
 	});
 });

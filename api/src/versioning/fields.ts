@@ -3,12 +3,6 @@ import type { Aggregate, SchemaOverview } from '@directus/types';
 import { getRelationInfo } from '@directus/utils';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 
-/** Version system fields of live items without a version, which act as the published version */
-export const PUBLISHED_SYSTEM_FIELDS: Record<string, unknown> = {
-	...Object.fromEntries(Object.keys(VERSION_SYSTEM_FIELDS).map((key) => [key, null])),
-	type: 'published',
-};
-
 /**
  * Whether the field refers to the version system fields, either `directus_version` itself or one of its keys
  */

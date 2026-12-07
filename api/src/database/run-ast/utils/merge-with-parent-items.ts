@@ -4,7 +4,7 @@ import { toArray } from '@directus/utils';
 import { clone, isArray } from 'lodash-es';
 import type { NestedCollectionNode, O2MNode } from '../../../types/ast.js';
 import {
-	findVersionedA2OItem,
+	createVersionedA2OLookup,
 	getVersionedValue,
 	mergeVersionedM2O,
 	mergeVersionedO2M,
@@ -94,7 +94,7 @@ export function mergeWithParentItems(
 
 			parentItem[nestedNode.fieldKey] = parentItem[nestedNode.fieldKey].sort((a: Item, b: Item) => {
 				// This is pre-filled in get-ast-from-query
-				const sortField = (nestedNode.versioning?.query.sort ?? nestedNode.query.sort)![0]!;
+				const sortField = nestedNode.query.sort![0]!;
 				let column = sortField;
 				let order: 'asc' | 'desc' = 'asc';
 
@@ -118,6 +118,10 @@ export function mergeWithParentItems(
 			});
 		}
 	} else if (nestedNode.type === 'a2o') {
+		const versionedLookup = nestedNode.versioning
+			? createVersionedA2OLookup(nestedNode, nestedItem as Record<string, Item[]>, schema)
+			: null;
+
 		for (const parentItem of parentItems) {
 			if (!nestedNode.relation.meta?.one_collection_field) {
 				parentItem[nestedNode.fieldKey] = null;
@@ -131,15 +135,8 @@ export function mergeWithParentItems(
 				continue;
 			}
 
-			if (nestedNode.versioning?.[relatedCollection]) {
-				parentItem[nestedNode.fieldKey] = findVersionedA2OItem(
-					nestedNode,
-					relatedCollection,
-					(nestedItem as Record<string, Item[]>)[relatedCollection]!,
-					parentItem,
-					schema,
-				);
-
+			if (versionedLookup && nestedNode.versioning?.[relatedCollection]) {
+				parentItem[nestedNode.fieldKey] = versionedLookup(parentItem, relatedCollection);
 				continue;
 			}
 

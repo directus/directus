@@ -5,40 +5,7 @@ import { isPlainObject, mapKeys } from 'lodash-es';
 import type { VersioningHelper } from '../database/helpers/versioning/types.js';
 import { VERSION_FIELD } from '../services/version-tables/constants.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
-import { getSystemColumn, PUBLISHED_SYSTEM_FIELDS } from './fields.js';
-
-/**
- * Remove version system fields from a filter, which leaves the parts that can be validated against the live collection.
- * Objects and logical operators left empty are removed as well.
- */
-export function stripSystemFilter(filter: Filter | null | undefined): Filter | null {
-	if (!filter) return null;
-
-	const strip = (value: unknown): unknown => {
-		if (Array.isArray(value)) {
-			return value.map(strip).filter((nested) => !isPlainObject(nested) || Object.keys(nested as object).length > 0);
-		}
-
-		if (!isPlainObject(value)) return value;
-
-		const result: Record<string, unknown> = {};
-
-		for (const [key, nested] of Object.entries(value as object)) {
-			if (key === VERSION_FIELD) continue;
-
-			const stripped = strip(nested);
-
-			if (isPlainObject(nested) && Object.keys(stripped as object).length === 0) continue;
-			if ((key === '_and' || key === '_or') && (stripped as unknown[]).length === 0) continue;
-
-			result[key] = stripped;
-		}
-
-		return result;
-	};
-
-	return strip(filter) as Filter;
-}
+import { getSystemColumn } from './fields.js';
 
 export type FilterLevel = {
 	schema: SchemaOverview;
@@ -52,9 +19,25 @@ export type FilterLevel = {
 	hasSystemFields: boolean;
 	/** Whether m2o relations can reference versions of related items */
 	references: boolean;
+	/** Shadow table the fields of the filtered rows are read from, if any */
+	shadow: string | null;
 	/** Shadow tables the filter reads from, with the fields it reads from them */
 	shadows: Map<string, Set<string>>;
 };
+
+/**
+ * Fields read from a shadow table, which adds the table to the ones read
+ */
+export function shadowFields(shadows: FilterLevel['shadows'], shadow: string): Set<string> {
+	let fields = shadows.get(shadow);
+
+	if (!fields) {
+		fields = new Set();
+		shadows.set(shadow, fields);
+	}
+
+	return fields;
+}
 
 /**
  * Map version system fields in the filter to the system columns. An m2o relation to a versioned collection matches either
@@ -79,7 +62,7 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, level));
 			}
 		} else {
-			level.shadows.get(level.collection)?.add(parseFilterKey(key.split(':')[0]!).fieldName);
+			if (level.shadow) shadowFields(level.shadows, level.shadow).add(parseFilterKey(key.split(':')[0]!).fieldName);
 
 			const rewritten = rewriteField(key, value, level);
 
@@ -95,24 +78,32 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 }
 
 /**
- * Conditions on the version system fields of live items read from the live table, like related items. Live items of
- * versioned collections match the system fields of their published version, joined through `directus_version` (see
- * `isPublishedVersionRelation`), and are always `published`. Live items of collections that aren't versioned match
- * `PUBLISHED_SYSTEM_FIELDS`, which is evaluated in memory.
+ * Conditions on the version system fields of live items read from the live table, like related items. Live items are
+ * always `published`. The other system fields of live items of versioned collections are the ones of their published
+ * version, joined through `directus_version` (see `isPublishedVersionRelation`). Collections that aren't versioned have
+ * no system columns, so only `type` can be filtered on.
  */
 function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>, level: FilterLevel): Filter[] {
 	// Never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still match
 	// rows without a related item, as relations are left joined
 	const never = { [level.schema.collections[level.collection]!.primary]: { _in: [] } } as Filter;
 	const shadow = level.schema.versioning?.[level.collection]?.shadow?.collection;
-
-	if (!shadow) return matchesPublishedSystemFields(filter) ? [] : [never];
-
 	const { type, ...columns } = filter ?? {};
 
-	if (type && !matchesPublishedSystemFields({ type })) return [never];
+	const keys = Object.keys(columns);
+	keys.forEach(getSystemColumn);
 
-	if (!level.shadows.has(shadow)) level.shadows.set(shadow, new Set());
+	if (!shadow && keys.length > 0) {
+		throw new InvalidQueryError({
+			reason: `Only "${VERSION_FIELD}.type" can be filtered on for "${level.collection}", which isn't versioned`,
+		});
+	}
+
+	if (type && !matchesPublishedType(type)) return [never];
+
+	if (!shadow) return [];
+
+	shadowFields(level.shadows, shadow);
 
 	// One condition per column, as the filter engine only follows the first key below a relation
 	return Object.entries(columns).map(
@@ -146,6 +137,7 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 			collection: target,
 			hasSystemFields: versioned,
 			references: versioned,
+			shadow: versioned ? target : null,
 		});
 
 	let live: Filter;
@@ -182,7 +174,7 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 
 	if (!shadow) return live;
 
-	if (!level.shadows.has(shadow)) level.shadows.set(shadow, new Set());
+	shadowFields(level.shadows, shadow);
 
 	const version = nestOrExists(referenceField, rewriteAt(shadow, true));
 
@@ -219,56 +211,23 @@ export function isFieldCondition(value: Record<string, unknown>) {
 }
 
 /**
- * Whether a filter on version system fields matches the system fields of live items without a published version, which
- * is evaluated in memory as live items of collections that aren't versioned have no system columns. Throws on unknown keys.
+ * Whether a condition on `directus_version.type` matches live items, which are always `published`
  */
-export function matchesPublishedSystemFields(filter: Record<string, Record<string, unknown>>) {
-	return Object.entries(filter ?? {}).every(([key, condition]) => {
-		getSystemColumn(key);
-
-		return Object.entries(condition ?? {}).every(([operator, argument]) =>
-			matchesOperator(PUBLISHED_SYSTEM_FIELDS[key], operator, argument),
-		);
+function matchesPublishedType(condition: Record<string, unknown>) {
+	return Object.entries(condition ?? {}).every(([operator, argument]) => {
+		switch (operator) {
+			case '_eq':
+				return argument === 'published';
+			case '_neq':
+				return argument !== 'published';
+			case '_in':
+				return toArray(argument as unknown).includes('published');
+			case '_nin':
+				return !toArray(argument as unknown).includes('published');
+			default:
+				throw new InvalidQueryError({
+					reason: `Operator "${operator}" isn't supported on "${VERSION_FIELD}.type" of live items`,
+				});
+		}
 	});
-}
-
-/**
- * Evaluate a single filter operator against a value of the published system fields. String operators ignore case. Other
- * operators throw, unless the value is `null`, which never matches a comparison.
- */
-export function matchesOperator(value: unknown, operator: string, argument: unknown) {
-	const flag = argument === true || argument === 'true' || argument === 1 || argument === '1';
-
-	switch (operator) {
-		case '_eq':
-			return value === argument;
-		case '_neq':
-			return value !== argument;
-		case '_in':
-			return toArray(argument as unknown).includes(value);
-		case '_nin':
-			return !toArray(argument as unknown).includes(value);
-		case '_null':
-		case '_empty':
-			return (value === null) === flag;
-		case '_nnull':
-		case '_nempty':
-			return (value !== null) === flag;
-		case '_contains':
-		case '_icontains':
-			return typeof value === 'string' && value.toLowerCase().includes(String(argument).toLowerCase());
-		case '_starts_with':
-		case '_istarts_with':
-			return typeof value === 'string' && value.toLowerCase().startsWith(String(argument).toLowerCase());
-		case '_ends_with':
-		case '_iends_with':
-			return typeof value === 'string' && value.toLowerCase().endsWith(String(argument).toLowerCase());
-		default:
-			// Comparisons with null never match, like in the database
-			if (value === null) return false;
-
-			throw new InvalidQueryError({
-				reason: `Operator "${operator}" isn't supported on "${VERSION_FIELD}" of live items`,
-			});
-	}
 }

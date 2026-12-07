@@ -1,4 +1,5 @@
 import type { Filter, Query, Relation } from '@directus/types';
+import type { Knex } from 'knex';
 
 export type M2ONode = {
 	type: 'm2o';
@@ -127,8 +128,6 @@ export type FunctionFieldNode = {
  * are validated against. How the collection is read with its versions is in `schema.versioning`.
  */
 export type VersionedNode = {
-	/** Parts of the query that apply to the combined rows, with version system fields mapped to their columns */
-	query: Pick<Query, 'filter' | 'sort' | 'group' | 'aggregate'>;
 	/** Requested version system fields, returned under `directus_version` */
 	fields: string[];
 	/**
@@ -158,4 +157,17 @@ export type AST = {
 	 * Set when the read includes versions of the items
 	 */
 	versioning?: VersionedNode;
+};
+
+/**
+ * A collection read of `runAst`: the root, a nested m2o or o2m node, or one related collection of an a2o node
+ */
+export type ReadLevel = {
+	collection: string;
+	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
+	query: Query;
+	cases: Filter[];
+	versioning: VersionedNode | undefined;
+	/** Subquery the rows are read from instead of the table of the collection */
+	source?: Knex.QueryBuilder | undefined;
 };

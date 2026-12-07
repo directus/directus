@@ -56,8 +56,8 @@ export function getRowKeyColumns(schema: SchemaOverview, collection: string): st
 	return isUnionCollection(collection) ? [VERSION_SYSTEM_FIELDS.id, primary] : [primary];
 }
 
+/** Union schema of each schema, union schemas map to themselves */
 const unionSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
-const builtUnionSchemas = new WeakSet<SchemaOverview>();
 
 /**
  * The schema with the shadow and link tables, and the union collections with their relations, for reading the live
@@ -65,7 +65,7 @@ const builtUnionSchemas = new WeakSet<SchemaOverview>();
  * project, so lookups that match both find the relation of the live collection first.
  */
 export function getUnionSchema(schema: SchemaOverview): SchemaOverview {
-	if (!schema.versioning || builtUnionSchemas.has(schema)) return schema;
+	if (!schema.versioning) return schema;
 
 	let unionSchema = unionSchemas.get(schema);
 
@@ -94,7 +94,7 @@ export function getUnionSchema(schema: SchemaOverview): SchemaOverview {
 		};
 
 		unionSchemas.set(schema, unionSchema);
-		builtUnionSchemas.add(unionSchema);
+		unionSchemas.set(unionSchema, unionSchema);
 	}
 
 	return unionSchema;

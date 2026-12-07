@@ -1344,6 +1344,8 @@ describe('aggregate', () => {
 			  "directus_union_articles"
 			group by
 			  "directus_union_articles"."version_type"
+			order by
+			  "directus_union_articles"."version_type" asc
 			limit
 			  ?"
 		`);
