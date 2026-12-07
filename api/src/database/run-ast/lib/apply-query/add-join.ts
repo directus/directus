@@ -143,22 +143,9 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 
 				hasMultiRelational = true;
 				isJoinAdded = true;
-			} else if (relationType === 'o2m' && isPublishedVersionRelation(relation)) {
-				// A live item has at most one published version, so this doesn't multiply the rows
-				rootQuery.leftJoin({ [alias]: relation.collection }, (joinClause) => {
-					joinClause
-						.on(
-							`${aliasedParentCollection}.${schema.collections[relation.related_collection!]!.primary}`,
-							'=',
-							`${alias}.${relation.field}`,
-						)
-						.andOnVal(`${alias}.${VERSION_SYSTEM_FIELDS.type}`, '=', 'published');
-				});
-
-				aliasMap[aliasKey]!.collection = relation.collection;
-
-				isJoinAdded = true;
 			} else if (relationType === 'o2m') {
+				const isPublishedVersion = isPublishedVersionRelation(relation);
+
 				rootQuery.leftJoin({ [alias]: relation.collection }, (joinClause) => {
 					joinClause.on(
 						`${aliasedParentCollection}.${schema.collections[relation.related_collection!]!.primary}`,
@@ -166,15 +153,18 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 						`${alias}.${relation.field}`,
 					);
 
-					// Versions share the key of their live item, but only the live item is related
-					if (isUnionCollection(relation.related_collection!)) {
+					if (isPublishedVersion) {
+						joinClause.andOnVal(`${alias}.${VERSION_SYSTEM_FIELDS.type}`, '=', 'published');
+					} else if (isUnionCollection(relation.related_collection!)) {
+						// Versions share the key of their live item, but only the live item is related
 						joinClause.andOnVal(`${aliasedParentCollection}.${VERSION_SYSTEM_FIELDS.type}`, '=', 'published');
 					}
 				});
 
 				aliasMap[aliasKey]!.collection = relation.collection;
 
-				hasMultiRelational = true;
+				// A live item has at most one published version, so that join doesn't multiply the rows
+				hasMultiRelational ||= !isPublishedVersion;
 				isJoinAdded = true;
 			}
 		}

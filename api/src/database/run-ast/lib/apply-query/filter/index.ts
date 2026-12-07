@@ -158,20 +158,15 @@ export function applyFilter(
 				const liveOnly = isUnionCollection(relation.related_collection!);
 				const typeColumn = `${collection}.${VERSION_SYSTEM_FIELDS.type}`;
 
-				if (relationalOperator === '_none') {
-					if (liveOnly) {
-						dbQuery[logical].where((query) => {
-							query.whereNotIn(pkField as string, relatedKeysQuery).orWhere(typeColumn, '<>', 'published');
-						});
-					} else {
-						dbQuery[logical].whereNotIn(pkField as string, relatedKeysQuery);
-					}
-				} else if (liveOnly) {
-					dbQuery[logical].where((query) => {
+				if (liveOnly) {
+					dbQuery[logical][relationalOperator === '_none' ? 'whereNot' : 'where']((query) => {
 						query.whereIn(pkField as string, relatedKeysQuery).andWhere(typeColumn, '=', 'published');
 					});
 				} else {
-					dbQuery[logical].whereIn(pkField as string, relatedKeysQuery);
+					dbQuery[logical][relationalOperator === '_none' ? 'whereNotIn' : 'whereIn'](
+						pkField as string,
+						relatedKeysQuery,
+					);
 				}
 
 				continue;
