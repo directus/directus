@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import { useFieldsStore } from '@/stores/fields';
 import { useRelationsStore } from '@/stores/relations';
 import { isCollectionInactive } from '@/utils/collection-status';
+import { isNonGroupPresentationField } from '@/utils/field-utils';
 
 export type FieldNode = {
 	name: string;
@@ -65,12 +66,7 @@ export function useFieldTree(
 		const allFields = fieldsStore
 			.getFieldsForCollectionSorted(collection!)
 			.concat(injectedFields || [])
-			.filter(
-				(field) =>
-					includeAliasFields ||
-					field.meta?.special?.includes('group') ||
-					(!field.meta?.special?.includes('alias') && !field.meta?.special?.includes('no-data')),
-			)
+			.filter((field) => includeAliasFields || !isNonGroupPresentationField(field))
 			.filter((field) => filter(field, parent));
 
 		const topLevelFields = allFields.filter((field) => {
