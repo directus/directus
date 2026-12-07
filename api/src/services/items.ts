@@ -28,7 +28,7 @@ import getDatabase, { getDatabaseClient } from '../database/index.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import emitter from '../emitter.js';
 import { assertCollectionActive } from '../permissions/modules/assert-collection-active/assert-collection-active.js';
-import { processAst } from '../permissions/modules/process-ast/process-ast.js';
+import { validateAst } from '../permissions/modules/process-ast/process-ast.js';
 import { processPayload } from '../permissions/modules/process-payload/process-payload.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { createMutationTracker } from '../utils/create-mutation-tracker.js';
@@ -549,7 +549,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			},
 		);
 
-		ast = await processAst(
+		ast = await validateAst(
 			{ ast, action: 'read', accountability: this.accountability },
 			{ knex: this.knex, schema: this.schema },
 		);

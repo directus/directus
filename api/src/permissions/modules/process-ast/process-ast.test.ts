@@ -6,7 +6,7 @@ import type { AST } from '../../../types/ast.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
-import { processAst } from './process-ast.js';
+import { validateAst } from './process-ast.js';
 
 vi.mock('../../lib/fetch-policies.js');
 vi.mock('../../lib/fetch-permissions.js');
@@ -36,7 +36,7 @@ test('Returns AST unmodified if accountability is null', async () => {
 	const ast = { type: 'root', name: 'test-collection', children: [] } as unknown as AST;
 	const accountability = null;
 
-	const output = await processAst({ action: 'read', accountability, ast }, { schema } as Context);
+	const output = await validateAst({ action: 'read', accountability, ast }, { schema } as Context);
 
 	expect(output).toBe(ast);
 });
@@ -51,7 +51,7 @@ test('Returns AST unmodified and unverified is current user is admin', async () 
 	const ast = { type: 'root', name: 'test-collection', children: [] } as unknown as AST;
 	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
 
-	const output = await processAst({ accountability, action: 'read', ast }, { schema } as Context);
+	const output = await validateAst({ accountability, action: 'read', ast }, { schema } as Context);
 
 	expect(output).toBe(ast);
 });
@@ -62,7 +62,7 @@ test('Validates all paths existence in AST if accountability is null', async () 
 	const accountability = null;
 
 	await expect(async () =>
-		processAst({ action: 'read', accountability, ast }, { schema } as Context),
+		validateAst({ action: 'read', accountability, ast }, { schema } as Context),
 	).rejects.toThrowError(ForbiddenError);
 });
 
@@ -72,7 +72,7 @@ test('Validates all paths existence in AST if current user is admin', async () =
 	const accountability = { admin: true } as unknown as Accountability;
 
 	await expect(async () =>
-		processAst({ action: 'read', accountability, ast }, { schema } as Context),
+		validateAst({ action: 'read', accountability, ast }, { schema } as Context),
 	).rejects.toThrowError(ForbiddenError);
 });
 
@@ -89,7 +89,7 @@ test('Validates all paths in AST and throws if no permissions match', async () =
 	vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
 
 	await expect(
-		async () => await processAst({ action: 'read', ast, accountability }, { schema } as Context),
+		async () => await validateAst({ action: 'read', ast, accountability }, { schema } as Context),
 	).rejects.toThrowError(ForbiddenError);
 
 	expect(fetchPermissions).toHaveBeenCalledWith(
@@ -140,7 +140,7 @@ test('Injects permission cases for the provided AST', async () => {
 		},
 	]);
 
-	await processAst({ ast, action: 'read', accountability }, { schema } as Context);
+	await validateAst({ ast, action: 'read', accountability }, { schema } as Context);
 
 	expect(ast).toEqual({
 		type: 'root',
@@ -191,7 +191,7 @@ test('Rejects a nested collection that is inactive', async () => {
 
 	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
 
-	await expect(processAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toMatchObject({
+	await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toMatchObject({
 		code: 'COLLECTION_INACTIVE',
 		extensions: { collection: 'authors' },
 	});
@@ -218,7 +218,7 @@ test('Rejects an inactive collection reached through a filter rather than a fiel
 
 	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
 
-	await expect(processAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toMatchObject({
+	await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toMatchObject({
 		code: 'COLLECTION_INACTIVE',
 	});
 });
@@ -254,5 +254,5 @@ test('Leaves an AST alone when every collection it touches is active', async () 
 
 	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
 
-	await expect(processAst({ ast, action: 'read', accountability }, { schema } as Context)).resolves.toBeDefined();
+	await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).resolves.toBeDefined();
 });

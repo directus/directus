@@ -9,7 +9,7 @@ import { injectCases } from './lib/inject-cases.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
 
-export interface ProcessAstOptions {
+export interface ValidateAstOptions {
 	ast: AST;
 	action: PermissionsAction;
 	accountability: Accountability | null;
@@ -22,7 +22,7 @@ export interface ProcessAstOptions {
  * For non-admins, also injects the permission rules as `cases` into the AST, which `runAst` uses to
  * restrict rows and null out fields the user may not see. Mutates and returns the given AST.
  */
-export async function processAst(options: ProcessAstOptions, context: Context) {
+export async function validateAst(options: ValidateAstOptions, context: Context) {
 	const fieldMap = getFieldsByPath(options.ast, context.schema);
 	const collections = collectionsInFieldMap(fieldMap);
 
