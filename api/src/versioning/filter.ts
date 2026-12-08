@@ -6,9 +6,12 @@ import type { VersioningHelper } from '../database/helpers/versioning/types.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { assertSystemColumn, type SystemKey } from './fields.js';
 
-export type FilterLevel = {
+export type FilterContext = {
 	schema: SchemaOverview;
 	versioning: VersioningHelper;
+};
+
+export type FilterOptions = {
 	/** Collection the filter applies to, which is a union collection, a shadow table or a live collection */
 	collection: string;
 	/**
@@ -24,17 +27,17 @@ export type FilterLevel = {
  * Map version system fields in the filter to the system columns. An m2o relation to a versioned collection matches either
  * the linked live item or the referenced version, so nested filters (including version system fields) apply to both.
  */
-export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
+export function rewriteFilter(filter: Filter, options: FilterOptions, context: FilterContext): Filter {
 	const result: Record<string, unknown> = {};
 	const conditions: Filter[] = [];
 
 	for (const [key, value] of Object.entries(filter)) {
 		if ((key === '_and' || key === '_or') && Array.isArray(value)) {
-			result[key] = value.map((nested) => rewriteFilter(nested, level));
+			result[key] = value.map((nested) => rewriteFilter(nested, options, context));
 		} else if (key === '_some' || key === '_none') {
-			result[key] = rewriteFilter(value as Filter, level);
+			result[key] = rewriteFilter(value as Filter, options, context);
 		} else if (key === VERSION_FIELD) {
-			if (level.hasSystemFields) {
+			if (options.hasSystemFields) {
 				Object.assign(
 					result,
 					mapKeys(value ?? {}, (_, systemKey) => {
@@ -43,10 +46,10 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 					}),
 				);
 			} else {
-				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, level));
+				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, options, context));
 			}
 		} else {
-			const rewritten = rewriteField(key, value, level);
+			const rewritten = rewriteField(key, value, options, context);
 
 			if ('_and' in rewritten || '_or' in rewritten) conditions.push(rewritten);
 			else Object.assign(result, rewritten);
@@ -65,11 +68,15 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
  * version, joined through `directus_version` (see `isPublishedVersionRelation`). Collections that aren't versioned have
  * no system columns, so only `type` can be filtered on.
  */
-function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>, level: FilterLevel): Filter[] {
+function rewriteLiveSystemFilter(
+	filter: Record<string, Record<string, unknown>>,
+	{ collection }: FilterOptions,
+	{ schema }: FilterContext,
+): Filter[] {
 	// Never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still match
 	// rows without a related item, as relations are left joined
-	const never = { [level.schema.collections[level.collection]!.primary]: { _in: [] } } as Filter;
-	const shadow = level.schema.versioning?.[level.collection]?.shadow?.collection;
+	const never = { [schema.collections[collection]!.primary]: { _in: [] } } as Filter;
+	const shadow = schema.versioning?.[collection]?.shadow?.collection;
 	const { type, ...columns } = filter ?? {};
 
 	const keys = Object.keys(columns);
@@ -77,7 +84,7 @@ function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>
 
 	if (!shadow && keys.length > 0) {
 		throw new InvalidQueryError({
-			reason: `Only "${VERSION_FIELD}.type" can be filtered on for "${level.collection}", which isn't versioned`,
+			reason: `Only "${VERSION_FIELD}.type" can be filtered on for "${collection}", which isn't versioned`,
 		});
 	}
 
@@ -96,7 +103,7 @@ function rewriteLiveSystemFilter(filter: Record<string, Record<string, unknown>>
  * referenced version. An a2o filter is scoped to a related collection, `item:articles`, and follows versions through the
  * column with the references for that collection only.
  */
-function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
+function rewriteField(key: string, value: unknown, options: FilterOptions, context: FilterContext): Filter {
 	const unchanged = { [key]: value } as Filter;
 
 	if (!isPlainObject(value) || key.startsWith('_') || isFieldCondition(value as Record<string, unknown>)) {
@@ -106,18 +113,13 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 	const [field, collection] = key.split(':') as [string, string | undefined];
 
 	const { relation, relationType, oppositeCollection } = getRelationInfo(
-		level.schema.relations,
-		level.collection,
+		context.schema.relations,
+		options.collection,
 		field,
 	);
 
 	const rewriteAt = (target: string, versioned: boolean) =>
-		rewriteFilter(value as Filter, {
-			...level,
-			collection: target,
-			hasSystemFields: versioned,
-			references: versioned,
-		});
+		rewriteFilter(value as Filter, { collection: target, hasSystemFields: versioned, references: versioned }, context);
 
 	let live: Filter;
 	let referenceField: string;
@@ -135,20 +137,20 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 						_and: [{ [field]: { _nnull: true } }, { [relation.meta.one_collection_field!]: { _eq: collection } }],
 					} as Filter);
 
-		referenceField = level.versioning.getA2OVersionReferenceField(field, collection);
+		referenceField = context.versioning.getA2OVersionReferenceField(field, collection);
 	} else if (oppositeCollection && relationType === 'o2m') {
 		const nested = rewriteAt(oppositeCollection, false);
 
 		return Object.keys(nested).length > 0 ? nestFilter(key, nested) : ({ [key]: nested } as Filter);
 	} else if (oppositeCollection && relationType === 'm2o') {
 		live = nestOrExists(key, rewriteAt(oppositeCollection, false));
-		referenceField = level.versioning.getVersionReferenceField(key);
+		referenceField = context.versioning.getVersionReferenceField(key);
 	} else {
 		return unchanged;
 	}
 
-	const shadow = level.references
-		? getRelationInfo(level.schema.relations, level.collection, referenceField).oppositeCollection
+	const shadow = options.references
+		? getRelationInfo(context.schema.relations, options.collection, referenceField).oppositeCollection
 		: null;
 
 	if (!shadow) return live;

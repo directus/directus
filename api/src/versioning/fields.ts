@@ -1,5 +1,4 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { Aggregate } from '@directus/types';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 
 /**
@@ -30,20 +29,4 @@ export function assertSystemColumn(key: string): asserts key is SystemKey {
 	if (!Object.hasOwn(VERSION_SYSTEM_FIELDS, key)) {
 		throw new InvalidQueryError({ reason: `"${VERSION_FIELD}.${key}" doesn't exist` });
 	}
-}
-
-/**
- * Map a sort on version system fields to its column, keeping the direction
- */
-export function rewriteSort(sort: string) {
-	const descending = sort.startsWith('-');
-
-	return `${descending ? '-' : ''}${toSystemColumn(descending ? sort.slice(1) : sort)}`;
-}
-
-/**
- * Apply `map` to the fields of every aggregate function
- */
-export function mapAggregate(aggregate: Aggregate, map: (fields: string[]) => string[]): Aggregate {
-	return Object.fromEntries(Object.entries(aggregate).map(([func, fields]) => [func, map(fields ?? [])]));
 }

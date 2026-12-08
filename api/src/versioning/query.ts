@@ -7,8 +7,8 @@ import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { VersionedNode } from '../types/ast.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
-import { assertSystemColumn, isSystemField, mapAggregate, rewriteSort, toSystemColumn } from './fields.js';
-import { type FilterLevel, rewriteFilter } from './filter.js';
+import { assertSystemColumn, isSystemField, toSystemColumn } from './fields.js';
+import { rewriteFilter } from './filter.js';
 import { getUnionSchema } from './schema.js';
 
 type Context = { knex: Knex; schema: SchemaOverview };
@@ -26,13 +26,35 @@ export function isVersionedQuery(query: Query) {
  * well.
  */
 export function rewriteVersionedQuery(collection: string, query: Query, context: Context): Query {
-	return {
-		...query,
-		filter: query.filter ? rewriteFilter(query.filter, getFilterLevel(collection, context)) : null,
-		...(query.sort ? { sort: query.sort.map(rewriteSort) } : {}),
-		...(query.group ? { group: query.group.map(toSystemColumn) } : {}),
-		...(query.aggregate ? { aggregate: mapAggregate(query.aggregate, (fields) => fields.map(toSystemColumn)) } : {}),
-	};
+	const rewritten: Query = { ...query };
+
+	if (query.filter) {
+		rewritten.filter = rewriteFilter(
+			query.filter,
+			{
+				collection: context.schema.versioning![collection]!.union.collection,
+				hasSystemFields: true,
+				references: true,
+			},
+			{ schema: getUnionSchema(context.schema), versioning: getHelpers(context.knex).versioning },
+		);
+	}
+
+	if (query.sort) {
+		rewritten.sort = query.sort.map((sort) =>
+			sort.startsWith('-') ? `-${toSystemColumn(sort.slice(1))}` : toSystemColumn(sort),
+		);
+	}
+
+	if (query.group) rewritten.group = query.group.map(toSystemColumn);
+
+	if (query.aggregate) {
+		rewritten.aggregate = Object.fromEntries(
+			Object.entries(query.aggregate).map(([func, fields]) => [func, fields.map(toSystemColumn)]),
+		);
+	}
+
+	return rewritten;
 }
 
 /** Shadow tables by name, with the fields read from them */
@@ -81,17 +103,6 @@ export function getVersionedQueryShadows(collection: string, query: Query, conte
 
 	return shadows;
 }
-
-function getFilterLevel(collection: string, { knex, schema }: Context): FilterLevel {
-	return {
-		schema: getUnionSchema(schema),
-		versioning: getHelpers(knex).versioning,
-		collection: schema.versioning![collection]!.union.collection,
-		hasSystemFields: true,
-		references: true,
-	};
-}
-
 /**
  * Throw on aliases of a versioned level named like the columns its combined rows are linked and formatted by, which the
  * alias would replace

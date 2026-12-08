@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { assertSystemColumn, isSystemField, mapAggregate, rewriteSort, toSystemColumn } from './fields.js';
+import { assertSystemColumn, isSystemField, mapAggregate, toSystemColumn } from './fields.js';
 
 describe('isSystemField', () => {
 	test.each([
@@ -31,17 +31,6 @@ describe('toSystemColumn', () => {
 
 	test('keeps other fields', () => {
 		expect(toSystemColumn('title')).toBe('title');
-	});
-});
-
-describe('rewriteSort', () => {
-	test.each([
-		['directus_version.type', 'version_type'],
-		['-directus_version.type', '-version_type'],
-		['title', 'title'],
-		['-title', '-title'],
-	])('%s → %s', (sort, expected) => {
-		expect(rewriteSort(sort)).toBe(expected);
 	});
 });
 

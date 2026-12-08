@@ -4,7 +4,14 @@ import type { Knex } from 'knex';
 import { describe, expect, test } from 'vitest';
 import type { SchemaHelper } from '../database/helpers/schema/types.js';
 import { VersioningHelper } from '../database/helpers/versioning/types.js';
-import { type FilterLevel, isFieldCondition, nestFilter, nestOrExists, rewriteFilter } from './filter.js';
+import {
+	type FilterOptions,
+	type FilterContext,
+	isFieldCondition,
+	nestFilter,
+	nestOrExists,
+	rewriteFilter,
+} from './filter.js';
 
 // `articles` stands in for the virtual collection, which has the system columns and references to versions
 const schema = new SchemaBuilder()
@@ -41,16 +48,13 @@ const versioning = new VersioningHelper(
 	{ getMaxIdentifierLength: () => Infinity } as unknown as SchemaHelper,
 );
 
-function rewrite(filter: Filter, level: Partial<FilterLevel> = {}) {
+function rewrite(filter: Filter, options: Partial<FilterOptions> = {}, context: Partial<FilterContext> = {}) {
 	return {
-		result: rewriteFilter(filter, {
-			schema,
-			versioning,
-			collection: 'articles',
-			hasSystemFields: true,
-			references: true,
-			...level,
-		}),
+		result: rewriteFilter(
+			filter,
+			{ collection: 'articles', hasSystemFields: true, references: true, ...options },
+			{ schema, versioning, ...context },
+		),
 	};
 }
 
@@ -178,7 +182,8 @@ describe('rewriteFilter', () => {
 		test('match the system fields of their published version, one condition per column', () => {
 			const { result } = rewrite(
 				{ author: { directus_version: { date_updated: { _gt: '2026-01-01' }, id: { _null: true } } } } as Filter,
-				{ schema: versionedSchema, references: false },
+				{ references: false },
+				{ schema: versionedSchema },
 			);
 
 			expect(result).toEqual({
@@ -197,11 +202,11 @@ describe('rewriteFilter', () => {
 			const filter = (type: string) =>
 				({ author: { directus_version: { type: { _eq: type }, name: { _eq: 'Spring' } } } }) as Filter;
 
-			expect(rewrite(filter('published'), { schema: versionedSchema, references: false }).result).toEqual({
+			expect(rewrite(filter('published'), { references: false }, { schema: versionedSchema }).result).toEqual({
 				_and: [{ _and: [{ author: { directus_version: { version_name: { _eq: 'Spring' } } } }] }],
 			});
 
-			expect(rewrite(filter('draft'), { schema: versionedSchema, references: false }).result).toEqual({
+			expect(rewrite(filter('draft'), { references: false }, { schema: versionedSchema }).result).toEqual({
 				_and: [{ _and: [{ author: { id: { _in: [] } } }] }],
 			});
 		});

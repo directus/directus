@@ -93,8 +93,8 @@ export async function runAst(
 		let permissions: Permission[] = [];
 
 		if (accountability && !accountability.admin) {
-			const policies = await fetchPolicies(accountability, { schema: schema, knex });
-			permissions = await fetchPermissions({ action: 'read', accountability, policies }, { schema: schema, knex });
+			const policies = await fetchPolicies(accountability, { schema, knex });
+			permissions = await fetchPermissions({ action: 'read', accountability, policies }, { schema, knex });
 		}
 
 		// The actual knex query builder instance. This is a promise that resolves with the raw items from the db
@@ -108,7 +108,7 @@ export async function runAst(
 				permissions,
 				source,
 			},
-			{ schema: schema, knex },
+			{ schema, knex },
 		);
 
 		const rawItems: Item | Item[] = await dbQuery;
@@ -116,7 +116,7 @@ export async function runAst(
 		if (!rawItems) return null;
 
 		// Run the items through the special transforms
-		const payloadService = new PayloadService(collection, { accountability, knex, schema: schema });
+		const payloadService = new PayloadService(collection, { accountability, knex, schema });
 
 		// Build alias map that includes auto-generated json function field mappings
 		// so processJsonFunctionResults can detect and parse stringified JSON values
