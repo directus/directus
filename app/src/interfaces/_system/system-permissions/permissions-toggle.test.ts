@@ -14,7 +14,7 @@ const tooltip = {
 const global: GlobalMountOptions = {
 	plugins: [createTestingPinia({ createSpy: vi.fn })],
 	directives: { tooltip },
-	mocks: { $t: (key: string, params?: Record<string, string>) => (params ? `${key}:${params.collection}` : key) },
+	mocks: { $t: (key: string) => key },
 	stubs: {
 		'v-chip': {
 			props: { disabled: Boolean },
@@ -30,7 +30,7 @@ test('renders a disabled chip with an explanatory tooltip when disabled', () => 
 	const wrapper = mount(PermissionsToggle, { props: { collection, action: 'create', disabled: true }, global });
 
 	expect(wrapper.find('.chip').attributes('data-disabled')).toBe('true');
-	expect(wrapper.element.dataset['tooltip']).toBe('hardcoded_admin_only_action_note:directus_extensions');
+	expect(wrapper.element.dataset['tooltip']).toBe('admin_only_action');
 });
 
 test('renders the editable menu when not disabled', () => {

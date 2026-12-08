@@ -75,7 +75,7 @@ const appMinimalLevel = computed(() => {
 <template>
 	<div
 		v-tooltip="
-			(disabled && $t('hardcoded_admin_only_action_note', { action: $t(action), collection: collection.collection })) ||
+			(disabled && $t('admin_only_action')) ||
 			(appMinimal && $t('required_for_app_access')) ||
 			$t(`permissionsLevel.${permissionLevel}`, { action: $t(action) })
 		"
