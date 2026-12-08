@@ -5,8 +5,8 @@ import { describe, expect, test } from 'vitest';
 import type { SchemaHelper } from '../database/helpers/schema/types.js';
 import { VersioningHelper } from '../database/helpers/versioning/types.js';
 import {
-	type FilterOptions,
 	type FilterContext,
+	type FilterOptions,
 	isFieldCondition,
 	nestFilter,
 	nestOrExists,
