@@ -10,7 +10,7 @@ import PermissionsDetail from './detail/permissions-detail.vue';
 import PermissionsHeader from './permissions-header.vue';
 import PermissionsRow from './permissions-row.vue';
 import api from '@/api';
-import { appRecommendedPermissions, disabledActions } from '@/app-permissions.js';
+import { appRecommendedPermissions, isAdminOnlyAction } from '@/app-permissions.js';
 import VButton from '@/components/v-button.vue';
 import VCardActions from '@/components/v-card-actions.vue';
 import VCardTitle from '@/components/v-card-title.vue';
@@ -151,7 +151,7 @@ function setNoAccessAll(collection: string) {
 }
 
 function setFullAccess(collection: string, action: PermissionsAction) {
-	if (disabledActions[collection]?.includes(action)) return;
+	if (isAdminOnlyAction(collection, action)) return;
 
 	const existing = getPermission(collection, action);
 
@@ -176,7 +176,7 @@ function setFullAccess(collection: string, action: PermissionsAction) {
 }
 
 function setNoAccess(collection: string, action: PermissionsAction) {
-	if (disabledActions[collection]?.includes(action)) return;
+	if (isAdminOnlyAction(collection, action)) return;
 
 	const existing = getPermission(collection, action);
 
@@ -632,7 +632,6 @@ function useGroupedPermissions() {
 						:permissions="group.permissions"
 						:collection="group.collection"
 						:policy="primaryKey"
-						:disabled-actions="disabledActions[group.collection.collection]"
 						:app-minimal="
 							appAccess
 								? appAccessMinimalPermissions.filter(

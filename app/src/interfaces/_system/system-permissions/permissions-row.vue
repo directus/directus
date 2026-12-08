@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { Permission, PermissionsAction } from '@directus/types';
 import PermissionsToggle from './permissions-toggle.vue';
-import { editablePermissionActions, EditablePermissionsAction } from '@/app-permissions.js';
+import { editablePermissionActions } from '@/app-permissions.js';
 import VIcon from '@/components/v-icon/v-icon.vue';
 import { Collection } from '@/types/collections';
 
 defineProps<{
 	collection: Collection;
-	disabledActions?: EditablePermissionsAction[];
 	permissions: Permission[];
 	appMinimal?: Partial<Permission>[];
 }>();
@@ -39,7 +38,6 @@ const emit = defineEmits<{
 			<PermissionsToggle
 				:action="action"
 				:collection="collection"
-				:disabled="disabledActions?.includes(action)"
 				:permission="permissions.find((permission) => permission.action === action)"
 				:app-minimal="appMinimal && appMinimal.find((permission) => permission.action === action)"
 				@edit="emit('editItem', action)"

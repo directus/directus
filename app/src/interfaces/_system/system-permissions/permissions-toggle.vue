@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Collection, Permission, PermissionsAction } from '@directus/types';
 import { computed, ref, toRefs } from 'vue';
+import { isAdminOnlyAction } from '@/app-permissions.js';
 import VChip from '@/components/v-chip.vue';
 import VDivider from '@/components/v-divider.vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
@@ -19,7 +20,6 @@ const props = defineProps<{
 	permission?: Permission;
 	loading?: boolean;
 	appMinimal?: Partial<Permission>;
-	disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -29,6 +29,8 @@ const emit = defineEmits<{
 }>();
 
 const { permission } = toRefs(props);
+
+const disabled = computed(() => isAdminOnlyAction(props.collection.collection, props.action));
 
 const licenseStore = useLicenseStore();
 const showUpgradeModal = ref(false);
