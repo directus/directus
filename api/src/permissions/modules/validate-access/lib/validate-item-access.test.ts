@@ -7,12 +7,12 @@ import { fetchPermissions } from '../../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../../lib/fetch-policies.js';
 import type { Context } from '../../../types.js';
 import { injectCases } from '../../process-ast/lib/inject-cases.js';
-import { processAst } from '../../process-ast/process-ast.js';
+import { validateAst } from '../../process-ast/validate-ast.js';
 import { validateItemAccess } from './validate-item-access.js';
 
 vi.mock('../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js');
 vi.mock('../../../../database/run-ast/run-ast.js');
-vi.mock('../../process-ast/process-ast.js');
+vi.mock('../../process-ast/validate-ast.js');
 vi.mock('../../../lib/fetch-policies.js');
 vi.mock('../../../lib/fetch-permissions.js');
 vi.mock('../../process-ast/lib/inject-cases.js');
@@ -85,7 +85,7 @@ test('Queries singleton with limit 1 and no PK filter when primary keys are miss
 		schema,
 	} as Context);
 
-	expect(processAst).toHaveBeenCalledWith(
+	expect(validateAst).toHaveBeenCalledWith(
 		expect.objectContaining({
 			ast: expect.objectContaining({
 				query: expect.objectContaining({ limit: 1 }),
@@ -121,7 +121,7 @@ test('Queries the database', async () => {
 		} as Context),
 	).resolves.toEqual({ accessAllowed: false });
 
-	expect(processAst).toHaveBeenCalledWith(
+	expect(validateAst).toHaveBeenCalledWith(
 		{
 			accountability: acc,
 			action: 'read',
@@ -388,7 +388,7 @@ test('Injects all collection fields when returnAllowedRootFields is true', async
 		} as Context,
 	);
 
-	expect(processAst).toHaveBeenCalled();
+	expect(validateAst).toHaveBeenCalled();
 
 	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
 		expect.objectContaining({
@@ -442,7 +442,7 @@ test('Injects all collection fields when both returnAllowedRootFields and fields
 		} as Context,
 	);
 
-	expect(processAst).toHaveBeenCalledWith(
+	expect(validateAst).toHaveBeenCalledWith(
 		expect.objectContaining({
 			ast: expect.objectContaining({
 				children: expect.arrayContaining([

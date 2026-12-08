@@ -73,15 +73,9 @@ export function removeTemporaryFields(
 			}
 		}
 
-		// Make sure any requested aggregate fields are included
+		// Aggregate results only hold the requested aggregates, so they're kept as a whole
 		if (ast.query?.aggregate) {
-			for (const [operation, aggregateFields] of Object.entries(ast.query.aggregate)) {
-				if (!fields) continue;
-
-				if (operation === 'count' && aggregateFields.includes('*')) fields.push('count');
-
-				fields.push(...aggregateFields.map((field) => `${operation}.${field}`));
-			}
+			fields.push(...Object.keys(ast.query.aggregate));
 		}
 
 		for (const rawItem of rawItems) {

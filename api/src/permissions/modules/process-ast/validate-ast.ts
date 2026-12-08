@@ -1,26 +1,30 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import type { AST } from '../../../types/ast.js';
+import { isAdmin } from '../../../utils/is-admin.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { fieldMapFromAst } from './lib/field-map-from-ast.js';
+import { collectionsInFieldMap, getFieldsByPath } from './lib/fields-by-path.js';
 import { injectCases } from './lib/inject-cases.js';
-import type { FieldMap } from './types.js';
-import { collectionsInFieldMap } from './utils/collections-in-field-map.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
 
-export interface ProcessAstOptions {
+export interface ValidateAstOptions {
 	ast: AST;
 	action: PermissionsAction;
 	accountability: Accountability | null;
 }
 
-export async function processAst(options: ProcessAstOptions, context: Context) {
-	// FieldMap is a Map of paths in the AST, with each path containing the collection and fields in
-	// that collection that the AST path tries to access
-	const fieldMap: FieldMap = fieldMapFromAst(options.ast, context.schema);
+/**
+ * Second step of reading data: validates an AST from `getAstFromQuery` against the schema and the
+ * accountability's permissions, before it is executed with `runAst`.
+ * Throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing.
+ * For non-admins, also injects the permission rules as `cases` into the AST, which `runAst` uses to
+ * restrict rows and null out fields the user may not see. Mutates and returns the given AST.
+ */
+export async function validateAst(options: ValidateAstOptions, context: Context) {
+	const fieldMap = getFieldsByPath(options.ast, context.schema);
 	const collections = collectionsInFieldMap(fieldMap);
 
 	// Every collection the query traverses into has to be active, not just the one it is addressed at.
@@ -31,14 +35,11 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 		);
 	}
 
-	if (!options.accountability || options.accountability.admin) {
-		// Validate the field existence, even if no permissions apply to the current accountability
-		for (const [path, { collection, fields }] of [...fieldMap.read.entries(), ...fieldMap.other.entries()]) {
-			validatePathExistence(path, collection, fields, context.schema);
-		}
-
-		return options.ast;
+	for (const [path, { collection, action, read }] of fieldMap) {
+		validatePathExistence(path, collection, new Set([...(action ?? []), ...(read ?? [])]), context.schema);
 	}
+
+	if (isAdmin(options.accountability)) return options.ast;
 
 	const policies = await fetchPolicies(options.accountability, context);
 
@@ -55,19 +56,9 @@ export async function processAst(options: ProcessAstOptions, context: Context) {
 					context,
 				);
 
-	// Validate field existence first
-	for (const [path, { collection, fields }] of [...fieldMap.read.entries(), ...fieldMap.other.entries()]) {
-		validatePathExistence(path, collection, fields, context.schema);
-	}
-
-	// Validate permissions for the fields
-	for (const [path, { collection, fields }] of fieldMap.other.entries()) {
-		validatePathPermissions(path, permissions, collection, fields);
-	}
-
-	// Validate permission for read only fields
-	for (const [path, { collection, fields }] of fieldMap.read.entries()) {
-		validatePathPermissions(path, readPermissions, collection, fields);
+	for (const [path, { collection, action, read }] of fieldMap) {
+		if (action) validatePathPermissions(path, permissions, collection, action);
+		if (read) validatePathPermissions(path, readPermissions, collection, read);
 	}
 
 	injectCases(options.ast, permissions);
