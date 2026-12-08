@@ -3,7 +3,7 @@ import { range, uniq } from 'lodash-es';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
-import { type CollectionNode, walkAst } from '../utils/get-ast-levels.js';
+import { type CollectionNode, walkAst } from '../utils/walk-ast.js';
 import { getCases } from './get-cases.js';
 
 type Access = ReturnType<typeof getCases>;

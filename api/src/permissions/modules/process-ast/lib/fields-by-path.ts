@@ -9,7 +9,7 @@ import type { Context } from '../../../types.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
-import { walkAst } from '../utils/get-ast-levels.js';
+import { walkAst } from '../utils/walk-ast.js';
 
 /**
  * Collection of a query path and its fields, by the permissions they're validated against.
@@ -18,11 +18,11 @@ import { walkAst } from '../utils/get-ast-levels.js';
  * - empty set: the group uses the path without any of its fields, like relational counts or `$FOLLOW` relations. The
  *   collection still has to exist, be active and have permissions for the group.
  */
-export type FieldMapEntry = {
+type Entry = {
 	collection: CollectionKey;
-	/** Fetched fields and fields of `aggregate`/`group`, which require permission for the action of the request */
+	/** Selected fields and fields of `aggregate`/`group`, which require permission for the action of the request */
 	action?: Set<FieldKey>;
-	/** Fields only used in `filter`/`sort`, which require read permission whatever the action is */
+	/** Fields used in `filter`/`sort`, which require read permission irrespective of the action */
 	read?: Set<FieldKey>;
 	/**
 	 * Shadow tables a versioned level reads its version rows from, and the versions its filters reach, by the fields it
@@ -34,7 +34,7 @@ export type FieldMapEntry = {
 export type FieldMapGroup = 'action' | 'read';
 
 /** Fields touched by an AST, by dot-notation query path, f.e. `category.created_by` */
-export type FieldMap = Map<string, FieldMapEntry>;
+export type FieldsByPath = Map<string, Entry>;
 
 /**
  * Collect the fields each level of the AST touches through its children and its query, to validate them against the
@@ -48,19 +48,20 @@ export type FieldMap = Map<string, FieldMapEntry>;
  * 'category' → categories { read: { name } }
  * ```
  */
-export function getFieldsByPath(ast: AST, context: Context): FieldMap {
+export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 	const { schema } = context;
-	const fieldMap: FieldMap = new Map();
+	const fieldMap: FieldsByPath = new Map();
 
 	for (const { path, collection, children, query, versioning } of walkAst(ast)) {
 		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
 
 		for (const child of children) {
-			fields.add(getUnaliasedFieldKey(child));
+			const fieldKey = getUnaliasedFieldKey(child);
+			fields.add(fieldKey);
 
 			// Relational counts read the related o2m collection, whose permissions are needed for the cases of the count
 			if (child.type === 'functionField' && extractFunctionName(child.name) !== 'json') {
-				addPathToFieldMap(fieldMap, 'action', [...path, child.fieldKey], child.relatedCollection);
+				addPathToFieldMap(fieldMap, 'action', [...path, fieldKey], child.relatedCollection);
 			}
 		}
 
@@ -109,10 +110,13 @@ export function getFieldsByPath(ast: AST, context: Context): FieldMap {
 }
 
 /**
- * Add the path to the group if it isn't yet, and return the group's fields of the path
+ * Add the path to the group if it isn't yet, and return the group's fields of the path.
+ *
+ * Paths are built from real field names, so the schema alone decides their collection. A different collection for an
+ * existing path would validate fields against the wrong permissions, so it throws.
  */
 export function addPathToFieldMap(
-	fieldMap: FieldMap,
+	fieldMap: FieldsByPath,
 	group: FieldMapGroup,
 	path: QueryPath,
 	collection: CollectionKey,
@@ -123,15 +127,19 @@ export function addPathToFieldMap(
 	if (!entry) {
 		entry = { collection };
 		fieldMap.set(key, entry);
+	} else if (entry.collection !== collection) {
+		throw new Error(
+			`Query path "${key}" resolves to collection "${collection}", but is already mapped to "${entry.collection}"`,
+		);
 	}
 
 	return (entry[group] ??= new Set());
 }
 
-export function collectionsInFieldMap(fieldMap: FieldMap): CollectionKey[] {
+export function collectionsInFieldMap(fieldMap: FieldsByPath): CollectionKey[] {
 	return uniq([...fieldMap.values()].map(({ collection }) => collection));
 }
 
-export function shadowsInFieldMap(fieldMap: FieldMap): CollectionKey[] {
+export function shadowsInFieldMap(fieldMap: FieldsByPath): CollectionKey[] {
 	return uniq([...fieldMap.values()].flatMap(({ shadows }) => [...(shadows?.keys() ?? [])]));
 }

@@ -9,6 +9,7 @@ import type {
 	O2MNode,
 	VersionedNode,
 } from '../../../../types/ast.js';
+import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 
 type Children = (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
 
@@ -19,7 +20,10 @@ type Children = (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
 export type CollectionNode = {
 	node: AST | NestedCollectionNode;
 	collection: string;
-	/** Query path of the level, with `field:collection` for the related collections of a2o nodes */
+	/**
+	 * Query path of the level by real field names, never aliases, so it matches the paths of the query. Uses
+	 * `field:collection` for the related collections of a2o nodes.
+	 */
 	path: string[];
 	parent: CollectionNode | null;
 	children: Children;
@@ -42,12 +46,16 @@ function* walk(level: CollectionNode): Generator<CollectionNode> {
 	for (const child of level.children) {
 		if (child.type === 'a2o') {
 			for (const collection of child.names) {
-				yield* walk(createA2OLevel(child, collection, [...level.path, `${child.fieldKey}:${collection}`], level));
+				yield* walk(
+					createA2OLevel(child, collection, [...level.path, `${getUnaliasedFieldKey(child)}:${collection}`], level),
+				);
 			}
 		} else if (child.type === 'm2o') {
-			yield* walk(createLevel(child, child.relation.related_collection!, [...level.path, child.fieldKey], level));
+			yield* walk(
+				createLevel(child, child.relation.related_collection!, [...level.path, getUnaliasedFieldKey(child)], level),
+			);
 		} else if (child.type === 'o2m') {
-			yield* walk(createLevel(child, child.relation.collection, [...level.path, child.fieldKey], level));
+			yield* walk(createLevel(child, child.relation.collection, [...level.path, getUnaliasedFieldKey(child)], level));
 		}
 	}
 }

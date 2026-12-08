@@ -1,12 +1,12 @@
-import { ForbiddenError } from '@directus/errors';
+import { CollectionInactiveError, ForbiddenError } from '@directus/errors';
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Accountability } from '@directus/types';
-import { beforeEach, expect, test, vi } from 'vitest';
+import type { Accountability, SchemaOverview } from '@directus/types';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AST } from '../../../types/ast.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
-import { validateAst } from './process-ast.js';
+import { validateAst } from './validate-ast.js';
 
 vi.mock('../../lib/fetch-policies.js');
 vi.mock('../../lib/fetch-permissions.js');
@@ -255,4 +255,123 @@ test('Leaves an AST alone when every collection it touches is active', async () 
 	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
 
 	await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).resolves.toBeDefined();
+});
+
+describe('aliases shadowing a filtered relation', () => {
+	function createSchema({ vaultStatus }: { vaultStatus?: 'inactive' } = {}) {
+		const builder = new SchemaBuilder()
+			.collection('articles', (c) => {
+				c.field('id').id();
+				c.field('author').m2o('secrets');
+				c.field('writer').m2o('writers');
+				c.field('hidden').m2o('vault');
+				c.field('comments').o2m('comments', 'article');
+			})
+			.collection('secrets', (c) => {
+				c.field('id').id();
+				c.field('email').string();
+			})
+			.collection('writers', (c) => {
+				c.field('id').id();
+				c.field('email').string();
+			})
+			.collection('comments', (c) => {
+				c.field('id').id();
+				c.field('email').string();
+			})
+			.collection('vault', (c) => {
+				c.field('id').id();
+				c.field('email').string();
+			});
+
+		return (vaultStatus ? builder.options({ status: vaultStatus }) : builder).build();
+	}
+
+	function grantRead(collections: string[]) {
+		vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
+
+		vi.mocked(fetchPermissions).mockImplementation(async (options) =>
+			collections
+				.filter((collection) => options.collections?.includes(collection))
+				.map((collection) => ({
+					policy: 'test-policy-1',
+					collection,
+					action: 'read',
+					fields: ['*'],
+					permissions: {},
+					validation: null,
+					presets: null,
+				})),
+		);
+	}
+
+	function createM2oAliasAst(schema: SchemaOverview) {
+		return {
+			type: 'root',
+			name: 'articles',
+			query: { filter: { writer: { id: { _nnull: true } } } },
+			children: [
+				{ type: 'field', fieldKey: 'id', name: 'id' },
+				{
+					type: 'm2o',
+					name: 'hidden',
+					fieldKey: 'writer',
+					relation: schema.relations.find((relation) => relation.field === 'hidden'),
+					query: {},
+					children: [{ type: 'field', fieldKey: 'email', name: 'email' }],
+				},
+			],
+		} as unknown as AST;
+	}
+
+	const accountability = { user: null, roles: [] } as unknown as Accountability;
+
+	test('rejects a filter on an unreadable collection through a relational count alias', async () => {
+		const schema = createSchema();
+
+		grantRead(['articles', 'comments', 'writers', 'vault']);
+
+		const ast = {
+			type: 'root',
+			name: 'articles',
+			query: { filter: { author: { email: { _starts_with: 'alice' } } } },
+			children: [
+				{ type: 'field', fieldKey: 'id', name: 'id' },
+				{
+					type: 'functionField',
+					fieldKey: 'author',
+					name: 'count(comments)',
+					query: {},
+					relatedCollection: 'comments',
+				},
+			],
+		} as unknown as AST;
+
+		await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toThrowError(
+			ForbiddenError,
+		);
+	});
+
+	test('allows an m2o alias shadowing a filtered m2o when both collections are readable', async () => {
+		const schema = createSchema();
+
+		grantRead(['articles', 'comments', 'writers', 'vault']);
+
+		await expect(
+			validateAst({ ast: createM2oAliasAst(schema), action: 'read', accountability }, { schema } as Context),
+		).resolves.toBeDefined();
+
+		expect(vi.mocked(fetchPermissions).mock.calls[0]![0].collections).toEqual(
+			expect.arrayContaining(['articles', 'writers', 'vault']),
+		);
+	});
+
+	test('rejects an inactive collection reached through an m2o alias for admins', async () => {
+		const schema = createSchema({ vaultStatus: 'inactive' });
+		const admin = { user: null, roles: [], admin: true } as unknown as Accountability;
+
+		await expect(
+			validateAst({ ast: createM2oAliasAst(schema), action: 'read', accountability: admin }, { schema } as Context),
+		).rejects.toThrowError(CollectionInactiveError);
+	});
 });

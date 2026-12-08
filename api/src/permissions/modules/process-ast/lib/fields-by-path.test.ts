@@ -3,14 +3,14 @@ import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
 import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
 import type { Context } from '../../../types.js';
-import { addPathToFieldMap, collectionsInFieldMap, type FieldMap, getFieldsByPath } from './field-map.js';
+import { addPathToFieldMap, collectionsInFieldMap, type FieldsByPath, getFieldsByPath } from './fields-by-path.js';
 
 type GroupEntries = Map<string, { collection: string; fields: Set<string> }>;
 
 /**
  * Split the field map by group, to compare the paths of each group
  */
-function splitGroups(fieldMap: FieldMap) {
+function splitGroups(fieldMap: FieldsByPath) {
 	const groups: { action: GroupEntries; read: GroupEntries } = { action: new Map(), read: new Map() };
 
 	for (const [path, { collection, action, read }] of fieldMap) {
@@ -23,7 +23,7 @@ function splitGroups(fieldMap: FieldMap) {
 
 describe('addPathToFieldMap', () => {
 	test('adds the path with an empty set for the group', () => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', ['comments'], 'comments');
 
@@ -31,7 +31,7 @@ describe('addPathToFieldMap', () => {
 	});
 
 	test('keeps the fields of the existing path', () => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors').add('name');
 		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors');
@@ -40,7 +40,7 @@ describe('addPathToFieldMap', () => {
 	});
 
 	test.each(['action', 'read'] as const)('adds the field to the path in group %s', (group) => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, group, ['author'], 'authors').add('name');
 		addPathToFieldMap(fieldMap, group, ['author'], 'authors').add('email');
@@ -49,7 +49,7 @@ describe('addPathToFieldMap', () => {
 	});
 
 	test('keeps the groups apart on the same path', () => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors').add('name');
 		addPathToFieldMap(fieldMap, 'read', ['author'], 'authors');
@@ -59,18 +59,19 @@ describe('addPathToFieldMap', () => {
 		);
 	});
 
-	test('keeps the collection of the existing path', () => {
-		const fieldMap: FieldMap = new Map();
+	test('throws when the existing path has a different collection', () => {
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', [], 'articles').add('title');
-		addPathToFieldMap(fieldMap, 'read', [], 'other').add('body');
 
-		expect(fieldMap.get('')).toEqual({ collection: 'articles', action: new Set(['title']), read: new Set(['body']) });
+		expect(() => addPathToFieldMap(fieldMap, 'read', [], 'other')).toThrow(
+			'Query path "" resolves to collection "other", but is already mapped to "articles"',
+		);
 	});
 });
 
 test('collectionsInFieldMap returns the collections of all paths', () => {
-	const fieldMap: FieldMap = new Map();
+	const fieldMap: FieldsByPath = new Map();
 
 	addPathToFieldMap(fieldMap, 'read', [], 'articles');
 	addPathToFieldMap(fieldMap, 'action', ['author'], 'authors');
@@ -79,7 +80,7 @@ test('collectionsInFieldMap returns the collections of all paths', () => {
 	expect(collectionsInFieldMap(fieldMap)).toEqual(['articles', 'authors']);
 });
 
-describe('fieldMapFromAst', () => {
+describe('getFieldsByPath', () => {
 	test('Extracts fields from children and query', () => {
 		const ast: DeepPartial<AST> = {
 			type: 'root',
@@ -197,7 +198,7 @@ describe('fieldMapFromAst', () => {
 	}
 
 	describe('Global', () => {
-		it('Creates FieldMap entry for passed collection', () => {
+		it('Creates FieldsByPath entry for passed collection', () => {
 			const fieldMap = extract('test-collection', [], {} as SchemaOverview);
 
 			expect(splitGroups(fieldMap)).toEqual(
@@ -503,7 +504,7 @@ describe('fieldMapFromAst', () => {
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-field-name-a']) }],
-						['year(test-field-key-a)', { collection: 'test-related-collection', fields: new Set([]) }],
+						['test-field-name-a', { collection: 'test-related-collection', fields: new Set([]) }],
 					]),
 				}),
 			);
@@ -563,8 +564,81 @@ describe('fieldMapFromAst', () => {
 		});
 	});
 
+	describe('aliases', () => {
+		const schema = {
+			relations: [
+				{ collection: 'articles', field: 'author', related_collection: 'secrets' },
+				{ collection: 'articles', field: 'writer', related_collection: 'writers' },
+				{ collection: 'articles', field: 'hidden', related_collection: 'vault' },
+				{ collection: 'comments', field: 'article', related_collection: 'articles', meta: { one_field: 'comments' } },
+			],
+		} as unknown as SchemaOverview;
+
+		test('keeps a relational count aliased as a filtered m2o apart from it', () => {
+			const children = [
+				{
+					type: 'functionField',
+					fieldKey: 'author',
+					name: 'count(comments)',
+					query: {},
+					relatedCollection: 'comments',
+				},
+			] as FunctionFieldNode[];
+
+			const fieldMap = getFieldsByPath(
+				{
+					type: 'root',
+					name: 'articles',
+					children,
+					query: { filter: { author: { email: { _starts_with: 'alice' } } } },
+					cases: [],
+				},
+				{ schema } as Context,
+			);
+
+			expect(fieldMap).toEqual(
+				new Map([
+					['', { collection: 'articles', action: new Set(['comments']), read: new Set(['author']) }],
+					['comments', { collection: 'comments', action: new Set() }],
+					['author', { collection: 'secrets', read: new Set(['email']) }],
+				]),
+			);
+		});
+
+		test('keeps an m2o aliased as another filtered m2o apart from it', () => {
+			const children = [
+				{
+					type: 'm2o',
+					fieldKey: 'writer',
+					relation: { collection: 'articles', field: 'hidden', related_collection: 'vault' },
+					children: [{ type: 'field', fieldKey: 'email', name: 'email' }],
+					query: {},
+				},
+			] as unknown as NestedCollectionNode[];
+
+			const fieldMap = getFieldsByPath(
+				{
+					type: 'root',
+					name: 'articles',
+					children,
+					query: { filter: { writer: { id: { _nnull: true } } } },
+					cases: [],
+				},
+				{ schema } as Context,
+			);
+
+			expect(fieldMap).toEqual(
+				new Map([
+					['', { collection: 'articles', action: new Set(['hidden']), read: new Set(['writer']) }],
+					['hidden', { collection: 'vault', action: new Set(['email']) }],
+					['writer', { collection: 'writers', read: new Set(['id']) }],
+				]),
+			);
+		});
+	});
+
 	describe('query fields', () => {
-		test('Appends paths used in query to FieldMap', () => {
+		test('Appends paths used in query to FieldsByPath', () => {
 			const query: Query = {
 				filter: {
 					author: {

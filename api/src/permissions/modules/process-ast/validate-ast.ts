@@ -1,10 +1,11 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import type { AST } from '../../../types/ast.js';
+import { isAdmin } from '../../../utils/is-admin.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { collectionsInFieldMap, getFieldsByPath, shadowsInFieldMap } from './lib/field-map.js';
+import { collectionsInFieldMap, getFieldsByPath, shadowsInFieldMap } from './lib/fields-by-path.js';
 import { injectCases } from './lib/inject-cases.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
@@ -33,12 +34,11 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 		await assertCollectionActive({ accountability, action, collection }, context);
 	}
 
-	for (const [path, entry] of fieldMap) {
-		const fields = new Set([...(entry.action ?? []), ...(entry.read ?? [])]);
-		validatePathExistence(path, entry.collection, fields, context.schema);
+	for (const [path, { collection, action, read }] of fieldMap) {
+		validatePathExistence(path, collection, new Set([...(action ?? []), ...(read ?? [])]), context.schema);
 	}
 
-	if (!accountability || accountability.admin) return ast;
+	if (isAdmin(accountability)) return ast;
 
 	const policies = await fetchPolicies(accountability, context);
 	const permissionCollections = [...collections, ...shadowsInFieldMap(fieldMap)];

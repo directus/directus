@@ -242,7 +242,7 @@ test('Processes o2m children recursively', () => {
 			{
 				type: 'o2m',
 				fieldKey: 'test-field-b',
-				relation: { collection: 'test-collection-b' },
+				relation: { collection: 'test-collection-b', meta: { one_field: 'test-field-b' } },
 				children: [
 					{ fieldKey: 'test-field-related-a', whenCase: [] },
 					{ fieldKey: 'test-field-related-b', whenCase: [] },
@@ -276,7 +276,7 @@ test('Processes o2m children recursively', () => {
 		{
 			type: 'o2m',
 			fieldKey: 'test-field-b',
-			relation: { collection: 'test-collection-b' },
+			relation: { collection: 'test-collection-b', meta: { one_field: 'test-field-b' } },
 			cases: [{ status: { _eq: 'draft' } }, { status: { _eq: 'under-review' } }],
 			whenCase: [0],
 			children: [
@@ -297,6 +297,7 @@ test('Processes a2o children recursively', () => {
 				type: 'a2o',
 				fieldKey: 'test-field-b',
 				names: ['test-collection-b', 'test-collection-c'],
+				relation: { field: 'test-field-b' },
 				cases: {},
 				query: { 'test-collection-b': {}, 'test-collection-c': {} },
 				children: {
@@ -341,6 +342,7 @@ test('Processes a2o children recursively', () => {
 			type: 'a2o',
 			fieldKey: 'test-field-b',
 			names: ['test-collection-b', 'test-collection-c'],
+			relation: { field: 'test-field-b' },
 			query: { 'test-collection-b': {}, 'test-collection-c': {} },
 			cases: {
 				'test-collection-b': [{ status: { _eq: 'draft' } }, { status: { _eq: 'under-review' } }],

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AST } from '../../../../types/ast.js';
-import { walkAst } from './get-ast-levels.js';
+import { walkAst } from './walk-ast.js';
 
 function createAst(): AST {
 	return {
@@ -22,7 +22,12 @@ function createAst(): AST {
 						type: 'o2m',
 						name: 'books',
 						fieldKey: 'books',
-						relation: { collection: 'books', field: 'author', related_collection: 'authors' },
+						relation: {
+							collection: 'books',
+							field: 'author',
+							related_collection: 'authors',
+							meta: { one_field: 'books' },
+						},
 						query: {},
 						cases: [],
 						children: [],

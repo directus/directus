@@ -21,7 +21,7 @@ export function extractPathsFromQuery(query: Query) {
 	const readPaths = [...filterPaths(query.filter)];
 
 	for (const sortField of query.sort ?? []) {
-		// `-` marks descending order, aliases resolve to their expression, f.e. `json(metadata, color)`
+		// `-` marks descending order, aliases resolve to their expression, e.g. `json(metadata, color)`
 		const unprefixed = sortField.startsWith('-') ? sortField.slice(1) : sortField;
 		const field = query.alias?.[unprefixed] ?? unprefixed;
 

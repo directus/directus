@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { validateAst } from '../permissions/modules/process-ast/process-ast.js';
+import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
 import { getVersionedQueryShadows, isVersionedQuery, splitVersionFields } from './query.js';
