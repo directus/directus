@@ -1,0 +1,27 @@
+# Actions the API restricts to an `admin` or an authenticated `user`, regardless of RBAC.
+# Gated in the services, except `directus_extensions`, which is gated in its route handlers.
+
+directus_collections:
+  create: admin
+  update: admin
+  delete: admin
+
+directus_comments:
+  create: user
+  update: user
+  delete: user
+
+directus_extensions:
+  create: admin
+  update: admin
+  delete: admin
+
+directus_fields:
+  create: admin
+  update: admin
+  delete: admin
+
+directus_relations:
+  create: admin
+  update: admin
+  delete: admin
