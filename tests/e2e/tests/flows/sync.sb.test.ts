@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createDirectus, createFlow, createOperation, rest, staticToken, updateFlow } from '@directus/sdk';
 import { database } from '@utils/constants.js';
 import { getUID } from '@utils/getUID.js';
@@ -6,19 +7,24 @@ import { sandboxPort } from '@utils/sandbox-port.js';
 import { useSandbox } from '@utils/sandbox.js';
 import { expect, test } from 'vitest';
 
-/** Seconds the schedule is left running, with a cron that fires once a second. */
-const WINDOW = 5;
+/** Fires every 3 seconds, which has to stay comfortably above SETTLE. */
+const CRON = '*/3 * * * * *';
 
 /**
- * A scheduled flow on two nodes: with a shared synchronization store they take turns so the
- * schedule runs once per tick, without one each node runs it for itself.
+ * How long to wait for a tick's remaining nodes to report in.
+ */
+const SETTLE = 1000;
+
+/**
+ * A scheduled flow on two nodes: with a shared synchronization store exactly one node claims each
+ * tick, without one both nodes run the tick for themselves.
  */
 const CONFIGS = [
-	{ name: 'a shared synchronization store', store: 'redis', expected: WINDOW },
-	{ name: 'no shared synchronization store', store: 'memory', expected: WINDOW * 2 },
+	{ name: 'a shared synchronization store', store: 'redis', runsPerTick: 1 },
+	{ name: 'no shared synchronization store', store: 'memory', runsPerTick: 2 },
 ] as const;
 
-for (const [index, { name, store, expected }] of CONFIGS.entries()) {
+for (const [index, { name, store, runsPerTick }] of CONFIGS.entries()) {
 	test(`a scheduled flow across two nodes with ${name}`, { timeout: 180_000 }, async () => {
 		const scope = randomUUID();
 
@@ -43,7 +49,7 @@ for (const [index, { name, store, expected }] of CONFIGS.entries()) {
 				name: 'webhook schedule',
 				status: 'active',
 				trigger: 'schedule',
-				options: { cron: '* * * * * *' },
+				options: { cron: CRON },
 			}),
 		);
 
@@ -61,18 +67,47 @@ for (const [index, { name, store, expected }] of CONFIGS.entries()) {
 
 		await api.request(updateFlow(flow.id, { operation: operation.id }));
 
-		const msgs: Record<string, number> = {};
+		// Runs of the tick being measured, keyed by the node that reported them. The third argument
+		// is the log group chain, whose last entry identifies the API instance.
+		const runs: Record<string, number> = {};
+		let measuring = false;
 
-		directus.logger.onLog((msg, group) => {
-			if (msg.includes(scope)) {
-				msgs[group[0]!] = (msgs[group[0]!] ?? 0) + 1;
+		const tick = () => {
+			let seen!: () => void;
+			const fired = new Promise<void>((resolve) => (seen = resolve));
+			return { fired, seen: () => seen() };
+		};
+
+		const warmup = tick();
+		const measured = tick();
+
+		directus.logger.onLog((msg, _level, groups) => {
+			if (!msg.includes(scope)) return;
+
+			if (!measuring) {
+				warmup.seen();
+				return;
 			}
+
+			const node = groups.at(-1) ?? 'single';
+			runs[node] = (runs[node] ?? 0) + 1;
+			measured.seen();
 		});
 
-		await new Promise((r) => setTimeout(r, WINDOW * 1000));
+		await warmup.fired;
+		await sleep(SETTLE);
 
-		// A single node can only fire once per tick, so twice the ticks means both nodes ran it
-		expect(Object.values(msgs).reduce((v, a) => a + v, 0)).toBe(expected);
+		measuring = true;
+
+		// Measure exactly one tick. The count does not depend on how long anything took to get here,
+		// only on how many nodes claimed this single boundary.
+		await measured.fired;
+		await sleep(SETTLE);
+
+		const total = Object.values(runs).reduce((v, a) => a + v, 0);
+
+		expect(total).toBe(runsPerTick);
+		expect(Object.keys(runs)).toHaveLength(runsPerTick);
 
 		await directus.stop();
 	});
