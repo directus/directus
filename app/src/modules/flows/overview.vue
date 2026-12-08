@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { INACTIVE_LICENSE_STATUS } from '@directus/constants';
 import { Field, Filter, FlowRaw, Item } from '@directus/types';
 import { getDateTimeFormatted } from '@directus/utils';
 import { StorageSerializers, useLocalStorage } from '@vueuse/core';
@@ -95,6 +96,13 @@ const conditionalFormatting = ref([
 		operator: 'eq',
 		value: 'inactive',
 		text: t('inactive'),
+		color: 'var(--theme--foreground-subdued)',
+		background: 'var(--theme--background-normal)',
+	},
+	{
+		operator: 'eq',
+		value: INACTIVE_LICENSE_STATUS,
+		text: t('inactive_license'),
 		color: 'var(--theme--foreground-subdued)',
 		background: 'var(--theme--background-normal)',
 	},

@@ -107,7 +107,9 @@ describe('NestedPartial on core collection types', () => {
 	test('collection fields with string literal union keep their literal member sets', () => {
 		type FlowParam = NestedPartial<DirectusFlow<TestSchema>>;
 
-		expectTypeOf<FlowParam['status']>().toEqualTypeOf<StringLiteralUnion<'active' | 'inactive'> | undefined>();
+		expectTypeOf<FlowParam['status']>().toEqualTypeOf<
+			StringLiteralUnion<'active' | 'inactive' | 'inactive-license'> | undefined
+		>();
 
 		assertType<FlowParam>({ status: 'active', trigger: 'schedule', accountability: 'all' });
 		assertType<FlowParam>({ status: 'some-custom-status', trigger: null, accountability: null });
@@ -163,7 +165,7 @@ describe('StringLiteralUnion on the read path', () => {
 	test('ReadFlowOutput keeps the literal union', () => {
 		type Output = ReadFlowOutput<TestSchema, { fields: ['*'] }>;
 
-		expectTypeOf<Output['status']>().toEqualTypeOf<StringLiteralUnion<'active' | 'inactive'>>();
+		expectTypeOf<Output['status']>().toEqualTypeOf<StringLiteralUnion<'active' | 'inactive' | 'inactive-license'>>();
 
 		expectTypeOf<Output['trigger']>().toEqualTypeOf<StringLiteralUnion<
 			'event' | 'schedule' | 'operation' | 'webhook' | 'manual'
