@@ -7,7 +7,7 @@ import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
-import { walkAst } from '../utils/get-ast-levels.js';
+import { walkAst } from '../utils/walk-ast.js';
 
 /**
  * Collection of a query path and its fields, by the permissions they're validated against.
@@ -16,7 +16,7 @@ import { walkAst } from '../utils/get-ast-levels.js';
  * - empty set: the group uses the path without any of its fields, like relational counts or `$FOLLOW` relations. The
  *   collection still has to exist, be active and have permissions for the group.
  */
-export type FieldMapEntry = {
+type Entry = {
 	collection: CollectionKey;
 	/** Fetched fields and fields of `aggregate`/`group`, which require permission for the action of the request */
 	action?: Set<FieldKey>;
@@ -27,7 +27,7 @@ export type FieldMapEntry = {
 export type FieldMapGroup = 'action' | 'read';
 
 /** Fields touched by an AST, by dot-notation query path, f.e. `category.created_by` */
-export type FieldMap = Map<string, FieldMapEntry>;
+export type FieldsByPath = Map<string, Entry>;
 
 /**
  * Collect the fields each level of the AST touches through its children and its query, to validate them against the
@@ -41,8 +41,8 @@ export type FieldMap = Map<string, FieldMapEntry>;
  * 'category' → categories { read: { name } }
  * ```
  */
-export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
-	const fieldMap: FieldMap = new Map();
+export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldsByPath {
+	const fieldMap: FieldsByPath = new Map();
 
 	for (const { path, collection, children, query } of walkAst(ast)) {
 		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
@@ -101,7 +101,7 @@ export function getFieldsByPath(ast: AST, schema: SchemaOverview): FieldMap {
  * existing path would validate fields against the wrong permissions, so it throws.
  */
 export function addPathToFieldMap(
-	fieldMap: FieldMap,
+	fieldMap: FieldsByPath,
 	group: FieldMapGroup,
 	path: QueryPath,
 	collection: CollectionKey,
@@ -121,6 +121,6 @@ export function addPathToFieldMap(
 	return (entry[group] ??= new Set());
 }
 
-export function collectionsInFieldMap(fieldMap: FieldMap): CollectionKey[] {
+export function collectionsInFieldMap(fieldMap: FieldsByPath): CollectionKey[] {
 	return uniq([...fieldMap.values()].map(({ collection }) => collection));
 }

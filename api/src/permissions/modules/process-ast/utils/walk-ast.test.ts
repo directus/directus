@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AST } from '../../../../types/ast.js';
-import { walkAst } from './get-ast-levels.js';
+import { walkAst } from './walk-ast.js';
 
 function createAst(): AST {
 	return {

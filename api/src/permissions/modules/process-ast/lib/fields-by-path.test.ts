@@ -2,14 +2,14 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
 import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
-import { addPathToFieldMap, collectionsInFieldMap, type FieldMap, getFieldsByPath } from './field-map.js';
+import { addPathToFieldMap, collectionsInFieldMap, type FieldsByPath, getFieldsByPath } from './fields-by-path.js';
 
 type GroupEntries = Map<string, { collection: string; fields: Set<string> }>;
 
 /**
  * Split the field map by group, to compare the paths of each group
  */
-function splitGroups(fieldMap: FieldMap) {
+function splitGroups(fieldMap: FieldsByPath) {
 	const groups: { action: GroupEntries; read: GroupEntries } = { action: new Map(), read: new Map() };
 
 	for (const [path, { collection, action, read }] of fieldMap) {
@@ -22,7 +22,7 @@ function splitGroups(fieldMap: FieldMap) {
 
 describe('addPathToFieldMap', () => {
 	test('adds the path with an empty set for the group', () => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', ['comments'], 'comments');
 
@@ -30,7 +30,7 @@ describe('addPathToFieldMap', () => {
 	});
 
 	test('keeps the fields of the existing path', () => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors').add('name');
 		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors');
@@ -39,7 +39,7 @@ describe('addPathToFieldMap', () => {
 	});
 
 	test.each(['action', 'read'] as const)('adds the field to the path in group %s', (group) => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, group, ['author'], 'authors').add('name');
 		addPathToFieldMap(fieldMap, group, ['author'], 'authors').add('email');
@@ -48,7 +48,7 @@ describe('addPathToFieldMap', () => {
 	});
 
 	test('keeps the groups apart on the same path', () => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors').add('name');
 		addPathToFieldMap(fieldMap, 'read', ['author'], 'authors');
@@ -59,7 +59,7 @@ describe('addPathToFieldMap', () => {
 	});
 
 	test('throws when the existing path has a different collection', () => {
-		const fieldMap: FieldMap = new Map();
+		const fieldMap: FieldsByPath = new Map();
 
 		addPathToFieldMap(fieldMap, 'action', [], 'articles').add('title');
 
@@ -70,7 +70,7 @@ describe('addPathToFieldMap', () => {
 });
 
 test('collectionsInFieldMap returns the collections of all paths', () => {
-	const fieldMap: FieldMap = new Map();
+	const fieldMap: FieldsByPath = new Map();
 
 	addPathToFieldMap(fieldMap, 'read', [], 'articles');
 	addPathToFieldMap(fieldMap, 'action', ['author'], 'authors');
@@ -197,7 +197,7 @@ describe('getFieldsByPath', () => {
 	}
 
 	describe('Global', () => {
-		it('Creates FieldMap entry for passed collection', () => {
+		it('Creates FieldsByPath entry for passed collection', () => {
 			const fieldMap = extract('test-collection', [], {} as SchemaOverview);
 
 			expect(splitGroups(fieldMap)).toEqual(
@@ -637,7 +637,7 @@ describe('getFieldsByPath', () => {
 	});
 
 	describe('query fields', () => {
-		test('Appends paths used in query to FieldMap', () => {
+		test('Appends paths used in query to FieldsByPath', () => {
 			const query: Query = {
 				filter: {
 					author: {

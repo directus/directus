@@ -2,7 +2,7 @@ import type { Permission } from '@directus/types';
 import { uniq } from 'lodash-es';
 import type { AST } from '../../../../types/ast.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
-import { type CollectionNode, walkAst } from '../utils/get-ast-levels.js';
+import { type CollectionNode, walkAst } from '../utils/walk-ast.js';
 import { getCases } from './get-cases.js';
 
 type Access = ReturnType<typeof getCases>;

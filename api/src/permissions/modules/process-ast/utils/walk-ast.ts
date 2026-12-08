@@ -1,5 +1,6 @@
 import type { Filter, Query } from '@directus/types';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
+import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 
 /**
  * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node, so a2o nodes
@@ -41,7 +42,7 @@ export function* walkAst(ast: AST, node?: CollectionNode): Generator<CollectionN
 			for (const collection of child.names) {
 				yield* walkAst(ast, {
 					collection,
-					path: [...node.path, `${child.relation.field}:${collection}`],
+					path: [...node.path, `${getUnaliasedFieldKey(child)}:${collection}`],
 					children: child.children[collection] ?? [],
 					query: child.query[collection]!,
 					get cases() {
@@ -55,7 +56,7 @@ export function* walkAst(ast: AST, node?: CollectionNode): Generator<CollectionN
 		} else if (child.type === 'm2o' || child.type === 'o2m') {
 			yield* walkAst(ast, {
 				collection: child.type === 'm2o' ? child.relation.related_collection! : child.relation.collection,
-				path: [...node.path, child.type === 'm2o' ? child.relation.field : child.relation.meta!.one_field!],
+				path: [...node.path, getUnaliasedFieldKey(child)],
 				children: child.children,
 				query: child.query,
 				get cases() {
