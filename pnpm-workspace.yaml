@@ -13,10 +13,13 @@ shellEmulator: true
 savePrefix: ''
 
 overrides:
+  nodemon>minimatch: 11.0.10
+  typedoc>minimatch: 11.0.10
+  tar: 8.1.3
   terser: 5.51.4
   pm2>ws: 8.23.1
-  js-beautify>editorconfig: 4.0.0
-  js-beautify>glob: 14.0.6
+  js-beautify>editorconfig: 4.0.3
+  js-beautify>glob: 15.0.2
   unplugin-yaml>yaml: 2.9.1
   uuid: 11.1.1
   '@opentelemetry/core': 2.11.0
@@ -228,9 +231,9 @@ catalog:
   encodeurl: 2.0.0
   esbuild: 0.28.1
   escape-string-regexp: 5.0.0
-  eslint: 10.8.0
+  eslint: 10.16.0
   eslint-config-prettier: 10.1.8
-  eslint-plugin-import-x: 4.18.1
+  eslint-plugin-import-x: 4.19.0
   eslint-plugin-regexp: 2.10.0
   eslint-plugin-unicorn: 79.0.0
   eslint-plugin-vue: 10.10.0
@@ -342,17 +345,17 @@ catalog:
   stylelint-config-standard-vue: 1.0.0
   stylelint-use-logical: 2.1.3
   swagger-cli: 4.0.4
-  tar: 8.1.0
+  tar: 8.1.3
   tedious: 18.6.1
   three: 0.184.0
   tsdown: 0.23.7
   tsx: 4.22.4
   tus-js-client: 4.3.1
   typebox: 1.1.37
-  typedoc: 0.28.19
+  typedoc: 0.28.20
   typedoc-plugin-markdown: 4.8.1
   typescript: 6.0.3
-  typescript-eslint: 8.66.0
+  typescript-eslint: 8.75.0
   undici: 7.30.1
   universal-cookie: 8.0.1
   unplugin-vue: 7.2.0
@@ -374,3 +377,7 @@ catalog:
   zod: 4.6.7
 
 catalogMode: strict
+patchedDependencies:
+  node-gyp@12.4.0: patches/node-gyp@12.4.0.patch
+  sqlite3@6.0.1: patches/sqlite3@6.0.1.patch
+  typedoc@0.28.20: patches/typedoc@0.28.20.patch
