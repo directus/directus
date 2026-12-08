@@ -276,6 +276,64 @@ describe('non-admin users', () => {
 				}
 			});
 
+			it('should not mark presentation fields as read-only, since they cannot be granted, but should mark groups', () => {
+				const presentationField = {
+					collection: sample.collection,
+					field: 'buttons',
+					name: 'buttons',
+					type: 'alias',
+					schema: null,
+					meta: { special: ['alias', 'no-data'] },
+				} as Field;
+
+				const groupField = {
+					collection: sample.collection,
+					field: 'details',
+					name: 'details',
+					type: 'alias',
+					schema: null,
+					meta: { special: ['alias', 'no-data', 'group'] },
+				} as Field;
+
+				vi.mocked(useCollection).mockReturnValue({
+					fields: ref([...sample.fields, presentationField, groupField]),
+					info: ref({ meta: { singleton: collectionType === 'singleton' } }),
+				} as any);
+
+				const mockActionPermission = {
+					fields: ['id'],
+				};
+
+				if (collectionType === 'collection') {
+					const permissionsStore = mockedStore(usePermissionsStore());
+
+					permissionsStore.getPermission.mockImplementation((_, action) => {
+						if (action === testAction) return mockActionPermission;
+						return null;
+					});
+				} else {
+					fetchedItemPermissions = computed(() => {
+						return {
+							update: {
+								access: true,
+								fields: mockActionPermission.fields,
+							},
+						} as ItemPermissions;
+					});
+				}
+
+				const isNew = testAction === 'create';
+
+				const fields = getFields(sample.collection, isNew, fetchedItemPermissions);
+
+				const buttons = fields.value.find((field) => field.field === 'buttons') as FormField;
+				const details = fields.value.find((field) => field.field === 'details') as FormField;
+
+				expect(buttons.meta?.readonly).toBeUndefined();
+				expect(buttons.meta?.non_editable).toBeUndefined();
+				expect(details.meta?.readonly).toBe(true);
+			});
+
 			it('should not mark any fields as read-only if user has full fields permission', () => {
 				const mockActionPermission = {
 					fields: ['*'],
