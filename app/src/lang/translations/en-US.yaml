@@ -301,6 +301,7 @@ reset_system_permissions_copy:
 the_following_are_minimum_permissions:
   The following minimum permissions are automatically applied when "App Access" is enabled. You can grant additional
   permissions if needed, but you cannot reduce permissions below this level.
+admin_only_action: Restricted to admins, regardless of the configured policy.
 app_access_minimum: App Access Minimum
 recommended_defaults: Recommended Defaults
 unarchive: Unarchive
@@ -854,6 +855,7 @@ copy: Copy
 copy_to: Copy To...
 no_other_dashboards_copy: You don't have any other Dashboards yet.
 inactive: Inactive
+inactive_license: Inactive (License Exceeded)
 users: Users
 roles: Roles
 activity: Activity
@@ -1585,12 +1587,20 @@ licensing:
   resolve_title_env_removed: License Removed
   resolve_title_grace: Resolve License Limits
   resolve_title_no_resolution: License Inactive
+  resolve_title_core_grace: Resolve Core Tier Limits
   resolve_subtitle: If you need to update your license key, you can update it in your environment variable.
   resolve_notice_grace:
     Your project usage exceeds your plan limits. Resolve the breach before your grace period ends, otherwise your
     project will be locked. Deactivated items will remained stored but locked in Directus, and custom access rules will
     also be locked.
+  resolve_notice_core_grace:
+    Your project usage exceeds the Core tier limits. Deactivate items now to keep your project unlocked when the grace
+    period ends. Deactivated items stay stored, and you can restore them after you add a license.
   resolve_countdown: '{days} day remaining (until {date}) | {days} days remaining (until {date})'
+  resolve_entry: Usage Over Core Tier Limits
+  resolve_entry_description:
+    Deactivate items now to stay within Core tier limits and keep your project unlocked when the grace period ends.
+  resolve_entry_action: Resolve Violations
   resolve_notice_manual:
     To deactivate your project, it must first comply with Core plan limits. Any items that exceed the Core limits and
     require adjustment are shown below.
@@ -1637,7 +1647,7 @@ licensing:
   resolve_acknowledge: Acknowledge
   resolve_submit: Deactivate Selected Items
   resolve_show_n_more: 'Show {count} more'
-  resolve_available: Available
+  resolve_in_use: In Use
   resolve_section_collections: Data Collections
   resolve_section_seats: User Seats
   resolve_section_flows: Flows
@@ -1645,6 +1655,21 @@ licensing:
   resolve_section_seats_users_caption: Select user seat(s) to deactivate
   resolve_section_seats_admins_caption: Select admin(s) to deactivate
   resolve_section_flows_caption: Select flow(s) to deactivate
+  restore_title: Restore Deactivated Items
+  restore_subtitle:
+    Only items deactivated to resolve license limits are listed. Select the items to turn back on. Items you leave
+    unselected stay inactive.
+  restore_submit: Restore Selected Items
+  restore_partial:
+    '{count} item could not be restored and is still listed | {count} items could not be restored and are still listed'
+  restore_entry: Deactivated Items
+  restore_entry_description: Some items were deactivated to resolve license limits.
+  restore_section_collections_caption: Select collection(s) to restore
+  restore_section_seats_caption: Select user(s) to restore
+  restore_section_flows_caption: Select flow(s) to restore
+  restore_section_sso: SSO Users
+  restore_section_sso_caption: SSO users also use a seat
+  restore_sso_not_entitled: Your plan does not include SSO. These users can be restored after you upgrade.
   resolve_section_sso: SSO Deactivation
   resolve_sso_confirm: Confirm SSO Deactivation
   resolve_sso_caption:

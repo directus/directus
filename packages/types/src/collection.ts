@@ -31,7 +31,7 @@ export type CollectionMeta = {
 	sort: number | null;
 	group: string | null;
 	collapse: 'open' | 'closed' | 'locked';
-	status: 'active' | 'inactive';
+	status: 'active' | 'inactive' | 'inactive-license';
 };
 
 export interface Collection {
