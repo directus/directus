@@ -1,19 +1,20 @@
-import { getAccountabilityRequirement } from '@directus/system-data';
-import { expect, test, vi } from 'vitest';
-import { isAdminOnlyAction } from './app-permissions';
-
-vi.mock('@directus/system-data', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@directus/system-data')>()),
-	getAccountabilityRequirement: vi.fn(),
-}));
+import { expect, test } from 'vitest';
+import { isAdminOnlyAction } from './app-permissions.js';
 
 test.each([
-	{ requirement: 'admin', expected: true },
-	{ requirement: 'user', expected: false },
-	{ requirement: null, expected: false },
-] as const)('is $expected for a $requirement requirement', ({ requirement, expected }) => {
-	vi.mocked(getAccountabilityRequirement).mockReturnValue(requirement);
+	['directus_collections', 'create'],
+	['directus_fields', 'update'],
+	['directus_relations', 'delete'],
+	['directus_extensions', 'update'],
+] as const)('is true for %s %s', (collection, action) => {
+	expect(isAdminOnlyAction(collection, action)).toBe(true);
+});
 
-	expect(isAdminOnlyAction('any_collection', 'create')).toBe(expected);
-	expect(getAccountabilityRequirement).toHaveBeenCalledWith('any_collection', 'create');
+test.each([
+	['directus_fields', 'read'],
+	['directus_comments', 'create'],
+	['directus_users', 'update'],
+	['articles', 'delete'],
+] as const)('is false for %s %s', (collection, action) => {
+	expect(isAdminOnlyAction(collection, action)).toBe(false);
 });
