@@ -1,4 +1,3 @@
-export * from './array-helpers.js';
 export * from './fetch-global-access/fetch-global-access.js';
 export * from './fetch-global-access/lib/fetch-global-access-for-roles.js';
 export * from './fetch-global-access/lib/fetch-global-access-for-user.js';
@@ -8,9 +7,11 @@ export * from './ip-in-networks.js';
 export * from './ip-blocklist.js';
 export * from './is-readable-stream.js';
 export * from './list-folders.js';
+export * from './path-exists.js';
 export * from './path-to-relative-url.js';
 export * from './pluralize.js';
 export * from './process-id.js';
+export * from './read-json.js';
 export * from './readable-stream-to-string.js';
 export * from './require-yaml.js';
 export * from './resolve-package.js';

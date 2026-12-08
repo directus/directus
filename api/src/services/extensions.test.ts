@@ -60,6 +60,7 @@ describe('ExtensionsService', () => {
 
 		vi.mocked(registryDescribe).mockResolvedValue({
 			data: {
+				name: 'test-extension',
 				type: 'interface',
 				versions: [
 					{
@@ -89,6 +90,46 @@ describe('ExtensionsService', () => {
 			await expect(service.install('test-extension', 'test-version')).rejects.toThrow(
 				'Could not download the extension',
 			);
+		});
+
+		test('should reject installing an extension whose name is already installed', async () => {
+			mockExtensionManager.extensions = [{ name: 'test-extension', type: 'interface', local: true }];
+
+			const service = new ExtensionsService({
+				knex: {} as any,
+				schema: {} as any,
+				accountability: null,
+			});
+
+			await expect(service.install('test-extension', 'test-version')).rejects.toThrow(
+				'An extension named "test-extension" is already installed',
+			);
+
+			expect(mockExtensionsItemService.createOne).not.toHaveBeenCalled();
+			expect(mockExtensionManager.install).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('reinstall', () => {
+		test('should allow reinstalling an extension that is already installed', async () => {
+			mockExtensionManager.extensions = [{ name: 'test-extension', type: 'interface', local: false }];
+
+			mockExtensionsItemService.readOne.mockResolvedValue({
+				id: 'test-extension',
+				folder: 'test-version',
+				source: 'registry',
+				bundle: null,
+			});
+
+			const service = new ExtensionsService({
+				knex: {} as any,
+				schema: {} as any,
+				accountability: null,
+			});
+
+			await service.reinstall('test-extension');
+
+			expect(mockExtensionManager.install).toHaveBeenCalledWith('test-version');
 		});
 	});
 });
