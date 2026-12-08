@@ -7,7 +7,7 @@ import { fetchPolicies } from '../../../lib/fetch-policies.js';
 import type { Context } from '../../../types.js';
 import { fetchAllowedFields } from '../../fetch-allowed-fields/fetch-allowed-fields.js';
 import { injectCases } from '../../process-ast/lib/inject-cases.js';
-import { validateAst } from '../../process-ast/process-ast.js';
+import { validateAst } from '../../process-ast/validate-ast.js';
 
 export interface ValidateItemAccessOptions {
 	accountability: Accountability;
