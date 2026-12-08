@@ -194,7 +194,7 @@ describe('splitVersionFields', () => {
 	test('splits version system fields off the other fields', () => {
 		expect(splitVersionFields(['id', 'directus_version.type', 'author.name'])).toEqual({
 			fields: ['id', 'author.name'],
-			keys: ['type'],
+			versionFields: ['type'],
 		});
 	});
 

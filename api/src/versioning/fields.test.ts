@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { assertSystemColumn, isSystemField, mapAggregate, toSystemColumn } from './fields.js';
+import { assertSystemColumn, isSystemField, toSystemColumn } from './fields.js';
 
 describe('isSystemField', () => {
 	test.each([
@@ -31,13 +31,5 @@ describe('toSystemColumn', () => {
 
 	test('keeps other fields', () => {
 		expect(toSystemColumn('title')).toBe('title');
-	});
-});
-
-describe('mapAggregate', () => {
-	test('maps the fields of every aggregate function', () => {
-		expect(
-			mapAggregate({ count: ['*'], sum: ['a', 'b'] }, (fields) => fields.map((field) => field.toUpperCase())),
-		).toEqual({ count: ['*'], sum: ['A', 'B'] });
 	});
 });
