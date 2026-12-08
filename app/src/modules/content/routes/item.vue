@@ -649,7 +649,7 @@ async function saveAsCopyAndNavigate() {
 
 const canCreateNew = computed(() => {
 	if (currentVersion.value === null) return false;
-	if (!createAllowed.value) return false;
+	if (!createAllowed.value && !createVersionsAllowed.value) return false;
 	if (isCurrentVersionNew.value) return false;
 	if (collectionInfo.value?.meta?.singleton) return false;
 	return !hasEdits.value;

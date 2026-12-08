@@ -17,19 +17,17 @@ import { useRouter } from 'vue-router';
 import ResolutionLimitSection from './resolution-limit-section.vue';
 import ResolutionSsoAdminDialog from './resolution-sso-admin-dialog.vue';
 import ResolutionSsoSection from './resolution-sso-section.vue';
-import VAvatar from '@/components/v-avatar.vue';
+import ResolutionUserItem from './resolution-user-item.vue';
 import VButton from '@/components/v-button.vue';
 import VCardText from '@/components/v-card-text.vue';
 import VCard from '@/components/v-card.vue';
 import VCheckbox from '@/components/v-checkbox.vue';
 import VDialog from '@/components/v-dialog.vue';
-import VIcon from '@/components/v-icon/v-icon.vue';
 import VNotice from '@/components/v-notice.vue';
 import { useLicenseStore } from '@/stores/license';
 import { useUserStore } from '@/stores/user';
 import { localizedFormat } from '@/utils/localized-format';
 import { unexpectedError } from '@/utils/unexpected-error';
-import { userName } from '@/utils/user-name';
 import DrawerItem from '@/views/private/components/drawer-item.vue';
 
 defineProps<{
@@ -46,16 +44,16 @@ const { t } = useI18n();
 const router = useRouter();
 
 const licenseStore = useLicenseStore();
-const { info, pendingResolution, downgradeReason } = storeToRefs(licenseStore);
+const { info, pendingResolution, downgradeReason, isCoreGrace } = storeToRefs(licenseStore);
 
 const userStore = useUserStore();
 
-type ResolveScope = 'manual' | 'locked' | 'env_removed' | 'grace' | 'no_resolution';
+type ResolveScope = 'manual' | 'locked' | 'env_removed' | 'grace' | 'core_grace' | 'no_resolution';
 
 const scope = computed<ResolveScope>(() => {
 	if (info.value === null) return 'env_removed';
 
-	if (info.value.status === 'grace') return 'grace';
+	if (info.value.status === 'grace') return isCoreGrace.value ? 'core_grace' : 'grace';
 	if (info.value.status === 'locked') return 'locked';
 
 	// Downgraded to core (within limits): informational acknowledgement.
@@ -64,8 +62,10 @@ const scope = computed<ResolveScope>(() => {
 	return 'manual';
 });
 
+const isGraceScope = computed(() => scope.value === 'grace' || scope.value === 'core_grace');
+
 const graceCountdown = computed<{ days: number; date: string } | null>(() => {
-	if (scope.value !== 'grace' || !info.value?.expires_at) return null;
+	if (!isGraceScope.value || !info.value?.expires_at) return null;
 	const deadlineSeconds = info.value.expires_at + (info.value.grace_period ?? 0);
 	const deadlineMs = deadlineSeconds * 1000;
 	const days = Math.max(0, Math.ceil((deadlineMs - Date.now()) / (1000 * 60 * 60 * 24)));
@@ -93,8 +93,10 @@ const noticeMessage = computed<string>(() => {
 	return t(`licensing.resolve_notice_${key}`);
 });
 
+const isDismissible = computed(() => scope.value === 'manual' || scope.value === 'core_grace');
+
 const severity = computed<'warning' | 'danger'>(() => {
-	return scope.value === 'grace' || scope.value === 'no_resolution' ? 'warning' : 'danger';
+	return isGraceScope.value || scope.value === 'no_resolution' ? 'warning' : 'danger';
 });
 
 type SeatCandidate = LicensePendingResolutionLimitSeats['candidates'][number] & {
@@ -184,14 +186,6 @@ function find(kind: LicensePendingResolution['kind'], key: string): LicensePendi
 	return pendingResolution.value?.find((entry: LicensePendingResolution) => entry.kind === kind && entry.key === key);
 }
 
-function toUser(candidate: SeatCandidate) {
-	return {
-		first_name: candidate.first_name ?? undefined,
-		last_name: candidate.last_name ?? undefined,
-		email: candidate.email ?? undefined,
-	};
-}
-
 const selected = reactive({
 	collections: new Set<string>(),
 	seats: new Set<string>(),
@@ -241,6 +235,9 @@ async function submit() {
 
 	submitting.value = true;
 
+	// resolve() re-hydrates the license, which changes the scope
+	const submittedScope = scope.value;
+
 	try {
 		// Feature gates custom_llms_enabled and custom_permission_rules_enabled are
 		// locked server-side without user action and are intentionally not submitted.
@@ -251,7 +248,7 @@ async function submit() {
 			...(sso.value ? { sso_enabled: { admin: { ...adminCreds.value } } } : {}),
 		});
 
-		if (scope.value === 'manual') {
+		if (submittedScope === 'manual') {
 			emit('confirm');
 		} else {
 			emit('update:modelValue', false);
@@ -269,8 +266,8 @@ async function submit() {
 
 function manageLicense() {
 	// For locked scopes the router guard redirects back to /license-recovery, so closing
-	// the modal would leave a blank page behind. Only close in the (dismissible) manual/no_resolution flows.
-	if (scope.value === 'manual' || scope.value === 'no_resolution') {
+	// the modal would leave a blank page behind. Only close in the dismissible and no_resolution flows.
+	if (isDismissible.value || scope.value === 'no_resolution') {
 		emit('update:modelValue', false);
 	}
 
@@ -297,7 +294,7 @@ function close() {
 }
 
 function onEsc() {
-	if (scope.value === 'manual') close();
+	if (isDismissible.value) close();
 	else if (scope.value === 'grace') acknowledge();
 }
 </script>
@@ -305,7 +302,7 @@ function onEsc() {
 <template>
 	<VDialog
 		:model-value="modelValue"
-		:persistent="scope !== 'manual'"
+		:persistent="!isDismissible"
 		:keep-behind="userDrawerActive"
 		@update:model-value="emit('update:modelValue', $event)"
 		@esc="onEsc"
@@ -326,7 +323,7 @@ function onEsc() {
 					{{ noticeMessage }}
 				</VNotice>
 
-				<p v-if="scope === 'grace' && graceCountdown" class="countdown">
+				<p v-if="graceCountdown" class="countdown">
 					{{ t('licensing.resolve_countdown', graceCountdown, graceCountdown.days) }}
 				</p>
 
@@ -407,11 +404,7 @@ function onEsc() {
 					@open-item="openUserDrawer"
 				>
 					<template #item="{ candidate }">
-						<VAvatar x-small round>
-							<img v-if="candidate.avatar" :src="`/assets/${candidate.avatar}`" :alt="userName(toUser(candidate))" />
-							<VIcon v-else name="person" small />
-						</VAvatar>
-						<span class="item-label">{{ userName(toUser(candidate)) }}</span>
+						<ResolutionUserItem :user="candidate" />
 					</template>
 				</ResolutionLimitSection>
 
@@ -432,7 +425,7 @@ function onEsc() {
 			</VCardText>
 
 			<footer class="action-row">
-				<VButton v-if="scope === 'manual'" secondary @click="close">{{ t('cancel') }}</VButton>
+				<VButton v-if="isDismissible" secondary @click="close">{{ t('cancel') }}</VButton>
 				<VButton v-else-if="scope === 'grace'" secondary @click="acknowledge">
 					{{ t('licensing.resolve_acknowledge') }}
 				</VButton>
