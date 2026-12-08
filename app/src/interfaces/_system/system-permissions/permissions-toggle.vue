@@ -30,7 +30,7 @@ const emit = defineEmits<{
 
 const { permission } = toRefs(props);
 
-const disabled = computed(() => isAdminOnlyAction(props.collection.collection, props.action));
+const adminOnly = computed(() => isAdminOnlyAction(props.collection.collection, props.action));
 
 const licenseStore = useLicenseStore();
 const showUpgradeModal = ref(false);
@@ -77,13 +77,13 @@ const appMinimalLevel = computed(() => {
 <template>
 	<div
 		v-tooltip="
-			(disabled && $t('admin_only_action')) ||
+			(adminOnly && $t('admin_only_action')) ||
 			(appMinimal && $t('required_for_app_access')) ||
 			$t(`permissionsLevel.${permissionLevel}`, { action: $t(action) })
 		"
 		:class="[{ 'has-app-minimal': !!appMinimal }, appMinimalLevel]"
 	>
-		<VChip v-if="disabled" small disabled class="toggle">{{ $t(action) }}</VChip>
+		<VChip v-if="adminOnly && !permission" small disabled class="toggle">{{ $t(action) }}</VChip>
 
 		<VChip v-else-if="appMinimalLevel === 'full'" small class="toggle all">{{ $t(action) }}</VChip>
 
@@ -96,7 +96,7 @@ const appMinimalLevel = computed(() => {
 			</template>
 
 			<VList>
-				<VListItem :disabled="permissionLevel === 'all'" clickable @click="emit('setFullAccess')">
+				<VListItem v-if="!adminOnly" :disabled="permissionLevel === 'all'" clickable @click="emit('setFullAccess')">
 					<VListItemIcon>
 						<VIcon name="check" />
 					</VListItemIcon>
@@ -119,9 +119,9 @@ const appMinimalLevel = computed(() => {
 					</VListItemContent>
 				</VListItem>
 
-				<VDivider />
+				<VDivider v-if="!adminOnly" />
 
-				<VListItem clickable @click="handleEditClick">
+				<VListItem v-if="!adminOnly" clickable @click="handleEditClick">
 					<VListItemIcon>
 						<VIcon name="rule" />
 					</VListItemIcon>

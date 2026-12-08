@@ -1,7 +1,7 @@
-import type { Collection } from '@directus/types';
+import type { Collection, Permission } from '@directus/types';
 import { createTestingPinia } from '@pinia/testing';
 import { mount } from '@vue/test-utils';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import PermissionsToggle from './permissions-toggle.vue';
 import type { GlobalMountOptions } from '@/__utils__/types';
 import { isAdminOnlyAction } from '@/app-permissions.js';
@@ -14,6 +14,8 @@ const tooltip = {
 	},
 };
 
+const passthrough = { template: '<div><slot /></div>' };
+
 const global: GlobalMountOptions = {
 	plugins: [createTestingPinia({ createSpy: vi.fn })],
 	directives: { tooltip },
@@ -23,26 +25,49 @@ const global: GlobalMountOptions = {
 			props: { disabled: Boolean },
 			template: '<span class="chip" :data-disabled="disabled"><slot /></span>',
 		},
-		'v-menu': true,
+		'v-menu': {
+			template: '<div class="menu"><slot name="activator" :toggle="() => {}" :active="false" /><slot /></div>',
+		},
+		'v-list-item': { template: '<div class="list-item"><slot /></div>' },
+		'v-list': passthrough,
+		'v-list-item-icon': passthrough,
+		'v-list-item-content': passthrough,
+		'v-icon': true,
+		'v-divider': true,
+		'v-progress-circular': true,
+		'license-upgrade-modal': true,
 	},
 };
 
 const collection = { collection: 'directus_extensions' } as Collection;
+const permission = { collection: 'directus_extensions', action: 'create', fields: ['*'] } as Permission;
 
-test('renders a disabled chip with an explanatory tooltip for an admin-only action', () => {
+beforeEach(() => {
+	vi.mocked(isAdminOnlyAction).mockReturnValue(false);
+});
+
+test('renders a disabled chip with an explanatory tooltip for an admin-only action without a permission', () => {
 	vi.mocked(isAdminOnlyAction).mockReturnValue(true);
 
 	const wrapper = mount(PermissionsToggle, { props: { collection, action: 'create' }, global });
 
 	expect(wrapper.find('.chip').attributes('data-disabled')).toBe('true');
+	expect(wrapper.find('.menu').exists()).toBe(false);
 	expect(wrapper.element.dataset['tooltip']).toBe('admin_only_action');
 });
 
-test('renders the editable menu for an action that is not admin-only', () => {
-	vi.mocked(isAdminOnlyAction).mockReturnValue(false);
+test('only offers clearing a stored permission on an admin-only action', () => {
+	vi.mocked(isAdminOnlyAction).mockReturnValue(true);
 
+	const wrapper = mount(PermissionsToggle, { props: { collection, action: 'create', permission }, global });
+
+	expect(wrapper.find('.chip').attributes('data-disabled')).toBe('false');
+	expect(wrapper.findAll('.list-item').map((item) => item.text())).toEqual(['no_access']);
+	expect(wrapper.element.dataset['tooltip']).toBe('admin_only_action');
+});
+
+test('offers every access level for an action that is not admin-only', () => {
 	const wrapper = mount(PermissionsToggle, { props: { collection, action: 'read' }, global });
 
-	expect(wrapper.find('.chip').exists()).toBe(false);
-	expect(wrapper.findComponent({ name: 'v-menu' }).exists()).toBe(true);
+	expect(wrapper.findAll('.list-item').map((item) => item.text())).toEqual(['all_access', 'no_access', 'use_custom']);
 });
