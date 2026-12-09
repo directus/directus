@@ -222,8 +222,41 @@ describe('splitVersionFields', () => {
 		expect(splitVersionFields(['*', 'directus_version.type']).versionFields).toEqual(['id', 'type']);
 	});
 
-	test("throws for keys that don't exist", () => {
-		expect(() => splitVersionFields(['directus_version.unknown'])).toThrow('"directus_version.unknown" doesn\'t exist');
+	test("keeps keys that don't exist, which are rejected when validating", () => {
+		expect(splitVersionFields(['directus_version.unknown']).versionFields).toEqual(['unknown']);
+	});
+});
+
+describe('unknown version system fields', () => {
+	const forbidden = (field: string, collection: string, path: string) =>
+		expect.objectContaining({
+			code: 'FORBIDDEN',
+			message: `You don't have permission to access field "${field}" in collection "${collection}" or it does not exist. Queried in ${path}.`,
+		});
+
+	test.each<[string, Query, string, string, string]>([
+		['fields', { fields: ['directus_version.nope'] }, 'directus_version.nope', 'articles', 'root'],
+		['nested fields', { fields: ['author.directus_version.nope'] }, 'directus_version.nope', 'authors', '"author"'],
+		['filter', { filter: { directus_version: { nope: { _eq: 1 } } } }, 'directus_version.nope', 'articles', 'root'],
+		[
+			'nested filter',
+			{ filter: { author: { directus_version: { nope: { _eq: 1 } } } } },
+			'directus_version.nope',
+			'authors',
+			'"author"',
+		],
+		['filter without a key', { filter: { directus_version: { _null: true } } }, 'directus_version', 'articles', 'root'],
+		['sort', { sort: ['-directus_version.nope'] }, 'directus_version.nope', 'articles', 'root'],
+		['group', { group: ['directus_version.nope'] }, 'directus_version.nope', 'articles', 'root'],
+		['aggregate', { aggregate: { count: ['directus_version.nope'] } }, 'directus_version.nope', 'articles', 'root'],
+	])('rejects them in %s like fields that do not exist', async (_, query, field, collection, path) => {
+		await expect(read('articles', { fields: ['id'], ...query })).rejects.toEqual(forbidden(field, collection, path));
+	});
+
+	test('rejects them in a2o related collections', async () => {
+		await expect(read('posts', { fields: ['item:authors.directus_version.nope'] })).rejects.toEqual(
+			forbidden('directus_version.nope', 'authors', '"item:authors"'),
+		);
 	});
 });
 
@@ -1147,12 +1180,6 @@ describe('filter', () => {
 		expect(sql.replace(/\s+/g, ' ')).toMatch(
 			/where "\w+"\."article" = "directus_union_articles"\."id" and "directus_union_articles"\."version_type" = 'published' \)/,
 		);
-	});
-
-	test('throws on unknown version system fields', async () => {
-		await expect(
-			read('articles', { fields: ['id'], filter: { directus_version: { unknown: { _eq: 1 } } } }),
-		).rejects.toThrow('"directus_version.unknown" doesn\'t exist');
 	});
 
 	test('throws on unsupported operators on version system fields of live related items', async () => {

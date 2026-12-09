@@ -7,7 +7,7 @@ import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { VersionedNode } from '../types/ast.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
-import { assertSystemColumn, isSystemField, toSystemColumn } from './fields.js';
+import { isSystemField, toSystemColumn } from './fields.js';
 import { rewriteFilter } from './filter.js';
 import { getA2ORelatedCollection, getUnionSchema } from './schema.js';
 
@@ -129,7 +129,8 @@ export function assertVersionedAliases(collection: string, query: Query, schema:
 
 /**
  * Split the version system fields of one level off its fields. They are returned under `directus_version` instead of
- * being selected. `directus_version` and `*` request its `id`, `directus_version.*` and `*.*` all keys.
+ * being selected. `directus_version` and `*` request its `id`, `directus_version.*` and `*.*` all keys. Keys that
+ * don't exist are rejected when the AST is validated.
  */
 export function splitVersionFields(fields: string[]) {
 	const rest: string[] = [];
@@ -149,7 +150,6 @@ export function splitVersionFields(fields: string[]) {
 		if (key === '*') {
 			for (const systemKey of Object.keys(VERSION_SYSTEM_FIELDS)) keys.add(systemKey);
 		} else if (key) {
-			assertSystemColumn(key);
 			keys.add(key);
 		}
 	}

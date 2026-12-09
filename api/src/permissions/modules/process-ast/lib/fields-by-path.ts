@@ -1,6 +1,6 @@
 import { getRelationInfo, isImplicitRelation } from '@directus/utils';
 import { uniq } from 'lodash-es';
-import { VERSION_FIELD } from '../../../../services/version-tables/constants.js';
+import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
@@ -9,6 +9,7 @@ import type { Context } from '../../../types.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
+import { createFieldsForbiddenError } from '../utils/validate-path/create-error.js';
 import { walkAst } from '../utils/walk-ast.js';
 
 /**
@@ -65,11 +66,9 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 			}
 		}
 
-		if (versioning) {
-			fieldMap.get(path.join('.'))!.shadows = getVersionedQueryShadows(collection, query ?? {}, context);
+		for (const key of versioning?.fields ?? []) {
+			assertVersionKey(path, collection, key);
 		}
-
-		if (!query) continue;
 
 		const { actionPaths, readPaths } = extractPathsFromQuery(query);
 
@@ -83,12 +82,15 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 			const stack: FieldKey[] = [];
 			let collectionContext = collection;
 
-			for (const part of queryPath) {
+			for (const [index, part] of queryPath.entries()) {
 				// a2o parts are scoped to a related collection, `item:pages`
 				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
 
 				// Version system fields aren't fields of the collection, they're read from the shadow tables
-				if (versioning && field === VERSION_FIELD) break;
+				if (versioning && field === VERSION_FIELD) {
+					assertVersionKey([...path, ...stack], collectionContext, queryPath[index + 1]);
+					break;
+				}
 
 				const partFields = addPathToFieldMap(fieldMap, group, [...path, ...stack], collectionContext);
 
@@ -104,9 +106,25 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				stack.push(part);
 			}
 		}
+
+		// After the version system fields are validated, as rewriting the query for the shadows maps them to columns
+		if (versioning) {
+			fieldMap.get(path.join('.'))!.shadows = getVersionedQueryShadows(collection, query, context);
+		}
 	}
 
 	return fieldMap;
+}
+
+/**
+ * Throw for keys of `directus_version` that don't exist, like for fields that don't exist. In queries,
+ * `directus_version` itself can't be used without a key.
+ */
+function assertVersionKey(path: QueryPath, collection: CollectionKey, key: string | undefined) {
+	if (key === undefined || !Object.hasOwn(VERSION_SYSTEM_FIELDS, key)) {
+		const field = key === undefined ? VERSION_FIELD : `${VERSION_FIELD}.${key}`;
+		throw createFieldsForbiddenError(path.join('.'), collection, [field]);
+	}
 }
 
 /**

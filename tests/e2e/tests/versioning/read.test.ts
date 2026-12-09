@@ -136,10 +136,23 @@ test('filters, sorts and paginates on the version system fields', async () => {
 });
 
 test('rejects unknown version system fields', async () => {
-	await expect(read({ fields: ['directus_version.nope'] })).rejects.toMatchObject(directusError('INVALID_QUERY'));
+	await expect(read({ fields: ['directus_version.nope'] })).rejects.toMatchObject(directusError('FORBIDDEN'));
 
 	await expect(read({ filter: { directus_version: { nope: { _eq: 1 } } } })).rejects.toMatchObject(
-		directusError('INVALID_QUERY'),
+		directusError('FORBIDDEN'),
+	);
+
+	await expect(read({ sort: ['directus_version.nope'] })).rejects.toMatchObject(directusError('FORBIDDEN'));
+});
+
+test('rejects reading versions of a collection without versioning', async () => {
+	const category = await api.request(createItem(collections.categories, { name: 'Unversioned' }));
+	const query = { version: 'true' } as any;
+
+	await expect(api.request(readItems(collections.categories, query))).rejects.toMatchObject(directusError('FORBIDDEN'));
+
+	await expect(api.request(readItem(collections.categories, category.id, query))).rejects.toMatchObject(
+		directusError('FORBIDDEN'),
 	);
 });
 

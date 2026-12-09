@@ -33,7 +33,7 @@ test('Returns AST unmodified if accountability is null', async () => {
 		})
 		.build();
 
-	const ast = { type: 'root', name: 'test-collection', children: [] } as unknown as AST;
+	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
 	const accountability = null;
 
 	const output = await validateAst({ action: 'read', accountability, ast }, { schema } as Context);
@@ -48,7 +48,7 @@ test('Returns AST unmodified and unverified is current user is admin', async () 
 		})
 		.build();
 
-	const ast = { type: 'root', name: 'test-collection', children: [] } as unknown as AST;
+	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
 	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
 
 	const output = await validateAst({ accountability, action: 'read', ast }, { schema } as Context);
@@ -57,7 +57,7 @@ test('Returns AST unmodified and unverified is current user is admin', async () 
 });
 
 test('Validates all paths existence in AST if accountability is null', async () => {
-	const ast = { type: 'root', name: 'test-collection', children: [] } as unknown as AST;
+	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
 	const schema = new SchemaBuilder().build();
 	const accountability = null;
 
@@ -67,7 +67,7 @@ test('Validates all paths existence in AST if accountability is null', async () 
 });
 
 test('Validates all paths existence in AST if current user is admin', async () => {
-	const ast = { type: 'root', name: 'test-collection', children: [] } as unknown as AST;
+	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
 	const schema = new SchemaBuilder().build();
 	const accountability = { admin: true } as unknown as Accountability;
 
@@ -83,7 +83,7 @@ test('Validates all paths in AST and throws if no permissions match', async () =
 		})
 		.build();
 
-	const ast = { type: 'root', name: 'test-collection', children: [] } as unknown as AST;
+	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
 	const accountability = { user: null, roles: [] } as unknown as Accountability;
 
 	vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
@@ -109,6 +109,7 @@ test('Injects permission cases for the provided AST', async () => {
 	const ast = {
 		type: 'root',
 		name: 'test-collection',
+		query: {},
 		children: [
 			{
 				type: 'field',
@@ -145,6 +146,7 @@ test('Injects permission cases for the provided AST', async () => {
 	expect(ast).toEqual({
 		type: 'root',
 		name: 'test-collection',
+		query: {},
 		cases: [
 			{
 				status: {
@@ -178,12 +180,14 @@ test('Rejects a nested collection that is inactive', async () => {
 	const ast = {
 		type: 'root',
 		name: 'articles',
+		query: {},
 		children: [
 			{
 				type: 'm2o',
 				name: 'authors',
 				fieldKey: 'author',
 				relation: { collection: 'articles', field: 'author', related_collection: 'authors' },
+				query: {},
 				children: [{ type: 'field', fieldKey: 'id', name: 'id' }],
 			},
 		],
@@ -241,12 +245,14 @@ test('Leaves an AST alone when every collection it touches is active', async () 
 	const ast = {
 		type: 'root',
 		name: 'articles',
+		query: {},
 		children: [
 			{
 				type: 'm2o',
 				name: 'authors',
 				fieldKey: 'author',
 				relation: { collection: 'articles', field: 'author', related_collection: 'authors' },
+				query: {},
 				children: [{ type: 'field', fieldKey: 'id', name: 'id' }],
 			},
 		],

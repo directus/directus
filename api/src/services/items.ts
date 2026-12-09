@@ -518,7 +518,11 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	async readByQuery(query: Query, opts?: QueryOptions): Promise<Item[]> {
 		await this.assertCollectionActive('read');
 
-		const versioned = isVersionedQuery(query) && Boolean(this.schema.collections[this.collection]?.versioned);
+		const versioned = isVersionedQuery(query);
+
+		if (versioned && !this.schema.collections[this.collection]?.versioned) {
+			throw new ForbiddenError();
+		}
 
 		if (!versioned && query.version && !isPublishedVersionKey(query.version)) {
 			return (await handleVersion(this, opts?.key ?? null, query, opts)) as Item[];

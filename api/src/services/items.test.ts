@@ -93,6 +93,15 @@ describe('Integration Tests', () => {
 			});
 		});
 
+		describe('read with version "true"', () => {
+			test('throws forbidden when the collection is not versioned', async () => {
+				await expect(service.readByQuery({ version: 'true' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+				await expect(service.readOne(1, { version: 'true' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+				expect(handleVersion).not.toHaveBeenCalled();
+			});
+		});
+
 		describe('read with published version key', () => {
 			test('on readOne with current key', async () => {
 				service.readByQuery = vi.fn(async () => [{ id: 1 }]);

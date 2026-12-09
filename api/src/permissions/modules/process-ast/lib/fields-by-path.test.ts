@@ -122,6 +122,7 @@ describe('getFieldsByPath', () => {
 						related_collection: 'authors',
 						field: 'author',
 					},
+					query: {},
 				},
 				{
 					type: 'a2o',
@@ -139,6 +140,7 @@ describe('getFieldsByPath', () => {
 								},
 							},
 						},
+						paragraphs: {},
 					},
 					relation: {
 						field: 'item',
@@ -229,6 +231,7 @@ describe('getFieldsByPath', () => {
 								},
 							},
 						},
+						'test-collection-b': {},
 					},
 				},
 			] as unknown as Partial<NestedCollectionNode>[];
@@ -271,7 +274,7 @@ describe('getFieldsByPath', () => {
 					relation: {
 						field: 'test-a2o-a',
 					},
-					query: {},
+					query: { 'test-collection-a': {}, 'test-collection-b': {} },
 				},
 				{
 					type: 'a2o',
@@ -284,7 +287,7 @@ describe('getFieldsByPath', () => {
 					relation: {
 						field: 'test-a2o-b',
 					},
-					query: {},
+					query: { 'test-collection-a': {}, 'test-collection-c': {} },
 				},
 			] as unknown as Partial<NestedCollectionNode>[];
 
@@ -326,6 +329,7 @@ describe('getFieldsByPath', () => {
 						field: 'test-m2o-a',
 						related_collection: 'test-related-collection-a',
 					},
+					query: {},
 					children: [
 						{ type: 'field', fieldKey: 'test-field-key-a', name: 'test-field-name-a' },
 						{ type: 'field', fieldKey: 'test-field-key-b', name: 'test-field-name-b' },
@@ -338,6 +342,7 @@ describe('getFieldsByPath', () => {
 						field: 'test-m2o-b',
 						related_collection: 'test-related-collection-b',
 					},
+					query: {},
 					children: [
 						{ type: 'field', fieldKey: 'test-field-key-a', name: 'test-field-name-a' },
 						{ type: 'field', fieldKey: 'test-field-key-b', name: 'test-field-name-b' },
@@ -412,6 +417,7 @@ describe('getFieldsByPath', () => {
 							one_field: 'test-o2m-a',
 						},
 					},
+					query: {},
 					children: [
 						{ type: 'field', fieldKey: 'test-field-key-a', name: 'test-field-name-a' },
 						{ type: 'field', fieldKey: 'test-field-key-b', name: 'test-field-name-b' },
@@ -426,6 +432,7 @@ describe('getFieldsByPath', () => {
 							one_field: 'test-o2m-b',
 						},
 					},
+					query: {},
 					children: [
 						{ type: 'field', fieldKey: 'test-field-key-a', name: 'test-field-name-a' },
 						{ type: 'field', fieldKey: 'test-field-key-b', name: 'test-field-name-b' },

@@ -1,4 +1,5 @@
 import { REGEX_BETWEEN_PARENS } from '@directus/constants';
+import { ForbiddenError } from '@directus/errors';
 import type { Accountability, Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isCollectionActive, isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
 import type { Knex } from 'knex';
@@ -226,6 +227,13 @@ export async function parseFields(
 			relationType,
 			oppositeCollection: relatedCollection,
 		} = getRelationInfo(context.schema.relations, options.parentCollection, fieldName);
+
+		// Scoped fields `field:collection` are only valid on a2o fields
+		if (!Array.isArray(nestedFields) && relationType !== 'a2o') {
+			throw new ForbiddenError({
+				reason: `You don't have permission to access a2o field "${fieldName}" in collection "${options.parentCollection}" or it does not exist.`,
+			});
+		}
 
 		if (!relation || !relationType || relationType === 'o2a') continue;
 

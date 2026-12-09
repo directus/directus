@@ -847,6 +847,22 @@ test('parse fields silently ignores an a2o scope naming a collection that does n
 	expect(result).toEqual([expect.objectContaining({ type: 'a2o', names: ['text'] })]);
 });
 
+test.each([
+	['a field that does not exist', 'blog_blocks', 'nope:text.id'],
+	['a field that does not exist without nested fields', 'blog_blocks', 'nope:text'],
+	['an m2o field', 'text', 'author:users.name'],
+	['a regular field', 'users', 'name:text.id'],
+])('parse fields rejects the a2o scope syntax on %s', async (_, parentCollection, field) => {
+	fetchAllowedFieldsMock.mockResolvedValueOnce([]);
+
+	await expect(
+		parseFields(
+			{ accountability, parentCollection, fields: [field], query: { alias: {} } },
+			{ knex: db, schema: schemaM2A },
+		),
+	).rejects.toMatchObject({ code: 'FORBIDDEN' });
+});
+
 test('parse fields skips an inactive collection that was only reached through an a2o wildcard', async () => {
 	fetchAllowedFieldsMock.mockResolvedValueOnce([]);
 
