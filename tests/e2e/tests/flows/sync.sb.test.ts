@@ -40,7 +40,7 @@ const withTimeout = async (promise: Promise<void>, label: string) => {
 	} finally {
 		abort.abort();
 	}
-}
+};
 
 for (const [index, { name, store, runsPerTick }] of CONFIGS.entries()) {
 	test(`a scheduled flow across two nodes with ${name}`, { timeout: 180_000 }, async () => {
