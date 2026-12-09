@@ -92,7 +92,7 @@ export function applyVersionedRead(level: ReadLevel, schema: SchemaOverview, kne
 /**
  * Move the system columns of the rows of a versioned level under `directus_version`, and rename aggregated ones to
  * their `directus_version.<key>` name. m2o relations that reference a version instead of a live item, and aren't read
- * as nested node, are set to `{ directus_version: { id } }`.
+ * as nested node, are set to `{ directus_version: id }`.
  */
 export function formatVersionedLevel(
 	items: Item | Item[],
@@ -136,7 +136,7 @@ export function formatVersionedLevel(
 
 		for (const { fieldKey, reference } of references) {
 			if (isNil(result[fieldKey]) && !isNil(result[reference])) {
-				result[fieldKey] = { [VERSION_FIELD]: { id: result[reference] } };
+				result[fieldKey] = { [VERSION_FIELD]: result[reference] };
 			}
 		}
 

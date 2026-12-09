@@ -204,8 +204,22 @@ describe('splitVersionFields', () => {
 		expect(keys.sort()).toEqual(Object.keys(VERSION_SYSTEM_FIELDS).sort());
 	});
 
-	test('throws on directus_version without a key', () => {
-		expect(() => splitVersionFields(['directus_version'])).toThrow('"directus_version" can\'t be requested directly');
+	test.each([['directus_version'], ['*']])('returns the id for %s', (field) => {
+		expect(splitVersionFields([field]).versionFields).toEqual(['id']);
+	});
+
+	test('keeps wildcards in the fields', () => {
+		expect(splitVersionFields(['*', '*.*']).fields).toEqual(['*', '*.*']);
+	});
+
+	test('returns every key for *.*', () => {
+		const { versionFields: keys } = splitVersionFields(['*.*']);
+
+		expect(keys.sort()).toEqual(Object.keys(VERSION_SYSTEM_FIELDS).sort());
+	});
+
+	test('combines the id of the wildcard with other keys', () => {
+		expect(splitVersionFields(['*', 'directus_version.type']).versionFields).toEqual(['id', 'type']);
 	});
 
 	test("throws for keys that don't exist", () => {
@@ -505,10 +519,38 @@ describe('fields', () => {
 		});
 	});
 
-	test('throws on directus_version without a key', async () => {
-		await expect(read('articles', { fields: ['id', 'directus_version'] })).rejects.toThrow(
-			'"directus_version" can\'t be requested directly',
-		);
+	test('returns the version id for directus_version and *', async () => {
+		const responses: [string, Item[]][] = [
+			[
+				'directus_union_articles',
+				[
+					{ id: 1, title: 'Live', version_id: null, version_type: 'published' },
+					{ id: null, title: 'Draft', version_id: 3, version_type: 'draft' },
+				],
+			],
+		];
+
+		const { items } = await read('articles', { fields: ['title', 'directus_version'] }, { responses });
+
+		expect(items).toEqual([
+			{ title: 'Live', directus_version: null },
+			{ title: 'Draft', directus_version: 3 },
+		]);
+
+		const { items: wildcard } = await read('articles', { fields: ['*'] }, { responses });
+
+		expect(wildcard).toEqual([
+			expect.objectContaining({ title: 'Live', directus_version: null }),
+			expect.objectContaining({ title: 'Draft', directus_version: 3 }),
+		]);
+	});
+
+	test('returns all version system fields for *.* and the version id of related items', async () => {
+		const ast = await getAst('articles', { fields: ['*.*'] });
+		const node = ast.children.find((child) => child.type === 'm2o')!;
+
+		expect(ast.versioning?.fields.sort()).toEqual(Object.keys(VERSION_SYSTEM_FIELDS).sort());
+		expect(node.versioning?.fields).toEqual(['id']);
 	});
 
 	test('ignores version system fields of paths that are no relation', async () => {
@@ -1666,7 +1708,7 @@ describe('version references', () => {
 		);
 
 		expect(sql).not.toContain('directus_union_authors');
-		expect(items[0]!['author']).toEqual({ directus_version: { id: 7 } });
+		expect(items[0]!['author']).toEqual({ directus_version: 7 });
 	});
 
 	test('only returns keys and version ids of o2m related items without subfields', async () => {
@@ -1687,7 +1729,7 @@ describe('version references', () => {
 			},
 		);
 
-		expect(items[0]!['tags']).toEqual([10, { directus_version: { id: 12 } }]);
+		expect(items[0]!['tags']).toEqual([10, { directus_version: 12 }]);
 	});
 
 	test('reads only live o2m related items of published items', async () => {
@@ -1853,7 +1895,7 @@ describe('version references', () => {
 			},
 		);
 
-		expect(items).toEqual([{ label: 'draft', article: { author: { name: 'Jane' }, directus_version: { id: 3 } } }]);
+		expect(items).toEqual([{ label: 'draft', article: { author: { name: 'Jane' }, directus_version: 3 } }]);
 	});
 
 	test("reads linked o2m related items in collections that aren't versioned", async () => {

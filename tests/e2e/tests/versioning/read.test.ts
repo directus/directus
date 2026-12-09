@@ -83,11 +83,30 @@ test('reading with versions returns live items together with drafts and archived
 	]);
 });
 
-test('the wildcard does not include the version system fields', async () => {
+test('the wildcard includes the version id', async () => {
 	const [item] = await read({ fields: ['*'], filter: { title: { _eq: 'Gamma' } } });
 
-	expect(item).not.toHaveProperty('directus_version');
-	expect(item).toMatchObject({ id: null, title: 'Gamma', views: 30 });
+	expect(item).toMatchObject({ id: null, title: 'Gamma', views: 30, directus_version: expect.any(Number) });
+
+	const [live] = await read({ fields: ['*'], filter: { title: { _eq: 'Alpha' } } });
+
+	expect(live).toMatchObject({ title: 'Alpha', directus_version: null });
+});
+
+test('the nested wildcard includes the version system fields and the version id of related items', async () => {
+	const [item] = await read({ fields: ['*.*'], filter: { title: { _eq: 'Epsilon' } } });
+
+	expect(item).toMatchObject({
+		title: 'Epsilon',
+		directus_version: { type: 'draft', id: expect.any(Number) },
+		author: { name: 'Draft author', directus_version: draftAuthor },
+	});
+});
+
+test('directus_version without a key returns the version id', async () => {
+	expect(await read({ fields: ['title', 'directus_version'], filter: { title: { _eq: 'Beta' } } })).toEqual([
+		{ title: 'Beta', directus_version: betaVersion },
+	]);
 });
 
 test('filters, sorts and paginates on the version system fields', async () => {

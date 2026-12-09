@@ -128,34 +128,30 @@ export function assertVersionedAliases(collection: string, query: Query, schema:
 }
 
 /**
- * Split the version system fields of one level, `directus_version.<key>` and `directus_version.*`, off its fields. They
- * are returned under `directus_version` instead of being selected.
+ * Split the version system fields of one level off its fields. They are returned under `directus_version` instead of
+ * being selected. `directus_version` and `*` request its `id`, `directus_version.*` and `*.*` all keys.
  */
 export function splitVersionFields(fields: string[]) {
 	const rest: string[] = [];
 	const keys = new Set<string>();
 
 	for (const field of fields) {
-		if (!isSystemField(field)) {
-			rest.push(field);
-			continue;
-		}
+		let key: string | null = null;
 
-		const key = field.slice(VERSION_FIELD.length + 1);
+		if (isSystemField(field)) {
+			key = field.slice(VERSION_FIELD.length + 1) || 'id';
+		} else {
+			rest.push(field);
+			if (field === '*') key = 'id';
+			else if (field.startsWith('*.')) key = '*';
+		}
 
 		if (key === '*') {
 			for (const systemKey of Object.keys(VERSION_SYSTEM_FIELDS)) keys.add(systemKey);
-			continue;
+		} else if (key) {
+			assertSystemColumn(key);
+			keys.add(key);
 		}
-
-		if (!key) {
-			throw new InvalidQueryError({
-				reason: `"${VERSION_FIELD}" can't be requested directly, use "${VERSION_FIELD}.*" or "${VERSION_FIELD}.<field>"`,
-			});
-		}
-
-		assertSystemColumn(key);
-		keys.add(key);
 	}
 
 	return { fields: rest, versionFields: [...keys] };

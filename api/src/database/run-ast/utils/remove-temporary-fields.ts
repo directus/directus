@@ -105,7 +105,7 @@ export function removeTemporaryFields(
 				item = pickFields(rawItem, fields, aliasFields, versionFields);
 			} else if (ast.versioning && !isLiveRow(rawItem)) {
 				// Versions don't necessarily have a primary key, they're returned by their version id instead
-				item = { [VERSION_FIELD]: { id: rawItem[VERSION_FIELD]?.id ?? null } };
+				item = { [VERSION_FIELD]: rawItem[VERSION_FIELD]?.id ?? null };
 			} else {
 				item = rawItem[primaryKeyField];
 			}
@@ -118,12 +118,18 @@ export function removeTemporaryFields(
 }
 
 /**
- * Pick the requested fields of a row, with the requested version system fields under `directus_version`
+ * Pick the requested fields of a row, with the requested version system fields under `directus_version`. Only the `id`
+ * is returned as the value itself, like the key of an m2o relation.
  */
 function pickFields(rawItem: Item, fields: string[], aliasFields: string[], versionFields: string[]): Item {
 	const item = pick(rawItem, fields.map(applyFunctionToColumnName), aliasFields);
+	const version = rawItem[VERSION_FIELD] ?? {};
 
-	if (versionFields.length > 0) item[VERSION_FIELD] = pick(rawItem[VERSION_FIELD] ?? {}, versionFields);
+	if (versionFields.length === 1 && versionFields[0] === 'id') {
+		item[VERSION_FIELD] = version.id ?? null;
+	} else if (versionFields.length > 0) {
+		item[VERSION_FIELD] = pick(version, versionFields);
+	}
 
 	return item;
 }

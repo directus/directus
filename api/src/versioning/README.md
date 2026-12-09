@@ -82,6 +82,11 @@ Each level splits its own version system fields off its fields (`splitVersionFie
 and `parseFields` for the nodes it creates, before parsing their fields. They are remembered in `VersionedNode.fields`.
 A relation that only requests version fields (`author.directus_version.id`) still gets its node, with no children.
 
+`directus_version` is returned like an m2o relation to the version. As the split runs before wildcards are expanded,
+each level sees the wildcard it was requested with: `directus_version` and `*` request the `id` key,
+`directus_version.*` and `*.*` all keys. When `id` is the only key, `directus_version` is the id itself instead of an
+object. `*.*` expands relations to `<relation>.*`, so related items get the version id.
+
 The same place then marks the node as versioned (`getVersionedNode`). Every m2o, o2m and per collection a2o node gets
 one, along with the `reference` column that links it to its parent:
 
@@ -138,7 +143,7 @@ level (`parseCurrentLevel`, permissions, `PayloadService`, nested reads) runs wi
 
 After the nested nodes are merged, `formatVersionedLevel` moves the `version_*` columns under `directus_version`. It
 also renames aggregated system columns to `directus_version.<key>`, and turns an m2o value that only references a
-version into `{ directus_version: { id } }`.
+version into `{ directus_version: id }`.
 
 ### Row identity and live relations
 
@@ -320,7 +325,8 @@ limit 100
 ]
 ```
 
-The same `id` shows up once per version. Request `directus_version.*` (or single keys) to tell them apart:
+The same `id` shows up once per version. `*` (or `directus_version`) adds the version id to tell them apart, `null` for
+live items that have no published version. Request `directus_version.*` (or single keys) for the version system fields:
 
 ```json
 {
