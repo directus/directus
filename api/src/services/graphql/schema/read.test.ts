@@ -113,9 +113,8 @@ describe('getReadableTypes – json filter operator (Phase 1)', () => {
 	beforeEach(() => {
 		sc = makeMockSchemaComposer();
 
-		vi.mocked(getTypes).mockImplementation((_sc: any, _scope: any, schema: any) => {
+		vi.mocked(getTypes).mockImplementation((_sc: any, schema: any) => {
 			const CollectionTypes: Record<string, any> = {};
-			const VersionTypes: Record<string, any> = {};
 
 			for (const name of Object.keys(schema.read.collections)) {
 				CollectionTypes[name] = {
@@ -125,17 +124,9 @@ describe('getReadableTypes – json filter operator (Phase 1)', () => {
 					addFieldArgs: vi.fn(),
 					addFields: vi.fn(),
 				};
-
-				VersionTypes[name] = {
-					name: `${name}_version`,
-					getType: vi.fn(() => GraphQLString),
-					addResolver: vi.fn(),
-					addFieldArgs: vi.fn(),
-					addFields: vi.fn(),
-				};
 			}
 
-			return { CollectionTypes, VersionTypes };
+			return { CollectionTypes };
 		});
 	});
 

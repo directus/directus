@@ -13,7 +13,7 @@ export interface GetAstFromQueryOptions {
 	/**
 	 * Include versions of the items, for versioned collections
 	 */
-	versioning?: boolean | undefined;
+	versioned?: boolean | undefined;
 }
 
 export interface GetAstFromQueryContext {
@@ -52,7 +52,7 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 	fields = uniq(fields);
 	let versionFields: string[] | undefined;
 
-	if (options.versioning) {
+	if (options.versioned) {
 		const split = splitVersionFields(fields);
 		fields = split.fields;
 		versionFields = split.versionFields;
@@ -93,7 +93,7 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 			query: options.query,
 			deep,
 			accountability: options.accountability,
-			versioning: options.versioning,
+			versioning: options.versioned,
 		},
 		context,
 	);

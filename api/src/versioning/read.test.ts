@@ -153,7 +153,7 @@ function getAst(collection: string, query: Query) {
 	const db = knex.default({ client: CLIENTS.postgres });
 
 	return getAstFromQuery(
-		{ collection, query, accountability: null, versioning: true },
+		{ collection, query, accountability: null, versioned: true },
 		{ knex: db, schema: extractVersioning(db, builtSchema) },
 	);
 }
@@ -171,7 +171,7 @@ async function read(collection: string, query: Query, options: Options = {}) {
 			.map((permission) => ({ action: 'read', permissions: {}, fields: ['*'], ...permission }) as Permission),
 	);
 
-	let ast = await getAstFromQuery({ collection, query, accountability, versioning: true }, context);
+	let ast = await getAstFromQuery({ collection, query, accountability, versioned: true }, context);
 
 	ast = await validateAst({ ast, action: 'read', accountability }, context);
 
@@ -182,8 +182,8 @@ async function read(collection: string, query: Query, options: Options = {}) {
 
 describe('isVersionedQuery', () => {
 	test.each([
-		[{ version: 'true' }, true],
-		[{ version: 'main' }, false],
+		[{ version: true }, true],
+		[{ version: false }, false],
 		[{}, false],
 	] as [Query, boolean][])('%o → %s', (query, expected) => {
 		expect(isVersionedQuery(query)).toBe(expected);

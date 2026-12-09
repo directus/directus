@@ -1,4 +1,4 @@
-import { Action, isPublishedVersionKey } from '@directus/constants';
+import { Action } from '@directus/constants';
 import { ErrorCode, ForbiddenError, InvalidPayloadError, isDirectusError } from '@directus/errors';
 import { isSystemCollection } from '@directus/system-data';
 import type {
@@ -7,7 +7,6 @@ import type {
 	Accountability,
 	ActionEventParams,
 	Item as AnyItem,
-	Filter,
 	MutationOptions,
 	MutationTracker,
 	PermissionsAction,
@@ -38,7 +37,6 @@ import { shouldClearCache } from '../utils/should-clear-cache.js';
 import { transaction } from '../utils/transaction.js';
 import { validateKeys } from '../utils/validate-keys.js';
 import { captureSeatCount, validateUserCountIntegrity } from '../utils/validate-user-count-integrity.js';
-import { handleVersion } from '../utils/versioning/handle-version.js';
 import { isVersionedQuery } from '../versioning/query.js';
 import { PayloadService } from './payload.js';
 import { VERSION_FIELD } from './version-tables/constants.js';
@@ -518,14 +516,10 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	async readByQuery(query: Query, opts?: QueryOptions): Promise<Item[]> {
 		await this.assertCollectionActive('read');
 
-		const versioned = isVersionedQuery(query);
+		const isVersioned = isVersionedQuery(query);
 
-		if (versioned && !this.schema.collections[this.collection]?.versioned) {
+		if (isVersioned && !this.schema.collections[this.collection]?.versioned) {
 			throw new ForbiddenError();
-		}
-
-		if (!versioned && query.version && !isPublishedVersionKey(query.version)) {
-			return (await handleVersion(this, opts?.key ?? null, query, opts)) as Item[];
 		}
 
 		const updatedQuery =
@@ -551,7 +545,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 				collection: this.collection,
 				query: updatedQuery,
 				accountability: this.accountability,
-				versioning: versioned,
+				versioned: isVersioned,
 			},
 			{
 				schema: this.schema,
@@ -621,25 +615,16 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 
 		validateKeys(this.schema, this.collection, primaryKeyField, key);
 
-		// With versions, a key refers to the live item, or its archived version once the item is gone. Never drafts
-		if (isVersionedQuery(query) && this.schema.collections[this.collection]?.versioned) {
-			const filter = mergeFilters([
-				{ [primaryKeyField]: { _eq: key } },
-				{ [VERSION_FIELD]: { type: { _in: ['published', 'archived'] } } } as Filter,
-				query.filter,
-			]);
+		const isVersioned = isVersionedQuery(query) && this.schema.collections[this.collection]?.versioned;
 
-			const [result] = await this.readByQuery({ ...query, filter, limit: 1 }, opts);
+		const filter = mergeFilters([
+			{ [primaryKeyField]: { _eq: key } },
+			// Don't return draft items on versioning here as only 1 item can be returned published/archived is more important
+			isVersioned ? { [VERSION_FIELD]: { type: { _in: ['published', 'archived'] } } } : null,
+			query.filter,
+		]);
 
-			if (!result) throw new ForbiddenError();
-
-			return result;
-		}
-
-		const filterWithKey = assign({}, query.filter, { [primaryKeyField]: { _eq: key } });
-		const queryWithKey = assign({}, query, { filter: filterWithKey });
-
-		const results: Item[] = await this.readByQuery(queryWithKey, { ...opts, key });
+		const results: Item[] = await this.readByQuery({ ...query, filter, limit: 1 }, opts);
 
 		if (results.length === 0) {
 			throw new ForbiddenError();
@@ -657,15 +642,9 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const primaryKeyField = getCollectionFromSchema(this.schema, this.collection).primary;
 		validateKeys(this.schema, this.collection, primaryKeyField, keys);
 
-		const filterWithKey = mergeFilters([{ [primaryKeyField]: { _in: keys } }, query.filter]);
-		const queryWithKey = assign({}, query, { filter: filterWithKey });
+		const filter = mergeFilters([{ [primaryKeyField]: { _in: keys } }, query.filter]);
 
-		// The key filter bounds the result, don't let the default limit truncate it
-		if (!queryWithKey.limit) {
-			queryWithKey.limit = -1;
-		}
-
-		return await this.readByQuery(queryWithKey, opts);
+		return this.readByQuery({ ...query, filter: filter, limit: query.limit ?? -1 }, opts);
 	}
 
 	/**
@@ -676,7 +655,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	async updateByQuery(query: Query, data: Partial<Item>, opts?: MutationOptions): Promise<PrimaryKey[]> {
 		const keys = await this.getKeysByQuery(query);
 
-		return keys.length ? await this.updateMany(keys, data, opts) : [];
+		return keys.length ? this.updateMany(keys, data, opts) : [];
 	}
 
 	/**
@@ -1260,12 +1239,6 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		query.limit = 1;
 
 		const collectionInfo = getCollectionFromSchema(this.schema, this.collection);
-
-		if (query.version && !isPublishedVersionKey(query.version)) {
-			const primaryKeyField = collectionInfo.primary;
-			const key = (await this.knex.select(primaryKeyField).from(this.collection).first())?.[primaryKeyField];
-			opts = { ...opts, key };
-		}
 
 		const record = (await this.readByQuery(query, opts))[0];
 

@@ -1,5 +1,4 @@
 import { GENERATE_SPECIAL } from '@directus/constants';
-import type { GQLScope } from '@directus/types';
 import type { GraphQLNullableType } from 'graphql';
 import { GraphQLID, GraphQLInt, GraphQLNonNull, GraphQLScalarType, GraphQLString, GraphQLUnionType } from 'graphql';
 import type {
@@ -19,13 +18,11 @@ import { type InconsistentFields, type Schema, SYSTEM_DENY_LIST } from './index.
  */
 export function getTypes(
 	schemaComposer: SchemaComposer,
-	scope: GQLScope,
 	schema: Schema,
 	inconsistentFields: InconsistentFields,
 	action: 'read' | 'create' | 'update' | 'delete',
 ) {
 	const CollectionTypes: Record<string, ObjectTypeComposer> = {};
-	const VersionTypes: Record<string, ObjectTypeComposer> = {};
 
 	const CountFunctions = schemaComposer.createObjectTC({
 		name: 'count_functions',
@@ -200,12 +197,6 @@ export function getTypes(
 				{} as ObjectTypeComposerFieldConfigAsObjectDefinition<any, any>,
 			),
 		});
-
-		if (scope === 'items') {
-			VersionTypes[collection.collection] = CollectionTypes[collection.collection]!.clone(
-				`version_${collection.collection}`,
-			);
-		}
 	}
 
 	for (const relation of schema[action].relations) {
@@ -221,15 +212,6 @@ export function getTypes(
 				},
 			});
 
-			VersionTypes[relation.collection]?.addFields({
-				[relation.field]: {
-					type: GraphQLJSON,
-					resolve: (obj: Record<string, any>, _, __, info) => {
-						return obj[info?.path?.key] ?? obj[info?.fieldName ?? relation.field];
-					},
-				},
-			});
-
 			if (relation.meta?.one_field) {
 				CollectionTypes[relation.related_collection]?.addFields({
 					[relation.meta.one_field]: {
@@ -239,17 +221,6 @@ export function getTypes(
 						},
 					},
 				});
-
-				if (scope === 'items') {
-					VersionTypes[relation.related_collection]?.addFields({
-						[relation.meta.one_field]: {
-							type: GraphQLJSON,
-							resolve: (obj: Record<string, any>, _, __, info) => {
-								return obj[info?.path?.key] ?? obj[info?.fieldName ?? relation.meta!.one_field];
-							},
-						},
-					});
-				}
 			}
 		} else if (relation.meta?.one_allowed_collections && action === 'read') {
 			// NOTE: There are no union input types in GraphQL, so context only applies to Read actions
@@ -287,5 +258,5 @@ export function getTypes(
 		}
 	}
 
-	return { CollectionTypes, VersionTypes };
+	return { CollectionTypes };
 }

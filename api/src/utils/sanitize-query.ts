@@ -83,13 +83,8 @@ export async function sanitizeQuery(
 		else query.search = rawQuery['search'];
 	}
 
-	if (rawQuery['version']) {
-		query.version = rawQuery['version'];
-
-		// whether or not to merge the relational results
-		query.versionRaw = Boolean(
-			'versionRaw' in rawQuery && (rawQuery['versionRaw'] === '' || rawQuery['versionRaw'] === 'true'),
-		);
+	if ('version' in rawQuery) {
+		query.version = sanitizeVersion(rawQuery['version']);
 	}
 
 	if (rawQuery['export']) {
@@ -261,6 +256,13 @@ function sanitizeMeta(rawMeta: any) {
 	}
 
 	return [rawMeta];
+}
+
+function sanitizeVersion(rawVersion: unknown) {
+	if (rawVersion === true || rawVersion === 'true' || rawVersion === '') return true;
+	if (rawVersion === false || rawVersion === 'false') return false;
+
+	throw new InvalidQueryError({ reason: '"version" has to be a boolean' });
 }
 
 function sanitizeBacklink(rawBacklink: unknown) {

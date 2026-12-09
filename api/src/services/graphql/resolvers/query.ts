@@ -33,11 +33,6 @@ export async function resolveQuery(gql: GraphQLService, info: GraphQLResolveInfo
 		}
 
 		query = await getQuery(args, gql.schema, selections, info.variableValues, gql.accountability, collection);
-
-		if (collection.endsWith('_by_version') && collection in gql.schema.collections === false) {
-			collection = collection.slice(0, -11);
-			query.versionRaw = true;
-		}
 	}
 
 	// Transform count(a.b.c) into a.b.count(c)

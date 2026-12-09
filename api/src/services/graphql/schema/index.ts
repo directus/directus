@@ -159,12 +159,7 @@ export async function generateSchema(
 			),
 		};
 
-		const { ReadCollectionTypes, VersionCollectionTypes } = await getReadableTypes(
-			gql,
-			schemaComposer,
-			schema,
-			inconsistentFields,
-		);
+		const { ReadCollectionTypes } = await getReadableTypes(gql, schemaComposer, schema, inconsistentFields);
 
 		const { CreateCollectionTypes, UpdateCollectionTypes, DeleteCollectionTypes } = getWritableTypes(
 			gql,
@@ -214,12 +209,6 @@ export async function generateSchema(
 
 							acc[`${collectionName}_aggregated`] = ReadCollectionTypes[collection.collection]!.getResolver(
 								`${collection.collection}_aggregated`,
-							);
-						}
-
-						if (gql.scope === 'items') {
-							acc[`${collectionName}_by_version`] = VersionCollectionTypes[collection.collection]!.getResolver(
-								`${collection.collection}_by_version`,
 							);
 						}
 

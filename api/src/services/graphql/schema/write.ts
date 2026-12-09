@@ -14,21 +14,9 @@ export function getWritableTypes(
 	inconsistentFields: InconsistentFields,
 	ReadCollectionTypes: Record<string, ObjectTypeComposer<any, any>>,
 ) {
-	const { CollectionTypes: CreateCollectionTypes } = getTypes(
-		schemaComposer,
-		gql.scope,
-		schema,
-		inconsistentFields,
-		'create',
-	);
+	const { CollectionTypes: CreateCollectionTypes } = getTypes(schemaComposer, schema, inconsistentFields, 'create');
 
-	const { CollectionTypes: UpdateCollectionTypes } = getTypes(
-		schemaComposer,
-		gql.scope,
-		schema,
-		inconsistentFields,
-		'update',
-	);
+	const { CollectionTypes: UpdateCollectionTypes } = getTypes(schemaComposer, schema, inconsistentFields, 'update');
 
 	const DeleteCollectionTypes: Record<string, ObjectTypeComposer<any, any>> = {};
 

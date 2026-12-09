@@ -100,7 +100,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		const { CollectionTypes } = getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'read');
+		const { CollectionTypes } = getTypes(sc as any, schema as any, mockInconsistentFields, 'read');
 
 		expect(CollectionTypes['articles']!.getFields()).toHaveProperty('metadata_func');
 	});
@@ -112,7 +112,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'read');
+		getTypes(sc as any, schema as any, mockInconsistentFields, 'read');
 
 		const funcType = sc.tcs.get('articles_metadata_func');
 		expect(funcType).toBeDefined();
@@ -129,7 +129,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'read');
+		getTypes(sc as any, schema as any, mockInconsistentFields, 'read');
 
 		const funcType = sc.tcs.get('articles_metadata_func');
 		const jsonSubField = funcType!.getFields()['json'] as any;
@@ -148,7 +148,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'read');
+		getTypes(sc as any, schema as any, mockInconsistentFields, 'read');
 
 		const funcType = sc.tcs.get('articles_metadata_func');
 		expect(funcType!.getFields()).toHaveProperty('count');
@@ -161,7 +161,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'read');
+		getTypes(sc as any, schema as any, mockInconsistentFields, 'read');
 
 		const funcType = sc.tcs.get('articles_metadata_func');
 		const countSubField = funcType!.getFields()['count'] as any;
@@ -177,7 +177,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		const { CollectionTypes } = getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'read');
+		const { CollectionTypes } = getTypes(sc as any, schema as any, mockInconsistentFields, 'read');
 
 		const funcField = CollectionTypes['articles']!.getFields()['metadata_func'] as any;
 		const obj = { metadata_count: 3, some_other: 'x' };
@@ -192,7 +192,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'read');
+		getTypes(sc as any, schema as any, mockInconsistentFields, 'read');
 
 		expect(sc.tcs.has('articles_tags_func')).toBe(false);
 	});
@@ -204,7 +204,7 @@ describe('getTypes – json() inside {field}_func (Phase 3)', () => {
 			}),
 		});
 
-		const { CollectionTypes } = getTypes(sc as any, 'items', schema as any, mockInconsistentFields, 'create');
+		const { CollectionTypes } = getTypes(sc as any, schema as any, mockInconsistentFields, 'create');
 
 		expect(CollectionTypes['articles']!.getFields()).not.toHaveProperty('metadata_func');
 	});
@@ -232,13 +232,7 @@ describe('getTypes – non-null marking (directus/directus#25888)', () => {
 			delete: {},
 		} as any;
 
-		const { CollectionTypes } = getTypes(
-			makeSchemaComposer() as any,
-			'items',
-			schema as any,
-			inconsistentFields,
-			action,
-		);
+		const { CollectionTypes } = getTypes(makeSchemaComposer() as any, schema as any, inconsistentFields, action);
 
 		return String(CollectionTypes[collection]!.getFields()[field.field]!.type);
 	}

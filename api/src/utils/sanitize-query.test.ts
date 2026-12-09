@@ -544,6 +544,24 @@ describe('search', () => {
 	});
 });
 
+describe('version', () => {
+	test.each([
+		[true, true],
+		['true', true],
+		['', true],
+		[false, false],
+		['false', false],
+	])('should sanitize %o to %s', async (version, expected) => {
+		const sanitizedQuery = await sanitizeQuery({ version }, null as any);
+
+		expect(sanitizedQuery.version).toBe(expected);
+	});
+
+	test('should throw on a non-boolean value', async () => {
+		await expect(sanitizeQuery({ version: 'draft' }, null as any)).rejects.toBeInstanceOf(InvalidQueryError);
+	});
+});
+
 describe('export', () => {
 	test('should accept valid value', async () => {
 		const format = 'json';

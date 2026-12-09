@@ -20,7 +20,7 @@ shadow row is never returned as a row of its own. Its system fields are attached
 ## Entry points
 
 - `ItemsService.readByQuery`: `isVersionedQuery(query)` (`version=true`) and `collection.versioned` turn the read into a
-  versioned read. Any other `version` value still goes through the old `handleVersion` (content versions) path.
+  versioned read. A published version key reads the live items as usual, any other `version` value is rejected.
 - `ItemsService.readOne`: with `version=true`, a key resolves to the live item, or its `archived` version once the live
   item is gone. It never resolves to a draft. Implemented as `readByQuery` with
   `{ id: { _eq: key }, directus_version: { type: { _in: ['published', 'archived'] } } }`.

@@ -62,7 +62,7 @@ export class MetaService {
 				filter: query.filter ?? null,
 				search: query.search ?? null,
 				aggregate: { count: ['*'] },
-				version: 'true',
+				version: true,
 			},
 			{ emitEvents: false },
 		);

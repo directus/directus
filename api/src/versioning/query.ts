@@ -17,7 +17,7 @@ type Context = { knex: Knex; schema: SchemaOverview };
  * Whether the query asks for versions, using `version=true`
  */
 export function isVersionedQuery(query: Query) {
-	return String(query.version) === 'true';
+	return query.version === true;
 }
 
 /**
