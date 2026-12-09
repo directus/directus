@@ -7,13 +7,16 @@ import { sandboxPort } from '@utils/sandbox-port.js';
 import { useSandbox } from '@utils/sandbox.js';
 import { expect, test } from 'vitest';
 
-/** Fires every 3 seconds, which has to stay comfortably above SETTLE. */
-const CRON = '*/3 * * * * *';
+/** Fires every 4 seconds, which has to stay above SETTLE by more than a tick can be delayed. */
+const CRON = '*/4 * * * * *';
 
 /**
  * How long to wait for a tick's remaining nodes to report in.
  */
-const SETTLE = 1000;
+const SETTLE = 2000;
+
+/** Timeout in case the test hangs. */
+const TICK_DEADLINE = 30_000;
 
 /**
  * A scheduled flow on two nodes: with a shared synchronization store exactly one node claims each
@@ -72,14 +75,32 @@ for (const [index, { name, store, runsPerTick }] of CONFIGS.entries()) {
 		const runs: Record<string, number> = {};
 		let measuring = false;
 
-		const tick = () => {
-			let seen!: () => void;
-			const fired = new Promise<void>((resolve) => (seen = resolve));
-			return { fired, seen: () => seen() };
+		const tick = (label: string) => {
+			const { promise, resolve } = Promise.withResolvers<void>();
+
+			return {
+				seen: resolve,
+				async fired() {
+					const abort = new AbortController();
+
+					try {
+						const outcome = await Promise.race([
+							promise.then(() => 'fired' as const),
+							sleep(TICK_DEADLINE, 'timeout' as const, { signal: abort.signal }),
+						]);
+
+						if (outcome === 'timeout') {
+							throw new Error(`Timed out after ${TICK_DEADLINE}ms waiting for the ${label} tick`);
+						}
+					} finally {
+						abort.abort();
+					}
+				},
+			};
 		};
 
-		const warmup = tick();
-		const measured = tick();
+		const warmup = tick('warmup');
+		const measured = tick('measured');
 
 		directus.logger.onLog((msg, _level, groups) => {
 			if (!msg.includes(scope)) return;
@@ -94,14 +115,14 @@ for (const [index, { name, store, runsPerTick }] of CONFIGS.entries()) {
 			measured.seen();
 		});
 
-		await warmup.fired;
+		await warmup.fired();
 		await sleep(SETTLE);
 
 		measuring = true;
 
 		// Measure exactly one tick. The count does not depend on how long anything took to get here,
 		// only on how many nodes claimed this single boundary.
-		await measured.fired;
+		await measured.fired();
 		await sleep(SETTLE);
 
 		const total = Object.values(runs).reduce((v, a) => a + v, 0);
