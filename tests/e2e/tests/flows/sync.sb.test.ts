@@ -10,9 +10,7 @@ import { expect, test } from 'vitest';
 /** Fires every 4 seconds, which has to stay above SETTLE by more than a tick can be delayed. */
 const CRON = '*/4 * * * * *';
 
-/**
- * How long to wait for a tick's remaining nodes to report in.
- */
+/** How long to wait for a tick's remaining nodes to report in. */
 const SETTLE = 2000;
 
 /** Timeout in case the test hangs. */
@@ -26,6 +24,23 @@ const CONFIGS = [
 	{ name: 'a shared synchronization store', store: 'redis', runsPerTick: 1 },
 	{ name: 'no shared synchronization store', store: 'memory', runsPerTick: 2 },
 ] as const;
+
+const withTimeout = async (promise: Promise<void>, label: string) => {
+	const abort = new AbortController();
+
+	try {
+		const outcome = await Promise.race([
+			promise.then(() => label),
+			sleep(TICK_DEADLINE, 'timeout' as const, { signal: abort.signal }),
+		]);
+
+		if (outcome === 'timeout') {
+			throw new Error(`Timed out after ${TICK_DEADLINE}ms waiting for the ${label} tick`);
+		}
+	} finally {
+		abort.abort();
+	}
+}
 
 for (const [index, { name, store, runsPerTick }] of CONFIGS.entries()) {
 	test(`a scheduled flow across two nodes with ${name}`, { timeout: 180_000 }, async () => {
@@ -75,54 +90,30 @@ for (const [index, { name, store, runsPerTick }] of CONFIGS.entries()) {
 		const runs: Record<string, number> = {};
 		let measuring = false;
 
-		const tick = (label: string) => {
-			const { promise, resolve } = Promise.withResolvers<void>();
-
-			return {
-				seen: resolve,
-				async fired() {
-					const abort = new AbortController();
-
-					try {
-						const outcome = await Promise.race([
-							promise.then(() => 'fired' as const),
-							sleep(TICK_DEADLINE, 'timeout' as const, { signal: abort.signal }),
-						]);
-
-						if (outcome === 'timeout') {
-							throw new Error(`Timed out after ${TICK_DEADLINE}ms waiting for the ${label} tick`);
-						}
-					} finally {
-						abort.abort();
-					}
-				},
-			};
-		};
-
-		const warmup = tick('warmup');
-		const measured = tick('measured');
+		const warmup = Promise.withResolvers<void>();
+		const measured = Promise.withResolvers<void>();
 
 		directus.logger.onLog((msg, _level, groups) => {
 			if (!msg.includes(scope)) return;
 
 			if (!measuring) {
-				warmup.seen();
+				warmup.resolve();
 				return;
 			}
 
 			const node = groups.at(-1) ?? 'single';
 			runs[node] = (runs[node] ?? 0) + 1;
-			measured.seen();
+			measured.resolve();
 		});
 
-		await warmup.fired();
+		await withTimeout(warmup.promise, 'warmup');
 		await sleep(SETTLE);
 
 		measuring = true;
 
 		// Measure exactly one tick. The count does not depend on how long anything took to get here,
 		// only on how many nodes claimed this single boundary.
-		await measured.fired();
+		await withTimeout(measured.promise, 'measured');
 		await sleep(SETTLE);
 
 		const total = Object.values(runs).reduce((v, a) => a + v, 0);
