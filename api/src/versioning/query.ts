@@ -110,8 +110,8 @@ export function getVersionedQueryShadows(collection: string, query: Query, conte
 }
 
 /**
- * Requested version system keys of a level
+ * Requested version fields of a level, `directus_version` or `directus_version.<key>`
  */
-export function getVersionKeys(children: ChildNode[]): string[] {
+export function getVersionFields(children: ChildNode[]): string[] {
 	return children.flatMap((child) => (child.type === 'version' ? [child.fieldKey] : []));
 }

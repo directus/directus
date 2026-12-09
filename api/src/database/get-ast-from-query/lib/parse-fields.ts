@@ -78,8 +78,8 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 		// Version system fields are returned under `directus_version` instead of being selected, `directus_version`
 		// itself requests its id. Keys that don't exist are rejected when the AST is validated.
 		if (options.versioned && (fieldKey === VERSION_FIELD || fieldKey.startsWith(`${VERSION_FIELD}.`))) {
-			const key = fieldKey.slice(VERSION_FIELD.length + 1) || 'id';
-			children[trackRootFieldOrder(`${VERSION_FIELD}.${key}`)] = { type: 'version', fieldKey: key };
+			const versionField = fieldKey === VERSION_FIELD ? `${VERSION_FIELD}.id` : fieldKey;
+			children[trackRootFieldOrder(versionField)] = { type: 'version', fieldKey: versionField };
 			continue;
 		}
 

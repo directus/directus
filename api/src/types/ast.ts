@@ -119,7 +119,7 @@ export type FunctionFieldNode = {
  */
 export type VersionNode = {
 	type: 'version';
-	/** Version system key, e.g. `type`. `directus_version` itself requests the `id`. */
+	/** Requested path, e.g. `directus_version.type`. `directus_version` itself is requested as `directus_version.id`. */
 	fieldKey: string;
 };
 

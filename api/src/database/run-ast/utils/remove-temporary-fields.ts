@@ -3,7 +3,7 @@ import { toArray } from '@directus/utils';
 import { cloneDeep, pick } from 'lodash-es';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { AST, NestedCollectionNode } from '../../../types/ast.js';
-import { getVersionKeys } from '../../../versioning/query.js';
+import { getVersionFields } from '../../../versioning/query.js';
 import { isLiveRow } from '../../../versioning/run.js';
 import { applyFunctionToColumnName } from './apply-function-to-column-name.js';
 
@@ -54,7 +54,7 @@ export function removeTemporaryFields(
 				);
 			}
 
-			const versionFields = getVersionKeys(ast.children[relatedCollection]!);
+			const versionFields = getVersionFields(ast.children[relatedCollection]!);
 
 			item =
 				fields[relatedCollection]!.length > 0 || versionFields.length > 0
@@ -82,7 +82,7 @@ export function removeTemporaryFields(
 			}
 		}
 
-		const versionFields = getVersionKeys(ast.children);
+		const versionFields = getVersionFields(ast.children);
 
 		// Aggregate results only hold the requested aggregates, so they're kept as a whole
 		if (ast.query?.aggregate) {
@@ -130,10 +130,13 @@ function pickFields(rawItem: Item, fields: string[], aliasFields: string[], vers
 	const item = pick(rawItem, fields.map(applyFunctionToColumnName), aliasFields);
 	const version = rawItem[VERSION_FIELD] ?? {};
 
-	if (versionFields.length === 1 && versionFields[0] === 'id') {
+	if (versionFields.length === 1 && versionFields[0] === `${VERSION_FIELD}.id`) {
 		item[VERSION_FIELD] = version.id ?? null;
 	} else if (versionFields.length > 0) {
-		item[VERSION_FIELD] = pick(version, versionFields);
+		item[VERSION_FIELD] = pick(
+			version,
+			versionFields.map((field) => field.slice(VERSION_FIELD.length + 1)),
+		);
 	}
 
 	return item;

@@ -10,7 +10,7 @@ import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
-import { getVersionedQueryShadows, getVersionKeys, isVersionedQuery } from './query.js';
+import { getVersionedQueryShadows, getVersionFields, isVersionedQuery } from './query.js';
 import { extractVersioning } from './schema.js';
 
 vi.mock('../permissions/lib/fetch-policies.js', () => ({ fetchPolicies: vi.fn().mockResolvedValue(['policy']) }));
@@ -191,39 +191,41 @@ describe('isVersionedQuery', () => {
 });
 
 describe('version system fields', () => {
-	const allKeys = Object.keys(VERSION_SYSTEM_FIELDS).sort();
+	const allFields = Object.keys(VERSION_SYSTEM_FIELDS)
+		.map((key) => `directus_version.${key}`)
+		.sort();
 
 	test('splits version system fields off the other fields', async () => {
 		const ast = await getAst('articles', { fields: ['id', 'directus_version.type'] });
 
 		expect(ast.children).toEqual([
 			expect.objectContaining({ type: 'field', name: 'id' }),
-			{ type: 'version', fieldKey: 'type' },
+			{ type: 'version', fieldKey: 'directus_version.type' },
 		]);
 	});
 
 	test('returns the id for directus_version, without duplicates', async () => {
 		const ast = await getAst('articles', { fields: ['directus_version', 'directus_version.id'] });
 
-		expect(getVersionKeys(ast.children)).toEqual(['id']);
+		expect(getVersionFields(ast.children)).toEqual(['directus_version.id']);
 	});
 
 	test('returns the id for *', async () => {
 		const ast = await getAst('articles', { fields: ['*'] });
 
-		expect(getVersionKeys(ast.children)).toEqual(['id']);
+		expect(getVersionFields(ast.children)).toEqual(['directus_version.id']);
 	});
 
 	test('returns every key for directus_version.*', async () => {
 		const ast = await getAst('articles', { fields: ['id', 'directus_version.type', 'directus_version.*'] });
 
-		expect(getVersionKeys(ast.children).sort()).toEqual(allKeys);
+		expect(getVersionFields(ast.children).sort()).toEqual(allFields);
 	});
 
 	test('combines the id of the wildcard with other keys', async () => {
 		const ast = await getAst('articles', { fields: ['*', 'directus_version.type'] });
 
-		expect(getVersionKeys(ast.children).sort()).toEqual(['id', 'type']);
+		expect(getVersionFields(ast.children).sort()).toEqual(['directus_version.id', 'directus_version.type']);
 	});
 
 	test('marks every level as versioned, without version nodes when no version system fields are requested', async () => {
@@ -232,8 +234,8 @@ describe('version system fields', () => {
 
 		expect(ast.versioned).toBe(true);
 		expect(node.versioned).toBe(true);
-		expect(getVersionKeys(ast.children)).toEqual([]);
-		expect(node.type === 'm2o' && getVersionKeys(node.children)).toEqual([]);
+		expect(getVersionFields(ast.children)).toEqual([]);
+		expect(node.type === 'm2o' && getVersionFields(node.children)).toEqual([]);
 	});
 });
 
@@ -548,7 +550,7 @@ describe('fields', () => {
 		const node = ast.children.find((child) => child.type === 'm2o')!;
 
 		expect(node.fieldKey).toBe('writer');
-		expect(node.children).toEqual([{ type: 'version', fieldKey: 'type' }]);
+		expect(node.children).toEqual([{ type: 'version', fieldKey: 'directus_version.type' }]);
 	});
 
 	test('returns version system fields of every related collection of unscoped a2o fields', async () => {
@@ -556,8 +558,8 @@ describe('fields', () => {
 		const node = ast.children.find((child) => child.type === 'a2o')!;
 
 		expect(node.type === 'a2o' && node.children).toEqual({
-			authors: [{ type: 'version', fieldKey: 'type' }],
-			categories: [{ type: 'version', fieldKey: 'type' }],
+			authors: [{ type: 'version', fieldKey: 'directus_version.type' }],
+			categories: [{ type: 'version', fieldKey: 'directus_version.type' }],
 		});
 	});
 
@@ -591,8 +593,13 @@ describe('fields', () => {
 		const ast = await getAst('articles', { fields: ['*.*'] });
 		const node = ast.children.find((child) => child.type === 'm2o')!;
 
-		expect(getVersionKeys(ast.children).sort()).toEqual(Object.keys(VERSION_SYSTEM_FIELDS).sort());
-		expect(node.type === 'm2o' && getVersionKeys(node.children)).toEqual(['id']);
+		expect(getVersionFields(ast.children).sort()).toEqual(
+			Object.keys(VERSION_SYSTEM_FIELDS)
+				.map((key) => `directus_version.${key}`)
+				.sort(),
+		);
+
+		expect(node.type === 'm2o' && getVersionFields(node.children)).toEqual(['directus_version.id']);
 	});
 
 	test('ignores version system fields of paths that are no relation', async () => {

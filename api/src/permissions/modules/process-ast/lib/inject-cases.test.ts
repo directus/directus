@@ -367,7 +367,7 @@ test('Limits the rows of a versioned node to the live and shadow permissions', (
 		children: [
 			{ fieldKey: 'title', whenCase: [] },
 			{ fieldKey: 'body', whenCase: [] },
-			{ type: 'version', fieldKey: 'id' },
+			{ type: 'version', fieldKey: 'directus_version.id' },
 		],
 		versioned: true,
 	};
@@ -392,7 +392,7 @@ test('Limits the rows of a versioned node to the live and shadow permissions', (
 	expect(ast.children).toEqual([
 		{ fieldKey: 'title', whenCase: [0, 1] },
 		{ fieldKey: 'body', whenCase: [0] },
-		{ type: 'version', fieldKey: 'id' },
+		{ type: 'version', fieldKey: 'directus_version.id' },
 	]);
 });
 

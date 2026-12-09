@@ -4,11 +4,13 @@ import { VERSION_FIELD } from '../../../../services/version-tables/constants.js'
 import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
+import { isVersionSystemField } from '../../../../versioning/fields.js';
 import { getVersionedQueryShadows } from '../../../../versioning/query.js';
 import type { Context } from '../../../types.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
+import { createFieldsForbiddenError } from '../utils/validate-path/create-error.js';
 import { walkAst } from '../utils/walk-ast.js';
 
 /**
@@ -52,6 +54,8 @@ export type FieldsByPath = Map<string, Entry>;
  * 'author'   → authors    { action: { name } }
  * 'category' → categories { read: { name } }
  * ```
+ *
+ * Versioned levels also add the shadow tables their query reads, see `Entry['shadow']`.
  */
 export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 	const { schema } = context;
@@ -62,7 +66,7 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 
 		for (const child of children) {
 			if (child.type === 'version') {
-				fields.add(toVersionField(child.fieldKey));
+				addVersionField(fields, child.fieldKey, path, collection);
 				continue;
 			}
 
@@ -91,11 +95,16 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				// a2o parts are scoped to a related collection, `item:pages`
 				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
 
-				const partFields = addPathToFieldMap(fieldMap, group, [...path, ...stack], collectionContext);
+				const partPath = [...path, ...stack];
+				const partFields = addPathToFieldMap(fieldMap, group, partPath, collectionContext);
 
 				// Version system fields aren't relations, their key is the last part of the path
 				if (versioned && field === VERSION_FIELD) {
-					partFields.add(toVersionField(queryPath[index + 1]));
+					// undefined means it's a filter like { directus_version: { _null: true } }
+					const versionField =
+						queryPath[index + 1] === undefined ? VERSION_FIELD : `${VERSION_FIELD}.${queryPath[index + 1]}`;
+
+					addVersionField(partFields, versionField, partPath, collectionContext);
 					break;
 				}
 
@@ -111,18 +120,7 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				stack.push(part);
 			}
 		}
-	}
 
-	return fieldMap;
-}
-
-/**
- * Add the shadow tables each versioned level of the AST reads, with the fields it reads from them, which require read
- * permission. Only after the version system fields are validated, as rewriting the query for the shadows maps them to
- * columns, which throws for keys that don't exist.
- */
-export function addShadowsToFieldMap(fieldMap: FieldsByPath, ast: AST, context: Context) {
-	for (const { path, collection, query, versioned } of walkAst(ast)) {
 		if (!versioned) continue;
 
 		for (const [shadow, fields] of getVersionedQueryShadows(collection, query, context)) {
@@ -131,6 +129,21 @@ export function addShadowsToFieldMap(fieldMap: FieldsByPath, ast: AST, context: 
 			entry.read = new Set([...(entry.read ?? []), ...fields]);
 		}
 	}
+
+	return fieldMap;
+}
+
+/**
+ * Add a version system field, throwing like `validatePathExistence` for keys that don't exist, and for
+ * `directus_version` itself. They have to be rejected before the shadows of the level are collected, as rewriting its
+ * query maps the keys to columns, which throws a less specific error.
+ */
+function addVersionField(fields: Set<FieldKey>, field: FieldKey, path: QueryPath, collection: CollectionKey) {
+	if (!isVersionSystemField(field)) {
+		throw createFieldsForbiddenError(path.join('.'), collection, [field]);
+	}
+
+	fields.add(field);
 }
 
 /**
@@ -143,13 +156,6 @@ export function addPathToFieldMap(
 	collection: CollectionKey,
 ): Set<FieldKey> {
 	return (getEntry(fieldMap, path, collection)[group] ??= new Set());
-}
-
-/**
- * Field of a key of `directus_version`, `directus_version` itself for `undefined`
- */
-function toVersionField(key: string | undefined) {
-	return key === undefined ? VERSION_FIELD : `${VERSION_FIELD}.${key}`;
 }
 
 /**

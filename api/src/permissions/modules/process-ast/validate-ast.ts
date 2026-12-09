@@ -37,7 +37,9 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 		await assertCollectionActive({ accountability, action, collection }, context);
 	}
 
-	for (const [path, { collection, action, read }] of fieldMap) {
+	for (const [path, { collection, action, read, shadow }] of fieldMap) {
+		if (shadow) continue;
+
 		validatePathExistence(path, collection, new Set([...(action ?? []), ...(read ?? [])]), context.schema);
 	}
 
@@ -51,11 +53,12 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 	const permissions = await fetchFor(action);
 	const readPermissions = action === 'read' ? permissions : await fetchFor('read');
 
-	for (const [key, { collection, action, read }] of fieldMap) {
-		// TODO: shadow permission errors might be named
+	for (const [key, { collection, action, read, shadow }] of fieldMap) {
+		// Errors of shadow tables name the level that reads them, whose path is the key without the shadow table
+		const path = shadow ? key.split('.').slice(0, -1).join('.') : key;
 
-		if (action) validatePathPermissions(key, permissions, collection, action);
-		if (read) validatePathPermissions(key, readPermissions, collection, read);
+		if (action) validatePathPermissions(path, permissions, collection, action);
+		if (read) validatePathPermissions(path, readPermissions, collection, read);
 	}
 
 	injectCases(ast, permissions, context.schema);
