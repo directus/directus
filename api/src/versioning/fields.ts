@@ -4,15 +4,15 @@ import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables
 /**
  * Whether the field refers to the version system fields, either `directus_version` itself or one of its keys
  */
-export function isSystemField(field: string) {
+export function isVersionSystemField(field: string) {
 	return field === VERSION_FIELD || field.startsWith(`${VERSION_FIELD}.`);
 }
 
 /**
  * Column of a `directus_version.<key>` field in the shadow table, other fields are returned as is
  */
-export function toSystemColumn(field: string) {
-	if (!isSystemField(field)) return field;
+export function toVersionSystemColumn(field: string) {
+	if (!isVersionSystemField(field)) return field;
 
 	const key = field.slice(VERSION_FIELD.length + 1);
 	assertSystemColumn(key);

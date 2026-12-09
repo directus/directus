@@ -3,6 +3,7 @@ import { toArray } from '@directus/utils';
 import { cloneDeep, pick } from 'lodash-es';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { AST, NestedCollectionNode } from '../../../types/ast.js';
+import { getVersionKeys } from '../../../versioning/query.js';
 import { isLiveRow } from '../../../versioning/run.js';
 import { applyFunctionToColumnName } from './apply-function-to-column-name.js';
 
@@ -25,6 +26,8 @@ export function removeTemporaryFields(
 			if (!nestedCollectionNodes[relatedCollection]) nestedCollectionNodes[relatedCollection] = [];
 
 			for (const child of ast.children[relatedCollection]!) {
+				if (child.type === 'version') continue;
+
 				if (child.type === 'field' || child.type === 'functionField') {
 					fields[relatedCollection]!.push(child.name);
 				} else {
@@ -51,7 +54,7 @@ export function removeTemporaryFields(
 				);
 			}
 
-			const versionFields = ast.versioning?.[relatedCollection]?.fields ?? [];
+			const versionFields = getVersionKeys(ast.children[relatedCollection]!);
 
 			item =
 				fields[relatedCollection]!.length > 0 || versionFields.length > 0
@@ -66,6 +69,8 @@ export function removeTemporaryFields(
 		const nestedCollectionNodes: NestedCollectionNode[] = [];
 
 		for (const child of ast.children) {
+			if (child.type === 'version') continue;
+
 			if ('alias' in child && child.alias === true) {
 				aliasFields.push(child.fieldKey);
 			} else {
@@ -77,7 +82,7 @@ export function removeTemporaryFields(
 			}
 		}
 
-		const versionFields = ast.versioning?.fields ?? [];
+		const versionFields = getVersionKeys(ast.children);
 
 		// Aggregate results only hold the requested aggregates, so they're kept as a whole
 		if (ast.query?.aggregate) {
@@ -103,7 +108,7 @@ export function removeTemporaryFields(
 
 			if (fields.length > 0 || versionFields.length > 0) {
 				item = pickFields(rawItem, fields, aliasFields, versionFields);
-			} else if (ast.versioning && !isLiveRow(rawItem)) {
+			} else if (ast.versioned && !isLiveRow(rawItem)) {
 				// Versions don't necessarily have a primary key, they're returned by their version id instead
 				item = { [VERSION_FIELD]: rawItem[VERSION_FIELD]?.id ?? null };
 			} else {

@@ -25,14 +25,16 @@ export function injectCases(ast: AST, permissions: Permission[], schema: SchemaO
  * table of a versioned level apply to its version rows instead of the ones of the collection.
  */
 function getLevelCases(
-	{ collection, children, versioning }: CollectionNode,
+	{ collection, children: allChildren, versioned }: CollectionNode,
 	permissions: Permission[],
 	schema: SchemaOverview,
 ) {
+	// Version system fields aren't fields of the collection, permissions don't apply to them
+	const children = allChildren.filter((child) => child.type !== 'version');
 	// Use uniq here, since there might be multiple duplications due to aliases or functions
 	const requestedKeys = uniq(children.map(getUnaliasedFieldKey));
 	const live = getCases(collection, permissions, requestedKeys);
-	const shadow = versioning ? schema.versioning?.[collection]?.shadow?.collection : null;
+	const shadow = versioned ? schema.versioning?.[collection]?.shadow?.collection : null;
 	const versions = shadow ? getCases(shadow, permissions, requestedKeys) : null;
 
 	const cases = versions

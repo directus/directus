@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { assertSystemColumn, isSystemField, toSystemColumn } from './fields.js';
+import { assertSystemColumn, isVersionSystemField, toVersionSystemColumn } from './fields.js';
 
 describe('isSystemField', () => {
 	test.each([
@@ -9,7 +9,7 @@ describe('isSystemField', () => {
 		['title', false],
 		['author.directus_version.type', false],
 	])('%s → %s', (field, expected) => {
-		expect(isSystemField(field)).toBe(expected);
+		expect(isVersionSystemField(field)).toBe(expected);
 	});
 });
 
@@ -26,10 +26,10 @@ describe('assertSystemColumn', () => {
 
 describe('toSystemColumn', () => {
 	test('maps version system fields to their column', () => {
-		expect(toSystemColumn('directus_version.user_created')).toBe('version_user_created');
+		expect(toVersionSystemColumn('directus_version.user_created')).toBe('version_user_created');
 	});
 
 	test('keeps other fields', () => {
-		expect(toSystemColumn('title')).toBe('title');
+		expect(toVersionSystemColumn('title')).toBe('title');
 	});
 });

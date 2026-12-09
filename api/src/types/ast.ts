@@ -4,7 +4,7 @@ import type { Knex } from 'knex';
 export type M2ONode = {
 	type: 'm2o';
 	name: string;
-	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
+	children: ChildNode[];
 	query: Query;
 	fieldKey: string;
 	relation: Relation;
@@ -21,17 +21,15 @@ export type M2ONode = {
 	 */
 	cases: Filter[];
 
-	/**
-	 * Set when the read includes versions of the related items
-	 */
-	versioning?: VersionedNode;
+	/** See `AST['versioned']` */
+	versioned?: boolean;
 };
 
 export type A2MNode = {
 	type: 'a2o';
 	names: string[];
 	children: {
-		[collection: string]: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
+		[collection: string]: ChildNode[];
 	};
 	query: {
 		[collection: string]: Query;
@@ -56,18 +54,14 @@ export type A2MNode = {
 		[collection: string]: Filter[];
 	};
 
-	/**
-	 * Set per related collection when the read includes versions of the related items
-	 */
-	versioning?: {
-		[collection: string]: VersionedNode;
-	};
+	/** See `AST['versioned']` */
+	versioned?: boolean;
 };
 
 export type O2MNode = {
 	type: 'o2m';
 	name: string;
-	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
+	children: ChildNode[];
 	query: Query;
 	fieldKey: string;
 	relation: Relation;
@@ -84,10 +78,8 @@ export type O2MNode = {
 	 */
 	cases: Filter[];
 
-	/**
-	 * Set when the read includes versions of the related items
-	 */
-	versioning?: VersionedNode;
+	/** See `AST['versioned']` */
+	versioned?: boolean;
 };
 
 export type NestedCollectionNode = M2ONode | O2MNode | A2MNode;
@@ -123,24 +115,20 @@ export type FunctionFieldNode = {
 };
 
 /**
- * Read of a node that includes versions: live items, with the system fields of their published version, together with
- * all other versions of the collection. The node itself describes the read of the live collection, which permissions
- * are validated against. How the collection is read with its versions is in `schema.versioning`.
+ * Requested version system field of a level of a versioned read, returned under `directus_version`
  */
-export type VersionedNode = {
-	/** Requested version system fields, returned under `directus_version` */
-	fields: string[];
-	/**
-	 * Column next to the relation field that links to a version instead of a live item, e.g. `version_ref_author`.
-	 * Null on the root and on relations without one.
-	 */
-	reference: string | null;
+export type VersionNode = {
+	type: 'version';
+	/** Version system key, e.g. `type`. `directus_version` itself requests the `id`. */
+	fieldKey: string;
 };
+
+export type ChildNode = NestedCollectionNode | FieldNode | FunctionFieldNode | VersionNode;
 
 export type AST = {
 	type: 'root';
 	name: string;
-	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
+	children: ChildNode[];
 	query: Query;
 
 	/**
@@ -149,9 +137,11 @@ export type AST = {
 	cases: Filter[];
 
 	/**
-	 * Set when the read includes versions of the items
+	 * Every level of the read includes versions of its items: live items, with the system fields of their published
+	 * version, together with all other versions of the collection. The nodes describe the read of the live collections,
+	 * which permissions are validated against. How a collection is read with its versions is in `schema.versioning`.
 	 */
-	versioning?: VersionedNode;
+	versioned?: boolean;
 };
 
 /**
@@ -159,10 +149,9 @@ export type AST = {
  */
 export type ReadLevel = {
 	collection: string;
-	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
+	children: ChildNode[];
 	query: Query;
 	cases: Filter[];
-	readonly versioning: VersionedNode | undefined;
 	/** Subquery the rows are read from instead of the table of the collection */
 	source?: Knex.QueryBuilder | undefined;
 };

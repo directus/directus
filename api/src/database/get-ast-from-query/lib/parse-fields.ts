@@ -7,9 +7,10 @@ import { isEmpty } from 'lodash-es';
 import { fetchPermissions } from '../../../permissions/lib/fetch-permissions.js';
 import { fetchPolicies } from '../../../permissions/lib/fetch-policies.js';
 import { assertCollectionActive } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
-import type { FieldNode, FunctionFieldNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
+import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
+import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
-import { assertVersionedAliases, getVersionedNode, splitVersionFields } from '../../../versioning/query.js';
+import { isVersionSystemField } from '../../../versioning/fields.js';
 import { getAllowedSort } from '../utils/get-allowed-sort.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import { convertWildcards } from './convert-wildcards.js';
@@ -25,9 +26,10 @@ export interface ParseFieldsOptions {
 	query: Query;
 	deep?: Record<string, any>;
 	/**
-	 * Mark the nested levels as versioned, with their version system fields split off their fields
+	 * Split the version system fields off the fields of every level into a version node, and link the relations to
+	 * versions by their reference column
 	 */
-	versioning?: boolean | undefined;
+	versioned?: boolean | undefined;
 }
 
 export interface ParseFieldsContext {
@@ -36,27 +38,22 @@ export interface ParseFieldsContext {
 	parentRelation?: Relation;
 }
 
-export async function parseFields(
-	options: ParseFieldsOptions,
-	context: ParseFieldsContext,
-): Promise<[] | (NestedCollectionNode | FieldNode | FunctionFieldNode)[]> {
-	let { fields } = options;
-	if (!fields) return [];
+export async function parseFields(options: ParseFieldsOptions, context: ParseFieldsContext): Promise<ChildNode[]> {
+	const fields = options.fields
+		? await convertWildcards(
+				{
+					fields: options.fields,
+					collection: options.parentCollection,
+					alias: options.query.alias,
+					accountability: options.accountability,
+					backlink: options.query.backlink,
+					versioned: options.versioned,
+				},
+				context,
+			)
+		: [];
 
-	fields = await convertWildcards(
-		{
-			fields,
-			collection: options.parentCollection,
-			alias: options.query.alias,
-			accountability: options.accountability,
-			backlink: options.query.backlink,
-		},
-		context,
-	);
-
-	if (!fields || !Array.isArray(fields)) return [];
-
-	const children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[] = [];
+	const children: ChildNode[] = [];
 
 	const policies =
 		options.accountability && options.accountability.admin === false
@@ -79,6 +76,14 @@ export async function parseFields(
 	};
 
 	for (const fieldKey of fields) {
+		// Version system fields are returned under `directus_version` instead of being selected, `directus_version`
+		// itself requests its id. Keys that don't exist are rejected when the AST is validated.
+		if (options.versioned && isVersionSystemField(fieldKey)) {
+			const key = fieldKey.slice(VERSION_FIELD.length + 1) || 'id';
+			children[trackRootFieldOrder(`${VERSION_FIELD}.${key}`)] = { type: 'version', fieldKey: key };
+			continue;
+		}
+
 		let alias = false;
 		let name = fieldKey;
 
@@ -298,37 +303,19 @@ export async function parseFields(
 				// reset alias to empty if none are present
 				childQuery.alias = isEmpty(deepAlias) ? {} : deepAlias;
 
-				let collectionFields = Array.isArray(nestedFields) ? nestedFields : nestedFields[relatedCollection] || [];
-				let versionFields: string[] | undefined;
-
-				if (options.versioning) {
-					const split = splitVersionFields(collectionFields);
-					collectionFields = split.fields;
-					versionFields = split.versionFields;
-				}
-
 				child.children[relatedCollection] = await parseFields(
 					{
 						parentCollection: relatedCollection,
-						fields: collectionFields,
+						fields: Array.isArray(nestedFields) ? nestedFields : nestedFields[relatedCollection] || [],
 						query: childQuery,
 						deep: collectionDeep,
 						accountability: options.accountability,
-						versioning: options.versioning,
+						versioned: options.versioned,
 					},
 					{ ...context, parentRelation: relation },
 				);
 
 				child.query[relatedCollection] = getDeepQuery(collectionDeep || {});
-
-				if (versionFields) {
-					assertVersionedAliases(relatedCollection, child.query[relatedCollection], context.schema);
-
-					child.versioning = {
-						...child.versioning,
-						[relatedCollection]: getVersionedNode(versionFields, relation, context),
-					};
-				}
 
 				child.relatedKey[relatedCollection] = context.schema.collections[relatedCollection]!.primary;
 			}
@@ -358,15 +345,6 @@ export async function parseFields(
 			// reset alias to empty if none are present
 			childQuery.alias = isEmpty(deepAlias) ? {} : deepAlias;
 
-			let collectionFields = nestedFields as string[];
-			let versionFields: string[] | undefined;
-
-			if (options.versioning) {
-				const split = splitVersionFields(collectionFields);
-				collectionFields = split.fields;
-				versionFields = split.versionFields;
-			}
-
 			child = {
 				type: relationType,
 				name: relatedCollection,
@@ -378,11 +356,11 @@ export async function parseFields(
 				children: await parseFields(
 					{
 						parentCollection: relatedCollection,
-						fields: collectionFields,
+						fields: nestedFields as string[],
 						query: childQuery,
 						deep: options.deep?.[fieldKey] || {},
 						accountability: options.accountability,
-						versioning: options.versioning,
+						versioned: options.versioned,
 					},
 					{ ...context, parentRelation: relation },
 				),
@@ -402,12 +380,9 @@ export async function parseFields(
 				// are correctly grouped under the foreign key when extracting the grouped results from the nested queries.
 				child.query.group.unshift(relation.field);
 			}
-
-			if (child && versionFields) {
-				assertVersionedAliases(relatedCollection, child.query, context.schema);
-				child.versioning = getVersionedNode(versionFields, relation, context);
-			}
 		}
+
+		if (child && options.versioned) child.versioned = true;
 
 		if (child) {
 			children[trackRootFieldOrder(fieldKey)] = child;
@@ -415,7 +390,10 @@ export async function parseFields(
 	}
 
 	// Deduplicate any children fields that are included both as a regular field, and as a nested m2o field
-	const nestedCollectionNodes = children.filter((childNode) => childNode.type !== 'field');
+	// Version nodes are keyed by their system key, which may equal a regular field's key
+	const nestedCollectionNodes = children.filter(
+		(childNode) => childNode.type !== 'field' && childNode.type !== 'version',
+	);
 
 	return children.filter((childNode) => {
 		const existsAsNestedRelational = !!nestedCollectionNodes.find(

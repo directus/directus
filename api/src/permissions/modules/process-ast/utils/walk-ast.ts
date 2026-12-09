@@ -1,17 +1,6 @@
 import type { Filter, Query } from '@directus/types';
-import type {
-	A2MNode,
-	AST,
-	FieldNode,
-	FunctionFieldNode,
-	M2ONode,
-	NestedCollectionNode,
-	O2MNode,
-	VersionedNode,
-} from '../../../../types/ast.js';
+import type { A2MNode, AST, ChildNode, M2ONode, NestedCollectionNode, O2MNode } from '../../../../types/ast.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
-
-type Children = (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
 
 /**
  * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node. Its properties
@@ -26,9 +15,10 @@ export type CollectionNode = {
 	 */
 	path: string[];
 	parent: CollectionNode | null;
-	children: Children;
+	children: ChildNode[];
 	query: Query;
-	readonly versioning: VersionedNode | undefined;
+	/** The level is part of a versioned read, see `AST['versioned']` */
+	readonly versioned: boolean;
 	cases: Filter[];
 };
 
@@ -71,6 +61,7 @@ function createLevel(
 		collection,
 		path,
 		parent,
+		versioned: node.versioned === true,
 		get children() {
 			return node.children;
 		},
@@ -82,9 +73,6 @@ function createLevel(
 		},
 		set query(query) {
 			node.query = query;
-		},
-		get versioning() {
-			return node.versioning;
 		},
 		get cases() {
 			return node.cases;
@@ -101,6 +89,7 @@ function createA2OLevel(node: A2MNode, collection: string, path: string[], paren
 		collection,
 		path,
 		parent,
+		versioned: node.versioned === true,
 		get children() {
 			return node.children[collection] ?? [];
 		},
@@ -112,9 +101,6 @@ function createA2OLevel(node: A2MNode, collection: string, path: string[], paren
 		},
 		set query(query) {
 			node.query[collection] = query;
-		},
-		get versioning() {
-			return node.versioning?.[collection];
 		},
 		get cases() {
 			return node.cases[collection] ?? [];

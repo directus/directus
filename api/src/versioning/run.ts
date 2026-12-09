@@ -1,4 +1,4 @@
-import type { CollectionVersioning, Filter, Item, SchemaOverview } from '@directus/types';
+import type { CollectionVersioning, Filter, Item, Relation, SchemaOverview } from '@directus/types';
 import { mergeFilters, toArray } from '@directus/utils';
 import type { Knex } from 'knex';
 import { isNil, isPlainObject, mapKeys, uniq } from 'lodash-es';
@@ -6,8 +6,9 @@ import { getHelpers } from '../database/helpers/index.js';
 import { getUnaliasedFieldKey } from '../permissions/utils/get-unaliased-field-key.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { A2MNode, FieldNode, M2ONode, O2MNode, ReadLevel } from '../types/ast.js';
-import { isSystemField } from './fields.js';
+import { isVersionSystemField } from './fields.js';
 import { rewriteVersionedQuery } from './query.js';
+import { findUnionCollection } from './schema.js';
 import { getUnionSource } from './source.js';
 
 const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
@@ -165,11 +166,22 @@ function getVersionId(row: Item) {
 }
 
 /**
+ * Column next to the relation field that links to a version instead of a live item, e.g. `version_ref_author`. It is on
+ * the parent rows for m2o and a2o relations and on the related rows for o2m relations, the collection of the relation
+ * either way. That collection is the union collection once the parent level was read with its versions.
+ */
+function getVersionReference(relation: Relation, schema: SchemaOverview): string | null {
+	const versioning = schema.versioning?.[relation.collection] ?? findUnionCollection(schema, relation.collection)?.[1];
+
+	return versioning?.references[relation.field] ?? null;
+}
+
+/**
  * Limit a versioned m2o or o2m node to the rows related to the parent rows. Live parents link to live items through the
  * relation, other versions through their version references.
  */
 export function applyVersionedParentFilter(node: M2ONode | O2MNode, parents: Item[], schema: SchemaOverview) {
-	const { reference } = node.versioning!;
+	const reference = getVersionReference(node.relation, schema);
 	const { field } = node.relation;
 	let filter: Filter;
 
@@ -194,20 +206,22 @@ export function applyVersionedParentFilter(node: M2ONode | O2MNode, parents: Ite
 }
 
 /**
- * Limit each versioned related collection of an a2o node to the rows the parent rows of that collection relate to
+ * Limit each related collection of a versioned a2o node to the rows the parent rows of that collection relate to
  */
 export function applyVersionedA2OParentFilter(node: A2MNode, parents: Item[], schema: SchemaOverview) {
 	const collectionField = node.relation.meta!.one_collection_field!;
 
 	for (const collection of node.names) {
-		const versioning = node.versioning?.[collection];
-
-		if (!versioning) continue;
-
 		const related = parents.filter((parent) => parent[collectionField] === collection);
 		const primary = schema.collections[collection]!.primary;
 		const query = node.query[collection];
-		const filter = getSingleRelatedFilter(related, node.relation.field, primary, versioning.reference);
+
+		const filter = getSingleRelatedFilter(
+			related,
+			node.relation.field,
+			primary,
+			getVersionReference(node.relation, schema),
+		);
 
 		node.query[collection] = { ...query, filter: mergeFilters(query?.filter ?? null, filter), limit: -1 };
 	}
@@ -295,7 +309,13 @@ function getRelatedRowsFilter(keyColumn: string, keys: unknown[], idColumn: stri
  */
 export function mergeVersionedM2O(node: M2ONode, nestedItems: Item[], parents: Item[], schema: SchemaOverview) {
 	const primary = schema.collections[node.relation.related_collection!]!.primary;
-	const lookup = createSingleRelatedLookup(nestedItems, node.relation.field, primary, node.versioning!.reference);
+
+	const lookup = createSingleRelatedLookup(
+		nestedItems,
+		node.relation.field,
+		primary,
+		getVersionReference(node.relation, schema),
+	);
 
 	for (const parent of parents) {
 		parent[node.fieldKey] = lookup(parent);
@@ -306,8 +326,8 @@ export function mergeVersionedM2O(node: M2ONode, nestedItems: Item[], parents: I
  * Add the o2m related rows to their parents: live rows to the live parent they relate to, and rows referencing a
  * version to that version
  */
-export function mergeVersionedO2M(node: O2MNode, nestedItems: Item[], parents: Item[]) {
-	const { reference } = node.versioning!;
+export function mergeVersionedO2M(node: O2MNode, nestedItems: Item[], parents: Item[], schema: SchemaOverview) {
+	const reference = getVersionReference(node.relation, schema);
 	const { field } = node.relation;
 	const live = new Map<string, Item>();
 	const versions = new Map<string, Item>();
@@ -334,11 +354,11 @@ export function mergeVersionedO2M(node: O2MNode, nestedItems: Item[], parents: I
  * Value of a field of a row of a versioned level, which has its version system fields under `directus_version`
  */
 export function getVersionedValue(row: Item, field: string) {
-	return isSystemField(field) ? row[VERSION_FIELD]?.[field.slice(VERSION_FIELD.length + 1)] : row[field];
+	return isVersionSystemField(field) ? row[VERSION_FIELD]?.[field.slice(VERSION_FIELD.length + 1)] : row[field];
 }
 
 /**
- * Lookup of the related item of an a2o field of a parent, per versioned related collection, see
+ * Lookup of the related item of a versioned a2o field of a parent, per related collection, see
  * `createSingleRelatedLookup`
  */
 export function createVersionedA2OLookup(node: A2MNode, nestedItems: Record<string, Item[]>, schema: SchemaOverview) {
@@ -349,9 +369,14 @@ export function createVersionedA2OLookup(node: A2MNode, nestedItems: Record<stri
 
 		if (!lookup) {
 			const primary = schema.collections[collection]!.primary;
-			const reference = node.versioning?.[collection]?.reference ?? null;
 
-			lookup = createSingleRelatedLookup(nestedItems[collection] ?? [], node.relation.field, primary, reference);
+			lookup = createSingleRelatedLookup(
+				nestedItems[collection] ?? [],
+				node.relation.field,
+				primary,
+				getVersionReference(node.relation, schema),
+			);
+
 			lookups.set(collection, lookup);
 		}
 

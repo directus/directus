@@ -34,7 +34,7 @@ export async function runAst(
 	const knex = options?.knex || getDatabase();
 
 	// Every level of a versioned read reads from a union collection, which the union schema adds
-	if (ast.versioning) schema = getUnionSchema(schema);
+	if (ast.versioned) schema = getUnionSchema(schema);
 
 	if (ast.type === 'a2o') {
 		const results: { [collection: string]: null | Item | Item[] } = {};
@@ -45,7 +45,6 @@ export async function runAst(
 				children: ast.children[collection]!,
 				query: ast.query[collection]!,
 				cases: ast.cases[collection] ?? [],
-				versioning: ast.versioning?.[collection],
 			});
 		}
 
@@ -57,7 +56,6 @@ export async function runAst(
 		children: ast.children,
 		query: options?.query || ast.query,
 		cases: ast.cases,
-		versioning: ast.versioning,
 	});
 
 	/**
@@ -76,7 +74,7 @@ export async function runAst(
 	 */
 	async function run(level: ReadLevel) {
 		const env = useEnv();
-		const collectionVersioning = level.versioning ? applyVersionedRead(level, schema, knex) : undefined;
+		const collectionVersioning = ast.versioned ? applyVersionedRead(level, schema, knex) : undefined;
 
 		const { collection, children, query, cases, source } = level;
 

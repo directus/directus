@@ -15,7 +15,7 @@ import { applyVersionedA2OParentFilter, applyVersionedParentFilter } from '../..
  * - `a2o`: groups the parents' foreign keys by the collection named in the `one_collection_field` and adds a
  *   filter and limit per related collection.
  *
- * Nodes (or a2o collections) with versioning enabled are delegated to the versioning helpers instead.
+ * Nodes of a versioned read are delegated to the versioning helpers instead.
  *
  * Mutates the given nodes in place.
  *
@@ -35,13 +35,14 @@ export function applyParentFilters(
 		if (!nestedNode.relation) continue;
 
 		if (nestedNode.type === 'a2o') {
-			applyVersionedA2OParentFilter(nestedNode, parentItems, schema);
+			if (nestedNode.versioned) {
+				applyVersionedA2OParentFilter(nestedNode, parentItems, schema);
+				continue;
+			}
 
 			const parentsPerCollection = groupBy(parentItems, nestedNode.relation.meta!.one_collection_field!);
 
 			for (const relatedCollection of nestedNode.names) {
-				if (nestedNode.versioning?.[relatedCollection]) continue;
-
 				const foreignField = nestedNode.relatedKey[relatedCollection]!;
 				const foreignIds = uniqueKeys(parentsPerCollection[relatedCollection] ?? [], nestedNode.relation.field);
 
@@ -58,7 +59,7 @@ export function applyParentFilters(
 			if (nestedNode.relation.meta?.sort_field) addFieldIfMissing(nestedNode, nestedNode.relation.meta.sort_field);
 		}
 
-		if (nestedNode.versioning) {
+		if (nestedNode.versioned) {
 			applyVersionedParentFilter(nestedNode, parentItems, schema);
 			continue;
 		}

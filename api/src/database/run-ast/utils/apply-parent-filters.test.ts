@@ -1,7 +1,7 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { Relation } from '@directus/types';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { A2MNode, FieldNode, M2ONode, O2MNode, VersionedNode } from '../../../types/ast.js';
+import type { A2MNode, FieldNode, M2ONode, O2MNode } from '../../../types/ast.js';
 import { applyVersionedA2OParentFilter, applyVersionedParentFilter } from '../../../versioning/run.js';
 import { applyParentFilters } from './apply-parent-filters.js';
 
@@ -42,8 +42,6 @@ const schema = new SchemaBuilder()
 function getRelation(collection: string, field: string): Relation {
 	return schema.relations.find((relation) => relation.collection === collection && relation.field === field)!;
 }
-
-const versioning = { reference: null } as unknown as VersionedNode;
 
 function m2oNode(overrides: Partial<M2ONode> = {}): M2ONode {
 	return {
@@ -134,7 +132,7 @@ describe('applyParentFilters', () => {
 		});
 
 		test('delegates to versioning helper when versioned', () => {
-			const node = m2oNode({ versioning });
+			const node = m2oNode({ versioned: true });
 			const parents = [{ author: 1 }];
 
 			applyParentFilters(schema, [node], parents);
@@ -191,7 +189,7 @@ describe('applyParentFilters', () => {
 		});
 
 		test('adds required fields and delegates to versioning helper when versioned', () => {
-			const node = o2mNode({ versioning });
+			const node = o2mNode({ versioned: true });
 			const parents = [{ id: 1 }];
 
 			applyParentFilters(schema, [node], parents);
@@ -230,20 +228,19 @@ describe('applyParentFilters', () => {
 			expect(node.query['images']).toEqual({ filter: { uuid: { _in: [] } }, limit: 0 });
 		});
 
-		test('always calls the versioned a2o helper', () => {
-			const node = a2oNode();
+		test("doesn't call the versioned a2o helper when not versioned", () => {
+			applyParentFilters(schema, [a2oNode()], parents);
+
+			expect(applyVersionedA2OParentFilter).not.toHaveBeenCalled();
+		});
+
+		test('delegates to the versioned a2o helper when versioned', () => {
+			const node = a2oNode({ versioned: true });
 
 			applyParentFilters(schema, [node], parents);
 
 			expect(applyVersionedA2OParentFilter).toHaveBeenCalledWith(node, parents, schema);
-		});
-
-		test('skips collections that are versioned', () => {
-			const node = a2oNode({ versioning: { images: versioning } });
-
-			applyParentFilters(schema, [node], parents);
-
-			expect(node.query).toEqual({ articles: { filter: { id: { _in: [1, 2] } }, limit: 2 } });
+			expect(node.query).toEqual({});
 		});
 	});
 

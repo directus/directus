@@ -18,7 +18,7 @@ import type { Knex } from 'knex';
 import { parseFields } from '../database/get-ast-from-query/lib/parse-fields.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
-import type { FieldNode, FunctionFieldNode, NestedCollectionNode } from '../types/index.js';
+import type { ChildNode } from '../types/index.js';
 import { getService } from '../utils/get-service.js';
 import { transaction } from '../utils/transaction.js';
 import { Url } from '../utils/url.js';
@@ -305,10 +305,7 @@ Your export of ${collection} is ready. <a href="${href}">Click here to view.</a>
  * For relational nodes which target a multiple items, the nested field names are not going to be expanded.
  * Instead they will be stored as a single value/cell of the CSV file.
  */
-export function getHeadingsForCsvExport(
-	nodes: (NestedCollectionNode | FieldNode | FunctionFieldNode)[] | undefined,
-	prefix: string = '',
-) {
+export function getHeadingsForCsvExport(nodes: ChildNode[] | undefined, prefix: string = '') {
 	let fieldNames: string[] = [];
 
 	if (!nodes) return fieldNames;

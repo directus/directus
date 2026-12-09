@@ -367,8 +367,9 @@ test('Limits the rows of a versioned node to the live and shadow permissions', (
 		children: [
 			{ fieldKey: 'title', whenCase: [] },
 			{ fieldKey: 'body', whenCase: [] },
+			{ type: 'version', fieldKey: 'id' },
 		],
-		versioning: { fields: [], reference: null },
+		versioned: true,
 	};
 
 	const permissions: DeepPartial<Permission>[] = [
@@ -391,6 +392,7 @@ test('Limits the rows of a versioned node to the live and shadow permissions', (
 	expect(ast.children).toEqual([
 		{ fieldKey: 'title', whenCase: [0, 1] },
 		{ fieldKey: 'body', whenCase: [0] },
+		{ type: 'version', fieldKey: 'id' },
 	]);
 });
 
@@ -399,7 +401,7 @@ test('Excludes the version rows of a versioned node without shadow permissions',
 		name: 'articles',
 		cases: [],
 		children: [{ fieldKey: 'title', whenCase: [] }],
-		versioning: { fields: [], reference: null },
+		versioned: true,
 	};
 
 	const permissions: DeepPartial<Permission>[] = [
@@ -409,6 +411,7 @@ test('Excludes the version rows of a versioned node without shadow permissions',
 	injectCases(ast as AST, permissions as Permission[], schema);
 
 	expect(ast.cases).toEqual([{ _and: [{ status: { _eq: 'published' } }, { version_type: { _eq: 'published' } }] }]);
+
 	expect(ast.children).toEqual([{ fieldKey: 'title', whenCase: [0] }]);
 });
 
@@ -423,9 +426,10 @@ test('Uses the shadow permissions of versioned nested nodes', () => {
 				whenCase: [],
 				relation: { related_collection: 'authors' },
 				children: [{ fieldKey: 'name', whenCase: [] }],
-				versioning: { fields: [], reference: null },
+				versioned: true,
 			},
 		],
+		versioned: true,
 	};
 
 	const permissions: DeepPartial<Permission>[] = [

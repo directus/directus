@@ -89,6 +89,7 @@ describe('versioning of a collection', () => {
 		});
 
 		expect(versioning.referenceFields).toEqual(['version_ref_author']);
+		expect(versioning.references).toEqual({ author: 'version_ref_author' });
 	});
 
 	test('is shared by the merged schemas', () => {
@@ -104,6 +105,7 @@ describe('versioning of a collection', () => {
 
 		expect(versioning).toMatchObject({ shadow: null, link: null });
 		expect(versioning.referenceFields).toEqual([]);
+		expect(versioning.references).toEqual({});
 	});
 });
 

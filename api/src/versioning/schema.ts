@@ -167,6 +167,16 @@ function createCollectionVersioning(
 		...Object.keys(link?.fields ?? {}).filter((field) => field !== primary),
 	]);
 
+	const references: Record<string, string> = {};
+
+	for (const relation of schema.relations) {
+		if (relation.collection !== collection) continue;
+
+		const reference = helper.getVersionReferenceField(relation.field);
+
+		if (referenceFields.includes(reference)) references[relation.field] = reference;
+	}
+
 	const versionField = (field: string): FieldOverview => {
 		const base = shadow?.fields[field] ?? link?.fields[field] ?? shadow?.fields[VERSION_SYSTEM_FIELDS.id];
 
@@ -228,5 +238,6 @@ function createCollectionVersioning(
 				: tables.includes(relation.related_collection ?? ''),
 		),
 		referenceFields,
+		references,
 	};
 }

@@ -13,6 +13,11 @@ import {
 	createDynamicVariableContext,
 } from '../permissions/utils/extract-required-dynamic-variable-context.js';
 import { fetchDynamicVariableData } from '../permissions/utils/fetch-dynamic-variable-data.js';
+import {
+	VERSION_FIELD,
+	VERSION_REFERENCE_PREFIX,
+	VERSION_SYSTEM_FIELDS,
+} from '../services/version-tables/constants.js';
 import { Meta } from '../types/index.js';
 import { getFieldRelationalDepth } from './get-field-relational-depth.js';
 import { getQueryLimits, type QueryLimits } from './query-limits.js';
@@ -27,6 +32,8 @@ export async function sanitizeQuery(
 	schema: SchemaOverview,
 	accountability?: Accountability | null,
 	limits: QueryLimits = getQueryLimits(),
+	/** Whether the query is nested in the `deep` of a versioned read */
+	versioned = false,
 ): Promise<Query> {
 	const env = useEnv();
 
@@ -94,11 +101,17 @@ export async function sanitizeQuery(
 	if (rawQuery['deep'] as Record<string, any>) {
 		if (!query.deep) query.deep = {};
 
-		query.deep = await sanitizeDeep(rawQuery['deep'], schema, accountability, limits);
+		query.deep = await sanitizeDeep(
+			rawQuery['deep'],
+			schema,
+			accountability,
+			limits,
+			versioned || query.version === true,
+		);
 	}
 
 	if (rawQuery['alias']) {
-		query.alias = sanitizeAlias(rawQuery['alias']);
+		query.alias = sanitizeAlias(rawQuery['alias'], versioned || query.version === true);
 	}
 
 	if ('backlink' in rawQuery) {
@@ -274,6 +287,7 @@ async function sanitizeDeep(
 	schema: SchemaOverview,
 	accountability: Accountability | null | undefined,
 	limits: QueryLimits,
+	versioned: boolean,
 ) {
 	const logger = useLogger();
 
@@ -313,7 +327,7 @@ async function sanitizeDeep(
 		// Sub query parameters only apply to a nested relation, not to the top-level deep object.
 		if (!isRoot && Object.keys(subQuery).length > 0) {
 			// Same limits object, so a nested `_filter` draws from what is left
-			const parsedSubQuery = await sanitizeQuery(subQuery, schema, accountability, limits);
+			const parsedSubQuery = await sanitizeQuery(subQuery, schema, accountability, limits, versioned);
 
 			for (const [parsedKey, parsedValue] of Object.entries(parsedSubQuery)) {
 				node[`_${parsedKey}`] = parsedValue;
@@ -324,7 +338,7 @@ async function sanitizeDeep(
 	}
 }
 
-function sanitizeAlias(rawAlias: any) {
+export function sanitizeAlias(rawAlias: any, versioned = false) {
 	const logger = useLogger();
 
 	let alias: Record<string, string> = rawAlias;
@@ -334,6 +348,18 @@ function sanitizeAlias(rawAlias: any) {
 			alias = parseJSON(rawAlias);
 		} catch {
 			logger.warn('Invalid value passed for alias query parameter.');
+		}
+	}
+
+	// Aliases of a versioned read can't replace the columns its combined rows are linked and formatted by
+	if (versioned) {
+		for (const key of Object.keys(alias ?? {})) {
+			if (
+				[VERSION_FIELD, ...Object.values(VERSION_SYSTEM_FIELDS)].includes(key) ||
+				key.startsWith(VERSION_REFERENCE_PREFIX)
+			) {
+				throw new InvalidQueryError({ reason: `"${key}" can't be used as an alias when reading versions` });
+			}
 		}
 	}
 

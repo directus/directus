@@ -280,6 +280,7 @@ describe('union collection', () => {
 				link: null,
 				tableRelations: [],
 				referenceFields: [],
+				references: {},
 			},
 		},
 	} as unknown as SchemaOverview;

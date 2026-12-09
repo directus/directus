@@ -21,7 +21,7 @@ export function mergeWithParentItems(
 	const nestedItems = toArray(nestedItem);
 	const parentItems = clone(toArray(parentItem));
 
-	if (nestedNode.type === 'm2o' && nestedNode.versioning) {
+	if (nestedNode.type === 'm2o' && nestedNode.versioned) {
 		mergeVersionedM2O(nestedNode, nestedItems, parentItems, schema);
 	} else if (nestedNode.type === 'm2o') {
 		const parentsByForeignKey = new Map<PrimaryKey, Item[]>();
@@ -64,8 +64,8 @@ export function mergeWithParentItems(
 		const parentRelationField = nestedNode.fieldKey;
 		const toAddToAllParents: Item[] = [];
 
-		if (nestedNode.versioning) {
-			mergeVersionedO2M(nestedNode, nestedItems, parentItems);
+		if (nestedNode.versioned) {
+			mergeVersionedO2M(nestedNode, nestedItems, parentItems, schema);
 		} else {
 			mergeO2M(schema, nestedNode, nestedItems, parentItems, toAddToAllParents);
 		}
@@ -103,8 +103,8 @@ export function mergeWithParentItems(
 					order = 'desc';
 				}
 
-				const valueA = nestedNode.versioning ? getVersionedValue(a, column) : a[column];
-				const valueB = nestedNode.versioning ? getVersionedValue(b, column) : b[column];
+				const valueA = nestedNode.versioned ? getVersionedValue(a, column) : a[column];
+				const valueB = nestedNode.versioned ? getVersionedValue(b, column) : b[column];
 
 				if (valueA === valueB) return 0;
 				if (valueA === null) return 1;
@@ -118,7 +118,7 @@ export function mergeWithParentItems(
 			});
 		}
 	} else if (nestedNode.type === 'a2o') {
-		const versionedLookup = nestedNode.versioning
+		const versionedLookup = nestedNode.versioned
 			? createVersionedA2OLookup(nestedNode, nestedItem as Record<string, Item[]>, schema)
 			: null;
 
@@ -135,7 +135,7 @@ export function mergeWithParentItems(
 				continue;
 			}
 
-			if (versionedLookup && nestedNode.versioning?.[relatedCollection]) {
+			if (versionedLookup) {
 				parentItem[nestedNode.fieldKey] = versionedLookup(parentItem, relatedCollection);
 				continue;
 			}

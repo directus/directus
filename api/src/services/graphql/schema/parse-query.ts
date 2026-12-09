@@ -3,7 +3,7 @@ import { getRelationInfo } from '@directus/utils';
 import type { FieldNode, GraphQLResolveInfo, InlineFragmentNode, SelectionNode } from 'graphql';
 import { toPath, uniq } from 'lodash-es';
 import { getQueryLimits } from '../../../utils/query-limits.js';
-import { sanitizeQuery } from '../../../utils/sanitize-query.js';
+import { sanitizeAlias, sanitizeQuery } from '../../../utils/sanitize-query.js';
 import { setDeep } from '../../../utils/set-deep.js';
 import { validateQuery } from '../../../utils/validate-query.js';
 import { filterReplaceM2A, filterReplaceM2ADeep } from '../utils/filter-replace-m2a.js';
@@ -37,7 +37,7 @@ export async function getQuery(
 			}
 		}
 
-		return aliases;
+		return sanitizeAlias(aliases, query.version === true);
 	};
 
 	const parseFields = async (
@@ -100,6 +100,8 @@ export async function getQuery(
 							if (!query.deep) query.deep = Object.create(null);
 
 							const path = parent.replaceAll(':', '__');
+
+							sanitizeAlias({ [selection.alias!.value]: selection.name.value }, query.version === true);
 
 							setDeep(
 								query.deep as Record<string, any>,

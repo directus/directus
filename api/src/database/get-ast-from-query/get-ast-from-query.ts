@@ -2,7 +2,6 @@ import type { Accountability, Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { cloneDeep, isEmpty, uniq } from 'lodash-es';
 import type { AST } from '../../types/index.js';
-import { assertVersionedAliases, getVersionedNode, splitVersionFields } from '../../versioning/query.js';
 import { parseFields } from './lib/parse-fields.js';
 import { getAllowedSort } from './utils/get-allowed-sort.js';
 
@@ -24,8 +23,8 @@ export interface GetAstFromQueryContext {
 /**
  * First step of reading data: turns a collection + query into an AST.
  * Resolves the requested fields (wildcards, aliases, functions, nested relations) into a tree of nodes,
- * each holding the query for its level. With `versioning`, each level splits off its version system fields and is
- * marked as versioned, with the shadow tables its query reads from.
+ * each holding the query for its level. With `versioned`, each level splits off its version system fields into a
+ * version node, and relations get the column that links them to versions.
  * Performs no permission checks; the result is meant to go through `validateAst` before `runAst`.
  */
 export async function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): Promise<AST> {
@@ -50,14 +49,8 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 	}
 
 	fields = uniq(fields);
-	let versionFields: string[] | undefined;
 
-	if (options.versioned) {
-		const split = splitVersionFields(fields);
-		fields = split.fields;
-		versionFields = split.versionFields;
-		delete options.query.version;
-	}
+	if (options.versioned) delete options.query.version;
 
 	const ast: AST = {
 		type: 'root',
@@ -67,10 +60,7 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 		cases: [],
 	};
 
-	if (versionFields) {
-		assertVersionedAliases(options.collection, options.query, context.schema);
-		ast.versioning = getVersionedNode(versionFields, null, context);
-	}
+	if (options.versioned) ast.versioned = true;
 
 	const deep = options.query.deep || {};
 
@@ -93,7 +83,7 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 			query: options.query,
 			deep,
 			accountability: options.accountability,
-			versioning: options.versioned,
+			versioned: options.versioned,
 		},
 		context,
 	);

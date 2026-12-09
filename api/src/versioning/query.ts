@@ -1,13 +1,12 @@
-import { InvalidQueryError } from '@directus/errors';
-import type { Query, Relation, SchemaOverview } from '@directus/types';
+import type { Query, SchemaOverview } from '@directus/types';
 import { getRelationInfo } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getHelpers } from '../database/helpers/index.js';
 import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
-import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
-import type { VersionedNode } from '../types/ast.js';
+import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
+import type { ChildNode } from '../types/ast.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
-import { isSystemField, toSystemColumn } from './fields.js';
+import { toVersionSystemColumn } from './fields.js';
 import { rewriteFilter } from './filter.js';
 import { getA2ORelatedCollection, getUnionSchema } from './schema.js';
 
@@ -42,15 +41,15 @@ export function rewriteVersionedQuery(collection: string, query: Query, context:
 
 	if (query.sort) {
 		rewritten.sort = query.sort.map((sort) =>
-			sort.startsWith('-') ? `-${toSystemColumn(sort.slice(1))}` : toSystemColumn(sort),
+			sort.startsWith('-') ? `-${toVersionSystemColumn(sort.slice(1))}` : toVersionSystemColumn(sort),
 		);
 	}
 
-	if (query.group) rewritten.group = query.group.map(toSystemColumn);
+	if (query.group) rewritten.group = query.group.map(toVersionSystemColumn);
 
 	if (query.aggregate) {
 		rewritten.aggregate = Object.fromEntries(
-			Object.entries(query.aggregate).map(([func, fields]) => [func, fields.map(toSystemColumn)]),
+			Object.entries(query.aggregate).map(([func, fields]) => [func, fields.map(toVersionSystemColumn)]),
 		);
 	}
 
@@ -109,64 +108,10 @@ export function getVersionedQueryShadows(collection: string, query: Query, conte
 
 	return shadows;
 }
-/**
- * Throw on aliases of a versioned level named like the columns its combined rows are linked and formatted by, which the
- * alias would replace
- */
-export function assertVersionedAliases(collection: string, query: Query, schema: SchemaOverview) {
-	const reserved = [
-		VERSION_FIELD,
-		...Object.values(VERSION_SYSTEM_FIELDS),
-		...schema.versioning![collection]!.referenceFields,
-	];
-
-	for (const alias of Object.keys(query.alias ?? {})) {
-		if (reserved.includes(alias)) {
-			throw new InvalidQueryError({ reason: `"${alias}" can't be used as an alias when reading versions` });
-		}
-	}
-}
 
 /**
- * Split the version system fields of one level off its fields. They are returned under `directus_version` instead of
- * being selected. `directus_version` and `*` request its `id`, `directus_version.*` and `*.*` all keys. Keys that
- * don't exist are rejected when the AST is validated.
+ * Requested version system keys of a level
  */
-export function splitVersionFields(fields: string[]) {
-	const rest: string[] = [];
-	const keys = new Set<string>();
-
-	for (const field of fields) {
-		let key: string | null = null;
-
-		if (isSystemField(field)) {
-			key = field.slice(VERSION_FIELD.length + 1) || 'id';
-		} else {
-			rest.push(field);
-			if (field === '*') key = 'id';
-			else if (field.startsWith('*.')) key = '*';
-		}
-
-		if (key === '*') {
-			for (const systemKey of Object.keys(VERSION_SYSTEM_FIELDS)) keys.add(systemKey);
-		} else if (key) {
-			keys.add(key);
-		}
-	}
-
-	return { fields: rest, versionFields: [...keys] };
-}
-
-/**
- * Versioning of a level that is read from the combined rows of its collection. Nested levels link to their parent by
- * the reference column of their relation, which is on the parent rows for m2o and a2o relations and on the related rows
- * for o2m relations, the collection of the relation either way.
- */
-export function getVersionedNode(fields: string[], relation: Relation | null, context: Context): VersionedNode {
-	if (!relation) return { fields, reference: null };
-
-	const reference = getHelpers(context.knex).versioning.getVersionReferenceField(relation.field);
-	const { referenceFields } = context.schema.versioning![relation.collection]!;
-
-	return { fields, reference: referenceFields.includes(reference) ? reference : null };
+export function getVersionKeys(children: ChildNode[]): string[] {
+	return children.flatMap((child) => (child.type === 'version' ? [child.fieldKey] : []));
 }

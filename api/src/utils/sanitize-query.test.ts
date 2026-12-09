@@ -689,4 +689,25 @@ describe('alias', () => {
 
 		expect(sanitizedQuery.alias).toEqual({ field_a: 'testField' });
 	});
+
+	test.each(['version_type', 'version_ref_author', 'directus_version'])(
+		'should throw on aliases named like the columns versions are read with, %s',
+		async (alias) => {
+			await expect(sanitizeQuery({ version: true, alias: { [alias]: 'title' } }, null as any)).rejects.toThrow(
+				`"${alias}" can't be used as an alias when reading versions`,
+			);
+		},
+	);
+
+	test('should throw on reserved aliases in deep when reading versions', async () => {
+		await expect(
+			sanitizeQuery({ version: true, deep: { author: { _alias: { version_id: 'name' } } } }, null as any),
+		).rejects.toThrow(`"version_id" can't be used as an alias when reading versions`);
+	});
+
+	test('should accept reserved aliases when not reading versions', async () => {
+		const sanitizedQuery = await sanitizeQuery({ alias: { version_type: 'title' } }, null as any);
+
+		expect(sanitizedQuery.alias).toEqual({ version_type: 'title' });
+	});
 });

@@ -67,4 +67,9 @@ export type CollectionVersioning = {
 	 * fields, these are the version fields of the union collection.
 	 */
 	referenceFields: string[];
+	/**
+	 * Reference column of each relation field of the collection that has one, e.g. `author` → `version_ref_author`. The
+	 * column links to a version of the related item instead of a live one.
+	 */
+	references: Record<string, string>;
 };

@@ -53,10 +53,15 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 	const { schema } = context;
 	const fieldMap: FieldsByPath = new Map();
 
-	for (const { path, collection, children, query, versioning } of walkAst(ast)) {
+	for (const { path, collection, children, query, versioned } of walkAst(ast)) {
 		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
 
 		for (const child of children) {
+			if (child.type === 'version') {
+				assertVersionKey(path, collection, child.fieldKey);
+				continue;
+			}
+
 			const fieldKey = getUnaliasedFieldKey(child);
 			fields.add(fieldKey);
 
@@ -64,10 +69,6 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 			if (child.type === 'functionField' && extractFunctionName(child.name) !== 'json') {
 				addPathToFieldMap(fieldMap, 'action', [...path, fieldKey], child.relatedCollection);
 			}
-		}
-
-		for (const key of versioning?.fields ?? []) {
-			assertVersionKey(path, collection, key);
 		}
 
 		const { actionPaths, readPaths } = extractPathsFromQuery(query);
@@ -87,7 +88,7 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
 
 				// Version system fields aren't fields of the collection, they're read from the shadow tables
-				if (versioning && field === VERSION_FIELD) {
+				if (versioned && field === VERSION_FIELD) {
 					assertVersionKey([...path, ...stack], collectionContext, queryPath[index + 1]);
 					break;
 				}
@@ -108,7 +109,7 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 		}
 
 		// After the version system fields are validated, as rewriting the query for the shadows maps them to columns
-		if (versioning) {
+		if (versioned) {
 			fieldMap.get(path.join('.'))!.shadows = getVersionedQueryShadows(collection, query, context);
 		}
 	}
