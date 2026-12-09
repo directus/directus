@@ -3,8 +3,9 @@ import { assertSystemColumn, isVersionSystemField, toVersionSystemColumn } from 
 
 describe('isSystemField', () => {
 	test.each([
-		['directus_version', true],
+		['directus_version', false],
 		['directus_version.type', true],
+		['directus_version.unknown', false],
 		['directus_versions', false],
 		['title', false],
 		['author.directus_version.type', false],

@@ -5,7 +5,7 @@ import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { collectionsInFieldMap, getFieldsByPath, shadowsInFieldMap } from './lib/fields-by-path.js';
+import { collectionsInFieldMap, getFieldsByPath } from './lib/fields-by-path.js';
 import { injectCases } from './lib/inject-cases.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
@@ -29,8 +29,11 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 	const fieldMap = getFieldsByPath(ast, context);
 	const collections = collectionsInFieldMap(fieldMap);
 
-	// Every collection the query traverses into has to be active, not just the one it is addressed at
-	for (const collection of collections) {
+	// Every collection the query traverses into has to be active, not just the one it is addressed at.
+	// Shadow tables aren't collections of the schema, so they have no active state of their own.
+	for (const { collection, shadow } of fieldMap.values()) {
+		if (shadow) continue;
+
 		await assertCollectionActive({ accountability, action, collection }, context);
 	}
 
@@ -41,21 +44,18 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 	if (isAdmin(accountability)) return ast;
 
 	const policies = await fetchPolicies(accountability, context);
-	const permissionCollections = [...collections, ...shadowsInFieldMap(fieldMap)];
 
 	const fetchFor = (action: PermissionsAction) =>
-		fetchPermissions({ action, policies, collections: permissionCollections, accountability }, context);
+		fetchPermissions({ action, policies, collections, accountability }, context);
 
 	const permissions = await fetchFor(action);
 	const readPermissions = action === 'read' ? permissions : await fetchFor('read');
 
-	for (const [path, { collection, action, read, shadows }] of fieldMap) {
-		if (action) validatePathPermissions(path, permissions, collection, action);
-		if (read) validatePathPermissions(path, readPermissions, collection, read);
+	for (const [key, { collection, action, read }] of fieldMap) {
+		// TODO: shadow permission errors might be named
 
-		for (const [shadow, fields] of shadows ?? []) {
-			validatePathPermissions(path, readPermissions, shadow, fields);
-		}
+		if (action) validatePathPermissions(key, permissions, collection, action);
+		if (read) validatePathPermissions(key, readPermissions, collection, read);
 	}
 
 	injectCases(ast, permissions, context.schema);

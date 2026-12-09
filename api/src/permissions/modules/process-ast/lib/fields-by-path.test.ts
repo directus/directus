@@ -1,9 +1,21 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
-import { describe, expect, it, test } from 'vitest';
+import { describe, expect, it, test, vi } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
+import { getVersionedQueryShadows } from '../../../../versioning/query.js';
 import type { Context } from '../../../types.js';
-import { addPathToFieldMap, collectionsInFieldMap, type FieldsByPath, getFieldsByPath } from './fields-by-path.js';
+import {
+	addPathToFieldMap,
+	addShadowsToFieldMap,
+	collectionsInFieldMap,
+	type FieldsByPath,
+	getFieldsByPath,
+} from './fields-by-path.js';
+
+vi.mock('../../../../versioning/query.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../../../../versioning/query.js')>()),
+	getVersionedQueryShadows: vi.fn(),
+}));
 
 type GroupEntries = Map<string, { collection: string; fields: Set<string> }>;
 
@@ -78,6 +90,83 @@ test('collectionsInFieldMap returns the collections of all paths', () => {
 	addPathToFieldMap(fieldMap, 'read', ['editor'], 'authors');
 
 	expect(collectionsInFieldMap(fieldMap)).toEqual(['articles', 'authors']);
+});
+
+test('collectionsInFieldMap includes shadow tables', () => {
+	const fieldMap: FieldsByPath = new Map([
+		['', { collection: 'articles', read: new Set() }],
+		['directus_shadow_articles', { collection: 'directus_shadow_articles', shadow: true, read: new Set() }],
+	]);
+
+	expect(collectionsInFieldMap(fieldMap)).toEqual(['articles', 'directus_shadow_articles']);
+});
+
+describe('addShadowsToFieldMap', () => {
+	const context = {} as Context;
+
+	const ast = {
+		type: 'root',
+		name: 'articles',
+		versioned: true,
+		query: { filter: { author: { name: { _eq: 'Jane' } } } },
+		children: [
+			{
+				type: 'm2o',
+				fieldKey: 'author',
+				versioned: true,
+				relation: { field: 'author', related_collection: 'authors' },
+				query: {},
+				children: [],
+			},
+			{
+				type: 'm2o',
+				fieldKey: 'category',
+				relation: { field: 'category', related_collection: 'categories' },
+				query: {},
+				children: [],
+			},
+		],
+	} as unknown as AST;
+
+	test('adds the shadow tables of versioned levels as read entries below the level', () => {
+		vi.mocked(getVersionedQueryShadows).mockImplementation((collection) =>
+			collection === 'articles'
+				? new Map([
+						['directus_shadow_articles', new Set(['author'])],
+						['directus_shadow_authors', new Set(['name'])],
+					])
+				: new Map([['directus_shadow_authors', new Set()]]),
+		);
+
+		const fieldMap: FieldsByPath = new Map();
+
+		addShadowsToFieldMap(fieldMap, ast, context);
+
+		expect(getVersionedQueryShadows).toHaveBeenCalledTimes(2);
+
+		expect(fieldMap).toEqual(
+			new Map([
+				[
+					'directus_shadow_articles',
+					{ collection: 'directus_shadow_articles', shadow: true, read: new Set(['author']) },
+				],
+				['directus_shadow_authors', { collection: 'directus_shadow_authors', shadow: true, read: new Set(['name']) }],
+				['author.directus_shadow_authors', { collection: 'directus_shadow_authors', shadow: true, read: new Set() }],
+			]),
+		);
+	});
+
+	test('throws when a field of the level has the path of a shadow table', () => {
+		vi.mocked(getVersionedQueryShadows).mockReturnValue(new Map([['directus_shadow_articles', new Set()]]));
+
+		const fieldMap: FieldsByPath = new Map();
+
+		addPathToFieldMap(fieldMap, 'action', ['directus_shadow_articles'], 'others');
+
+		expect(() => addShadowsToFieldMap(fieldMap, ast, context)).toThrow(
+			'Query path "directus_shadow_articles" resolves to collection "directus_shadow_articles", but is already mapped to "others"',
+		);
+	});
 });
 
 describe('getFieldsByPath', () => {
@@ -640,6 +729,80 @@ describe('getFieldsByPath', () => {
 					['hidden', { collection: 'vault', action: new Set(['email']) }],
 					['writer', { collection: 'writers', read: new Set(['id']) }],
 				]),
+			);
+		});
+	});
+
+	describe('version fields', () => {
+		const schema: DeepPartial<SchemaOverview> = {
+			relations: [{ collection: 'articles', field: 'author', related_collection: 'authors' }],
+		};
+
+		test('adds version system fields to the groups of versioned levels', () => {
+			const ast = {
+				type: 'root',
+				name: 'articles',
+				versioned: true,
+				query: {
+					filter: { directus_version: { type: { _eq: 'draft' } } },
+					sort: ['-directus_version.date_updated'],
+				},
+				children: [
+					{ type: 'field', name: 'title', fieldKey: 'title', whenCase: [] },
+					{ type: 'version', fieldKey: 'name' },
+				],
+				cases: [],
+			} as unknown as AST;
+
+			const fieldMap = getFieldsByPath(ast, { schema } as Context);
+
+			expect(fieldMap).toEqual(
+				new Map([
+					[
+						'',
+						{
+							collection: 'articles',
+							action: new Set(['title', 'directus_version.name']),
+							read: new Set(['directus_version.type', 'directus_version.date_updated']),
+						},
+					],
+				]),
+			);
+		});
+
+		test('requires read access to related collections whose version system fields are filtered on', () => {
+			const ast = {
+				type: 'root',
+				name: 'articles',
+				versioned: true,
+				query: { filter: { author: { directus_version: { name: { _eq: 'Draft' } } } } },
+				children: [],
+				cases: [],
+			} as unknown as AST;
+
+			const fieldMap = getFieldsByPath(ast, { schema } as Context);
+
+			expect(splitGroups(fieldMap).read).toEqual(
+				new Map([
+					['', { collection: 'articles', fields: new Set(['author']) }],
+					['author', { collection: 'authors', fields: new Set(['directus_version.name']) }],
+				]),
+			);
+		});
+
+		test('treats directus_version as a field on levels that are not versioned', () => {
+			const ast = {
+				type: 'root',
+				name: 'articles',
+				query: { filter: { directus_version: { name: { _eq: 'Draft' } } } },
+				children: [],
+				cases: [],
+			} as unknown as AST;
+
+			const fieldMap = getFieldsByPath(ast, { schema } as Context);
+
+			expect(splitGroups(fieldMap).read).toEqual(
+				new Map([['', { collection: 'articles', fields: new Set(['directus_version', 'name']) }]]),
 			);
 		});
 	});

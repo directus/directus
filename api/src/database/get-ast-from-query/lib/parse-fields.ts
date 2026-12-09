@@ -10,7 +10,6 @@ import { assertCollectionActive } from '../../../permissions/modules/assert-coll
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
-import { isVersionSystemField } from '../../../versioning/fields.js';
 import { getAllowedSort } from '../utils/get-allowed-sort.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import { convertWildcards } from './convert-wildcards.js';
@@ -78,7 +77,7 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 	for (const fieldKey of fields) {
 		// Version system fields are returned under `directus_version` instead of being selected, `directus_version`
 		// itself requests its id. Keys that don't exist are rejected when the AST is validated.
-		if (options.versioned && isVersionSystemField(fieldKey)) {
+		if (options.versioned && (fieldKey === VERSION_FIELD || fieldKey.startsWith(`${VERSION_FIELD}.`))) {
 			const key = fieldKey.slice(VERSION_FIELD.length + 1) || 'id';
 			children[trackRootFieldOrder(`${VERSION_FIELD}.${key}`)] = { type: 'version', fieldKey: key };
 			continue;

@@ -65,7 +65,7 @@ export async function convertWildcards(options: ConvertWildcardsOptions, context
 
 	const versionIdField = options.versioned ? [VERSION_FIELD] : [];
 
-	const allVersionFields = options.versioned
+	const versionFields = options.versioned
 		? Object.keys(VERSION_SYSTEM_FIELDS).map((key) => `${VERSION_FIELD}.${key}`)
 		: [];
 
@@ -75,7 +75,7 @@ export async function convertWildcards(options: ConvertWildcardsOptions, context
 		if (fieldKey.includes('*') === false) continue;
 
 		if (options.versioned && fieldKey === `${VERSION_FIELD}.*`) {
-			fields.splice(index, 1, ...allVersionFields);
+			fields.splice(index, 1, ...versionFields);
 			continue;
 		}
 
@@ -160,7 +160,7 @@ export async function convertWildcards(options: ConvertWildcardsOptions, context
 					}),
 					...nonRelationalFields,
 					...aliasFields,
-					...allVersionFields,
+					...versionFields,
 				],
 			);
 		}

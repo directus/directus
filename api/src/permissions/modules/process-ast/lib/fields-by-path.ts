@@ -1,6 +1,6 @@
 import { getRelationInfo, isImplicitRelation } from '@directus/utils';
 import { uniq } from 'lodash-es';
-import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
+import { VERSION_FIELD } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
@@ -9,11 +9,14 @@ import type { Context } from '../../../types.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
-import { createFieldsForbiddenError } from '../utils/validate-path/create-error.js';
 import { walkAst } from '../utils/walk-ast.js';
 
 /**
  * Collection of a query path and its fields, by the permissions they're validated against.
+ *
+ * Version system fields of versioned levels are fields of their groups as well, `directus_version.<key>`, or
+ * `directus_version` itself when used without a key. They aren't fields of the collection and require no field
+ * permissions, but their collection still has to be accessible.
  *
  * - `undefined`: the group doesn't use the path, so it isn't validated against the group's permissions
  * - empty set: the group uses the path without any of its fields, like relational counts or `$FOLLOW` relations. The
@@ -26,10 +29,11 @@ type Entry = {
 	/** Fields used in `filter`/`sort`, which require read permission irrespective of the action */
 	read?: Set<FieldKey>;
 	/**
-	 * Shadow tables a versioned level reads its version rows from, and the versions its filters reach, by the fields it
-	 * reads from them. These require read permission, but aren't collections of the schema.
+	 * The collection is a shadow table a versioned level reads its version rows from, or one of the versions its filters
+	 * reach. Shadow tables aren't collections of the schema, so they're only validated against the permissions. Their
+	 * paths are the path of the level followed by the shadow table.
 	 */
-	shadows?: Map<CollectionKey, Set<FieldKey>>;
+	shadow?: true;
 };
 
 export type FieldMapGroup = 'action' | 'read';
@@ -58,7 +62,7 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 
 		for (const child of children) {
 			if (child.type === 'version') {
-				assertVersionKey(path, collection, child.fieldKey);
+				fields.add(toVersionField(child.fieldKey));
 				continue;
 			}
 
@@ -87,13 +91,13 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				// a2o parts are scoped to a related collection, `item:pages`
 				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
 
-				// Version system fields aren't fields of the collection, they're read from the shadow tables
+				const partFields = addPathToFieldMap(fieldMap, group, [...path, ...stack], collectionContext);
+
+				// Version system fields aren't relations, their key is the last part of the path
 				if (versioned && field === VERSION_FIELD) {
-					assertVersionKey([...path, ...stack], collectionContext, queryPath[index + 1]);
+					partFields.add(toVersionField(queryPath[index + 1]));
 					break;
 				}
-
-				const partFields = addPathToFieldMap(fieldMap, group, [...path, ...stack], collectionContext);
 
 				// $FOLLOW isn't a field, its relation is accounted for from the related collection
 				if (!isImplicitRelation(part)) partFields.add(parseFilterKey(field).fieldName);
@@ -107,32 +111,30 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				stack.push(part);
 			}
 		}
-
-		// After the version system fields are validated, as rewriting the query for the shadows maps them to columns
-		if (versioned) {
-			fieldMap.get(path.join('.'))!.shadows = getVersionedQueryShadows(collection, query, context);
-		}
 	}
 
 	return fieldMap;
 }
 
 /**
- * Throw for keys of `directus_version` that don't exist, like for fields that don't exist. In queries,
- * `directus_version` itself can't be used without a key.
+ * Add the shadow tables each versioned level of the AST reads, with the fields it reads from them, which require read
+ * permission. Only after the version system fields are validated, as rewriting the query for the shadows maps them to
+ * columns, which throws for keys that don't exist.
  */
-function assertVersionKey(path: QueryPath, collection: CollectionKey, key: string | undefined) {
-	if (key === undefined || !Object.hasOwn(VERSION_SYSTEM_FIELDS, key)) {
-		const field = key === undefined ? VERSION_FIELD : `${VERSION_FIELD}.${key}`;
-		throw createFieldsForbiddenError(path.join('.'), collection, [field]);
+export function addShadowsToFieldMap(fieldMap: FieldsByPath, ast: AST, context: Context) {
+	for (const { path, collection, query, versioned } of walkAst(ast)) {
+		if (!versioned) continue;
+
+		for (const [shadow, fields] of getVersionedQueryShadows(collection, query, context)) {
+			const entry = getEntry(fieldMap, [...path, shadow], shadow);
+			entry.shadow = true;
+			entry.read = new Set([...(entry.read ?? []), ...fields]);
+		}
 	}
 }
 
 /**
  * Add the path to the group if it isn't yet, and return the group's fields of the path.
- *
- * Paths are built from real field names, so the schema alone decides their collection. A different collection for an
- * existing path would validate fields against the wrong permissions, so it throws.
  */
 export function addPathToFieldMap(
 	fieldMap: FieldsByPath,
@@ -140,6 +142,23 @@ export function addPathToFieldMap(
 	path: QueryPath,
 	collection: CollectionKey,
 ): Set<FieldKey> {
+	return (getEntry(fieldMap, path, collection)[group] ??= new Set());
+}
+
+/**
+ * Field of a key of `directus_version`, `directus_version` itself for `undefined`
+ */
+function toVersionField(key: string | undefined) {
+	return key === undefined ? VERSION_FIELD : `${VERSION_FIELD}.${key}`;
+}
+
+/**
+ * Entry of the path, added if it isn't yet.
+ *
+ * Paths are built from real field names, so the schema alone decides their collection. A different collection for an
+ * existing path would validate fields against the wrong permissions, so it throws.
+ */
+function getEntry(fieldMap: FieldsByPath, path: QueryPath, collection: CollectionKey): Entry {
 	const key = path.join('.');
 	let entry = fieldMap.get(key);
 
@@ -152,13 +171,12 @@ export function addPathToFieldMap(
 		);
 	}
 
-	return (entry[group] ??= new Set());
+	return entry;
 }
 
+/**
+ * Collections of all paths, including shadow tables
+ */
 export function collectionsInFieldMap(fieldMap: FieldsByPath): CollectionKey[] {
 	return uniq([...fieldMap.values()].map(({ collection }) => collection));
-}
-
-export function shadowsInFieldMap(fieldMap: FieldsByPath): CollectionKey[] {
-	return uniq([...fieldMap.values()].flatMap(({ shadows }) => [...(shadows?.keys() ?? [])]));
 }
