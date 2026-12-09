@@ -234,8 +234,6 @@ describe('source of the union collection', () => {
 			    select
 			      "articles"."id" as "id",
 			      "articles"."title" as "title",
-			      "articles"."author" as "author",
-			      "articles"."category" as "category",
 			      "published"."version_id" as "version_id",
 			      "published"."version_name" as "version_name",
 			      'published' as "version_type",
@@ -252,8 +250,6 @@ describe('source of the union collection', () => {
 			    select
 			      "directus_shadow_articles"."id" as "id",
 			      "directus_shadow_articles"."title" as "title",
-			      "directus_shadow_articles"."author" as "author",
-			      NULL as "category",
 			      "directus_shadow_articles"."version_id" as "version_id",
 			      "directus_shadow_articles"."version_name" as "version_name",
 			      "directus_shadow_articles"."version_type" as "version_type",
@@ -304,7 +300,6 @@ describe('source of the union collection', () => {
 			    select
 			      "tags"."id" as "id",
 			      "tags"."label" as "label",
-			      "tags"."article" as "article",
 			      "published"."version_id" as "version_id",
 			      "published"."version_name" as "version_name",
 			      'published' as "version_type",
@@ -322,7 +317,6 @@ describe('source of the union collection', () => {
 			    select
 			      "directus_shadow_tags"."id" as "id",
 			      "directus_shadow_tags"."label" as "label",
-			      NULL as "article",
 			      "directus_shadow_tags"."version_id" as "version_id",
 			      "directus_shadow_tags"."version_name" as "version_name",
 			      "directus_shadow_tags"."version_type" as "version_type",

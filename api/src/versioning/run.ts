@@ -68,8 +68,6 @@ export function applyVersionedRead(level: ReadLevel, schema: SchemaOverview, kne
 		if (!referenceCases.has(reference)) referenceCases.set(reference, child.whenCase);
 	}
 
-	level.source = getUnionSource(knex, schema, level.collection);
-	level.collection = collection;
 	level.query = query;
 
 	level.children = [
@@ -84,6 +82,9 @@ export function applyVersionedRead(level: ReadLevel, schema: SchemaOverview, kne
 			}),
 		),
 	];
+
+	level.source = getUnionSource(knex, schema, level.collection, level);
+	level.collection = collection;
 
 	return collectionVersioning;
 }

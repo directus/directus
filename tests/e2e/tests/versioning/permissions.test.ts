@@ -88,3 +88,32 @@ test('reading versions applies the item permissions of the live collection to li
 	expect(titles).not.toContain('Hidden live');
 	expect(titles).not.toContain('Hidden draft');
 });
+
+test('reading and searching versions applies item permissions on fields that are not requested', async () => {
+	await api.request(createItem(collections.posts, { title: 'Searchable live', views: 10 }));
+	await api.request(createItem(collections.posts, { title: 'Searchable hidden live', views: 500 }));
+	await insertVersion(collections.posts, { title: 'Searchable draft', views: 5 });
+	await insertVersion(collections.posts, { title: 'Searchable hidden draft', views: 0 });
+
+	// The rules read `views`, which isn't requested
+	await setPermissions(
+		permission(collections.posts, { fields: ['id', 'title'], permissions: { views: { _lt: 100 } } }),
+		permission(shadowPosts, { fields: ['id', 'title'], permissions: { views: { _gt: 0 } } }),
+	);
+
+	const titles = async (query: Record<string, unknown>) =>
+		(
+			await userApi.request(
+				readItems(collections.posts, { version: 'true', fields: ['title'], limit: -1, ...query } as any),
+			)
+		)
+			.map((item: any) => item.title)
+			.sort();
+
+	expect(await titles({ search: 'Searchable' })).toEqual(['Searchable draft', 'Searchable live']);
+
+	expect(await titles({ filter: { title: { _starts_with: 'Searchable' } } })).toEqual([
+		'Searchable draft',
+		'Searchable live',
+	]);
+});
