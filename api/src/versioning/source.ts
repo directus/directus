@@ -2,14 +2,12 @@ import type { CollectionOverview, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 
-const ROWS_ALIAS = 'directus_union_rows';
-
 /**
  * Rows of the union collection: the live items, with the system fields of their published version and their
  * version references, followed by their unpublished versions from the shadow table.
  */
 export function getUnionSource(knex: Knex, schema: SchemaOverview, collection: string): Knex.QueryBuilder {
-	const { shadow, link, referenceFields, a2oReferences } = schema.versioning![collection]!;
+	const { shadow, link, referenceFields } = schema.versioning![collection]!;
 	const live = schema.collections[collection]!;
 	const { primary } = live;
 	const systemFields: string[] = Object.values(VERSION_SYSTEM_FIELDS);
@@ -65,19 +63,5 @@ export function getUnionSource(knex: Knex, schema: SchemaOverview, collection: s
 		]);
 	}
 
-	if (a2oReferences.length === 0) return rows;
-
-	return knex
-		.select([
-			`${ROWS_ALIAS}.*`,
-			...a2oReferences.map(({ column, reference, collectionField, collection }) =>
-				knex.raw('case when ?? = ? then ?? end as ??', [
-					`${ROWS_ALIAS}.${collectionField}`,
-					collection,
-					`${ROWS_ALIAS}.${reference}`,
-					column,
-				]),
-			),
-		])
-		.from(rows.as(ROWS_ALIAS));
+	return rows;
 }

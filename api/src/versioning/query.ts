@@ -9,7 +9,7 @@ import type { VersionedNode } from '../types/ast.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
 import { assertSystemColumn, isSystemField, toSystemColumn } from './fields.js';
 import { rewriteFilter } from './filter.js';
-import { getUnionSchema } from './schema.js';
+import { getA2ORelatedCollection, getUnionSchema } from './schema.js';
 
 type Context = { knex: Knex; schema: SchemaOverview };
 
@@ -87,7 +87,13 @@ export function getVersionedQueryShadows(collection: string, query: Query, conte
 
 		for (const part of path) {
 			const [field, a2oCollection] = part.split(':') as [string, string | undefined];
-			const related = a2oCollection ?? getRelationInfo(relations, current, field).oppositeCollection;
+			const { relation, oppositeCollection } = getRelationInfo(relations, current, field);
+
+			const related =
+				a2oCollection && relation
+					? getA2ORelatedCollection(context.schema, relation, a2oCollection)
+					: (a2oCollection ?? oppositeCollection);
+
 			const isReference = !!related && shadowTables.has(related);
 
 			// References to versions and system columns aren't fields that permissions grant

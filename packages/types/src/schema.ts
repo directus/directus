@@ -67,18 +67,4 @@ export type CollectionVersioning = {
 	 * fields, these are the version fields of the union collection.
 	 */
 	referenceFields: string[];
-	/** Columns that split the version references of a2o fields per related collection */
-	a2oReferences: VersionedA2OReference[];
-};
-
-/**
- * Column of a union collection with the version references of an a2o field for one related collection, and a relation
- * to its shadow table
- */
-export type VersionedA2OReference = {
-	column: string;
-	/** Column with the version references of the a2o field */
-	reference: string;
-	collectionField: string;
-	collection: string;
 };

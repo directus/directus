@@ -3,10 +3,10 @@ import type { SchemaOverview } from '@directus/types';
 import { getRelationInfo } from '@directus/utils';
 import type { Knex } from 'knex';
 import { clone } from 'lodash-es';
-import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
+import { VERSION_REFERENCE_PREFIX, VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import { isUnionCollection } from '../../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
-import { isPublishedVersionRelation } from '../../../../versioning/schema.js';
+import { getA2ORelatedCollection, isPublishedVersionRelation } from '../../../../versioning/schema.js';
 import { getHelpers } from '../../../helpers/index.js';
 import { generateJoinAlias } from '../../utils/generate-alias.js';
 
@@ -109,20 +109,21 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 					});
 				}
 
-				rootQuery.leftJoin({ [alias]: pathScope }, (joinClause) => {
-					joinClause
-						.onVal(`${aliasedParentCollection}.${relation.meta!.one_collection_field!}`, '=', pathScope)
-						.andOn(
-							`${aliasedParentCollection}.${relation.field}`,
-							'=',
-							knex.raw(
-								getHelpers(knex).schema.castA2oPrimaryKey(),
-								`${alias}.${schema.collections[pathScope]!.primary}`,
-							),
-						);
+				const relatedCollection = getA2ORelatedCollection(schema, relation, pathScope);
+				const relatedPrimary = `${alias}.${schema.collections[relatedCollection]!.primary}`;
+
+				rootQuery.leftJoin({ [alias]: relatedCollection }, (joinClause) => {
+					joinClause.onVal(`${aliasedParentCollection}.${relation.meta!.one_collection_field!}`, '=', pathScope).andOn(
+						`${aliasedParentCollection}.${relation.field}`,
+						'=',
+						// Version references are integers like the version ids, other a2o fields store keys as strings
+						isUnionCollection(relation.collection) && relation.field.startsWith(VERSION_REFERENCE_PREFIX)
+							? relatedPrimary
+							: knex.raw(getHelpers(knex).schema.castA2oPrimaryKey(), relatedPrimary),
+					);
 				});
 
-				aliasMap[aliasKey]!.collection = pathScope;
+				aliasMap[aliasKey]!.collection = relatedCollection;
 
 				isJoinAdded = true;
 			} else if (relationType === 'o2a') {
@@ -182,7 +183,7 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 				});
 			}
 
-			parent = pathScope;
+			parent = getA2ORelatedCollection(schema, relation, pathScope);
 		} else {
 			parent = relation.collection;
 		}

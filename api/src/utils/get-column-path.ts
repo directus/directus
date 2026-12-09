@@ -1,6 +1,7 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo } from '@directus/utils';
+import { getA2ORelatedCollection } from '../versioning/schema.js';
 
 export type AliasMap = { [key: string]: { alias: string; collection: string } };
 
@@ -9,7 +10,7 @@ export type ColPathProps = {
 	collection: string;
 	aliasMap: AliasMap;
 	relations: Relation[];
-	schema?: SchemaOverview;
+	schema: SchemaOverview;
 };
 
 export type ColPathResult = {
@@ -57,7 +58,7 @@ export function getColumnPath({ path, collection, aliasMap, relations, schema }:
 				});
 			}
 
-			parent = pathScope;
+			parent = getA2ORelatedCollection(schema, relation, pathScope);
 		} else if (relationType === 'm2o') {
 			parent = relation.related_collection!;
 		} else {
@@ -65,7 +66,7 @@ export function getColumnPath({ path, collection, aliasMap, relations, schema }:
 		}
 
 		// Top level alias field
-		if (schema && !((remainingParts[0] ?? parent).includes('(') && (remainingParts[0] ?? parent).includes(')'))) {
+		if (!((remainingParts[0] ?? parent).includes('(') && (remainingParts[0] ?? parent).includes(')'))) {
 			if (remainingParts.length === 0) {
 				remainingParts.push(schema.collections[parent]!.primary);
 				addNestedPkField = schema.collections[parent]!.primary;

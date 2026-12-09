@@ -5,6 +5,7 @@ import { isPlainObject, mapKeys } from 'lodash-es';
 import type { VersioningHelper } from '../database/helpers/versioning/types.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { assertSystemColumn, type SystemKey } from './fields.js';
+import { getA2ORelatedCollection } from './schema.js';
 
 export type FilterContext = {
 	schema: SchemaOverview;
@@ -100,8 +101,8 @@ function rewriteLiveSystemFilter(
 
 /**
  * Rewrite the filter on a single field. Filters on m2o and a2o relations match either the linked live item or the
- * referenced version. An a2o filter is scoped to a related collection, `item:articles`, and follows versions through the
- * column with the references for that collection only.
+ * referenced version. An a2o filter is scoped to a related collection, `item:articles`, and so is its version reference,
+ * `version_ref_item:articles`.
  */
 function rewriteField(key: string, value: unknown, options: FilterOptions, context: FilterContext): Filter {
 	const unchanged = { [key]: value } as Filter;
@@ -122,42 +123,52 @@ function rewriteField(key: string, value: unknown, options: FilterOptions, conte
 		rewriteFilter(value as Filter, { collection: target, hasSystemFields: versioned, references: versioned }, context);
 
 	let live: Filter;
-	let referenceField: string;
+	let version: Filter | null = null;
+	const referenceField = context.versioning.getVersionReferenceField(field);
+
+	const reference = options.references
+		? getRelationInfo(context.schema.relations, options.collection, referenceField)
+		: null;
 
 	if (collection) {
 		if (relationType !== 'a2o' || !relation?.meta?.one_allowed_collections?.includes(collection)) return unchanged;
 
-		const nested = rewriteAt(collection, false);
+		const collectionField = relation.meta.one_collection_field!;
 
-		// A filter left without conditions still requires the related item of that collection to exist
-		live =
-			Object.keys(nested).length > 0
-				? nestFilter(key, nested)
-				: ({
-						_and: [{ [field]: { _nnull: true } }, { [relation.meta.one_collection_field!]: { _eq: collection } }],
-					} as Filter);
+		live = nestA2O(field, collectionField, collection, rewriteAt(collection, false));
 
-		referenceField = context.versioning.getA2OVersionReferenceField(field, collection);
+		// The version reference is scoped by the same collection field, see `getA2ORelatedCollection`
+		if (reference?.relationType === 'a2o' && reference.relation!.meta?.one_allowed_collections?.includes(collection)) {
+			const shadow = getA2ORelatedCollection(context.schema, reference.relation!, collection);
+			version = nestA2O(referenceField, collectionField, collection, rewriteAt(shadow, true));
+		}
 	} else if (oppositeCollection && relationType === 'o2m') {
 		const nested = rewriteAt(oppositeCollection, false);
 
 		return Object.keys(nested).length > 0 ? nestFilter(key, nested) : ({ [key]: nested } as Filter);
 	} else if (oppositeCollection && relationType === 'm2o') {
 		live = nestOrExists(key, rewriteAt(oppositeCollection, false));
-		referenceField = context.versioning.getVersionReferenceField(key);
+
+		if (reference?.oppositeCollection) {
+			version = nestOrExists(referenceField, rewriteAt(reference.oppositeCollection, true));
+		}
 	} else {
 		return unchanged;
 	}
 
-	const shadow = options.references
-		? getRelationInfo(context.schema.relations, options.collection, referenceField).oppositeCollection
-		: null;
-
-	if (!shadow) return live;
-
-	const version = nestOrExists(referenceField, rewriteAt(shadow, true));
+	if (!version) return live;
 
 	return { _or: [live, { _and: [{ [field]: { _null: true } }, version] }] } as Filter;
+}
+
+/**
+ * Nest a filter under an a2o field scoped to the related collection, `<field>:<collection>`. A filter left without
+ * conditions still requires a related item of that collection.
+ */
+function nestA2O(field: string, collectionField: string, collection: string, filter: Filter): Filter {
+	if (Object.keys(filter).length > 0) return nestFilter(`${field}:${collection}`, filter);
+
+	return { _and: [{ [field]: { _nnull: true } }, { [collectionField]: { _eq: collection } }] } as Filter;
 }
 
 /** Nest a filter under an m2o field. A filter left without conditions still requires the related item to exist */

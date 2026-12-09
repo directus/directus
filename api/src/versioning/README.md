@@ -50,7 +50,6 @@ schema.versioning['articles'] = {
 	link: CollectionOverview | null,   // directus_link_articles
 	tableRelations: [ … ],    // relations of the shadow/link tables themselves
 	referenceFields: ['version_ref_author'],
-	a2oReferences: [ … ],     // see "The source subquery"
 };
 ```
 
@@ -188,6 +187,39 @@ is scoped with `applyVersionedParentFilter` instead of a plain `pk in (…)`:
 m2o and a2o through one shared lookup (`createSingleRelatedLookup`). A reference to a **published** version resolves to
 its live item.
 
+## Link tables
+
+A link table lets a **live** row belong to a **version** of its o2m parent, without changing the live row. It is keyed
+by the live primary key and holds one `version_ref_<field>` per m2o relation of the collection to a versioned
+collection. a2o relations have no o2m to link through, so their references only exist in the shadow table.
+
+**When it exists.** A collection gets a link table if it has an m2o with a reverse o2m (`meta.one_field`) into a
+versioned collection (`hasVersionedO2M` in [plan-version-tables.ts](../services/version-tables/plan-version-tables.ts)).
+It doesn't matter whether the collection itself is versioned.
+
+**When it's written.** Only when a version of the parent is saved with an o2m value that lists an existing live child by
+key (`1` or `{ id: 1 }`). That child's link row then gets `version_ref_<m2o field>` = the parent's `version_id`. Any
+other object in the o2m value creates a version of the child in its shadow table instead, which needs the child
+collection to be versioned.
+
+For an m2a `pages.blocks` with the junction `pages_blocks`, when a draft of a page is saved:
+
+| Block in the draft's list            | Stored as                                                                   |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| Unchanged live junction row (a key)  | `directus_link_pages_blocks.version_ref_pages_id = <draft version_id>`      |
+| New or changed junction row (object) | row in `directus_shadow_pages_blocks` with `version_ref_pages_id = <draft>` |
+
+Publishing the parent sets the m2o of the linked live rows to the live parent and clears their link reference.
+
+**Limitations.**
+
+- Only references of m2o fields that have a reverse o2m are ever written. The link columns of other m2o fields stay
+  `NULL`. Live rows can't reference a version of an m2o / a2o related item, only shadow rows can.
+- A live row has one link row, so it can only belong to one version of its parent at a time. Linking it to a second
+  version moves it there, and it disappears from the first one.
+- A link table is only strictly needed when the child collection isn't versioned. A versioned child could store
+  unchanged rows as versions in its shadow table instead.
+
 ## The source subquery
 
 Every versioned level reads from this subquery. For `articles` (shadow table, no link table, m2o `author` to the
@@ -226,9 +258,10 @@ where not "directus_shadow_articles"."version_type" = 'published'
 - Live rows take their version references from the **link table** (`left join "directus_link_<collection>"`). Version
   rows take them from the shadow table.
 - Live items without a published shadow row get `NULL` system fields and `version_type = 'published'`.
-- With a2o relations, the union is wrapped once more to add a `version_ref_<field>__<collection>` column per versioned
-  related collection: `case when "collection" = 'authors' then "version_ref_item" end`. Filters can then follow the
-  references like m2o relations to the matching shadow table.
+- The version reference of an a2o field, `version_ref_item`, is an a2o relation of the union collection, scoped by the
+  same collection field as the a2o field. `version_ref_item:authors` joins the shadow table of `authors` instead of
+  `authors` itself (`getA2ORelatedCollection`):
+  `left join "directus_shadow_authors" on T."collection" = 'authors' and T."version_ref_item" = "version_id"`.
 
 The test snapshots in [read.test.ts](./read.test.ts) replace this subquery with its alias. The examples below do the
 same.
@@ -240,7 +273,8 @@ same.
 - `directus_version: { type: { _eq: 'draft' } }` → `version_type = 'draft'` on the row itself.
 - **m2o / a2o** filters match the live related item **or** the referenced version:
   `{ _or: [{ author: F }, { _and: [{ author: { _null: true } }, { version_ref_author: F' }] }] }`, where `F'` is `F`
-  applied to the shadow table (and can use system fields).
+  applied to the shadow table (and can use system fields). a2o filters are scoped on both sides: `{ 'item:authors': F }`
+  also matches `{ 'version_ref_item:authors': F' }`.
 - **o2m** filters (`_some` / `_none` and nested fields) only follow the live relation, so they only match the live rows
   of the union collection (see "Row identity and live relations").
 - **System fields on live related items** (rows read from the live table) are matched against their published version.

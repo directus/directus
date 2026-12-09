@@ -1932,15 +1932,7 @@ describe('version references', () => {
 			  "directus_union_posts"."version_user_updated",
 			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_union_rows".*,
-			      case
-			        when "directus_union_rows"."collection" = ? then "directus_union_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_union_rows"
-			  ) as "directus_union_posts"
+			  "directus_union_posts"
 			order by
 			  "directus_union_posts"."id" asc
 			limit
@@ -1989,7 +1981,6 @@ describe('version references', () => {
 		expect(bindings).toMatchInlineSnapshot(`
 			[
 			  [
-			    "authors",
 			    "published",
 			    "published",
 			    100,
@@ -2121,27 +2112,20 @@ describe('a2o filter', () => {
 			  "directus_union_posts"."version_user_updated",
 			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_union_rows".*,
-			      case
-			        when "directus_union_rows"."collection" = ? then "directus_union_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_union_rows"
-			  ) as "directus_union_posts"
+			  "directus_union_posts"
 			  left join "authors" as "umwod" on "directus_union_posts"."collection" = ?
 			  and "directus_union_posts"."item" = CAST("umwod"."id" AS CHAR(255))
 			  left join "directus_shadow_authors" as "fsyky" on "umwod"."id" = "fsyky"."id"
 			  and "fsyky"."version_type" = ?
-			  left join "directus_shadow_authors" as "bfykr" on "directus_union_posts"."version_ref_item__authors" = "bfykr"."version_id"
+			  left join "directus_shadow_authors" as "rpxmn" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."version_ref_item" = "rpxmn"."version_id"
 			where
 			  (
 			    (
 			      ("fsyky"."version_name" = ?)
 			      or (
 			        "directus_union_posts"."item" is null
-			        and "bfykr"."version_name" = ?
+			        and "rpxmn"."version_name" = ?
 			      )
 			    )
 			  )
@@ -2170,25 +2154,18 @@ describe('a2o filter', () => {
 			  "directus_union_posts"."version_user_updated",
 			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_union_rows".*,
-			      case
-			        when "directus_union_rows"."collection" = ? then "directus_union_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_union_rows"
-			  ) as "directus_union_posts"
+			  "directus_union_posts"
 			  left join "authors" as "zpkzs" on "directus_union_posts"."collection" = ?
 			  and "directus_union_posts"."item" = CAST("zpkzs"."id" AS CHAR(255))
-			  left join "directus_shadow_authors" as "ojroz" on "directus_union_posts"."version_ref_item__authors" = "ojroz"."version_id"
+			  left join "directus_shadow_authors" as "qgcju" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."version_ref_item" = "qgcju"."version_id"
 			where
 			  (
 			    (
 			      "zpkzs"."name" = ?
 			      or (
 			        "directus_union_posts"."item" is null
-			        and "ojroz"."name" = ?
+			        and "qgcju"."name" = ?
 			      )
 			    )
 			  )
@@ -2201,9 +2178,9 @@ describe('a2o filter', () => {
 		expect(bindings).toMatchInlineSnapshot(`
 			[
 			  [
+			    "published",
+			    "published",
 			    "authors",
-			    "published",
-			    "published",
 			    "authors",
 			    "Jane",
 			    "Jane",
@@ -2231,25 +2208,18 @@ describe('a2o filter', () => {
 			  "directus_union_posts"."version_user_updated",
 			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_union_rows".*,
-			      case
-			        when "directus_union_rows"."collection" = ? then "directus_union_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_union_rows"
-			  ) as "directus_union_posts"
+			  "directus_union_posts"
 			  left join "authors" as "vwuiw" on "directus_union_posts"."collection" = ?
 			  and "directus_union_posts"."item" = CAST("vwuiw"."id" AS CHAR(255))
-			  left join "directus_shadow_authors" as "sgwns" on "directus_union_posts"."version_ref_item__authors" = "sgwns"."version_id"
+			  left join "directus_shadow_authors" as "cwwlw" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."version_ref_item" = "cwwlw"."version_id"
 			where
 			  (
 			    (
 			      (1 = ?)
 			      or (
 			        "directus_union_posts"."item" is null
-			        and "sgwns"."version_type" = ?
+			        and "cwwlw"."version_type" = ?
 			      )
 			    )
 			  )
@@ -2278,15 +2248,7 @@ describe('a2o filter', () => {
 			  "directus_union_posts"."version_user_updated",
 			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_union_rows".*,
-			      case
-			        when "directus_union_rows"."collection" = ? then "directus_union_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_union_rows"
-			  ) as "directus_union_posts"
+			  "directus_union_posts"
 			  left join "categories" as "hppgs" on "directus_union_posts"."collection" = ?
 			  and "directus_union_posts"."item" = CAST("hppgs"."id" AS CHAR(255))
 			where

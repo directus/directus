@@ -231,12 +231,18 @@ describe('planVersionTables', () => {
 		]);
 	});
 
-	test('does not add foreign keys for a2o references', () => {
-		const tables = planTables(collections, new Set(['articles', 'authors']));
-		const link = tables['directus_link_comments']!;
+	test('does not reference a2o relations in link tables', () => {
+		const tables = planTables(collections, new Set(['articles', 'authors', 'comments']));
 
-		expect(link.columns.map((column) => column.name)).toEqual(['id', 'version_ref_article', 'version_ref_item']);
-		expect(link.foreignKeys.map((foreignKey) => foreignKey.column)).toEqual(['id', 'version_ref_article']);
+		expect(tables['directus_link_comments']!.columns.map((column) => column.name)).toEqual([
+			'id',
+			'version_ref_article',
+		]);
+
+		const shadow = tables['directus_shadow_comments']!;
+
+		expect(shadow.columns.map((column) => column.name)).toContain('version_ref_item');
+		expect(shadow.foreignKeys.map((foreignKey) => foreignKey.column)).not.toContain('version_ref_item');
 	});
 
 	test('throws when a live field conflicts with a version field', () => {

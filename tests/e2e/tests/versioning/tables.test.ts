@@ -124,9 +124,8 @@ test('creates link tables only for collections with an o2m from a versioned coll
 		columns('id', 'version_ref_posts_id', 'version_ref_tags_id'),
 	);
 
-	expect(await getColumns(LINK + collections.posts_blocks)).toEqual(
-		columns('id', 'version_ref_posts_id', 'version_ref_item'),
-	);
+	// Live rows are only linked to versions through o2m relations, so a2o references are left out
+	expect(await getColumns(LINK + collections.posts_blocks)).toEqual(columns('id', 'version_ref_posts_id'));
 
 	expect(await getColumns(LINK + collections.posts_translations)).toEqual(columns('id', 'version_ref_posts_id'));
 
@@ -164,9 +163,7 @@ test('adding and removing an o2m creates and drops the link table', async () => 
 
 	await api.request(updateRelation(collections.posts, 'author', { meta: { one_field: 'posts' } }));
 
-	expect(await getColumns(LINK + collections.posts)).toEqual(
-		columns('id', 'version_ref_author', 'version_ref_parent', 'version_ref_attachment'),
-	);
+	expect(await getColumns(LINK + collections.posts)).toEqual(columns('id', 'version_ref_author', 'version_ref_parent'));
 
 	await api.request(deleteField(collections.authors, 'posts'));
 

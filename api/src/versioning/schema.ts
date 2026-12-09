@@ -1,10 +1,5 @@
-import type {
-	CollectionVersioning,
-	FieldOverview,
-	Relation,
-	SchemaOverview,
-	VersionedA2OReference,
-} from '@directus/types';
+import { InvalidQueryError } from '@directus/errors';
+import type { CollectionVersioning, FieldOverview, Relation, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { partition, pick, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
@@ -132,6 +127,22 @@ export function isPublishedVersionRelation(relation: Relation) {
 }
 
 /**
+ * Collection an a2o relation joins for the related collection `scope` of `<field>:<scope>`. The version reference of an
+ * a2o field shares its collection field, so it's scoped by the live collection too, but points to its shadow table.
+ */
+export function getA2ORelatedCollection(schema: SchemaOverview, relation: Relation, scope: string): string {
+	if (!isUnionCollection(relation.collection) || !relation.field.startsWith(VERSION_REFERENCE_PREFIX)) return scope;
+
+	const shadow = schema.versioning?.[scope]?.shadow?.collection;
+
+	if (!shadow || !relation.meta?.one_allowed_collections?.includes(scope)) {
+		throw new InvalidQueryError({ reason: `"${relation.field}" doesn't reference versions of "${scope}"` });
+	}
+
+	return shadow;
+}
+
+/**
  * Versioning of the collection: its shadow and link tables with their relations, and the union collection with its
  * version fields, the key of the combined rows and its relations
  *
@@ -156,25 +167,6 @@ function createCollectionVersioning(
 		...Object.keys(link?.fields ?? {}).filter((field) => field !== primary),
 	]);
 
-	const a2oReferences = schema.relations.flatMap((relation): VersionedA2OReference[] => {
-		const allowed = relation.meta?.one_allowed_collections;
-
-		if (relation.collection !== collection || relation.related_collection || !allowed) return [];
-
-		const reference = helper.getVersionReferenceField(relation.field);
-
-		if (!referenceFields.includes(reference)) return [];
-
-		return allowed
-			.filter((related) => schema.collections[helper.getShadowTableName(related)])
-			.map((related) => ({
-				column: helper.getA2OVersionReferenceField(relation.field, related),
-				reference,
-				collectionField: relation.meta!.one_collection_field!,
-				collection: related,
-			}));
-	});
-
 	const versionField = (field: string): FieldOverview => {
 		const base = shadow?.fields[field] ?? link?.fields[field] ?? shadow?.fields[VERSION_SYSTEM_FIELDS.id];
 
@@ -190,10 +182,6 @@ function createCollectionVersioning(
 		),
 	};
 
-	for (const { column, reference } of a2oReferences) {
-		fields[column] = { ...fields[reference]!, field: column };
-	}
-
 	// Relations of the live collection apply to the union collection as well, the references to versions of related
 	// items come from the shadow table
 	const relations = schema.relations.flatMap((relation): Relation[] => [
@@ -204,13 +192,27 @@ function createCollectionVersioning(
 		...(relation.related_collection === collection ? [{ ...relation, related_collection: name }] : []),
 	]);
 
-	for (const { column, collection: related } of a2oReferences) {
+	// The version reference of an a2o field is an a2o relation to the shadow tables of its versioned collections, scoped
+	// by the same collection field, see `getA2ORelatedCollection`
+	for (const relation of schema.relations) {
+		const allowed = relation.meta?.one_allowed_collections;
+
+		if (relation.collection !== collection || relation.related_collection || !allowed) continue;
+
+		const field = helper.getVersionReferenceField(relation.field);
+
+		if (!referenceFields.includes(field)) continue;
+
 		relations.push({
+			...relation,
 			collection: name,
-			field: column,
-			related_collection: helper.getShadowTableName(related),
-			schema: null,
-			meta: null,
+			field,
+			meta: {
+				...relation.meta!,
+				many_collection: name,
+				many_field: field,
+				one_allowed_collections: allowed.filter((related) => schema.collections[helper.getShadowTableName(related)]),
+			},
 		});
 	}
 
@@ -226,6 +228,5 @@ function createCollectionVersioning(
 				: tables.includes(relation.related_collection ?? ''),
 		),
 		referenceFields,
-		a2oReferences,
 	};
 }

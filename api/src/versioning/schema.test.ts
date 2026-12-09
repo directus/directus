@@ -2,7 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import knex from 'knex';
 import { MockClient } from 'knex-mock-client';
 import { describe, expect, test } from 'vitest';
-import { extractVersioning, getUnionSchema } from './schema.js';
+import { extractVersioning, getA2ORelatedCollection, getUnionSchema } from './schema.js';
 
 // The database helpers derive the dialect from the class name of the client
 const db = knex.default({ client: class Client_PG extends MockClient {} });
@@ -125,5 +125,63 @@ describe('getUnionSchema', () => {
 		);
 
 		expect(author?.related_collection).toBe('authors');
+	});
+});
+
+describe('a2o version references', () => {
+	const a2oSchema = extractVersioning(
+		db,
+		new SchemaBuilder()
+			.collection('posts', (c) => {
+				c.field('id').id();
+				c.field('collection').string();
+				c.field('item').a2o(['authors', 'categories']);
+			})
+			.options({ versioning: true })
+			.collection('authors', (c) => {
+				c.field('id').id();
+			})
+			.collection('categories', (c) => {
+				c.field('id').id();
+			})
+			.collection('directus_shadow_posts', (c) => {
+				c.field('version_id').id();
+				c.field('id').integer();
+				c.field('collection').string();
+				c.field('item').string();
+				c.field('version_ref_item').integer();
+			})
+			.collection('directus_shadow_authors', (c) => {
+				c.field('version_id').id();
+			})
+			.build(),
+	);
+
+	const reference = a2oSchema.versioning!['posts']!.relations.find(
+		(relation) => relation.field === 'version_ref_item',
+	)!;
+
+	test('is an a2o relation of the union collection to the versioned related collections', () => {
+		expect(reference).toMatchObject({
+			collection: 'directus_union_posts',
+			related_collection: null,
+			meta: { one_collection_field: 'collection', one_allowed_collections: ['authors'] },
+		});
+	});
+
+	test('joins the shadow table of the related collection', () => {
+		expect(getA2ORelatedCollection(a2oSchema, reference, 'authors')).toBe('directus_shadow_authors');
+	});
+
+	test('throws for related collections without versions', () => {
+		expect(() => getA2ORelatedCollection(a2oSchema, reference, 'categories')).toThrow(
+			'"version_ref_item" doesn\'t reference versions of "categories"',
+		);
+	});
+
+	test('joins the related collection itself for other a2o relations', () => {
+		const item = a2oSchema.relations.find((relation) => relation.field === 'item')!;
+
+		expect(getA2ORelatedCollection(a2oSchema, item, 'categories')).toBe('categories');
 	});
 });
