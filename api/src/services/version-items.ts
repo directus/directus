@@ -21,7 +21,7 @@ import { getVersionTablesSchema } from '../versioning/schema.js';
 import { ItemsService } from './items.js';
 import { PayloadService } from './payload.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from './version-tables/constants.js';
-import { flattenVersionSystemFields, isVersioningTable } from './version-tables/utils.js';
+import { isVersioningTable } from './version-tables/utils.js';
 
 type VersionSystemFields = {
 	id: PrimaryKey | null;
@@ -268,10 +268,8 @@ export class VersionedItemsService {
 		const processed = await payloadService.processValues(existing ? 'update' : 'create', { ...plainValues });
 		Object.assign(record, pick(processed, Object.keys(plainValues)));
 
-		const recordSystem: Record<string, unknown> = {};
-
 		if (system && 'name' in system) {
-			recordSystem['name'] = system.name ?? null;
+			record[VERSION_SYSTEM_FIELDS.name] = system.name ?? null;
 		}
 
 		// Writes go through the shadow collection, so its permissions, validation and presets apply as usual
@@ -282,18 +280,12 @@ export class VersionedItemsService {
 		});
 
 		if (existing) {
-			recordSystem['date_updated'] = new Date();
-			recordSystem['user_updated'] = this.accountability?.user ?? null;
+			record[VERSION_SYSTEM_FIELDS.date_updated] = new Date();
+			record[VERSION_SYSTEM_FIELDS.user_updated] = this.accountability?.user ?? null;
+			await shadowService.updateOne(versionId!, record);
 		} else {
-			recordSystem['user_created'] = this.accountability?.user ?? null;
-		}
-
-		const row = flattenVersionSystemFields({ ...record, [VERSION_FIELD]: recordSystem });
-
-		if (existing) {
-			await shadowService.updateOne(versionId!, row);
-		} else {
-			versionId = await shadowService.createOne(row);
+			record[VERSION_SYSTEM_FIELDS.user_created] = this.accountability?.user ?? null;
+			versionId = await shadowService.createOne(record);
 		}
 
 		// Supports the array format, which replaces all related items, and the detailed `{ create, update, delete }` format.

@@ -1,10 +1,8 @@
 import { InvalidPayloadError } from '@directus/errors';
-import { isPlainObject } from 'lodash-es';
 import {
 	LINK_TABLE_PREFIX,
 	SHADOW_TABLE_PREFIX,
 	UNION_COLLECTION_PREFIX,
-	VERSION_FIELD,
 	VERSION_REFERENCE_PREFIX,
 	VERSION_SYSTEM_FIELDS,
 } from './constants.js';
@@ -24,28 +22,6 @@ export function isVersionSystemField(field: string) {
 	return (
 		(Object.values(VERSION_SYSTEM_FIELDS) as string[]).includes(field) || field.startsWith(VERSION_REFERENCE_PREFIX)
 	);
-}
-
-/**
- * Move the keys of the `directus_version` object back into the system columns of a shadow table row. Only the top
- * level is unformatted, as nested values are field values like JSON that have to be kept as is.
- */
-export function flattenVersionSystemFields(payload: Record<string, unknown>): Record<string, any> {
-	const { [VERSION_FIELD]: system, ...result } = payload;
-
-	if (!isPlainObject(system)) return payload;
-
-	for (const [key, value] of Object.entries(system as Record<string, unknown>)) {
-		const column = VERSION_SYSTEM_FIELDS[key as keyof typeof VERSION_SYSTEM_FIELDS];
-
-		if (column === undefined) {
-			throw new InvalidPayloadError({ reason: `"${VERSION_FIELD}.${key}" isn't a version system field` });
-		}
-
-		result[column] = value;
-	}
-
-	return result;
 }
 
 /**

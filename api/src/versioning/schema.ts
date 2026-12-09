@@ -100,20 +100,15 @@ export function getUnionSchema(schema: SchemaOverview): SchemaOverview {
 
 	if (!unionSchema) {
 		const entries = Object.entries(schema.versioning);
-
-		const tables = entries
-			.flatMap(([, versioning]) => [versioning.shadow, versioning.link])
-			.filter((table) => table !== null);
+		const tablesSchema = getVersionTablesSchema(schema);
 
 		unionSchema = {
 			collections: {
-				...schema.collections,
-				...Object.fromEntries(tables.map((table) => [table.collection, table])),
+				...tablesSchema.collections,
 				...Object.fromEntries(entries.map(([, versioning]) => [versioning.union.collection, versioning.union])),
 			},
 			relations: [
-				...schema.relations,
-				...entries.flatMap(([, versioning]) => versioning.tableRelations),
+				...tablesSchema.relations,
 				...entries.flatMap(([, versioning]) => versioning.relations),
 				...entries.flatMap(([collection, versioning]) =>
 					versioning.shadow ? [getPublishedVersionRelation(schema, collection, versioning.shadow.collection)] : [],
