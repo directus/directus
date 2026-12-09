@@ -3,83 +3,54 @@ import type { Filter, SchemaOverview } from '@directus/types';
 import { getRelationInfo, toArray } from '@directus/utils';
 import { isPlainObject, mapKeys } from 'lodash-es';
 import type { VersioningHelper } from '../database/helpers/versioning/types.js';
-import { VERSION_FIELD } from '../services/version-tables/constants.js';
-import { getSystemColumn, PUBLISHED_SYSTEM_FIELDS } from './fields.js';
+import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
+import { assertSystemColumn, type SystemKey } from './fields.js';
+import { getA2ORelatedCollection } from './schema.js';
 
-/**
- * Remove version system fields from a filter, which leaves the parts that can be validated against the live collection.
- * Objects and logical operators left empty are removed as well.
- */
-export function stripSystemFilter(filter: Filter | null | undefined): Filter | null {
-	if (!filter) return null;
-
-	const strip = (value: unknown): unknown => {
-		if (Array.isArray(value)) {
-			return value.map(strip).filter((nested) => !isPlainObject(nested) || Object.keys(nested as object).length > 0);
-		}
-
-		if (!isPlainObject(value)) return value;
-
-		const result: Record<string, unknown> = {};
-
-		for (const [key, nested] of Object.entries(value as object)) {
-			if (key === VERSION_FIELD) continue;
-
-			const stripped = strip(nested);
-
-			if (isPlainObject(nested) && Object.keys(stripped as object).length === 0) continue;
-			if ((key === '_and' || key === '_or') && (stripped as unknown[]).length === 0) continue;
-
-			result[key] = stripped;
-		}
-
-		return result;
-	};
-
-	return strip(filter) as Filter;
-}
-
-export type FilterLevel = {
+export type FilterContext = {
 	schema: SchemaOverview;
 	versioning: VersioningHelper;
-	/** Collection the filter applies to, which is a versioned read collection, a shadow table or a live collection */
+};
+
+export type FilterOptions = {
+	/** Collection the filter applies to, which is a union collection, a shadow table or a live collection */
 	collection: string;
-	/** Whether the rows have system columns, otherwise they're live items and match the system fields of published items */
+	/**
+	 * Whether the rows have system columns, otherwise they're live items and match the system fields of their published
+	 * version
+	 */
 	hasSystemFields: boolean;
 	/** Whether m2o relations can reference versions of related items */
 	references: boolean;
-	/** Shadow tables the filter reads from, with the fields it reads from them */
-	shadows: Map<string, Set<string>>;
 };
 
 /**
  * Map version system fields in the filter to the system columns. An m2o relation to a versioned collection matches either
  * the linked live item or the referenced version, so nested filters (including version system fields) apply to both.
  */
-export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
+export function rewriteFilter(filter: Filter, options: FilterOptions, context: FilterContext): Filter {
 	const result: Record<string, unknown> = {};
 	const conditions: Filter[] = [];
 
 	for (const [key, value] of Object.entries(filter)) {
 		if ((key === '_and' || key === '_or') && Array.isArray(value)) {
-			result[key] = value.map((nested) => rewriteFilter(nested, level));
+			result[key] = value.map((nested) => rewriteFilter(nested, options, context));
 		} else if (key === '_some' || key === '_none') {
-			result[key] = rewriteFilter(value as Filter, level);
+			result[key] = rewriteFilter(value as Filter, options, context);
 		} else if (key === VERSION_FIELD) {
-			if (level.hasSystemFields) {
+			if (options.hasSystemFields) {
 				Object.assign(
 					result,
-					mapKeys(value ?? {}, (_, systemKey) => getSystemColumn(systemKey)),
+					mapKeys(value ?? {}, (_, systemKey) => {
+						assertSystemColumn(systemKey);
+						return VERSION_SYSTEM_FIELDS[systemKey];
+					}),
 				);
-			} else if (!matchesPublishedSystemFields(value as Record<string, Record<string, unknown>>)) {
-				// Never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still match
-				// rows without a related item, as relations are left joined
-				conditions.push({ [level.schema.collections[level.collection]!.primary]: { _in: [] } } as Filter);
+			} else {
+				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, options, context));
 			}
 		} else {
-			level.shadows.get(level.collection)?.add(key.split(':')[0]!);
-
-			const rewritten = rewriteField(key, value, level);
+			const rewritten = rewriteField(key, value, options, context);
 
 			if ('_and' in rewritten || '_or' in rewritten) conditions.push(rewritten);
 			else Object.assign(result, rewritten);
@@ -93,11 +64,47 @@ export function rewriteFilter(filter: Filter, level: FilterLevel): Filter {
 }
 
 /**
- * Rewrite the filter on a single field. Filters on m2o and a2o relations match either the linked live item or the
- * referenced version. An a2o filter is scoped to a related collection, `item:articles`, and follows versions through the
- * column with the references for that collection only.
+ * Conditions on the version system fields of live items read from the live table, like related items. Live items are
+ * always `published`. The other system fields of live items of versioned collections are the ones of their published
+ * version, joined through `directus_version` (see `isPublishedVersionRelation`). Collections that aren't versioned have
+ * no system columns, so only `type` can be filtered on.
  */
-function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
+function rewriteLiveSystemFilter(
+	filter: Record<string, Record<string, unknown>>,
+	{ collection }: FilterOptions,
+	{ schema }: FilterContext,
+): Filter[] {
+	// Never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still match
+	// rows without a related item, as relations are left joined
+	const never = { [schema.collections[collection]!.primary]: { _in: [] } } as Filter;
+	const shadow = schema.versioning?.[collection]?.shadow?.collection;
+	const { type, ...columns } = filter ?? {};
+
+	const keys = Object.keys(columns);
+	keys.forEach(assertSystemColumn);
+
+	if (!shadow && keys.length > 0) {
+		throw new InvalidQueryError({
+			reason: `Only "${VERSION_FIELD}.type" can be filtered on for "${collection}", which isn't versioned`,
+		});
+	}
+
+	if (type && !matchesPublishedType(type)) return [never];
+
+	if (!shadow) return [];
+
+	// One condition per column, as the filter engine only follows the first key below a relation
+	return Object.entries(columns).map(
+		([key, condition]) => ({ [VERSION_FIELD]: { [VERSION_SYSTEM_FIELDS[key as SystemKey]]: condition } }) as Filter,
+	);
+}
+
+/**
+ * Rewrite the filter on a single field. Filters on m2o and a2o relations match either the linked live item or the
+ * referenced version. An a2o filter is scoped to a related collection, `item:articles`, and so is its version reference,
+ * `version_ref_item:articles`.
+ */
+function rewriteField(key: string, value: unknown, options: FilterOptions, context: FilterContext): Filter {
 	const unchanged = { [key]: value } as Filter;
 
 	if (!isPlainObject(value) || key.startsWith('_') || isFieldCondition(value as Record<string, unknown>)) {
@@ -107,56 +114,61 @@ function rewriteField(key: string, value: unknown, level: FilterLevel): Filter {
 	const [field, collection] = key.split(':') as [string, string | undefined];
 
 	const { relation, relationType, oppositeCollection } = getRelationInfo(
-		level.schema.relations,
-		level.collection,
+		context.schema.relations,
+		options.collection,
 		field,
 	);
 
 	const rewriteAt = (target: string, versioned: boolean) =>
-		rewriteFilter(value as Filter, {
-			...level,
-			collection: target,
-			hasSystemFields: versioned,
-			references: versioned,
-		});
+		rewriteFilter(value as Filter, { collection: target, hasSystemFields: versioned, references: versioned }, context);
 
 	let live: Filter;
-	let referenceField: string;
+	let version: Filter | null = null;
+	const referenceField = context.versioning.getVersionReferenceField(field);
+
+	const reference = options.references
+		? getRelationInfo(context.schema.relations, options.collection, referenceField)
+		: null;
 
 	if (collection) {
 		if (relationType !== 'a2o' || !relation?.meta?.one_allowed_collections?.includes(collection)) return unchanged;
 
-		const nested = rewriteAt(collection, false);
+		const collectionField = relation.meta.one_collection_field!;
 
-		// A filter left without conditions still requires the related item of that collection to exist
-		live =
-			Object.keys(nested).length > 0
-				? nestFilter(key, nested)
-				: ({
-						_and: [{ [field]: { _nnull: true } }, { [relation.meta.one_collection_field!]: { _eq: collection } }],
-					} as Filter);
+		live = nestA2O(field, collectionField, collection, rewriteAt(collection, false));
 
-		referenceField = level.versioning.getA2OVersionReferenceField(field, collection);
+		// The version reference is scoped by the same collection field, see `getA2ORelatedCollection`
+		if (reference?.relationType === 'a2o' && reference.relation!.meta?.one_allowed_collections?.includes(collection)) {
+			const shadow = getA2ORelatedCollection(context.schema, reference.relation!, collection);
+			version = nestA2O(referenceField, collectionField, collection, rewriteAt(shadow, true));
+		}
 	} else if (oppositeCollection && relationType === 'o2m') {
-		return { [key]: rewriteAt(oppositeCollection, false) } as Filter;
+		const nested = rewriteAt(oppositeCollection, false);
+
+		return Object.keys(nested).length > 0 ? nestFilter(key, nested) : ({ [key]: nested } as Filter);
 	} else if (oppositeCollection && relationType === 'm2o') {
 		live = nestOrExists(key, rewriteAt(oppositeCollection, false));
-		referenceField = level.versioning.getVersionReferenceField(key);
+
+		if (reference?.oppositeCollection) {
+			version = nestOrExists(referenceField, rewriteAt(reference.oppositeCollection, true));
+		}
 	} else {
 		return unchanged;
 	}
 
-	const shadow = level.references
-		? getRelationInfo(level.schema.relations, level.collection, referenceField).oppositeCollection
-		: null;
-
-	if (!shadow) return live;
-
-	if (!level.shadows.has(shadow)) level.shadows.set(shadow, new Set());
-
-	const version = nestOrExists(referenceField, rewriteAt(shadow, true));
+	if (!version) return live;
 
 	return { _or: [live, { _and: [{ [field]: { _null: true } }, version] }] } as Filter;
+}
+
+/**
+ * Nest a filter under an a2o field scoped to the related collection, `<field>:<collection>`. A filter left without
+ * conditions still requires a related item of that collection.
+ */
+function nestA2O(field: string, collectionField: string, collection: string, filter: Filter): Filter {
+	if (Object.keys(filter).length > 0) return nestFilter(`${field}:${collection}`, filter);
+
+	return { _and: [{ [field]: { _nnull: true } }, { [collectionField]: { _eq: collection } }] } as Filter;
 }
 
 /** Nest a filter under an m2o field. A filter left without conditions still requires the related item to exist */
@@ -189,56 +201,23 @@ export function isFieldCondition(value: Record<string, unknown>) {
 }
 
 /**
- * Whether a filter on version system fields matches the system fields of published live items, which is evaluated in memory as live
- * items of collections that aren't versioned have no system columns. Throws on unknown keys.
+ * Whether a condition on `directus_version.type` matches live items, which are always `published`
  */
-export function matchesPublishedSystemFields(filter: Record<string, Record<string, unknown>>) {
-	return Object.entries(filter ?? {}).every(([key, condition]) => {
-		getSystemColumn(key);
-
-		return Object.entries(condition ?? {}).every(([operator, argument]) =>
-			matchesOperator(PUBLISHED_SYSTEM_FIELDS[key], operator, argument),
-		);
+function matchesPublishedType(condition: Record<string, unknown>) {
+	return Object.entries(condition ?? {}).every(([operator, argument]) => {
+		switch (operator) {
+			case '_eq':
+				return argument === 'published';
+			case '_neq':
+				return argument !== 'published';
+			case '_in':
+				return toArray(argument as unknown).includes('published');
+			case '_nin':
+				return !toArray(argument as unknown).includes('published');
+			default:
+				throw new InvalidQueryError({
+					reason: `Operator "${operator}" isn't supported on "${VERSION_FIELD}.type" of live items`,
+				});
+		}
 	});
-}
-
-/**
- * Evaluate a single filter operator against a value of the published system fields. String operators ignore case. Other
- * operators throw, unless the value is `null`, which never matches a comparison.
- */
-export function matchesOperator(value: unknown, operator: string, argument: unknown) {
-	const flag = argument === true || argument === 'true' || argument === 1 || argument === '1';
-
-	switch (operator) {
-		case '_eq':
-			return value === argument;
-		case '_neq':
-			return value !== argument;
-		case '_in':
-			return toArray(argument as unknown).includes(value);
-		case '_nin':
-			return !toArray(argument as unknown).includes(value);
-		case '_null':
-		case '_empty':
-			return (value === null) === flag;
-		case '_nnull':
-		case '_nempty':
-			return (value !== null) === flag;
-		case '_contains':
-		case '_icontains':
-			return typeof value === 'string' && value.toLowerCase().includes(String(argument).toLowerCase());
-		case '_starts_with':
-		case '_istarts_with':
-			return typeof value === 'string' && value.toLowerCase().startsWith(String(argument).toLowerCase());
-		case '_ends_with':
-		case '_iends_with':
-			return typeof value === 'string' && value.toLowerCase().endsWith(String(argument).toLowerCase());
-		default:
-			// Comparisons with null never match, like in the database
-			if (value === null) return false;
-
-			throw new InvalidQueryError({
-				reason: `Operator "${operator}" isn't supported on "${VERSION_FIELD}" of live items`,
-			});
-	}
 }

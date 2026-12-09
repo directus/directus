@@ -303,7 +303,8 @@ function buildLinkTable(collection: SourceCollection, primaryKeyColumn: Column, 
 	};
 
 	for (const relation of collection.relations) {
-		if (relation.field === primary) continue;
+		// Live items are only linked to versions through o2m relations, which a2o relations don't have
+		if (relation.field === primary || !relation.related_collection) continue;
 
 		const reference = buildVersionReference(relation, context);
 

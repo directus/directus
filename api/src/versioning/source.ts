@@ -1,24 +1,34 @@
 import type { CollectionOverview, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { getHelpers } from '../database/helpers/index.js';
-import { getDatabaseClient } from '../database/index.js';
-import { VERSION_SYSTEM_FIELDS, VERSIONED_KEY_FIELD } from '../services/version-tables/constants.js';
-
-const ROWS_ALIAS = 'directus_versioned_rows';
+import { parseJsonFunction } from '../database/helpers/fn/json/parse-function.js';
+import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
+import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
+import type { ReadLevel } from '../types/ast.js';
+import { extractFunctionName } from '../utils/extract-function-name.js';
+import { parseFilterKey } from '../utils/parse-filter-key.js';
 
 /**
- * Rows of the versioned read collection: the live items, with the system fields of their published version and their
- * version references, followed by their unpublished versions from the shadow table.
+ * Rows of the union collection: the live items, with the system fields of their published version and their
+ * version references, followed by their unpublished versions from the shadow table. Only the columns the read of the
+ * level references are selected, as some databases materialize the union before the outer query reads it.
  */
-export function getVersionedSource(knex: Knex, schema: SchemaOverview, collection: string): Knex.QueryBuilder {
-	const { collection: read, shadow, link, referenceFields, a2oReferences } = schema.versioning![collection]!;
+export function getUnionSource(
+	knex: Knex,
+	schema: SchemaOverview,
+	collection: string,
+	level: Pick<ReadLevel, 'children' | 'query' | 'cases'>,
+): Knex.QueryBuilder {
+	const versioning = schema.versioning![collection]!;
+	const { shadow, link } = versioning;
 	const live = schema.collections[collection]!;
 	const { primary } = live;
-	const isNumericKey = read.fields[VERSIONED_KEY_FIELD]!.type !== 'string';
-	const systemFields: string[] = Object.values(VERSION_SYSTEM_FIELDS);
+	const fields = getUnionColumns(schema, collection, level);
+	const isSelected = (field: string) => fields.has(field);
+	const systemFields = Object.values(VERSION_SYSTEM_FIELDS).filter(isSelected);
+	const referenceFields = versioning.referenceFields.filter(isSelected);
 
 	const columns = Object.values(live.fields)
-		.filter((field) => !field.alias)
+		.filter((field) => !field.alias && isSelected(field.field))
 		.map((field) => field.field);
 
 	/** Selects `alias.field`, or NULL if the table doesn't have that field */
@@ -30,17 +40,6 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 		return knex.raw('NULL as ??', [field]);
 	}
 
-	/** Selects the given expression as the versioned key, cast to string for non-numeric keys */
-	function key(sql: string, binding: string) {
-		let expression = sql;
-
-		if (!isNumericKey) {
-			expression = getHelpers(knex).schema.castToString(sql);
-		}
-
-		return knex.raw(`${expression} as ??`, [binding, VERSIONED_KEY_FIELD]);
-	}
-
 	const rows = knex
 		.select([
 			...columns.map((field) => column(collection, live, field)),
@@ -50,11 +49,11 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 					: column('published', shadow, field),
 			),
 			...referenceFields.map((field) => column(link?.collection ?? '', link, field)),
-			key('??', `${collection}.${primary}`),
 		])
 		.from(collection);
 
-	if (shadow) {
+	// Only `type` is known without the published version
+	if (shadow && systemFields.some((field) => field !== VERSION_SYSTEM_FIELDS.type)) {
 		rows.leftJoin({ published: shadow.collection }, function () {
 			this.on(`published.${primary}`, '=', `${collection}.${primary}`).andOnVal(
 				`published.${VERSION_SYSTEM_FIELDS.type}`,
@@ -64,40 +63,74 @@ export function getVersionedSource(knex: Knex, schema: SchemaOverview, collectio
 		});
 	}
 
-	if (link) {
+	if (link && referenceFields.length > 0) {
 		rows.leftJoin(link.collection, `${link.collection}.${primary}`, `${collection}.${primary}`);
 	}
 
 	if (shadow) {
 		const table = shadow.collection;
-		// MySQL version ids are unsigned, so they need to be signed before they can be negated
-		const negatedId = getDatabaseClient(knex) === 'mysql' ? '-1 * CAST(?? AS SIGNED)' : '-1 * ??';
 
-		// Versions use their negative id as key so o2m relations of live rows still work; published versions are the live row
+		// Published versions are the live row
 		rows.unionAll([
 			knex
-				.select([
-					...[...columns, ...systemFields, ...referenceFields].map((field) => column(table, shadow, field)),
-					key(negatedId, `${table}.${VERSION_SYSTEM_FIELDS.id}`),
-				])
+				.select([...columns, ...systemFields, ...referenceFields].map((field) => column(table, shadow, field)))
 				.from(table)
 				.whereNot(`${table}.${VERSION_SYSTEM_FIELDS.type}`, 'published'),
 		]);
 	}
 
-	if (a2oReferences.length === 0) return rows;
+	return rows;
+}
 
-	return knex
-		.select([
-			`${ROWS_ALIAS}.*`,
-			...a2oReferences.map(({ column, reference, collectionField, collection }) =>
-				knex.raw('case when ?? = ? then ?? end as ??', [
-					`${ROWS_ALIAS}.${collectionField}`,
-					collection,
-					`${ROWS_ALIAS}.${reference}`,
-					column,
-				]),
-			),
-		])
-		.from(rows.as(ROWS_ALIAS));
+/**
+ * Columns of the union collection the read of a level references: its fields, the keys its nested nodes are linked by,
+ * the fields searched, and the first field of every path in its query and permission cases. Relational paths start at
+ * the local foreign key, or at an alias of an o2m relation, which is linked by the primary key. Aliases that aren't
+ * columns are never selected.
+ */
+function getUnionColumns(
+	schema: SchemaOverview,
+	collection: string,
+	{ children, query, cases }: Pick<ReadLevel, 'children' | 'query' | 'cases'>,
+) {
+	const { primary } = schema.collections[collection]!;
+	const columns = new Set<string>([primary, VERSION_SYSTEM_FIELDS.id]);
+
+	const addField = (field: string) =>
+		columns.add(
+			extractFunctionName(field) === 'json' ? parseJsonFunction(field).field : parseFilterKey(field).fieldName,
+		);
+
+	// `applySearch` narrows these by type and permissions, the columns of the permission rules come from `cases`
+	if (query.search) {
+		for (const field of Object.values(schema.collections[collection]!.fields)) {
+			if (field.searchable !== false && !field.special.includes('conceal')) columns.add(field.field);
+		}
+	}
+
+	for (const child of children) {
+		if (child.type === 'field') {
+			addField(child.name);
+		} else if (child.type === 'm2o' || child.type === 'a2o') {
+			columns.add(child.relation.field);
+		}
+	}
+
+	const { readPaths, actionPaths } = extractPathsFromQuery(query);
+	const casePaths = cases.flatMap((filter) => extractPathsFromQuery({ filter }).readPaths);
+
+	for (const [field] of [...readPaths, ...actionPaths, ...casePaths]) {
+		if (field) addField(field.split(':')[0]!);
+	}
+
+	// a2o relations are joined and linked by their collection column as well
+	for (const relation of schema.relations) {
+		const collectionField = relation.meta?.one_collection_field;
+
+		if (relation.collection === collection && collectionField && columns.has(relation.field)) {
+			columns.add(collectionField);
+		}
+	}
+
+	return columns;
 }

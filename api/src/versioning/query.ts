@@ -1,19 +1,15 @@
-import type { Query, SchemaOverview } from '@directus/types';
+import { InvalidQueryError } from '@directus/errors';
+import type { Query, Relation, SchemaOverview } from '@directus/types';
+import { getRelationInfo } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getHelpers } from '../database/helpers/index.js';
+import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
-import type { AST, NestedCollectionNode, VersionedNode } from '../types/ast.js';
-import { getAstLevels } from '../utils/get-ast-levels.js';
-import {
-	getRelatedCollection,
-	getSystemColumn,
-	isSystemField,
-	mapAggregate,
-	rewriteSort,
-	toSystemColumn,
-} from './fields.js';
-import { type FilterLevel, rewriteFilter, stripSystemFilter } from './filter.js';
-import { getVersionedReadSchema } from './schema.js';
+import type { VersionedNode } from '../types/ast.js';
+import { parseFilterKey } from '../utils/parse-filter-key.js';
+import { assertSystemColumn, isSystemField, toSystemColumn } from './fields.js';
+import { rewriteFilter } from './filter.js';
+import { getA2ORelatedCollection, getUnionSchema } from './schema.js';
 
 type Context = { knex: Knex; schema: SchemaOverview };
 
@@ -25,149 +21,156 @@ export function isVersionedQuery(query: Query) {
 }
 
 /**
- * Split the query of a node into the query on the live collection, which permissions are validated against, and the parts
- * that apply to the combined rows of live items and versions. Filters and sorts on the version system fields use the
- * `directus_version.<key>` format.
+ * Rewrite the query of a versioned level for the combined rows of live items and versions: version system fields
+ * (`directus_version.<key>`) map to their columns, and filters on m2o and a2o relations match referenced versions as
+ * well.
  */
-export function splitVersionedQuery(collection: string, query: Query, context: Context) {
-	const { knex, schema } = context;
-	const { versioning } = getHelpers(knex);
+export function rewriteVersionedQuery(collection: string, query: Query, context: Context): Query {
+	const rewritten: Query = { ...query };
 
-	const liveQuery: Query = {
-		...query,
-		...(query.group ? { group: query.group.filter((field) => !isSystemField(field)) } : {}),
-		...(query.aggregate
-			? { aggregate: mapAggregate(query.aggregate, (fields) => fields.filter((field) => !isSystemField(field))) }
-			: {}),
-		filter: stripSystemFilter(query.filter),
-		sort: query.sort?.filter((sort) => !isSystemField(sort.replace(/^-/, ''))) ?? null,
-	};
-
-	delete liveQuery.version;
-
-	const read = schema.versioning![collection]!;
-	const shadows: FilterLevel['shadows'] = new Map();
-
-	// Filters on versions of related items require access to them
-	const filter = query.filter
-		? rewriteFilter(query.filter, {
-				schema: getVersionedReadSchema(schema),
-				versioning,
-				collection: read.collection.collection,
+	if (query.filter) {
+		rewritten.filter = rewriteFilter(
+			query.filter,
+			{
+				collection: context.schema.versioning![collection]!.union.collection,
 				hasSystemFields: true,
 				references: true,
-				shadows,
-			})
-		: null;
+			},
+			{ schema: getUnionSchema(context.schema), versioning: getHelpers(context.knex).versioning },
+		);
+	}
 
-	const versioned: Omit<VersionedNode, 'fields' | 'reference'> = {
-		query: {
-			filter,
-			...(query.sort ? { sort: query.sort.map(rewriteSort) } : {}),
-			...(query.group ? { group: query.group.map(toSystemColumn) } : {}),
-			...(query.aggregate ? { aggregate: mapAggregate(query.aggregate, (fields) => fields.map(toSystemColumn)) } : {}),
-		},
-		shadows: Object.fromEntries([...shadows].map(([shadow, fields]) => [shadow, [...fields]])),
-	};
+	if (query.sort) {
+		rewritten.sort = query.sort.map((sort) =>
+			sort.startsWith('-') ? `-${toSystemColumn(sort.slice(1))}` : toSystemColumn(sort),
+		);
+	}
 
-	return { query: liveQuery, versioning: versioned };
+	if (query.group) rewritten.group = query.group.map(toSystemColumn);
+
+	if (query.aggregate) {
+		rewritten.aggregate = Object.fromEntries(
+			Object.entries(query.aggregate).map(([func, fields]) => [func, fields.map(toSystemColumn)]),
+		);
+	}
+
+	return rewritten;
+}
+
+/** Shadow tables by name, with the fields read from them */
+export type Shadows = Map<string, Set<string>>;
+
+const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
+
+/**
+ * The shadow tables the query of a versioned level reads, its own one included, with the fields it reads from them,
+ * which require read access. Follows the paths of the rewritten query through the union schema, so the shadow tables
+ * are the ones the SQL reads: the level's own one, the versions referenced by its filters and the published versions of
+ * live items filtered on version system fields.
+ */
+export function getVersionedQueryShadows(collection: string, query: Query, context: Context): Shadows {
+	const { relations } = getUnionSchema(context.schema);
+	const { union, shadow: own } = context.schema.versioning![collection]!;
+
+	const shadowTables = new Set(
+		Object.values(context.schema.versioning!).flatMap(({ shadow }) => shadow?.collection ?? []),
+	);
+
+	const shadows: Shadows = new Map(own ? [[own.collection, new Set()]] : []);
+	const shadowFields = (shadow: string) => shadows.get(shadow) ?? shadows.set(shadow, new Set()).get(shadow)!;
+	const { readPaths, actionPaths } = extractPathsFromQuery(rewriteVersionedQuery(collection, query, context));
+
+	for (const path of [...readPaths, ...actionPaths]) {
+		let current = union.collection;
+		// Shadow table the fields of the current rows are read from, the own one for the version rows of the level
+		let shadow = own?.collection ?? null;
+
+		for (const part of path) {
+			const [field, a2oCollection] = part.split(':') as [string, string | undefined];
+			const { relation, oppositeCollection } = getRelationInfo(relations, current, field);
+
+			const related =
+				a2oCollection && relation
+					? getA2ORelatedCollection(context.schema, relation, a2oCollection)
+					: (a2oCollection ?? oppositeCollection);
+
+			const isReference = !!related && shadowTables.has(related);
+
+			// References to versions and system columns aren't fields that permissions grant
+			if (isReference) shadowFields(related);
+			else if (shadow && !SYSTEM_COLUMNS.includes(field)) shadowFields(shadow).add(parseFilterKey(field).fieldName);
+
+			if (!related) break;
+
+			current = related;
+			shadow = isReference ? related : null;
+		}
+	}
+
+	return shadows;
+}
+/**
+ * Throw on aliases of a versioned level named like the columns its combined rows are linked and formatted by, which the
+ * alias would replace
+ */
+export function assertVersionedAliases(collection: string, query: Query, schema: SchemaOverview) {
+	const reserved = [
+		VERSION_FIELD,
+		...Object.values(VERSION_SYSTEM_FIELDS),
+		...schema.versioning![collection]!.referenceFields,
+	];
+
+	for (const alias of Object.keys(query.alias ?? {})) {
+		if (reserved.includes(alias)) {
+			throw new InvalidQueryError({ reason: `"${alias}" can't be used as an alias when reading versions` });
+		}
+	}
 }
 
 /**
- * Remove the version system fields from the requested fields, collected per relational path (`''` for the root).
- * Relations that only have version system fields requested select their primary key instead, so their node exists;
- * their paths are listed in `added`.
+ * Split the version system fields of one level, `directus_version.<key>` and `directus_version.*`, off its fields. They
+ * are returned under `directus_version` instead of being selected.
  */
-export function splitVersionFields(schema: SchemaOverview, collection: string, fields: string[]) {
-	const result: string[] = [];
-	const systemFields = new Map<string, Set<string>>();
-	const added = new Set<string>();
+export function splitVersionFields(fields: string[]) {
+	const rest: string[] = [];
+	const keys = new Set<string>();
 
 	for (const field of fields) {
-		const path = field.split('.');
-		const index = path.indexOf(VERSION_FIELD);
-
-		if (index === -1) {
-			result.push(field);
+		if (!isSystemField(field)) {
+			rest.push(field);
 			continue;
 		}
 
-		const prefix = path.slice(0, index);
-		const related = prefix.length > 0 ? getRelatedCollection(schema, collection, prefix) : collection;
+		const key = field.slice(VERSION_FIELD.length + 1);
 
-		// Version system fields of a2o related items require the related collection, `item:articles`
-		if (!related) continue;
-
-		const key = prefix.join('.');
-		const keys = systemFields.get(key) ?? new Set<string>();
-		const systemKey = path[index + 1];
-
-		if (!systemKey || systemKey === '*') {
-			Object.keys(VERSION_SYSTEM_FIELDS).forEach((systemKey) => keys.add(systemKey));
-		} else {
-			getSystemColumn(systemKey);
-			keys.add(systemKey);
-		}
-
-		systemFields.set(key, keys);
-
-		if (prefix.length > 0) added.add(key);
-	}
-
-	for (const key of added) {
-		const hasFields = result.some((field) => field.startsWith(`${key}.`));
-
-		if (hasFields) {
-			added.delete(key);
+		if (key === '*') {
+			for (const systemKey of Object.keys(VERSION_SYSTEM_FIELDS)) keys.add(systemKey);
 			continue;
 		}
 
-		const related = getRelatedCollection(schema, collection, key.split('.'))!;
-		result.push(`${key}.${schema.collections[related]!.primary}`);
+		if (!key) {
+			throw new InvalidQueryError({
+				reason: `"${VERSION_FIELD}" can't be requested directly, use "${VERSION_FIELD}.*" or "${VERSION_FIELD}.<field>"`,
+			});
+		}
+
+		assertSystemColumn(key);
+		keys.add(key);
 	}
 
-	return {
-		fields: result,
-		systemFields: new Map([...systemFields].map(([key, keys]) => [key, [...keys]])),
-		added,
-	};
+	return { fields: rest, versionFields: [...keys] };
 }
 
 /**
- * Mark the m2o, o2m and a2o nodes of a versioned read as versioned, which reads them from the combined rows of their
- * collection as well
+ * Versioning of a level that is read from the combined rows of its collection. Nested levels link to their parent by
+ * the reference column of their relation, which is on the parent rows for m2o and a2o relations and on the related rows
+ * for o2m relations, the collection of the relation either way.
  */
-export function annotateVersionedNodes(
-	ast: AST,
-	root: ReturnType<typeof splitVersionedQuery>,
-	fields: ReturnType<typeof splitVersionFields>,
-	context: Context,
-) {
-	const { versioning } = getHelpers(context.knex);
+export function getVersionedNode(fields: string[], relation: Relation | null, context: Context): VersionedNode {
+	if (!relation) return { fields, reference: null };
 
-	for (const level of getAstLevels(ast)) {
-		if (!level.parent) {
-			level.versioning = { ...root.versioning, fields: fields.systemFields.get('') ?? [], reference: null };
-			continue;
-		}
+	const reference = getHelpers(context.knex).versioning.getVersionReferenceField(relation.field);
+	const { referenceFields } = context.schema.versioning![relation.collection]!;
 
-		const key = level.path.join('.');
-		const node = level.node as NestedCollectionNode;
-		const split = splitVersionedQuery(level.collection, level.query, context);
-		const reference = versioning.getVersionReferenceField(node.relation.field);
-
-		// The parent holds the references of m2o and a2o nodes, the related rows the ones of o2m nodes
-		const { referenceFields } =
-			context.schema.versioning![node.type === 'o2m' ? level.collection : level.parent.collection]!;
-
-		level.query = split.query;
-
-		if (fields.added.has(key)) level.children = [];
-
-		level.versioning = {
-			...split.versioning,
-			fields: fields.systemFields.get(key) ?? [],
-			reference: referenceFields.includes(reference) ? reference : null,
-		};
-	}
+	return { fields, reference: referenceFields.includes(reference) ? reference : null };
 }

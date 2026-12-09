@@ -29,7 +29,7 @@ import getDatabase, { getDatabaseClient } from '../database/index.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import emitter from '../emitter.js';
 import { assertCollectionActive } from '../permissions/modules/assert-collection-active/assert-collection-active.js';
-import { processAst } from '../permissions/modules/process-ast/process-ast.js';
+import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
 import { processPayload } from '../permissions/modules/process-payload/process-payload.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { createMutationTracker } from '../utils/create-mutation-tracker.js';
@@ -555,7 +555,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			},
 		);
 
-		ast = await processAst(
+		ast = await validateAst(
 			{ ast, action: 'read', accountability: this.accountability },
 			{ knex: this.knex, schema: this.schema },
 		);
@@ -617,7 +617,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 
 		validateKeys(this.schema, this.collection, primaryKeyField, key);
 
-		// With versions, a key refers to the live item, or its latest archived version once the item is gone. Never drafts
+		// With versions, a key refers to the live item, or its archived version once the item is gone. Never drafts
 		if (isVersionedQuery(query) && this.schema.collections[this.collection]?.versioned) {
 			const filter = mergeFilters([
 				{ [primaryKeyField]: { _eq: key } },
@@ -625,7 +625,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 				query.filter,
 			]);
 
-			const [result] = await this.readByQuery({ ...query, filter, limit: 1 }, { ...opts, key });
+			const [result] = await this.readByQuery({ ...query, filter, limit: 1 }, opts);
 
 			if (!result) throw new ForbiddenError();
 
@@ -635,11 +635,13 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const filterWithKey = assign({}, query.filter, { [primaryKeyField]: { _eq: key } });
 		const queryWithKey = assign({}, query, { filter: filterWithKey });
 
-		const [result] = (await this.readByQuery(queryWithKey, { ...opts, key })) as Item[];
+		const results: Item[] = await this.readByQuery(queryWithKey, { ...opts, key });
 
-		if (!result) throw new ForbiddenError();
+		if (results.length === 0) {
+			throw new ForbiddenError();
+		}
 
-		return result;
+		return results[0]!;
 	}
 
 	/**
@@ -651,12 +653,12 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const primaryKeyField = getCollectionFromSchema(this.schema, this.collection).primary;
 		validateKeys(this.schema, this.collection, primaryKeyField, keys);
 
-		const filterWithKey = { _and: [{ [primaryKeyField]: { _in: keys } }, query.filter ?? {}] };
+		const filterWithKey = mergeFilters([{ [primaryKeyField]: { _in: keys } }, query.filter]);
 		const queryWithKey = assign({}, query, { filter: filterWithKey });
 
-		// Set query limit as the number of keys
-		if (Array.isArray(keys) && keys.length > 0 && !queryWithKey.limit) {
-			queryWithKey.limit = keys.length;
+		// The key filter bounds the result, don't let the default limit truncate it
+		if (!queryWithKey.limit) {
+			queryWithKey.limit = -1;
 		}
 
 		return await this.readByQuery(queryWithKey, opts);

@@ -188,6 +188,12 @@ describe('aggregate', () => {
 
 		expect(sanitizedQuery.aggregate).toEqual({ count: ['*'] });
 	});
+
+	test('should reject countAll', async () => {
+		await expect(sanitizeQuery({ aggregate: { countAll: '*' } }, null as any)).rejects.toThrowError(
+			'"countAll" aggregate is only supported in GraphQL',
+		);
+	});
 });
 
 describe('sort', () => {

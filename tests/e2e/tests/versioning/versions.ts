@@ -68,6 +68,16 @@ export async function getColumns(table: string): Promise<string[] | null> {
 	return (await inspector.columnInfo(table)).map((column) => column.name).sort();
 }
 
+/**
+ * Insert a row into the shadow table of a collection and return its `version_id`
+ */
+export async function insertVersion(collection: string, data: Record<string, unknown>): Promise<number> {
+	const [result] = await knex(SHADOW + collection).insert(data, ['version_id']);
+
+	// MySQL and MariaDB don't support returning and give back the inserted id instead
+	return Number(typeof result === 'object' ? result.version_id : result);
+}
+
 export async function getColumn(table: string, column: string): Promise<Column> {
 	return inspector.columnInfo(table, column);
 }

@@ -8,6 +8,7 @@ import { fetchPolicies } from '../../../permissions/lib/fetch-policies.js';
 import { assertCollectionActive } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import type { FieldNode, FunctionFieldNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
+import { assertVersionedAliases, getVersionedNode, splitVersionFields } from '../../../versioning/query.js';
 import { getAllowedSort } from '../utils/get-allowed-sort.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import { convertWildcards } from './convert-wildcards.js';
@@ -22,6 +23,10 @@ export interface ParseFieldsOptions {
 	fields: string[] | null;
 	query: Query;
 	deep?: Record<string, any>;
+	/**
+	 * Mark the nested levels as versioned, with their version system fields split off their fields
+	 */
+	versioning?: boolean | undefined;
 }
 
 export interface ParseFieldsContext {
@@ -285,20 +290,37 @@ export async function parseFields(
 				// reset alias to empty if none are present
 				childQuery.alias = isEmpty(deepAlias) ? {} : deepAlias;
 
+				let collectionFields = Array.isArray(nestedFields) ? nestedFields : nestedFields[relatedCollection] || [];
+				let versionFields: string[] | undefined;
+
+				if (options.versioning) {
+					const split = splitVersionFields(collectionFields);
+					collectionFields = split.fields;
+					versionFields = split.versionFields;
+				}
+
 				child.children[relatedCollection] = await parseFields(
 					{
 						parentCollection: relatedCollection,
-						fields: Array.isArray(nestedFields)
-							? nestedFields
-							: (nestedFields as CollectionScope)[relatedCollection] || [],
+						fields: collectionFields,
 						query: childQuery,
 						deep: collectionDeep,
 						accountability: options.accountability,
+						versioning: options.versioning,
 					},
 					{ ...context, parentRelation: relation },
 				);
 
 				child.query[relatedCollection] = getDeepQuery(collectionDeep || {});
+
+				if (versionFields) {
+					assertVersionedAliases(relatedCollection, child.query[relatedCollection], context.schema);
+
+					child.versioning = {
+						...child.versioning,
+						[relatedCollection]: getVersionedNode(versionFields, relation, context),
+					};
+				}
 
 				child.relatedKey[relatedCollection] = context.schema.collections[relatedCollection]!.primary;
 			}
@@ -328,6 +350,15 @@ export async function parseFields(
 			// reset alias to empty if none are present
 			childQuery.alias = isEmpty(deepAlias) ? {} : deepAlias;
 
+			let collectionFields = nestedFields as string[];
+			let versionFields: string[] | undefined;
+
+			if (options.versioning) {
+				const split = splitVersionFields(collectionFields);
+				collectionFields = split.fields;
+				versionFields = split.versionFields;
+			}
+
 			child = {
 				type: relationType,
 				name: relatedCollection,
@@ -339,10 +370,11 @@ export async function parseFields(
 				children: await parseFields(
 					{
 						parentCollection: relatedCollection,
-						fields: nestedFields as string[],
+						fields: collectionFields,
 						query: childQuery,
 						deep: options.deep?.[fieldKey] || {},
 						accountability: options.accountability,
+						versioning: options.versioning,
 					},
 					{ ...context, parentRelation: relation },
 				),
@@ -361,6 +393,11 @@ export async function parseFields(
 				// If a group by is used, the result needs to be grouped by the foreign key of the relation first, so results
 				// are correctly grouped under the foreign key when extracting the grouped results from the nested queries.
 				child.query.group.unshift(relation.field);
+			}
+
+			if (child && versionFields) {
+				assertVersionedAliases(relatedCollection, child.query, context.schema);
+				child.versioning = getVersionedNode(versionFields, relation, context);
 			}
 		}
 

@@ -7,9 +7,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { processAst } from '../permissions/modules/process-ast/process-ast.js';
+import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
+import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
-import { isVersionedQuery } from './query.js';
+import { getVersionedQueryShadows, isVersionedQuery, splitVersionFields } from './query.js';
 import { extractVersioning } from './schema.js';
 
 vi.mock('../permissions/lib/fetch-policies.js', () => ({ fetchPolicies: vi.fn().mockResolvedValue(['policy']) }));
@@ -114,14 +115,14 @@ const builtSchema = new SchemaBuilder()
 	})
 	.build();
 
-/** The rows of the versioned read collection, which are the same in every query of a collection */
-const SOURCE = /\(select "(?:directus_shadow_)?\w+"\."[^]*?\) as "(directus_versioned_\w+)"/g;
+/** The rows of the union collection, which are the same in every query of a collection */
+const SOURCE = /\(select "(?:directus_shadow_)?\w+"\."[^]*?\) as "(directus_union_\w+)"/g;
 
 type Options = {
 	client?: keyof typeof CLIENTS;
 	/** Rows returned for queries whose SQL contains the key, in order */
 	responses?: [string, Record<string, unknown>[]][];
-	/** Keep the rows of the versioned read collection in the SQL instead of replacing them with its name */
+	/** Keep the rows of the union collection in the SQL instead of replacing them with its name */
 	source?: boolean;
 	/** Read permissions of a user that isn't an admin, the read is done as admin otherwise */
 	permissions?: Partial<Permission>[];
@@ -148,6 +149,15 @@ function setup(options: Options = {}) {
 	return { db, queries };
 }
 
+function getAst(collection: string, query: Query) {
+	const db = knex.default({ client: CLIENTS.postgres });
+
+	return getAstFromQuery(
+		{ collection, query, accountability: null, versioning: true },
+		{ knex: db, schema: extractVersioning(db, builtSchema) },
+	);
+}
+
 async function read(collection: string, query: Query, options: Options = {}) {
 	const { db, queries } = setup(options);
 
@@ -163,7 +173,7 @@ async function read(collection: string, query: Query, options: Options = {}) {
 
 	let ast = await getAstFromQuery({ collection, query, accountability, versioning: true }, context);
 
-	ast = await processAst({ ast, action: 'read', accountability }, context);
+	ast = await validateAst({ ast, action: 'read', accountability }, context);
 
 	const items = (await runAst(ast, context.schema, accountability, { knex: db })) as Item[];
 
@@ -180,30 +190,50 @@ describe('isVersionedQuery', () => {
 	});
 });
 
-describe('source of the versioned read collection', () => {
+describe('splitVersionFields', () => {
+	test('splits version system fields off the other fields', () => {
+		expect(splitVersionFields(['id', 'directus_version.type', 'author.name'])).toEqual({
+			fields: ['id', 'author.name'],
+			versionFields: ['type'],
+		});
+	});
+
+	test('returns every key for directus_version.*, without duplicates', () => {
+		const { versionFields: keys } = splitVersionFields(['directus_version.type', 'directus_version.*']);
+
+		expect(keys.sort()).toEqual(Object.keys(VERSION_SYSTEM_FIELDS).sort());
+	});
+
+	test('throws on directus_version without a key', () => {
+		expect(() => splitVersionFields(['directus_version'])).toThrow('"directus_version" can\'t be requested directly');
+	});
+
+	test("throws for keys that don't exist", () => {
+		expect(() => splitVersionFields(['directus_version.unknown'])).toThrow('"directus_version.unknown" doesn\'t exist');
+	});
+});
+
+describe('source of the union collection', () => {
 	test('combines live items with their published system fields and all unpublished versions', async () => {
 		const { sql, bindings } = await read('articles', { fields: ['id', 'title'] }, { source: true });
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."title",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."title",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
 			  (
 			    select
 			      "articles"."id" as "id",
 			      "articles"."title" as "title",
-			      "articles"."author" as "author",
-			      "articles"."category" as "category",
 			      "published"."version_id" as "version_id",
 			      "published"."version_name" as "version_name",
 			      'published' as "version_type",
@@ -211,8 +241,7 @@ describe('source of the versioned read collection', () => {
 			      "published"."version_date_updated" as "version_date_updated",
 			      "published"."version_user_created" as "version_user_created",
 			      "published"."version_user_updated" as "version_user_updated",
-			      NULL as "version_ref_author",
-			      "articles"."id" as "directus_version_key"
+			      NULL as "version_ref_author"
 			    from
 			      "articles"
 			      left join "directus_shadow_articles" as "published" on "published"."id" = "articles"."id"
@@ -221,8 +250,6 @@ describe('source of the versioned read collection', () => {
 			    select
 			      "directus_shadow_articles"."id" as "id",
 			      "directus_shadow_articles"."title" as "title",
-			      "directus_shadow_articles"."author" as "author",
-			      NULL as "category",
 			      "directus_shadow_articles"."version_id" as "version_id",
 			      "directus_shadow_articles"."version_name" as "version_name",
 			      "directus_shadow_articles"."version_type" as "version_type",
@@ -230,15 +257,14 @@ describe('source of the versioned read collection', () => {
 			      "directus_shadow_articles"."version_date_updated" as "version_date_updated",
 			      "directus_shadow_articles"."version_user_created" as "version_user_created",
 			      "directus_shadow_articles"."version_user_updated" as "version_user_updated",
-			      "directus_shadow_articles"."version_ref_author" as "version_ref_author",
-			      -1 * "directus_shadow_articles"."version_id" as "directus_version_key"
+			      "directus_shadow_articles"."version_ref_author" as "version_ref_author"
 			    from
 			      "directus_shadow_articles"
 			    where
 			      not "directus_shadow_articles"."version_type" = ?
-			  ) as "directus_versioned_articles"
+			  ) as "directus_union_articles"
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -259,23 +285,21 @@ describe('source of the versioned read collection', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_tags"."id",
-			  "directus_versioned_tags"."label",
-			  "directus_versioned_tags"."version_id",
-			  "directus_versioned_tags"."version_name",
-			  "directus_versioned_tags"."version_type",
-			  "directus_versioned_tags"."version_date_created",
-			  "directus_versioned_tags"."version_date_updated",
-			  "directus_versioned_tags"."version_user_created",
-			  "directus_versioned_tags"."version_user_updated",
-			  "directus_versioned_tags"."version_ref_article",
-			  "directus_versioned_tags"."directus_version_key"
+			  "directus_union_tags"."id",
+			  "directus_union_tags"."label",
+			  "directus_union_tags"."version_id",
+			  "directus_union_tags"."version_name",
+			  "directus_union_tags"."version_type",
+			  "directus_union_tags"."version_date_created",
+			  "directus_union_tags"."version_date_updated",
+			  "directus_union_tags"."version_user_created",
+			  "directus_union_tags"."version_user_updated",
+			  "directus_union_tags"."version_ref_article"
 			from
 			  (
 			    select
 			      "tags"."id" as "id",
 			      "tags"."label" as "label",
-			      "tags"."article" as "article",
 			      "published"."version_id" as "version_id",
 			      "published"."version_name" as "version_name",
 			      'published' as "version_type",
@@ -283,8 +307,7 @@ describe('source of the versioned read collection', () => {
 			      "published"."version_date_updated" as "version_date_updated",
 			      "published"."version_user_created" as "version_user_created",
 			      "published"."version_user_updated" as "version_user_updated",
-			      "directus_link_tags"."version_ref_article" as "version_ref_article",
-			      "tags"."id" as "directus_version_key"
+			      "directus_link_tags"."version_ref_article" as "version_ref_article"
 			    from
 			      "tags"
 			      left join "directus_shadow_tags" as "published" on "published"."id" = "tags"."id"
@@ -294,7 +317,6 @@ describe('source of the versioned read collection', () => {
 			    select
 			      "directus_shadow_tags"."id" as "id",
 			      "directus_shadow_tags"."label" as "label",
-			      NULL as "article",
 			      "directus_shadow_tags"."version_id" as "version_id",
 			      "directus_shadow_tags"."version_name" as "version_name",
 			      "directus_shadow_tags"."version_type" as "version_type",
@@ -302,15 +324,14 @@ describe('source of the versioned read collection', () => {
 			      "directus_shadow_tags"."version_date_updated" as "version_date_updated",
 			      "directus_shadow_tags"."version_user_created" as "version_user_created",
 			      "directus_shadow_tags"."version_user_updated" as "version_user_updated",
-			      "directus_shadow_tags"."version_ref_article" as "version_ref_article",
-			      -1 * "directus_shadow_tags"."version_id" as "directus_version_key"
+			      "directus_shadow_tags"."version_ref_article" as "version_ref_article"
 			    from
 			      "directus_shadow_tags"
 			    where
 			      not "directus_shadow_tags"."version_type" = ?
-			  ) as "directus_versioned_tags"
+			  ) as "directus_union_tags"
 			order by
-			  "directus_versioned_tags"."id" asc
+			  "directus_union_tags"."id" asc
 			limit
 			  ?"
 		`);
@@ -326,21 +347,20 @@ describe('source of the versioned read collection', () => {
 		`);
 	});
 
-	test('casts string keys and selects null for columns missing in the shadow table', async () => {
+	test('keeps string keys and selects null for columns missing in the shadow table', async () => {
 		const { sql, bindings } = await read('pages', { fields: ['slug', 'body'] }, { source: true });
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_pages"."slug",
-			  "directus_versioned_pages"."body",
-			  "directus_versioned_pages"."version_id",
-			  "directus_versioned_pages"."version_name",
-			  "directus_versioned_pages"."version_type",
-			  "directus_versioned_pages"."version_date_created",
-			  "directus_versioned_pages"."version_date_updated",
-			  "directus_versioned_pages"."version_user_created",
-			  "directus_versioned_pages"."version_user_updated",
-			  "directus_versioned_pages"."directus_version_key"
+			  "directus_union_pages"."slug",
+			  "directus_union_pages"."body",
+			  "directus_union_pages"."version_id",
+			  "directus_union_pages"."version_name",
+			  "directus_union_pages"."version_type",
+			  "directus_union_pages"."version_date_created",
+			  "directus_union_pages"."version_date_updated",
+			  "directus_union_pages"."version_user_created",
+			  "directus_union_pages"."version_user_updated"
 			from
 			  (
 			    select
@@ -352,8 +372,7 @@ describe('source of the versioned read collection', () => {
 			      "published"."version_date_created" as "version_date_created",
 			      "published"."version_date_updated" as "version_date_updated",
 			      "published"."version_user_created" as "version_user_created",
-			      "published"."version_user_updated" as "version_user_updated",
-			      CAST("pages"."slug" AS VARCHAR(255)) as "directus_version_key"
+			      "published"."version_user_updated" as "version_user_updated"
 			    from
 			      "pages"
 			      left join "directus_shadow_pages" as "published" on "published"."slug" = "pages"."slug"
@@ -368,17 +387,14 @@ describe('source of the versioned read collection', () => {
 			      "directus_shadow_pages"."version_date_created" as "version_date_created",
 			      "directus_shadow_pages"."version_date_updated" as "version_date_updated",
 			      "directus_shadow_pages"."version_user_created" as "version_user_created",
-			      "directus_shadow_pages"."version_user_updated" as "version_user_updated",
-			      CAST(
-			        -1 * "directus_shadow_pages"."version_id" AS VARCHAR(255)
-			      ) as "directus_version_key"
+			      "directus_shadow_pages"."version_user_updated" as "version_user_updated"
 			    from
 			      "directus_shadow_pages"
 			    where
 			      not "directus_shadow_pages"."version_type" = ?
-			  ) as "directus_versioned_pages"
+			  ) as "directus_union_pages"
 			order by
-			  "directus_versioned_pages"."slug" asc
+			  "directus_union_pages"."slug" asc
 			limit
 			  ?"
 		`);
@@ -394,15 +410,10 @@ describe('source of the versioned read collection', () => {
 		`);
 	});
 
-	test.each([
-		['mysql', 'CHAR(255)'],
-		['mssql', 'NVARCHAR(255)'],
-		['oracle', 'VARCHAR2(255)'],
-	] as const)('casts string keys to %s string type', async (client, type) => {
+	test.each(['mysql', 'mssql', 'oracle'] as const)('keeps keys uncast on %s', async (client) => {
 		const { sql } = await read('pages', { fields: ['slug'] }, { source: true, client });
 
-		// The formatter doesn't know every type, so whitespace within the cast may differ
-		expect(sql.replace(/\s+/g, '')).toContain(`CAST("pages"."slug"AS${type})`);
+		expect(sql).not.toContain('CAST');
 	});
 });
 
@@ -412,21 +423,20 @@ describe('fields', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."title",
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."title",
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -447,21 +457,20 @@ describe('fields', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."title",
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."title",
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -476,6 +485,55 @@ describe('fields', () => {
 			]
 		`);
 	});
+
+	test('returns version system fields through aliased relations', async () => {
+		const ast = await getAst('articles', { fields: ['writer.directus_version.type'], alias: { writer: 'author' } });
+		const node = ast.children.find((child) => child.type === 'm2o')!;
+
+		expect(node.fieldKey).toBe('writer');
+		expect(node.versioning?.fields).toEqual(['type']);
+		expect(node.children).toEqual([]);
+	});
+
+	test('returns version system fields of every related collection of unscoped a2o fields', async () => {
+		const ast = await getAst('posts', { fields: ['item.directus_version.type'] });
+		const node = ast.children.find((child) => child.type === 'a2o')!;
+
+		expect(node.type === 'a2o' && node.versioning).toEqual({
+			authors: expect.objectContaining({ fields: ['type'] }),
+			categories: expect.objectContaining({ fields: ['type'] }),
+		});
+	});
+
+	test('throws on directus_version without a key', async () => {
+		await expect(read('articles', { fields: ['id', 'directus_version'] })).rejects.toThrow(
+			'"directus_version" can\'t be requested directly',
+		);
+	});
+
+	test('ignores version system fields of paths that are no relation', async () => {
+		const ast = await getAst('articles', { fields: ['id', 'title.directus_version.type'] });
+
+		expect(ast.children).toEqual([expect.objectContaining({ type: 'field', name: 'id' })]);
+	});
+
+	test.each(['version_type', 'version_ref_author', 'directus_version'])(
+		'throws on aliases named like the columns versions are read with, %s',
+		async (alias) => {
+			await expect(read('articles', { fields: ['id'], alias: { [alias]: 'title' } })).rejects.toThrow(
+				`"${alias}" can't be used as an alias when reading versions`,
+			);
+		},
+	);
+
+	test('throws on reserved aliases of nested versioned nodes', async () => {
+		await expect(
+			read('articles', {
+				fields: ['id', 'author.version_id'],
+				deep: { author: { _alias: { version_id: 'name' } } },
+			}),
+		).rejects.toThrow(`"version_id" can't be used as an alias when reading versions`);
+	});
 });
 
 describe('filter', () => {
@@ -487,23 +545,22 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			where
-			  "directus_versioned_articles"."version_type" = ?
-			  and "directus_versioned_articles"."version_name" like ?
+			  "directus_union_articles"."version_type" = ?
+			  and "directus_union_articles"."version_name" like ?
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -531,27 +588,24 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			where
 			  (
-			    "directus_versioned_articles"."title" = ?
-			    or (
-			      not "directus_versioned_articles"."version_type" = ?
-			    )
+			    "directus_union_articles"."title" = ?
+			    or (not "directus_union_articles"."version_type" = ?)
 			  )
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -577,32 +631,31 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
-			  left join "authors" as "tyjzk" on "directus_versioned_articles"."author" = "tyjzk"."id"
-			  left join "directus_shadow_authors" as "udhuy" on "directus_versioned_articles"."version_ref_author" = "udhuy"."version_id"
+			  "directus_union_articles"
+			  left join "authors" as "dilfv" on "directus_union_articles"."author" = "dilfv"."id"
+			  left join "directus_shadow_authors" as "gefju" on "directus_union_articles"."version_ref_author" = "gefju"."version_id"
 			where
 			  (
 			    (
-			      "tyjzk"."name" = ?
+			      "dilfv"."name" = ?
 			      or (
-			        "directus_versioned_articles"."author" is null
-			        and "udhuy"."name" = ?
+			        "directus_union_articles"."author" is null
+			        and "gefju"."name" = ?
 			      )
 			    )
 			  )
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -628,31 +681,30 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
-			  left join "directus_shadow_authors" as "maoqz" on "directus_versioned_articles"."version_ref_author" = "maoqz"."version_id"
+			  "directus_union_articles"
+			  left join "directus_shadow_authors" as "ghixa" on "directus_union_articles"."version_ref_author" = "ghixa"."version_id"
 			where
 			  (
 			    (
-			      "directus_versioned_articles"."author" is not null
+			      "directus_union_articles"."author" is not null
 			      or (
-			        "directus_versioned_articles"."author" is null
-			        and "maoqz"."version_type" = ?
+			        "directus_union_articles"."author" is null
+			        and "ghixa"."version_type" = ?
 			      )
 			    )
 			  )
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -677,32 +729,31 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
-			  left join "authors" as "jiqfw" on "directus_versioned_articles"."author" = "jiqfw"."id"
-			  left join "directus_shadow_authors" as "maoqz" on "directus_versioned_articles"."version_ref_author" = "maoqz"."version_id"
+			  "directus_union_articles"
+			  left join "authors" as "bhqef" on "directus_union_articles"."author" = "bhqef"."id"
+			  left join "directus_shadow_authors" as "ghixa" on "directus_union_articles"."version_ref_author" = "ghixa"."version_id"
 			where
 			  (
 			    (
 			      (1 = ?)
 			      or (
-			        "directus_versioned_articles"."author" is null
-			        and "maoqz"."version_type" = ?
+			        "directus_union_articles"."author" is null
+			        and "ghixa"."version_type" = ?
 			      )
 			    )
 			  )
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -728,23 +779,22 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
-			  left join "categories" as "wwbtm" on "directus_versioned_articles"."category" = "wwbtm"."id"
+			  "directus_union_articles"
+			  left join "categories" as "mnanc" on "directus_union_articles"."category" = "mnanc"."id"
 			where
 			  ((1 = ?))
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -769,22 +819,21 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			where
-			  "directus_versioned_articles"."category" is not null
+			  "directus_union_articles"."category" is not null
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -808,28 +857,27 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
-			  left join "categories" as "ebrwj" on "directus_versioned_articles"."category" = "ebrwj"."id"
+			  "directus_union_articles"
+			  left join "categories" as "qdoya" on "directus_union_articles"."category" = "qdoya"."id"
 			where
 			  (
 			    (
-			      "ebrwj"."name" = ?
-			      and "ebrwj"."id" > ?
+			      "qdoya"."name" = ?
+			      and "qdoya"."id" > ?
 			    )
 			  )
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -855,38 +903,37 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
-			  left join "authors" as "tyjzk" on "directus_versioned_articles"."author" = "tyjzk"."id"
-			  left join "directus_shadow_authors" as "udhuy" on "directus_versioned_articles"."version_ref_author" = "udhuy"."version_id"
+			  "directus_union_articles"
+			  left join "authors" as "dilfv" on "directus_union_articles"."author" = "dilfv"."id"
+			  left join "directus_shadow_authors" as "gefju" on "directus_union_articles"."version_ref_author" = "gefju"."version_id"
 			where
 			  (
 			    (
 			      (
-			        "tyjzk"."name" = ?
+			        "dilfv"."name" = ?
 			        and 1 = ?
 			      )
 			      or (
-			        "directus_versioned_articles"."author" is null
+			        "directus_union_articles"."author" is null
 			        and (
-			          "udhuy"."name" = ?
-			          and "udhuy"."version_type" = ?
+			          "gefju"."name" = ?
+			          and "gefju"."version_type" = ?
 			        )
 			      )
 			    )
 			  )
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -911,22 +958,21 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			where
-			  "directus_versioned_articles"."author" is null
+			  "directus_union_articles"."author" is null
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -950,42 +996,51 @@ describe('filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			  inner join (
 			    select distinct
-			      "directus_versioned_articles"."directus_version_key",
-			      "directus_versioned_articles"."id" as "iiqmb"
+			      "directus_union_articles"."version_id",
+			      "directus_union_articles"."id",
+			      "directus_union_articles"."id" as "mmfno"
 			    from
-			      "directus_versioned_articles"
-			      left join "tags" as "rzthf" on "directus_versioned_articles"."directus_version_key" = "rzthf"."article"
+			      "directus_union_articles"
+			      left join "tags" as "jaiqf" on "directus_union_articles"."id" = "jaiqf"."article"
+			      and "directus_union_articles"."version_type" = ?
 			    where
-			      "directus_versioned_articles"."directus_version_key" in (
-			        select
-			          "tags"."article" as "article"
-			        from
-			          "tags"
-			        where
-			          "tags"."article" is not null
-			          and "tags"."label" = ?
+			      (
+			        "directus_union_articles"."id" in (
+			          select
+			            "tags"."article" as "article"
+			          from
+			            "tags"
+			          where
+			            "tags"."article" is not null
+			            and "tags"."label" = ?
+			        )
+			        and "directus_union_articles"."version_type" = ?
 			      )
 			    order by
-			      "directus_versioned_articles"."id" asc
+			      "directus_union_articles"."id" asc
 			    limit
 			      ?
-			  ) as "inner" on "directus_versioned_articles"."directus_version_key" = "inner"."directus_version_key"
+			  ) as "inner" on "directus_union_articles"."version_id" = "inner"."version_id"
+			  or (
+			    "directus_union_articles"."id" = "inner"."id"
+			    and "directus_union_articles"."version_id" is null
+			    and "inner"."version_id" is null
+			  )
 			order by
-			  "inner"."iiqmb" asc"
+			  "inner"."mmfno" asc"
 		`);
 
 		expect(bindings).toMatchInlineSnapshot(`
@@ -995,11 +1050,61 @@ describe('filter', () => {
 			    "published",
 			    "published",
 			    "published",
+			    "published",
 			    "news",
+			    "published",
 			    100,
 			  ],
 			]
 		`);
+	});
+
+	test('matches versions, which share the key of their live item but have no related items, with o2m _none filters', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { tags: { _none: { label: { _eq: 'news' } } } },
+		});
+
+		const compact = sql.replace(/\s+/g, ' ');
+
+		expect(compact).toContain('where not ( "directus_union_articles"."id" in (');
+		expect(compact).toContain(') and "directus_union_articles"."version_type" = ? )');
+	});
+
+	test('only matches the live item with o2m _some filters', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { tags: { _some: { label: { _eq: 'news' } } } },
+		});
+
+		const compact = sql.replace(/\s+/g, ' ');
+
+		expect(compact).toContain('( "directus_union_articles"."id" in (');
+		expect(compact).toContain(') and "directus_union_articles"."version_type" = ? )');
+	});
+
+	test('only joins o2m related items to the live item', async () => {
+		const { sql } = await read('articles', { fields: ['id'], sort: ['tags.label'] });
+
+		expect(sql.replace(/\s+/g, ' ')).toContain('on "directus_union_articles"."id" = "');
+
+		expect(sql.replace(/\s+/g, ' ')).toMatch(/\."article" and "directus_union_articles"\."version_type" = \?/);
+	});
+
+	test('partitions o2m sorts by the version id and key', async () => {
+		const { sql } = await read('articles', { fields: ['id'], sort: ['tags.label'] });
+
+		expect(sql.replace(/\s+/g, ' ')).toContain(
+			'partition by "directus_union_articles"."version_id", "directus_union_articles"."id" order by',
+		);
+	});
+
+	test('only counts o2m related items of the live item', async () => {
+		const { sql } = await read('articles', { fields: ['id', 'count(tags)'] });
+
+		expect(sql.replace(/\s+/g, ' ')).toMatch(
+			/where "\w+"\."article" = "directus_union_articles"\."id" and "directus_union_articles"\."version_type" = 'published' \)/,
+		);
 	});
 
 	test('throws on unknown version system fields', async () => {
@@ -1016,6 +1121,219 @@ describe('filter', () => {
 			}),
 		).rejects.toThrow('Operator "_between" isn\'t supported');
 	});
+
+	test('matches version system fields of live related items in versioned collections against their published version', async () => {
+		const { sql, bindings } = await read('articles', {
+			fields: ['id'],
+			filter: { author: { directus_version: { date_updated: { _gt: '2026-01-01' }, id: { _nnull: true } } } },
+		});
+
+		expect(sql).toMatchInlineSnapshot(`
+			"select
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
+			from
+			  "directus_union_articles"
+			  left join "authors" as "lqjme" on "directus_union_articles"."author" = "lqjme"."id"
+			  left join "directus_shadow_authors" as "umksj" on "lqjme"."id" = "umksj"."id"
+			  and "umksj"."version_type" = ?
+			  left join "directus_shadow_authors" as "equhv" on "directus_union_articles"."version_ref_author" = "equhv"."version_id"
+			where
+			  (
+			    (
+			      (
+			        "umksj"."version_date_updated" > ?
+			        and "umksj"."version_id" is not null
+			      )
+			      or (
+			        "directus_union_articles"."author" is null
+			        and (
+			          "equhv"."version_date_updated" > ?
+			          and "equhv"."version_id" is not null
+			        )
+			      )
+			    )
+			  )
+			order by
+			  "directus_union_articles"."id" asc
+			limit
+			  ?"
+		`);
+
+		expect(bindings).toMatchInlineSnapshot(`
+			[
+			  [
+			    "published",
+			    "published",
+			    "published",
+			    "2026-01-01",
+			    "2026-01-01",
+			    100,
+			  ],
+			]
+		`);
+	});
+
+	test('matches live related items without a published version like the root', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { author: { directus_version: { id: { _null: true } } } },
+		});
+
+		expect(sql).toContain('"directus_shadow_authors" as');
+		expect(sql).toMatch(/"version_id" is null/);
+	});
+
+	test('supports every operator on version system fields of live related items in versioned collections', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { author: { directus_version: { date_updated: { _between: ['2026-01-01', '2026-02-01'] } } } },
+		});
+
+		expect(sql).toMatch(/"version_date_updated" between \? and \?/);
+	});
+
+	test('never matches live related items in versioned collections on types other than published', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { author: { directus_version: { type: { _eq: 'draft' }, date_updated: { _nnull: true } } } },
+		});
+
+		expect(sql).toContain('(1 = ?)');
+	});
+
+	test('matches version system fields of live o2m related items in versioned collections', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { tags: { directus_version: { name: { _eq: 'Spring' } } } },
+		});
+
+		expect(sql).toMatchInlineSnapshot(`
+			"select
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
+			from
+			  "directus_union_articles"
+			  inner join (
+			    select distinct
+			      "directus_union_articles"."version_id",
+			      "directus_union_articles"."id",
+			      "directus_union_articles"."id" as "mmfno"
+			    from
+			      "directus_union_articles"
+			      left join "tags" as "eyhmf" on "directus_union_articles"."id" = "eyhmf"."article"
+			      and "directus_union_articles"."version_type" = ?
+			      left join "directus_shadow_tags" as "amnan" on "eyhmf"."id" = "amnan"."id"
+			      and "amnan"."version_type" = ?
+			    where
+			      (("amnan"."version_name" = ?))
+			    order by
+			      "directus_union_articles"."id" asc
+			    limit
+			      ?
+			  ) as "inner" on "directus_union_articles"."version_id" = "inner"."version_id"
+			  or (
+			    "directus_union_articles"."id" = "inner"."id"
+			    and "directus_union_articles"."version_id" is null
+			    and "inner"."version_id" is null
+			  )
+			order by
+			  "inner"."mmfno" asc"
+		`);
+	});
+
+	test('matches version system fields of live o2m related items in versioned collections with _some', async () => {
+		const { sql } = await read('articles', {
+			fields: ['id'],
+			filter: { tags: { _some: { label: { _eq: 'news' }, directus_version: { name: { _eq: 'Spring' } } } } },
+		});
+
+		expect(sql).toMatchInlineSnapshot(`
+			"select
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
+			from
+			  "directus_union_articles"
+			  inner join (
+			    select distinct
+			      "directus_union_articles"."version_id",
+			      "directus_union_articles"."id",
+			      "directus_union_articles"."id" as "mmfno"
+			    from
+			      "directus_union_articles"
+			      left join "tags" as "vmgni" on "directus_union_articles"."id" = "vmgni"."article"
+			      and "directus_union_articles"."version_type" = ?
+			    where
+			      (
+			        "directus_union_articles"."id" in (
+			          select
+			            "tags"."article" as "article"
+			          from
+			            "tags"
+			            left join "directus_shadow_tags" as "xcgor" on "tags"."id" = "xcgor"."id"
+			            and "xcgor"."version_type" = ?
+			          where
+			            "tags"."article" is not null
+			            and (
+			              "tags"."label" = ?
+			              and "xcgor"."version_name" = ?
+			            )
+			        )
+			        and "directus_union_articles"."version_type" = ?
+			      )
+			    order by
+			      "directus_union_articles"."id" asc
+			    limit
+			      ?
+			  ) as "inner" on "directus_union_articles"."version_id" = "inner"."version_id"
+			  or (
+			    "directus_union_articles"."id" = "inner"."id"
+			    and "directus_union_articles"."version_id" is null
+			    and "inner"."version_id" is null
+			  )
+			order by
+			  "inner"."mmfno" asc"
+		`);
+	});
+
+	test('requires read access to the shadow tables of live related items filtered on version system fields', async () => {
+		const db = knex.default({ client: CLIENTS.postgres });
+		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
+
+		const shadows = getVersionedQueryShadows(
+			'articles',
+			{ filter: { author: { directus_version: { date_updated: { _nnull: true } } } } },
+			context,
+		);
+
+		expect(shadows).toEqual(
+			new Map([
+				['directus_shadow_articles', new Set(['author'])],
+				['directus_shadow_authors', new Set()],
+			]),
+		);
+	});
 });
 
 describe('sort', () => {
@@ -1027,21 +1345,20 @@ describe('sort', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			order by
-			  "directus_versioned_articles"."version_date_created" desc,
-			  "directus_versioned_articles"."title" asc
+			  "directus_union_articles"."version_date_created" desc,
+			  "directus_union_articles"."title" asc
 			limit
 			  ?"
 		`);
@@ -1069,13 +1386,15 @@ describe('aggregate', () => {
 			"select
 			  count(*) as "count",
 			  count(
-			    distinct "directus_versioned_articles"."version_user_created"
+			    distinct "directus_union_articles"."version_user_created"
 			  ) as "countDistinct->version_user_created",
-			  "directus_versioned_articles"."version_type"
+			  "directus_union_articles"."version_type"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			group by
-			  "directus_versioned_articles"."version_type"
+			  "directus_union_articles"."version_type"
+			order by
+			  "directus_union_articles"."version_type" asc
 			limit
 			  ?"
 		`);
@@ -1091,13 +1410,48 @@ describe('aggregate', () => {
 		`);
 	});
 
+	test('ignores the sort without a group', async () => {
+		const { sql } = await read('articles', {
+			aggregate: { count: ['*'] },
+			sort: ['title', '-directus_version.date_created'],
+		});
+
+		expect(sql).not.toContain('order by');
+	});
+
+	test('counts rows by their version id, or the key without one, with o2m filters', async () => {
+		const { sql } = await read('articles', {
+			aggregate: { count: ['*'] },
+			filter: { tags: { _some: { label: { _eq: 'news' } } } },
+		});
+
+		const compact = sql.replace(/\s+/g, ' ');
+
+		expect(compact).toContain(
+			'count( distinct case when "directus_union_articles"."version_id" is not null then "directus_union_articles"."version_id" end ) + count( distinct case when "directus_union_articles"."version_id" is null then "directus_union_articles"."id" end ) as "count"',
+		);
+	});
+
+	test('counts the primary key with o2m filters once per row', async () => {
+		const { sql } = await read('articles', {
+			aggregate: { count: ['id'] },
+			filter: { tags: { _some: { label: { _eq: 'news' } } } },
+		});
+
+		const compact = sql.replace(/\s+/g, ' ');
+
+		expect(compact).toContain(
+			'count( distinct case when "directus_union_articles"."version_id" is not null and "directus_union_articles"."id" is not null then "directus_union_articles"."version_id" end ) + count( distinct case when "directus_union_articles"."version_id" is null then "directus_union_articles"."id" end ) as "count->id"',
+		);
+	});
+
 	test('formats aggregated version system fields like the query', async () => {
 		const { items } = await read(
 			'articles',
 			{ aggregate: { countDistinct: ['directus_version.user_created'] }, group: ['directus_version.type'] },
 			{
 				responses: [
-					['directus_versioned_articles', [{ version_type: 'draft', countDistinct: { version_user_created: 2 } }]],
+					['directus_union_articles', [{ version_type: 'draft', countDistinct: { version_user_created: 2 } }]],
 				],
 			},
 		);
@@ -1111,7 +1465,7 @@ describe('aggregate', () => {
 		const { items, sql, bindings } = await read(
 			'articles',
 			{ filter: { directus_version: { type: { _eq: 'draft' } } }, aggregate: { count: ['*'] } },
-			{ responses: [['directus_versioned_articles', [{ count: 3 }]]] },
+			{ responses: [['directus_union_articles', [{ count: 3 }]]] },
 		);
 
 		expect(items).toEqual([{ count: 3 }]);
@@ -1120,9 +1474,9 @@ describe('aggregate', () => {
 			"select
 			  count(*) as "count"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			where
-			  "directus_versioned_articles"."version_type" = ?
+			  "directus_union_articles"."version_type" = ?
 			limit
 			  ?"
 		`);
@@ -1148,7 +1502,7 @@ describe('version references', () => {
 			{
 				responses: [
 					[
-						'directus_versioned_articles',
+						'directus_union_articles',
 						[
 							{
 								id: 1,
@@ -1156,50 +1510,47 @@ describe('version references', () => {
 								version_ref_author: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
 							},
 						],
 					],
-					['directus_versioned_authors', [{ id: 2, name: 'Jane', version_id: 7, directus_version_key: -7 }]],
+					['directus_union_authors', [{ id: 2, name: 'Jane', version_id: 7 }]],
 				],
 			},
 		);
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."author",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."author",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?
 
 			select
-			  "directus_versioned_authors"."name",
-			  "directus_versioned_authors"."id",
-			  "directus_versioned_authors"."version_id",
-			  "directus_versioned_authors"."version_name",
-			  "directus_versioned_authors"."version_type",
-			  "directus_versioned_authors"."version_date_created",
-			  "directus_versioned_authors"."version_date_updated",
-			  "directus_versioned_authors"."version_user_created",
-			  "directus_versioned_authors"."version_user_updated",
-			  "directus_versioned_authors"."directus_version_key"
+			  "directus_union_authors"."name",
+			  "directus_union_authors"."id",
+			  "directus_union_authors"."version_id",
+			  "directus_union_authors"."version_name",
+			  "directus_union_authors"."version_type",
+			  "directus_union_authors"."version_date_created",
+			  "directus_union_authors"."version_date_updated",
+			  "directus_union_authors"."version_user_created",
+			  "directus_union_authors"."version_user_updated"
 			from
-			  "directus_versioned_authors"
+			  "directus_union_authors"
 			where
-			  "directus_versioned_authors"."version_id" in (?)"
+			  "directus_union_authors"."version_id" in (?)"
 		`);
 
 		expect(bindings).toMatchInlineSnapshot(`
@@ -1226,18 +1577,17 @@ describe('version references', () => {
 			{ fields: ['id', 'tags.label'] },
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
+					['directus_union_articles', [{ id: 1, version_id: 3, version_type: 'draft' }]],
 					[
-						'directus_versioned_tags',
+						'directus_union_tags',
 						[
-							{ id: 10, label: 'live', version_type: 'published', version_ref_article: 3, directus_version_key: 10 },
+							{ id: 10, label: 'live', version_type: 'published', version_ref_article: 3 },
 							{
 								id: 11,
 								label: 'draft',
 								version_id: 12,
 								version_type: 'draft',
 								version_ref_article: 3,
-								directus_version_key: -12,
 							},
 						],
 					],
@@ -1247,42 +1597,40 @@ describe('version references', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_articles"."id",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."id",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?
 
 			select
-			  "directus_versioned_tags"."label",
-			  "directus_versioned_tags"."article",
-			  "directus_versioned_tags"."id",
-			  "directus_versioned_tags"."version_id",
-			  "directus_versioned_tags"."version_name",
-			  "directus_versioned_tags"."version_type",
-			  "directus_versioned_tags"."version_date_created",
-			  "directus_versioned_tags"."version_date_updated",
-			  "directus_versioned_tags"."version_user_created",
-			  "directus_versioned_tags"."version_user_updated",
-			  "directus_versioned_tags"."version_ref_article",
-			  "directus_versioned_tags"."directus_version_key"
+			  "directus_union_tags"."label",
+			  "directus_union_tags"."article",
+			  "directus_union_tags"."id",
+			  "directus_union_tags"."version_id",
+			  "directus_union_tags"."version_name",
+			  "directus_union_tags"."version_type",
+			  "directus_union_tags"."version_date_created",
+			  "directus_union_tags"."version_date_updated",
+			  "directus_union_tags"."version_user_created",
+			  "directus_union_tags"."version_user_updated",
+			  "directus_union_tags"."version_ref_article"
 			from
-			  "directus_versioned_tags"
+			  "directus_union_tags"
 			where
-			  "directus_versioned_tags"."version_ref_article" in (?)
+			  "directus_union_tags"."version_ref_article" in (?)
 			order by
-			  "directus_versioned_tags"."id" asc
+			  "directus_union_tags"."id" asc
 			limit
 			  ?"
 		`);
@@ -1312,15 +1660,12 @@ describe('version references', () => {
 			{ fields: ['id', 'author'] },
 			{
 				responses: [
-					[
-						'directus_versioned_articles',
-						[{ id: 1, author: null, version_ref_author: 7, version_type: 'draft', directus_version_key: -3 }],
-					],
+					['directus_union_articles', [{ id: 1, author: null, version_ref_author: 7, version_type: 'draft' }]],
 				],
 			},
 		);
 
-		expect(sql).not.toContain('directus_versioned_authors');
+		expect(sql).not.toContain('directus_union_authors');
 		expect(items[0]!['author']).toEqual({ directus_version: { id: 7 } });
 	});
 
@@ -1330,12 +1675,12 @@ describe('version references', () => {
 			{ fields: ['id', 'tags'] },
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
+					['directus_union_articles', [{ id: 1, version_id: 3, version_type: 'draft' }]],
 					[
-						'directus_versioned_tags',
+						'directus_union_tags',
 						[
-							{ id: 10, version_type: 'published', version_ref_article: 3, directus_version_key: 10 },
-							{ id: null, version_id: 12, version_type: 'draft', version_ref_article: 3, directus_version_key: -12 },
+							{ id: 10, version_type: 'published', version_ref_article: 3 },
+							{ id: null, version_id: 12, version_type: 'draft', version_ref_article: 3 },
 						],
 					],
 				],
@@ -1350,17 +1695,12 @@ describe('version references', () => {
 			'articles',
 			{ fields: ['id', 'tags.label'] },
 			{
-				responses: [
-					[
-						'directus_versioned_articles',
-						[{ id: 1, version_id: 3, version_type: 'published', directus_version_key: 1 }],
-					],
-				],
+				responses: [['directus_union_articles', [{ id: 1, version_id: 3, version_type: 'published' }]]],
 			},
 		);
 
-		expect(sql.split('\n\n')[1]).toContain(`"directus_versioned_tags"."article" in (?)`);
-		expect(sql.split('\n\n')[1]).not.toContain('"directus_versioned_tags"."version_ref_article" in');
+		expect(sql.split('\n\n')[1]).toContain(`"directus_union_tags"."article" in (?)`);
+		expect(sql.split('\n\n')[1]).not.toContain('"directus_union_tags"."version_ref_article" in');
 		expect(bindings[1]).toEqual(['published', 'published', 1, 'published', 25000]);
 	});
 
@@ -1371,16 +1711,15 @@ describe('version references', () => {
 			{
 				responses: [
 					[
-						'directus_versioned_articles',
+						'directus_union_articles',
 						[
-							{ id: 1, author: 2, version_type: 'published', directus_version_key: 1 },
+							{ id: 1, author: 2, version_type: 'published' },
 							{
 								id: 1,
 								author: null,
 								version_ref_author: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
 							},
 							{
 								id: 4,
@@ -1388,15 +1727,14 @@ describe('version references', () => {
 								version_ref_author: 9,
 								version_id: 5,
 								version_type: 'draft',
-								directus_version_key: -5,
 							},
 						],
 					],
 					[
-						'directus_versioned_authors',
+						'directus_union_authors',
 						[
-							{ id: 2, name: 'Live', version_id: 9, version_type: 'published', directus_version_key: 2 },
-							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft', directus_version_key: -7 },
+							{ id: 2, name: 'Live', version_id: 9, version_type: 'published' },
+							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft' },
 						],
 					],
 				],
@@ -1407,6 +1745,44 @@ describe('version references', () => {
 
 		// A reference to the published version resolves to the live item
 		expect(items.map((item) => item['author'])).toEqual([{ name: 'Live' }, { name: 'Draft' }, { name: 'Live' }]);
+	});
+
+	test('links aliased m2o related items of the same field after the first one is merged', async () => {
+		const authors: Record<string, unknown>[] = [
+			{ id: 2, name: 'Live', version_id: 9, version_type: 'published' },
+			{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft' },
+		];
+
+		const { items, bindings } = await read(
+			'articles',
+			{ fields: ['id', 'author.name', 'writer.name'], alias: { writer: 'author' } },
+			{
+				responses: [
+					[
+						'directus_union_articles',
+						[
+							{ id: 1, author: 2, version_type: 'published' },
+							{
+								id: 1,
+								author: null,
+								version_ref_author: 7,
+								version_id: 3,
+								version_type: 'draft',
+							},
+						],
+					],
+					['directus_union_authors', authors],
+					['directus_union_authors', authors],
+				],
+			},
+		);
+
+		expect(bindings[2]).toEqual(bindings[1]);
+
+		expect(items.map((item) => [item['author'], item['writer']])).toEqual([
+			[{ name: 'Live' }, { name: 'Live' }],
+			[{ name: 'Draft' }, { name: 'Draft' }],
+		]);
 	});
 
 	test('applies deep queries with version system fields to versions of related items', async () => {
@@ -1423,9 +1799,9 @@ describe('version references', () => {
 			} as Query,
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
+					['directus_union_articles', [{ id: 1, version_id: 3, version_type: 'draft' }]],
 					[
-						'directus_versioned_tags',
+						'directus_union_tags',
 						[
 							{
 								id: 11,
@@ -1449,8 +1825,8 @@ describe('version references', () => {
 			},
 		);
 
-		expect(sql.split('\n\n')[1]).toContain(`"directus_versioned_tags"."version_type" = ?`);
-		expect(sql.split('\n\n')[1]).toContain(`order by\n  "directus_versioned_tags"."version_date_created" desc`);
+		expect(sql.split('\n\n')[1]).toContain(`"directus_union_tags"."version_type" = ?`);
+		expect(sql.split('\n\n')[1]).toContain(`order by\n  "directus_union_tags"."version_date_created" desc`);
 
 		expect(items[0]!['tags']).toEqual([
 			{ label: 'new', directus_version: { date_created: '2026-02-01T00:00:00.000Z' } },
@@ -1465,14 +1841,14 @@ describe('version references', () => {
 			{
 				responses: [
 					[
-						'directus_versioned_tags',
+						'directus_union_tags',
 						[{ id: 11, label: 'draft', version_ref_article: 3, version_id: 12, version_type: 'draft' }],
 					],
 					[
-						'directus_versioned_articles',
+						'directus_union_articles',
 						[{ id: null, author: null, version_ref_author: 7, version_id: 3, version_type: 'draft' }],
 					],
-					['directus_versioned_authors', [{ id: null, name: 'Jane', version_id: 7, version_type: 'draft' }]],
+					['directus_union_authors', [{ id: null, name: 'Jane', version_id: 7, version_type: 'draft' }]],
 				],
 			},
 		);
@@ -1486,11 +1862,8 @@ describe('version references', () => {
 			{ fields: ['id', 'comments.body', 'comments.directus_version.type'] },
 			{
 				responses: [
-					['directus_versioned_articles', [{ id: 1, version_id: 3, version_type: 'draft', directus_version_key: -3 }]],
-					[
-						'directus_versioned_comments',
-						[{ id: 5, body: 'Hi', version_type: 'published', version_ref_article: 3, directus_version_key: 5 }],
-					],
+					['directus_union_articles', [{ id: 1, version_id: 3, version_type: 'draft' }]],
+					['directus_union_comments', [{ id: 5, body: 'Hi', version_type: 'published', version_ref_article: 3 }]],
 				],
 			},
 		);
@@ -1505,9 +1878,9 @@ describe('version references', () => {
 			{
 				responses: [
 					[
-						'directus_versioned_posts',
+						'directus_union_posts',
 						[
-							{ id: 1, collection: 'authors', item: '2', version_type: 'published', directus_version_key: 1 },
+							{ id: 1, collection: 'authors', item: '2', version_type: 'published' },
 							{
 								id: 1,
 								collection: 'authors',
@@ -1515,7 +1888,6 @@ describe('version references', () => {
 								version_ref_item: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
 							},
 							{
 								id: 4,
@@ -1524,101 +1896,85 @@ describe('version references', () => {
 								version_ref_item: 9,
 								version_id: 5,
 								version_type: 'draft',
-								directus_version_key: -5,
 							},
-							{ id: 6, collection: 'categories', item: '5', version_type: 'published', directus_version_key: 6 },
+							{ id: 6, collection: 'categories', item: '5', version_type: 'published' },
 						],
 					],
 					[
-						'directus_versioned_authors',
+						'directus_union_authors',
 						[
-							{ id: 2, name: 'Live', version_id: 9, version_type: 'published', directus_version_key: 2 },
-							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft', directus_version_key: -7 },
+							{ id: 2, name: 'Live', version_id: 9, version_type: 'published' },
+							{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft' },
 						],
 					],
-					[
-						'directus_versioned_categories',
-						[{ id: 5, name: 'News', version_type: 'published', directus_version_key: 5 }],
-					],
+					['directus_union_categories', [{ id: 5, name: 'News', version_type: 'published' }]],
 				],
 			},
 		);
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_posts"."id",
-			  "directus_versioned_posts"."item",
-			  "directus_versioned_posts"."collection",
-			  "directus_versioned_posts"."version_id",
-			  "directus_versioned_posts"."version_name",
-			  "directus_versioned_posts"."version_type",
-			  "directus_versioned_posts"."version_date_created",
-			  "directus_versioned_posts"."version_date_updated",
-			  "directus_versioned_posts"."version_user_created",
-			  "directus_versioned_posts"."version_user_updated",
-			  "directus_versioned_posts"."version_ref_item",
-			  "directus_versioned_posts"."directus_version_key"
+			  "directus_union_posts"."id",
+			  "directus_union_posts"."item",
+			  "directus_union_posts"."collection",
+			  "directus_union_posts"."version_id",
+			  "directus_union_posts"."version_name",
+			  "directus_union_posts"."version_type",
+			  "directus_union_posts"."version_date_created",
+			  "directus_union_posts"."version_date_updated",
+			  "directus_union_posts"."version_user_created",
+			  "directus_union_posts"."version_user_updated",
+			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_versioned_rows".*,
-			      case
-			        when "directus_versioned_rows"."collection" = ? then "directus_versioned_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_versioned_rows"
-			  ) as "directus_versioned_posts"
+			  "directus_union_posts"
 			order by
-			  "directus_versioned_posts"."id" asc
+			  "directus_union_posts"."id" asc
 			limit
 			  ?
 
 			select
-			  "directus_versioned_authors"."name",
-			  "directus_versioned_authors"."id",
-			  "directus_versioned_authors"."version_id",
-			  "directus_versioned_authors"."version_name",
-			  "directus_versioned_authors"."version_type",
-			  "directus_versioned_authors"."version_date_created",
-			  "directus_versioned_authors"."version_date_updated",
-			  "directus_versioned_authors"."version_user_created",
-			  "directus_versioned_authors"."version_user_updated",
-			  "directus_versioned_authors"."directus_version_key"
+			  "directus_union_authors"."name",
+			  "directus_union_authors"."id",
+			  "directus_union_authors"."version_id",
+			  "directus_union_authors"."version_name",
+			  "directus_union_authors"."version_type",
+			  "directus_union_authors"."version_date_created",
+			  "directus_union_authors"."version_date_updated",
+			  "directus_union_authors"."version_user_created",
+			  "directus_union_authors"."version_user_updated"
 			from
-			  "directus_versioned_authors"
+			  "directus_union_authors"
 			where
 			  (
 			    (
-			      "directus_versioned_authors"."id" in (?)
-			      and "directus_versioned_authors"."version_type" = ?
+			      "directus_union_authors"."id" in (?)
+			      and "directus_union_authors"."version_type" = ?
 			    )
-			    or "directus_versioned_authors"."version_id" in (?, ?)
+			    or "directus_union_authors"."version_id" in (?, ?)
 			  )
 
 			select
-			  "directus_versioned_categories"."name",
-			  "directus_versioned_categories"."id",
-			  "directus_versioned_categories"."version_id",
-			  "directus_versioned_categories"."version_name",
-			  "directus_versioned_categories"."version_type",
-			  "directus_versioned_categories"."version_date_created",
-			  "directus_versioned_categories"."version_date_updated",
-			  "directus_versioned_categories"."version_user_created",
-			  "directus_versioned_categories"."version_user_updated",
-			  "directus_versioned_categories"."directus_version_key"
+			  "directus_union_categories"."name",
+			  "directus_union_categories"."id",
+			  "directus_union_categories"."version_id",
+			  "directus_union_categories"."version_name",
+			  "directus_union_categories"."version_type",
+			  "directus_union_categories"."version_date_created",
+			  "directus_union_categories"."version_date_updated",
+			  "directus_union_categories"."version_user_created",
+			  "directus_union_categories"."version_user_updated"
 			from
-			  "directus_versioned_categories"
+			  "directus_union_categories"
 			where
 			  (
-			    "directus_versioned_categories"."id" in (?)
-			    and "directus_versioned_categories"."version_type" = ?
+			    "directus_union_categories"."id" in (?)
+			    and "directus_union_categories"."version_type" = ?
 			  )"
 		`);
 
 		expect(bindings).toMatchInlineSnapshot(`
 			[
 			  [
-			    "authors",
 			    "published",
 			    "published",
 			    100,
@@ -1653,14 +2009,8 @@ describe('version references', () => {
 			{ fields: ['id', 'item:authors.name', 'item:categories.name'] },
 			{
 				responses: [
-					[
-						'directus_versioned_posts',
-						[{ id: 1, collection: 'categories', item: '5', version_type: 'published', directus_version_key: 1 }],
-					],
-					[
-						'directus_versioned_categories',
-						[{ id: 5, name: 'News', version_type: 'published', directus_version_key: 5 }],
-					],
+					['directus_union_posts', [{ id: 1, collection: 'categories', item: '5', version_type: 'published' }]],
+					['directus_union_categories', [{ id: 5, name: 'News', version_type: 'published' }]],
 				],
 			},
 		);
@@ -1669,25 +2019,14 @@ describe('version references', () => {
 		expect(items[0]!['item']).toEqual({ name: 'News' });
 	});
 
-	test('marks each related collection of a2o nodes as versioned, with the shadow tables they read', async () => {
-		const db = knex.default({ client: CLIENTS.postgres });
-		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
-
-		const ast = await getAstFromQuery(
-			{
-				collection: 'posts',
-				query: { fields: ['item:authors.name', 'item:categories.name'] },
-				accountability: null,
-				versioning: true,
-			},
-			context,
-		);
+	test('marks each related collection of a2o nodes as versioned', async () => {
+		const ast = await getAst('posts', { fields: ['item:authors.name', 'item:categories.name'] });
 
 		const node = ast.children.find((child) => child.type === 'a2o')!;
 
 		expect(node.type === 'a2o' && node.versioning).toEqual({
-			authors: expect.objectContaining({ reference: 'version_ref_item', shadows: {} }),
-			categories: expect.objectContaining({ reference: 'version_ref_item', shadows: {} }),
+			authors: expect.objectContaining({ reference: 'version_ref_item' }),
+			categories: expect.objectContaining({ reference: 'version_ref_item' }),
 		});
 	});
 
@@ -1698,7 +2037,7 @@ describe('version references', () => {
 			{
 				responses: [
 					[
-						'directus_versioned_posts',
+						'directus_union_posts',
 						[
 							{
 								id: 1,
@@ -1707,22 +2046,90 @@ describe('version references', () => {
 								version_ref_item: 7,
 								version_id: 3,
 								version_type: 'draft',
-								directus_version_key: -3,
 							},
 						],
 					],
-					['directus_versioned_authors', [{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft' }]],
+					['directus_union_authors', [{ id: 2, name: 'Draft', version_id: 7, version_type: 'draft' }]],
 				],
 			},
 		);
 
 		// Only the primary key is selected next to the system columns, as no other field of authors is requested
-		expect(sql).toContain('select\n  "directus_versioned_authors"."id",\n  "directus_versioned_authors"."version_id"');
+		expect(sql).toContain('select\n  "directus_union_authors"."id",\n  "directus_union_authors"."version_id"');
 		expect(items[0]!['item']).toEqual({ directus_version: { type: 'draft' } });
 	});
 });
 
+describe('related version system fields', () => {
+	test('returns the system fields of the published version of live m2o related items', async () => {
+		const { items } = await read(
+			'articles',
+			{ fields: ['id', 'author.directus_version.date_updated'] },
+			{
+				responses: [
+					['directus_union_articles', [{ id: 1, author: 2, version_type: 'published' }]],
+					[
+						'directus_union_authors',
+						[
+							{
+								id: 2,
+								version_id: 9,
+								version_type: 'published',
+								version_date_updated: '2026-03-01',
+							},
+						],
+					],
+				],
+			},
+		);
+
+		expect(items[0]!['author']).toEqual({ directus_version: { date_updated: '2026-03-01T00:00:00.000Z' } });
+	});
+});
+
 describe('a2o filter', () => {
+	test('matches version system fields of the live item of a versioned collection against its published version', async () => {
+		const { sql } = await read('posts', {
+			fields: ['id'],
+			filter: { 'item:authors': { directus_version: { name: { _eq: 'Spring' } } } },
+		});
+
+		expect(sql).toMatchInlineSnapshot(`
+			"select
+			  "directus_union_posts"."id",
+			  "directus_union_posts"."version_id",
+			  "directus_union_posts"."version_name",
+			  "directus_union_posts"."version_type",
+			  "directus_union_posts"."version_date_created",
+			  "directus_union_posts"."version_date_updated",
+			  "directus_union_posts"."version_user_created",
+			  "directus_union_posts"."version_user_updated",
+			  "directus_union_posts"."version_ref_item"
+			from
+			  "directus_union_posts"
+			  left join "authors" as "umwod" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."item" = CAST("umwod"."id" AS CHAR(255))
+			  left join "directus_shadow_authors" as "fsyky" on "umwod"."id" = "fsyky"."id"
+			  and "fsyky"."version_type" = ?
+			  left join "directus_shadow_authors" as "rpxmn" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."version_ref_item" = "rpxmn"."version_id"
+			where
+			  (
+			    (
+			      ("fsyky"."version_name" = ?)
+			      or (
+			        "directus_union_posts"."item" is null
+			        and "rpxmn"."version_name" = ?
+			      )
+			    )
+			  )
+			order by
+			  "directus_union_posts"."id" asc
+			limit
+			  ?"
+		`);
+	});
+
 	test('matches the live item of the collection or the referenced version of it', async () => {
 		const { sql, bindings } = await read('posts', {
 			fields: ['id'],
@@ -1731,41 +2138,33 @@ describe('a2o filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_posts"."id",
-			  "directus_versioned_posts"."version_id",
-			  "directus_versioned_posts"."version_name",
-			  "directus_versioned_posts"."version_type",
-			  "directus_versioned_posts"."version_date_created",
-			  "directus_versioned_posts"."version_date_updated",
-			  "directus_versioned_posts"."version_user_created",
-			  "directus_versioned_posts"."version_user_updated",
-			  "directus_versioned_posts"."version_ref_item",
-			  "directus_versioned_posts"."directus_version_key"
+			  "directus_union_posts"."id",
+			  "directus_union_posts"."version_id",
+			  "directus_union_posts"."version_name",
+			  "directus_union_posts"."version_type",
+			  "directus_union_posts"."version_date_created",
+			  "directus_union_posts"."version_date_updated",
+			  "directus_union_posts"."version_user_created",
+			  "directus_union_posts"."version_user_updated",
+			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_versioned_rows".*,
-			      case
-			        when "directus_versioned_rows"."collection" = ? then "directus_versioned_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_versioned_rows"
-			  ) as "directus_versioned_posts"
-			  left join "authors" as "fjylc" on "directus_versioned_posts"."collection" = ?
-			  and "directus_versioned_posts"."item" = CAST("fjylc"."id" AS CHAR(255))
-			  left join "directus_shadow_authors" as "emimg" on "directus_versioned_posts"."version_ref_item__authors" = "emimg"."version_id"
+			  "directus_union_posts"
+			  left join "authors" as "zpkzs" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."item" = CAST("zpkzs"."id" AS CHAR(255))
+			  left join "directus_shadow_authors" as "qgcju" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."version_ref_item" = "qgcju"."version_id"
 			where
 			  (
 			    (
-			      "fjylc"."name" = ?
+			      "zpkzs"."name" = ?
 			      or (
-			        "directus_versioned_posts"."item" is null
-			        and "emimg"."name" = ?
+			        "directus_union_posts"."item" is null
+			        and "qgcju"."name" = ?
 			      )
 			    )
 			  )
 			order by
-			  "directus_versioned_posts"."id" asc
+			  "directus_union_posts"."id" asc
 			limit
 			  ?"
 		`);
@@ -1773,9 +2172,9 @@ describe('a2o filter', () => {
 		expect(bindings).toMatchInlineSnapshot(`
 			[
 			  [
+			    "published",
+			    "published",
 			    "authors",
-			    "published",
-			    "published",
 			    "authors",
 			    "Jane",
 			    "Jane",
@@ -1793,41 +2192,33 @@ describe('a2o filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_posts"."id",
-			  "directus_versioned_posts"."version_id",
-			  "directus_versioned_posts"."version_name",
-			  "directus_versioned_posts"."version_type",
-			  "directus_versioned_posts"."version_date_created",
-			  "directus_versioned_posts"."version_date_updated",
-			  "directus_versioned_posts"."version_user_created",
-			  "directus_versioned_posts"."version_user_updated",
-			  "directus_versioned_posts"."version_ref_item",
-			  "directus_versioned_posts"."directus_version_key"
+			  "directus_union_posts"."id",
+			  "directus_union_posts"."version_id",
+			  "directus_union_posts"."version_name",
+			  "directus_union_posts"."version_type",
+			  "directus_union_posts"."version_date_created",
+			  "directus_union_posts"."version_date_updated",
+			  "directus_union_posts"."version_user_created",
+			  "directus_union_posts"."version_user_updated",
+			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_versioned_rows".*,
-			      case
-			        when "directus_versioned_rows"."collection" = ? then "directus_versioned_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_versioned_rows"
-			  ) as "directus_versioned_posts"
-			  left join "authors" as "polww" on "directus_versioned_posts"."collection" = ?
-			  and "directus_versioned_posts"."item" = CAST("polww"."id" AS CHAR(255))
-			  left join "directus_shadow_authors" as "mxqzd" on "directus_versioned_posts"."version_ref_item__authors" = "mxqzd"."version_id"
+			  "directus_union_posts"
+			  left join "authors" as "vwuiw" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."item" = CAST("vwuiw"."id" AS CHAR(255))
+			  left join "directus_shadow_authors" as "cwwlw" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."version_ref_item" = "cwwlw"."version_id"
 			where
 			  (
 			    (
 			      (1 = ?)
 			      or (
-			        "directus_versioned_posts"."item" is null
-			        and "mxqzd"."version_type" = ?
+			        "directus_union_posts"."item" is null
+			        and "cwwlw"."version_type" = ?
 			      )
 			    )
 			  )
 			order by
-			  "directus_versioned_posts"."id" asc
+			  "directus_union_posts"."id" asc
 			limit
 			  ?"
 		`);
@@ -1841,32 +2232,23 @@ describe('a2o filter', () => {
 
 		expect(sql).toMatchInlineSnapshot(`
 			"select
-			  "directus_versioned_posts"."id",
-			  "directus_versioned_posts"."version_id",
-			  "directus_versioned_posts"."version_name",
-			  "directus_versioned_posts"."version_type",
-			  "directus_versioned_posts"."version_date_created",
-			  "directus_versioned_posts"."version_date_updated",
-			  "directus_versioned_posts"."version_user_created",
-			  "directus_versioned_posts"."version_user_updated",
-			  "directus_versioned_posts"."version_ref_item",
-			  "directus_versioned_posts"."directus_version_key"
+			  "directus_union_posts"."id",
+			  "directus_union_posts"."version_id",
+			  "directus_union_posts"."version_name",
+			  "directus_union_posts"."version_type",
+			  "directus_union_posts"."version_date_created",
+			  "directus_union_posts"."version_date_updated",
+			  "directus_union_posts"."version_user_created",
+			  "directus_union_posts"."version_user_updated",
+			  "directus_union_posts"."version_ref_item"
 			from
-			  (
-			    select
-			      "directus_versioned_rows".*,
-			      case
-			        when "directus_versioned_rows"."collection" = ? then "directus_versioned_rows"."version_ref_item"
-			      end as "version_ref_item__authors"
-			    from
-			      "directus_versioned_rows"
-			  ) as "directus_versioned_posts"
-			  left join "categories" as "tgymy" on "directus_versioned_posts"."collection" = ?
-			  and "directus_versioned_posts"."item" = CAST("tgymy"."id" AS CHAR(255))
+			  "directus_union_posts"
+			  left join "categories" as "hppgs" on "directus_union_posts"."collection" = ?
+			  and "directus_union_posts"."item" = CAST("hppgs"."id" AS CHAR(255))
 			where
-			  "tgymy"."name" = ?
+			  "hppgs"."name" = ?
 			order by
-			  "directus_versioned_posts"."id" asc
+			  "directus_union_posts"."id" asc
 			limit
 			  ?"
 		`);
@@ -1876,17 +2258,18 @@ describe('a2o filter', () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
 
-		const ast = await getAstFromQuery(
-			{
-				collection: 'posts',
-				query: { fields: ['id'], filter: { 'item:authors': { name: { _eq: 'Jane' } } } },
-				accountability: null,
-				versioning: true,
-			},
+		const shadows = getVersionedQueryShadows(
+			'posts',
+			{ filter: { 'item:authors': { name: { _eq: 'Jane' } } } },
 			context,
 		);
 
-		expect(ast.versioning?.shadows).toEqual({ directus_shadow_authors: ['name'] });
+		expect(shadows).toEqual(
+			new Map([
+				['directus_shadow_posts', new Set(['item'])],
+				['directus_shadow_authors', new Set(['name'])],
+			]),
+		);
 	});
 });
 
@@ -1912,42 +2295,39 @@ describe('permissions', () => {
 			  (
 			    CASE
 			      WHEN (
-			        ("directus_versioned_articles"."version_type" = ?)
+			        ("directus_union_articles"."version_type" = ?)
 			        or (
-			          "directus_versioned_articles"."version_user_created" = ?
-			          and not "directus_versioned_articles"."version_type" = ?
+			          "directus_union_articles"."version_user_created" = ?
+			          and not "directus_union_articles"."version_type" = ?
 			        )
-			      ) THEN "directus_versioned_articles"."id"
+			      ) THEN "directus_union_articles"."id"
 			    END
 			  ) AS "id",
 			  (
 			    CASE
-			      WHEN (
-			        ("directus_versioned_articles"."version_type" = ?)
-			      ) THEN "directus_versioned_articles"."title"
+			      WHEN (("directus_union_articles"."version_type" = ?)) THEN "directus_union_articles"."title"
 			    END
 			  ) AS "title",
-			  "directus_versioned_articles"."version_id",
-			  "directus_versioned_articles"."version_name",
-			  "directus_versioned_articles"."version_type",
-			  "directus_versioned_articles"."version_date_created",
-			  "directus_versioned_articles"."version_date_updated",
-			  "directus_versioned_articles"."version_user_created",
-			  "directus_versioned_articles"."version_user_updated",
-			  "directus_versioned_articles"."version_ref_author",
-			  "directus_versioned_articles"."directus_version_key"
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
 			from
-			  "directus_versioned_articles"
+			  "directus_union_articles"
 			where
 			  (
-			    ("directus_versioned_articles"."version_type" = ?)
+			    ("directus_union_articles"."version_type" = ?)
 			    or (
-			      "directus_versioned_articles"."version_user_created" = ?
-			      and not "directus_versioned_articles"."version_type" = ?
+			      "directus_union_articles"."version_user_created" = ?
+			      and not "directus_union_articles"."version_type" = ?
 			    )
 			  )
 			order by
-			  "directus_versioned_articles"."id" asc
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -1987,9 +2367,83 @@ describe('permissions', () => {
 		await expect(read('articles', query, { permissions: permissions(['name']) })).resolves.toBeDefined();
 	});
 
+	test('rejects filtering and sorting version rows on fields of the shadow table without access to them', async () => {
+		const permissions = (fields: string[]) => [
+			{ collection: 'articles', fields: ['*'] },
+			{ collection: 'directus_shadow_articles', fields },
+		];
+
+		for (const query of [
+			{ fields: ['id'], filter: { title: { _eq: 'secret' } } },
+			{ fields: ['id'], sort: ['-title'] },
+		]) {
+			await expect(read('articles', query, { permissions: permissions(['id']) })).rejects.toThrow(
+				'You don\'t have permission to access field "title" in collection "directus_shadow_articles" or it does not exist. Queried in root.',
+			);
+
+			await expect(read('articles', query, { permissions: permissions(['id', 'title']) })).resolves.toBeDefined();
+		}
+	});
+
+	test('reads version references with the access cases of their m2o field', async () => {
+		const { sql } = await read(
+			'articles',
+			{ fields: ['id', 'author'] },
+			{
+				permissions: [
+					{ collection: 'articles', fields: ['*'] },
+					{ collection: 'directus_shadow_articles', fields: ['id'] },
+				],
+			},
+		);
+
+		expect(sql).toContain('THEN "directus_union_articles"."version_ref_author"');
+		expect(sql).not.toContain('"directus_union_articles"."version_ref_author",');
+	});
+
 	test('rejects reading versions without access to the shadow table', async () => {
 		await expect(
 			read('articles', { fields: ['id', 'title'] }, { permissions: [{ collection: 'articles', fields: ['*'] }] }),
 		).rejects.toThrow('You don\'t have permission to access collection "directus_shadow_articles"');
+	});
+});
+
+describe('getVersionedQueryShadows', () => {
+	const db = knex.default({ client: CLIENTS.postgres });
+	const context = { knex: db, schema: extractVersioning(db, builtSchema) };
+
+	const shadows = (collection: string, query: Query) =>
+		Object.fromEntries(
+			[...getVersionedQueryShadows(collection, query, context)].map(([shadow, fields]) => [shadow, [...fields]]),
+		);
+
+	test('requires the own shadow table without fields', () => {
+		expect(shadows('articles', {})).toEqual({ directus_shadow_articles: [] });
+	});
+
+	test('requires the fields sorted, grouped and filtered on from the own shadow table, without system fields', () => {
+		expect(
+			shadows('articles', {
+				sort: ['-directus_version.date_created', 'title'],
+				group: ['category'],
+				filter: { _and: [{ id: { _gt: 1 } }, { directus_version: { type: { _eq: 'draft' } } }] },
+			}),
+		).toEqual({ directus_shadow_articles: ['id', 'title', 'category'] });
+	});
+
+	test('requires the fields of referenced versions filters read', () => {
+		expect(
+			shadows('articles', {
+				filter: {
+					_or: [{ author: { name: { _eq: 'Jane' } } }, { author: { directus_version: { type: { _eq: 'draft' } } } }],
+				},
+			}),
+		).toEqual({ directus_shadow_articles: ['author'], directus_shadow_authors: ['name'] });
+	});
+
+	test("doesn't require shadow tables of o2m relations, which are filtered on their live items", () => {
+		expect(shadows('articles', { filter: { tags: { label: { _eq: 'a' } } } })).toEqual({
+			directus_shadow_articles: ['tags'],
+		});
 	});
 });

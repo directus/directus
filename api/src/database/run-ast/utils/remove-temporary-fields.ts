@@ -51,16 +51,12 @@ export function removeTemporaryFields(
 				);
 			}
 
-			const fieldsWithFunctionsApplied = fields[relatedCollection]!.map((field) => applyFunctionToColumnName(field));
 			const versionFields = ast.versioning?.[relatedCollection]?.fields ?? [];
 
-			if (fields[relatedCollection]!.length > 0 || versionFields.length > 0) {
-				item = pick(rawItem, fieldsWithFunctionsApplied);
-
-				if (versionFields.length > 0) item[VERSION_FIELD] = pick(rawItem[VERSION_FIELD] ?? {}, versionFields);
-			} else {
-				item = rawItem[primaryKeyField];
-			}
+			item =
+				fields[relatedCollection]!.length > 0 || versionFields.length > 0
+					? pickFields(rawItem, fields[relatedCollection]!, [], versionFields)
+					: rawItem[primaryKeyField];
 
 			items.push(item);
 		}
@@ -81,12 +77,11 @@ export function removeTemporaryFields(
 			}
 		}
 
-		const query = ast.versioning ? { ...ast.query, ...ast.versioning.query } : ast.query;
 		const versionFields = ast.versioning?.fields ?? [];
 
 		// Aggregate results only hold the requested aggregates, so they're kept as a whole
-		if (query?.aggregate) {
-			fields.push(...Object.keys(query.aggregate));
+		if (ast.query?.aggregate) {
+			fields.push(...Object.keys(ast.query.aggregate));
 		}
 
 		for (const rawItem of rawItems) {
@@ -106,12 +101,8 @@ export function removeTemporaryFields(
 				);
 			}
 
-			const fieldsWithFunctionsApplied = fields.map((field) => applyFunctionToColumnName(field));
-
 			if (fields.length > 0 || versionFields.length > 0) {
-				item = pick(rawItem, fieldsWithFunctionsApplied, aliasFields);
-
-				if (versionFields.length > 0) item[VERSION_FIELD] = pick(rawItem[VERSION_FIELD] ?? {}, versionFields);
+				item = pickFields(rawItem, fields, aliasFields, versionFields);
 			} else if (ast.versioning && !isLiveRow(rawItem)) {
 				// Versions don't necessarily have a primary key, they're returned by their version id instead
 				item = { [VERSION_FIELD]: { id: rawItem[VERSION_FIELD]?.id ?? null } };
@@ -124,4 +115,15 @@ export function removeTemporaryFields(
 	}
 
 	return Array.isArray(rawItem) ? items : items[0]!;
+}
+
+/**
+ * Pick the requested fields of a row, with the requested version system fields under `directus_version`
+ */
+function pickFields(rawItem: Item, fields: string[], aliasFields: string[], versionFields: string[]): Item {
+	const item = pick(rawItem, fields.map(applyFunctionToColumnName), aliasFields);
+
+	if (versionFields.length > 0) item[VERSION_FIELD] = pick(rawItem[VERSION_FIELD] ?? {}, versionFields);
+
+	return item;
 }

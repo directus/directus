@@ -1,5 +1,5 @@
-import type { Query } from '@directus/types';
-import { expect, test, vi } from 'vitest';
+import type { Filter, Query } from '@directus/types';
+import { describe, expect, test, vi } from 'vitest';
 import { extractPathsFromQuery } from './extract-paths-from-query.js';
 
 vi.mock('@directus/env', () => ({
@@ -156,4 +156,152 @@ test('Deduplicates when multiple json() sort expressions resolve to the same fie
 	};
 
 	expect(extractPathsFromQuery(query).readPaths).toEqual([['metadata']]);
+});
+
+describe('filter', () => {
+	test('Flattens single level', () => {
+		const filter: Filter = {
+			author: {
+				_eq: 1,
+			},
+		};
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['author']]);
+	});
+
+	test('Flattens _eq shortcut', () => {
+		const filter: Filter = {
+			author: 'Rijk',
+		} as Filter;
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['author']]);
+	});
+
+	test.todo('Flattens single level and handles underscore in field names', () => {
+		const filter: Filter = {
+			_author: {
+				_eq: 1,
+			},
+		};
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['_author']]);
+	});
+
+	test('Flattens nested fields', () => {
+		const filter: Filter = {
+			author: {
+				name: {
+					_eq: 'Rijk',
+				},
+			},
+		};
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['author', 'name']]);
+	});
+
+	test('Flattens logical groups', () => {
+		const filter: Filter = {
+			_and: [
+				{
+					author: {
+						name: {
+							_eq: 'Rijk',
+						},
+					},
+				},
+				{
+					author: {
+						age: {
+							_eq: 28,
+						},
+					},
+				},
+			],
+		};
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([
+			['author', 'name'],
+			['author', 'age'],
+		]);
+	});
+
+	test('Flattens nested logical groups', () => {
+		const filter: Filter = {
+			_and: [
+				{
+					_or: [
+						{
+							author: {
+								name: {
+									_eq: 'Rijk',
+								},
+							},
+						},
+						{
+							_and: [
+								{
+									timestamp: {
+										_gte: '2024-04-12',
+									},
+								},
+								{
+									author: {
+										age: {
+											_gt: 21,
+										},
+									},
+								},
+							],
+						},
+					],
+				},
+			],
+		};
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['author', 'name'], ['timestamp'], ['author', 'age']]);
+	});
+
+	test('Leaves function usage', () => {
+		const filter: Filter = {
+			'year(timestamp)': {
+				_eq: 2024,
+			},
+		};
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['year(timestamp)']]);
+	});
+
+	test.each(['_and', '_or'])('Checks inside of logical operator (%s)', (operator) => {
+		const filter = {
+			[operator]: [
+				{
+					author: { _eq: 'Rijk' },
+					published: { year: { _eq: 2024 } },
+				},
+			],
+		} as Filter;
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['author'], ['published', 'year']]);
+	});
+
+	test.each(['_some', '_none'])('Checks inside of relational operator (%s)', (operator) => {
+		const filter = {
+			[operator]: {
+				author: { _eq: 'Rijk' },
+				published: { year: { _eq: 2024 } },
+			},
+		} as Filter;
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([['author'], ['published', 'year']]);
+	});
+
+	test('Does not look into operators that might contain objects', () => {
+		const filter = {
+			_intersects: {
+				type: 'Point',
+			},
+		} as Filter;
+
+		expect(extractPathsFromQuery({ filter }).readPaths).toEqual([]);
+	});
 });

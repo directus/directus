@@ -1,19 +1,14 @@
-import type {
-	CollectionVersioning,
-	FieldOverview,
-	Relation,
-	SchemaOverview,
-	VersionedA2OReference,
-} from '@directus/types';
+import { InvalidQueryError } from '@directus/errors';
+import type { CollectionVersioning, FieldOverview, Relation, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { partition, pick, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
 import {
+	VERSION_FIELD,
 	VERSION_REFERENCE_PREFIX,
 	VERSION_SYSTEM_FIELDS,
-	VERSIONED_KEY_FIELD,
 } from '../services/version-tables/constants.js';
-import { isVersioningTable } from '../services/version-tables/utils.js';
+import { isUnionCollection, isVersioningTable } from '../services/version-tables/utils.js';
 
 /**
  * Move the shadow and link tables of the schema to the versioning of their collection, which keeps them out
@@ -45,76 +40,144 @@ export function extractVersioning(knex: Knex, schema: SchemaOverview): SchemaOve
 
 type VersioningHelper = ReturnType<typeof getHelpers>['versioning'];
 
-const tableSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
-const mergedSchemas = new WeakSet<SchemaOverview>();
+/**
+ * Columns that identify a row of the collection, the first one unless it's null. The primary key of a union collection
+ * repeats on the versions of an item, so its rows are identified by their version id, or by the primary key for live
+ * items without a published version.
+ */
+export function getRowKeyColumns(schema: SchemaOverview, collection: string): string[] {
+	const { primary } = schema.collections[collection]!;
+
+	return isUnionCollection(collection) ? [VERSION_SYSTEM_FIELDS.id, primary] : [primary];
+}
+
+/** Version tables schema of each schema, version tables schemas map to themselves */
+const tablesSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
 
 /**
  * The schema with the shadow and link tables as collections, for reading and writing them directly
  */
 export function getVersionTablesSchema(schema: SchemaOverview): SchemaOverview {
-	if (!schema.versioning || mergedSchemas.has(schema)) return schema;
+	if (!schema.versioning) return schema;
 
-	let merged = tableSchemas.get(schema);
+	let tablesSchema = tablesSchemas.get(schema);
 
-	if (!merged) {
-		const reads = Object.values(schema.versioning);
-		const tables = reads.flatMap((read) => [read.shadow, read.link]).filter((table) => table !== null);
+	if (!tablesSchema) {
+		const entries = Object.values(schema.versioning);
 
-		merged = {
+		const tables = entries
+			.flatMap((versioning) => [versioning.shadow, versioning.link])
+			.filter((table) => table !== null);
+
+		tablesSchema = {
 			collections: {
 				...schema.collections,
 				...Object.fromEntries(tables.map((table) => [table.collection, table])),
 			},
-			relations: [...schema.relations, ...reads.flatMap((read) => read.tableRelations)],
+			relations: [...schema.relations, ...entries.flatMap((versioning) => versioning.tableRelations)],
 			versioning: schema.versioning,
 		};
 
-		tableSchemas.set(schema, merged);
-		mergedSchemas.add(merged);
+		tablesSchemas.set(schema, tablesSchema);
+		tablesSchemas.set(tablesSchema, tablesSchema);
 	}
 
-	return merged;
+	return tablesSchema;
 }
 
-const readSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
-const builtReadSchemas = new WeakSet<SchemaOverview>();
+/** Union schema of each schema, union schemas map to themselves */
+const unionSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
 
 /**
- * The schema with the shadow and link tables, and the read collections with their relations, for reading the live
- * items of collections together with their versions. The relations of the read collections follow the ones of the
+ * The schema with the shadow and link tables, and the union collections with their relations, for reading the live
+ * items of collections together with their versions. The relations of the union collections follow the ones of the
  * project, so lookups that match both find the relation of the live collection first.
  */
-export function getVersionedReadSchema(schema: SchemaOverview): SchemaOverview {
-	if (builtReadSchemas.has(schema)) return schema;
+export function getUnionSchema(schema: SchemaOverview): SchemaOverview {
+	if (!schema.versioning) return schema;
 
-	const tables = getVersionTablesSchema(schema);
+	let unionSchema = unionSchemas.get(schema);
 
-	if (!tables.versioning) return tables;
+	if (!unionSchema) {
+		const entries = Object.entries(schema.versioning);
 
-	let readSchema = readSchemas.get(tables);
+		const tables = entries
+			.flatMap(([, versioning]) => [versioning.shadow, versioning.link])
+			.filter((table) => table !== null);
 
-	if (!readSchema) {
-		const reads = Object.values(tables.versioning);
-
-		readSchema = {
+		unionSchema = {
 			collections: {
-				...tables.collections,
-				...Object.fromEntries(reads.map((read) => [read.collection.collection, read.collection])),
+				...schema.collections,
+				...Object.fromEntries(tables.map((table) => [table.collection, table])),
+				...Object.fromEntries(entries.map(([, versioning]) => [versioning.union.collection, versioning.union])),
 			},
-			relations: [...tables.relations, ...reads.flatMap((read) => read.relations)],
-			versioning: tables.versioning,
+			relations: [
+				...schema.relations,
+				...entries.flatMap(([, versioning]) => versioning.tableRelations),
+				...entries.flatMap(([, versioning]) => versioning.relations),
+				...entries.flatMap(([collection, versioning]) =>
+					versioning.shadow ? [getPublishedVersionRelation(schema, collection, versioning.shadow.collection)] : [],
+				),
+			],
+			versioning: schema.versioning,
 		};
 
-		readSchemas.set(tables, readSchema);
-		mergedSchemas.add(readSchema);
-		builtReadSchemas.add(readSchema);
+		unionSchemas.set(schema, unionSchema);
+		unionSchemas.set(unionSchema, unionSchema);
 	}
 
-	return readSchema;
+	return unionSchema;
 }
 
 /**
- * Versioning of the collection: its shadow and link tables with their relations, and the read collection with its
+ * Live collection of a union collection, with its versioning
+ */
+export function findUnionCollection(schema: SchemaOverview, unionCollection: string) {
+	return Object.entries(schema.versioning ?? {}).find(
+		([, versioning]) => versioning.union.collection === unionCollection,
+	);
+}
+
+/**
+ * Relation from a live collection to the published row of its shadow table, which filters on the version system fields
+ * of live items that are read from the live table, like related items, are joined through. `addJoin` joins it as a single
+ * row, see `isPublishedVersionRelation`.
+ */
+function getPublishedVersionRelation(schema: SchemaOverview, collection: string, shadow: string): Relation {
+	return {
+		collection: shadow,
+		field: schema.collections[collection]!.primary,
+		related_collection: collection,
+		schema: null,
+		meta: { one_field: VERSION_FIELD } as Relation['meta'],
+	};
+}
+
+/**
+ * Whether the relation joins the published row of the shadow table of a live collection
+ */
+export function isPublishedVersionRelation(relation: Relation) {
+	return relation.meta?.one_field === VERSION_FIELD && isVersioningTable(relation.collection);
+}
+
+/**
+ * Collection an a2o relation joins for the related collection `scope` of `<field>:<scope>`. The version reference of an
+ * a2o field shares its collection field, so it's scoped by the live collection too, but points to its shadow table.
+ */
+export function getA2ORelatedCollection(schema: SchemaOverview, relation: Relation, scope: string): string {
+	if (!isUnionCollection(relation.collection) || !relation.field.startsWith(VERSION_REFERENCE_PREFIX)) return scope;
+
+	const shadow = schema.versioning?.[scope]?.shadow?.collection;
+
+	if (!shadow || !relation.meta?.one_allowed_collections?.includes(scope)) {
+		throw new InvalidQueryError({ reason: `"${relation.field}" doesn't reference versions of "${scope}"` });
+	}
+
+	return shadow;
+}
+
+/**
+ * Versioning of the collection: its shadow and link tables with their relations, and the union collection with its
  * version fields, the key of the combined rows and its relations
  *
  * @param schema - The schema with the shadow and link tables as collections
@@ -126,7 +189,7 @@ function createCollectionVersioning(
 	collection: string,
 	tableRelations: Relation[],
 ): CollectionVersioning {
-	const name = helper.getVersionedReadName(collection);
+	const name = helper.getUnionCollectionName(collection);
 	const live = schema.collections[collection]!;
 	const { primary } = live;
 	const shadow = schema.collections[helper.getShadowTableName(collection)] ?? null;
@@ -138,25 +201,6 @@ function createCollectionVersioning(
 		...Object.keys(link?.fields ?? {}).filter((field) => field !== primary),
 	]);
 
-	const a2oReferences = schema.relations.flatMap((relation): VersionedA2OReference[] => {
-		const allowed = relation.meta?.one_allowed_collections;
-
-		if (relation.collection !== collection || relation.related_collection || !allowed) return [];
-
-		const reference = helper.getVersionReferenceField(relation.field);
-
-		if (!referenceFields.includes(reference)) return [];
-
-		return allowed
-			.filter((related) => schema.collections[helper.getShadowTableName(related)])
-			.map((related) => ({
-				column: helper.getA2OVersionReferenceField(relation.field, related),
-				reference,
-				collectionField: relation.meta!.one_collection_field!,
-				collection: related,
-			}));
-	});
-
 	const versionField = (field: string): FieldOverview => {
 		const base = shadow?.fields[field] ?? link?.fields[field] ?? shadow?.fields[VERSION_SYSTEM_FIELDS.id];
 
@@ -165,27 +209,14 @@ function createCollectionVersioning(
 			: { ...live.fields[primary]!, field, type: 'string', special: [], defaultValue: null, nullable: true };
 	};
 
-	const isNumericKey = ['integer', 'bigInteger'].includes(live.fields[primary]?.type ?? '');
-
 	const fields: Record<string, FieldOverview> = {
 		...live.fields,
 		...Object.fromEntries(
 			[...Object.values(VERSION_SYSTEM_FIELDS), ...referenceFields].map((field) => [field, versionField(field)]),
 		),
-		[VERSIONED_KEY_FIELD]: {
-			...live.fields[primary]!,
-			field: VERSIONED_KEY_FIELD,
-			type: isNumericKey ? live.fields[primary]!.type : 'string',
-			special: [],
-			defaultValue: null,
-		},
 	};
 
-	for (const { column, reference } of a2oReferences) {
-		fields[column] = { ...fields[reference]!, field: column };
-	}
-
-	// Relations of the live collection apply to the read collection as well, the references to versions of related
+	// Relations of the live collection apply to the union collection as well, the references to versions of related
 	// items come from the shadow table
 	const relations = schema.relations.flatMap((relation): Relation[] => [
 		...(relation.collection === collection ||
@@ -195,18 +226,32 @@ function createCollectionVersioning(
 		...(relation.related_collection === collection ? [{ ...relation, related_collection: name }] : []),
 	]);
 
-	for (const { column, collection: related } of a2oReferences) {
+	// The version reference of an a2o field is an a2o relation to the shadow tables of its versioned collections, scoped
+	// by the same collection field, see `getA2ORelatedCollection`
+	for (const relation of schema.relations) {
+		const allowed = relation.meta?.one_allowed_collections;
+
+		if (relation.collection !== collection || relation.related_collection || !allowed) continue;
+
+		const field = helper.getVersionReferenceField(relation.field);
+
+		if (!referenceFields.includes(field)) continue;
+
 		relations.push({
+			...relation,
 			collection: name,
-			field: column,
-			related_collection: helper.getShadowTableName(related),
-			schema: null,
-			meta: null,
+			field,
+			meta: {
+				...relation.meta!,
+				many_collection: name,
+				many_field: field,
+				one_allowed_collections: allowed.filter((related) => schema.collections[helper.getShadowTableName(related)]),
+			},
 		});
 	}
 
 	return {
-		collection: { ...live, collection: name, primary: VERSIONED_KEY_FIELD, fields },
+		union: { ...live, collection: name, fields },
 		relations,
 		shadow,
 		link,
@@ -217,6 +262,5 @@ function createCollectionVersioning(
 				: tables.includes(relation.related_collection ?? ''),
 		),
 		referenceFields,
-		a2oReferences,
 	};
 }

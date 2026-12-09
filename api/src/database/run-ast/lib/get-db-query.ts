@@ -8,6 +8,7 @@ import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { getCollectionFromAlias } from '../../../utils/get-collection-from-alias.js';
 import type { AliasMap } from '../../../utils/get-column-path.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
+import { getRowKeyColumns } from '../../../versioning/schema.js';
 import { getHelpers } from '../../helpers/index.js';
 import { applyCaseWhen } from '../utils/apply-case-when.js';
 import { applyFunctionToColumnName } from '../utils/apply-function-to-column-name.js';
@@ -94,7 +95,7 @@ export function getDBQuery(
 		return dbQuery;
 	}
 
-	const primaryKey = schema.collections[table]!.primary;
+	const rowKeyColumns = getRowKeyColumns(schema, table);
 	const dbQuery = from();
 	let sortRecords: ColumnSortRecord[] | undefined;
 	const innerQuerySortRecords: { alias: string; order: 'asc' | 'desc'; column: Knex.Raw }[] = [];
@@ -130,7 +131,7 @@ export function getDBQuery(
 	const needsInnerQuery = hasMultiRelationalSort || hasMultiRelationalFilter;
 
 	if (needsInnerQuery) {
-		dbQuery.select(`${table}.${primaryKey}`);
+		dbQuery.select(rowKeyColumns.map((column) => `${table}.${column}`));
 
 		// Only add distinct if there are no case/when constructs, since otherwise we rely on group by
 		if (!hasCaseWhen) dbQuery.distinct();
@@ -206,7 +207,10 @@ export function getDBQuery(
 			if (hasMultiRelationalSort) {
 				dbQuery.rowNumber(
 					knex.ref('directus_row_number').toQuery(),
-					knex.raw(`partition by ?? order by ${orderByString}`, [`${table}.${primaryKey}`, ...orderByFields]),
+					knex.raw(`partition by ${rowKeyColumns.map(() => '??').join(', ')} order by ${orderByString}`, [
+						...rowKeyColumns.map((column) => `${table}.${column}`),
+						...orderByFields,
+					]),
 				);
 
 				// Start order by with directus_row_number. The directus_row_number is derived from a window function that
@@ -297,7 +301,7 @@ export function getDBQuery(
 		// based on the case/when of that field.
 		dbQuery.select(o2mNodes.map(innerPreprocess).filter((x) => x !== null));
 
-		const groupByFields = [knex.raw('??.??', [table, primaryKey])];
+		const groupByFields = rowKeyColumns.map((column) => knex.raw('??.??', [table, column]));
 
 		// For some DB vendors sort fields need to be included in the group by clause, otherwise this causes problems those DBs
 		// since sort fields are selected in the inner query, and they expect all selected columns to be in
@@ -317,11 +321,20 @@ export function getDBQuery(
 		dbQuery.groupBy(groupByFields);
 	}
 
-	const wrapperQuery = from().innerJoin(
-		knex.raw('??', dbQuery.as('inner')),
-		`${table}.${primaryKey}`,
-		`inner.${primaryKey}`,
-	);
+	const [key, secondaryKey] = rowKeyColumns as [string, string | undefined];
+
+	const wrapperQuery = from().innerJoin(knex.raw('??', dbQuery.as('inner')), function () {
+		this.on(`${table}.${key}`, '=', `inner.${key}`);
+
+		// Rows without a key are matched by their secondary key
+		if (secondaryKey) {
+			this.orOn(function () {
+				this.on(`${table}.${secondaryKey}`, '=', `inner.${secondaryKey}`)
+					.andOnNull(`${table}.${key}`)
+					.andOnNull(`inner.${key}`);
+			});
+		}
+	});
 
 	if (!hasCaseWhen) {
 		// No need for case/when in the wrapper query, just select the preprocessed columns

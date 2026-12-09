@@ -19,7 +19,4 @@ export const VERSION_TYPES = ['draft', 'published', 'archived'] as const;
 export const VERSION_FIELD = 'directus_version';
 
 /** Prefix of the collections that read live items together with their versions, which only exist in queries */
-export const VERSIONED_READ_PREFIX = 'directus_versioned_';
-
-/** Primary key of the collections that read live items together with their versions */
-export const VERSIONED_KEY_FIELD = 'directus_version_key';
+export const UNION_COLLECTION_PREFIX = 'directus_union_';

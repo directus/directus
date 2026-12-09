@@ -3,7 +3,10 @@ import type { SchemaOverview } from '@directus/types';
 import { getRelationInfo } from '@directus/utils';
 import type { Knex } from 'knex';
 import { clone } from 'lodash-es';
+import { VERSION_REFERENCE_PREFIX, VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
+import { isUnionCollection } from '../../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
+import { getA2ORelatedCollection, isPublishedVersionRelation } from '../../../../versioning/schema.js';
 import { getHelpers } from '../../../helpers/index.js';
 import { generateJoinAlias } from '../../utils/generate-alias.js';
 
@@ -106,20 +109,21 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 					});
 				}
 
-				rootQuery.leftJoin({ [alias]: pathScope }, (joinClause) => {
-					joinClause
-						.onVal(`${aliasedParentCollection}.${relation.meta!.one_collection_field!}`, '=', pathScope)
-						.andOn(
-							`${aliasedParentCollection}.${relation.field}`,
-							'=',
-							knex.raw(
-								getHelpers(knex).schema.castA2oPrimaryKey(),
-								`${alias}.${schema.collections[pathScope]!.primary}`,
-							),
-						);
+				const relatedCollection = getA2ORelatedCollection(schema, relation, pathScope);
+				const relatedPrimary = `${alias}.${schema.collections[relatedCollection]!.primary}`;
+
+				rootQuery.leftJoin({ [alias]: relatedCollection }, (joinClause) => {
+					joinClause.onVal(`${aliasedParentCollection}.${relation.meta!.one_collection_field!}`, '=', pathScope).andOn(
+						`${aliasedParentCollection}.${relation.field}`,
+						'=',
+						// Version references are integers like the version ids, other a2o fields store keys as strings
+						isUnionCollection(relation.collection) && relation.field.startsWith(VERSION_REFERENCE_PREFIX)
+							? relatedPrimary
+							: knex.raw(getHelpers(knex).schema.castA2oPrimaryKey(), relatedPrimary),
+					);
 				});
 
-				aliasMap[aliasKey]!.collection = pathScope;
+				aliasMap[aliasKey]!.collection = relatedCollection;
 
 				isJoinAdded = true;
 			} else if (relationType === 'o2a') {
@@ -141,15 +145,27 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 				hasMultiRelational = true;
 				isJoinAdded = true;
 			} else if (relationType === 'o2m') {
-				rootQuery.leftJoin(
-					{ [alias]: relation.collection },
-					`${aliasedParentCollection}.${schema.collections[relation.related_collection!]!.primary}`,
-					`${alias}.${relation.field}`,
-				);
+				const isPublishedVersion = isPublishedVersionRelation(relation);
+
+				rootQuery.leftJoin({ [alias]: relation.collection }, (joinClause) => {
+					joinClause.on(
+						`${aliasedParentCollection}.${schema.collections[relation.related_collection!]!.primary}`,
+						'=',
+						`${alias}.${relation.field}`,
+					);
+
+					if (isPublishedVersion) {
+						joinClause.andOnVal(`${alias}.${VERSION_SYSTEM_FIELDS.type}`, '=', 'published');
+					} else if (isUnionCollection(relation.related_collection!)) {
+						// Versions share the key of their live item, but only the live item is related
+						joinClause.andOnVal(`${aliasedParentCollection}.${VERSION_SYSTEM_FIELDS.type}`, '=', 'published');
+					}
+				});
 
 				aliasMap[aliasKey]!.collection = relation.collection;
 
-				hasMultiRelational = true;
+				// A live item has at most one published version, so that join doesn't multiply the rows
+				hasMultiRelational ||= !isPublishedVersion;
 				isJoinAdded = true;
 			}
 		}
@@ -167,7 +183,7 @@ export function addJoin({ path, collection, aliasMap, rootQuery, schema, knex }:
 				});
 			}
 
-			parent = pathScope;
+			parent = getA2ORelatedCollection(schema, relation, pathScope);
 		} else {
 			parent = relation.collection;
 		}

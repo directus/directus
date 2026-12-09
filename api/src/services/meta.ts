@@ -1,7 +1,7 @@
 import type { AbstractServiceOptions, Accountability, Permission, Query, SchemaOverview } from '@directus/types';
 import { mergeFilters } from '@directus/utils';
 import type { Knex } from 'knex';
-import { isArray, isPlainObject } from 'lodash-es';
+import { isArray } from 'lodash-es';
 import getDatabase from '../database/index.js';
 import applyQuery from '../database/run-ast/lib/apply-query/index.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
@@ -67,9 +67,7 @@ export class MetaService {
 			{ emitEvents: false },
 		);
 
-		const count = result?.['count'];
-
-		return Number((isPlainObject(count) ? count['*'] : count) ?? 0);
+		return Number(result?.['count'] ?? 0);
 	}
 
 	async totalCount(collection: string): Promise<number> {

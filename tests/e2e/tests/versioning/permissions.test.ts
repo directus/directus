@@ -210,19 +210,51 @@ test('linking live items mirrors the permissions of the related collection', asy
 	});
 });
 
-test('reading versions applies the item permissions of the live collection', async () => {
+test('reading versions applies the item permissions of the live collection to live items and of the shadow collection to versions', async () => {
+	await api.request(createItem(collections.posts, { title: 'Hidden live' }));
+	await api.request(createItem(collections.posts, { title: 'Visible live' }));
 	await adminVersions.create(collections.posts, { title: 'Hidden draft' });
 	await adminVersions.create(collections.posts, { title: 'Visible draft' });
 
 	await setPermissions(
-		permission(collections.posts, 'read', { permissions: { title: { _ncontains: 'Hidden' } } }),
-		permission(shadowPosts, 'read'),
+		permission(collections.posts, 'read', { permissions: { title: { _ncontains: 'Hidden live' } } }),
+		permission(shadowPosts, 'read', { permissions: { title: { _ncontains: 'Hidden draft' } } }),
 	);
 
 	const titles = (
 		await userApi.request(readItems(collections.posts, { version: 'true', fields: ['title'], limit: -1 } as any))
 	).map((item: any) => item.title);
 
-	expect(titles).toContain('Visible draft');
+	expect(titles).toEqual(expect.arrayContaining(['Visible live', 'Visible draft']));
+	expect(titles).not.toContain('Hidden live');
 	expect(titles).not.toContain('Hidden draft');
+});
+
+test('reading and searching versions applies item permissions on fields that are not requested', async () => {
+	await api.request(createItem(collections.posts, { title: 'Searchable live', views: 10 }));
+	await api.request(createItem(collections.posts, { title: 'Searchable hidden live', views: 500 }));
+	await adminVersions.create(collections.posts, { title: 'Searchable draft', views: 5 });
+	await adminVersions.create(collections.posts, { title: 'Searchable hidden draft', views: 0 });
+
+	// The rules read `views`, which isn't requested
+	await setPermissions(
+		permission(collections.posts, 'read', { fields: ['id', 'title'], permissions: { views: { _lt: 100 } } }),
+		permission(shadowPosts, 'read', { fields: ['id', 'title'], permissions: { views: { _gt: 0 } } }),
+	);
+
+	const titles = async (query: Record<string, unknown>) =>
+		(
+			await userApi.request(
+				readItems(collections.posts, { version: 'true', fields: ['title'], limit: -1, ...query } as any),
+			)
+		)
+			.map((item: any) => item.title)
+			.sort();
+
+	expect(await titles({ search: 'Searchable' })).toEqual(['Searchable draft', 'Searchable live']);
+
+	expect(await titles({ filter: { title: { _starts_with: 'Searchable' } } })).toEqual([
+		'Searchable draft',
+		'Searchable live',
+	]);
 });

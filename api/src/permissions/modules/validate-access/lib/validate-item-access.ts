@@ -7,7 +7,7 @@ import { fetchPolicies } from '../../../lib/fetch-policies.js';
 import type { Context } from '../../../types.js';
 import { fetchAllowedFields } from '../../fetch-allowed-fields/fetch-allowed-fields.js';
 import { injectCases } from '../../process-ast/lib/inject-cases.js';
-import { processAst } from '../../process-ast/process-ast.js';
+import { validateAst } from '../../process-ast/validate-ast.js';
 
 export interface ValidateItemAccessOptions {
 	accountability: Accountability;
@@ -77,7 +77,7 @@ export async function validateItemAccess(
 		cases: [],
 	};
 
-	await processAst({ ast, ...options }, context);
+	await validateAst({ ast, ...options }, context);
 
 	// Inject the filter after the permissions have been processed, as to not require access to the primary key
 	// Skip adding filter for singletons without explicit PKs

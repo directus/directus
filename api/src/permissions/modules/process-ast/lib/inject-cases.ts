@@ -2,8 +2,8 @@ import type { Filter, Permission, SchemaOverview } from '@directus/types';
 import { range, uniq } from 'lodash-es';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
-import { type AstLevel, getAstLevels } from '../../../../utils/get-ast-levels.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
+import { type CollectionNode, walkAst } from '../utils/walk-ast.js';
 import { getCases } from './get-cases.js';
 
 type Access = ReturnType<typeof getCases>;
@@ -15,7 +15,7 @@ type Access = ReturnType<typeof getCases>;
  * @param permissions - Expected to be filtered down for the policies and action already
  */
 export function injectCases(ast: AST, permissions: Permission[], schema: SchemaOverview) {
-	for (const level of getAstLevels(ast)) {
+	for (const level of walkAst(ast)) {
 		level.cases = getLevelCases(level, permissions, schema);
 	}
 }
@@ -25,7 +25,7 @@ export function injectCases(ast: AST, permissions: Permission[], schema: SchemaO
  * table of a versioned level apply to its version rows instead of the ones of the collection.
  */
 function getLevelCases(
-	{ collection, children, versioning }: AstLevel,
+	{ collection, children, versioning }: CollectionNode,
 	permissions: Permission[],
 	schema: SchemaOverview,
 ) {
@@ -49,20 +49,7 @@ function getLevelCases(
 			throw new Error(`Cannot extract access permissions for field "${fieldKey}" in collection "${collection}"`);
 		}
 
-		const liveCases = getFieldCases(live, fieldKey);
-		const versionCases = versions ? getFieldCases(versions, fieldKey) : null;
-
-		// The case/when system only needs to take place if no full access is given on this field,
-		// otherwise we can skip and thus safe some query perf overhead
-		if (!versions) {
-			if (liveCases) child.whenCase = liveCases;
-		} else if (liveCases || versionCases) {
-			// Version rows without access to the field return it as null
-			child.whenCase = [
-				...(liveCases ?? range(live.cases.length)),
-				...(versionCases ?? range(versions.cases.length)).map((index) => index + live.cases.length),
-			];
-		}
+		child.whenCase = versions ? getVersionedFieldCases(live, versions, fieldKey) : getFieldCases(live, fieldKey);
 
 		if (child.type === 'functionField') {
 			child.cases = getCases(child.relatedCollection, permissions, []).cases;
@@ -72,13 +59,36 @@ function getLevelCases(
 	return cases;
 }
 
-/**
- * Indexes of the cases that allow reading the field, or null if every row that can be read may read it
- */
-function getFieldCases({ caseMap, allowedFields }: Access, fieldKey: string): number[] | null {
-	if (allowedFields.has('*') || allowedFields.has(fieldKey)) return null;
+function hasFullAccess({ allowedFields }: Access, fieldKey: string): boolean {
+	return allowedFields.has('*') || allowedFields.has(fieldKey);
+}
 
-	return [...(caseMap['*'] ?? []), ...(caseMap[fieldKey] ?? [])];
+/**
+ * Indexes of the cases that allow reading the field, empty if every row that can be read may read it,
+ * which skips the case/when overhead in the query
+ */
+function getFieldCases(access: Access, fieldKey: string): number[] {
+	if (hasFullAccess(access, fieldKey)) return [];
+
+	return [...(access.caseMap['*'] ?? []), ...(access.caseMap[fieldKey] ?? [])];
+}
+
+/**
+ * `getFieldCases` for the combined live and version cases of a versioned level. Version rows without access to the
+ * field return it as null
+ */
+function getVersionedFieldCases(live: Access, versions: Access, fieldKey: string): number[] {
+	const liveFull = hasFullAccess(live, fieldKey);
+	const versionsFull = hasFullAccess(versions, fieldKey);
+
+	if (liveFull && versionsFull) return [];
+
+	return [
+		...(liveFull ? range(live.cases.length) : getFieldCases(live, fieldKey)),
+		...(versionsFull ? range(versions.cases.length) : getFieldCases(versions, fieldKey)).map(
+			(index) => index + live.cases.length,
+		),
+	];
 }
 
 /**

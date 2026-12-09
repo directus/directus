@@ -54,12 +54,12 @@ export function applyParentFilters(
 		}
 
 		if (nestedNode.type === 'o2m') {
-			ensureField(nestedNode, nestedNode.relation.field);
-			if (nestedNode.relation.meta?.sort_field) ensureField(nestedNode, nestedNode.relation.meta.sort_field);
+			addFieldIfMissing(nestedNode, nestedNode.relation.field);
+			if (nestedNode.relation.meta?.sort_field) addFieldIfMissing(nestedNode, nestedNode.relation.meta.sort_field);
 		}
 
 		if (nestedNode.versioning) {
-			applyVersionedParentFilter({ ...nestedNode, versioning: nestedNode.versioning }, parentItems, schema);
+			applyVersionedParentFilter(nestedNode, parentItems, schema);
 			continue;
 		}
 
@@ -78,7 +78,7 @@ function uniqueKeys(items: Item[], field: string) {
 	return uniq(items.map((item) => item[field])).filter((key) => !isNil(key));
 }
 
-function ensureField(node: O2MNode, field: string) {
-	if (node.children.some((child) => child.type === 'field' && child.name === field)) return;
+function addFieldIfMissing(node: O2MNode, field: string) {
+	if (node.children.some((child) => child.type === 'field' && child.fieldKey === field)) return;
 	node.children.push({ type: 'field', name: field, fieldKey: field, whenCase: [], alias: false });
 }

@@ -130,6 +130,7 @@ describe('Integration Tests', () => {
 						filter: { parent: { _in: keys } },
 					},
 					{ parent: null },
+					opts,
 				);
 
 				expect(itemsDeleteManySpy).toHaveBeenCalledWith(keys, { userIntegrityCheckFlags: UserIntegrityCheckFlag.All });

@@ -1,4 +1,5 @@
 import type { Filter, Query, Relation } from '@directus/types';
+import type { Knex } from 'knex';
 
 export type M2ONode = {
 	type: 'm2o';
@@ -127,20 +128,13 @@ export type FunctionFieldNode = {
  * are validated against. How the collection is read with its versions is in `schema.versioning`.
  */
 export type VersionedNode = {
-	/** Parts of the query that apply to the combined rows, with version system fields mapped to their columns */
-	query: Pick<Query, 'filter' | 'sort' | 'group' | 'aggregate'>;
 	/** Requested version system fields, returned under `directus_version` */
 	fields: string[];
 	/**
-	 * Column with references to versions, which links the node to its parent next to the live relation. It's on the
-	 * parent rows for m2o and a2o nodes and on the related rows for o2m nodes.
+	 * Column next to the relation field that links to a version instead of a live item, e.g. `version_ref_author`.
+	 * Null on the root and on relations without one.
 	 */
 	reference: string | null;
-	/**
-	 * Shadow tables of related collections the filter reads, with the fields it reads from them. Access to the shadow
-	 * table of the collection itself is required as well, see `schema.versioning`.
-	 */
-	shadows: Record<string, string[]>;
 };
 
 export type AST = {
@@ -158,4 +152,17 @@ export type AST = {
 	 * Set when the read includes versions of the items
 	 */
 	versioning?: VersionedNode;
+};
+
+/**
+ * A collection read of `runAst`: the root, a nested m2o or o2m node, or one related collection of an a2o node
+ */
+export type ReadLevel = {
+	collection: string;
+	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
+	query: Query;
+	cases: Filter[];
+	readonly versioning: VersionedNode | undefined;
+	/** Subquery the rows are read from instead of the table of the collection */
+	source?: Knex.QueryBuilder | undefined;
 };

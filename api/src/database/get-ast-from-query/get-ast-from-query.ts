@@ -1,8 +1,8 @@
 import type { Accountability, Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { cloneDeep, uniq } from 'lodash-es';
+import { cloneDeep, isEmpty, uniq } from 'lodash-es';
 import type { AST } from '../../types/index.js';
-import { annotateVersionedNodes, splitVersionedQuery, splitVersionFields } from '../../versioning/query.js';
+import { assertVersionedAliases, getVersionedNode, splitVersionFields } from '../../versioning/query.js';
 import { parseFields } from './lib/parse-fields.js';
 import { getAllowedSort } from './utils/get-allowed-sort.js';
 
@@ -24,24 +24,20 @@ export interface GetAstFromQueryContext {
 /**
  * First step of reading data: turns a collection + query into an AST.
  * Resolves the requested fields (wildcards, aliases, functions, nested relations) into a tree of nodes,
- * each holding the query for its level. With `versioning`, version fields and filters are split off and
- * versioned nodes are annotated with the shadow tables they read from.
- * Performs no permission checks; the result is meant to go through `processAst` before `runAst`.
+ * each holding the query for its level. With `versioning`, each level splits off its version system fields and is
+ * marked as versioned, with the shadow tables its query reads from.
+ * Performs no permission checks; the result is meant to go through `validateAst` before `runAst`.
  */
 export async function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): Promise<AST> {
 	options.query = cloneDeep(options.query);
 
-	let fields = ['*'];
-
-	if (options.query.fields) {
-		fields = options.query.fields;
-	}
+	let fields = options.query.fields ?? ['*'];
 
 	/**
 	 * When using aggregate functions, you can't have any other regular fields
 	 * selected. This makes sure you never end up in a non-aggregate fields selection error
 	 */
-	if (Object.keys(options.query.aggregate || {}).length > 0) {
+	if (!isEmpty(options.query.aggregate)) {
 		fields = [];
 	}
 
@@ -54,13 +50,14 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 	}
 
 	fields = uniq(fields);
+	let versionFields: string[] | undefined;
 
-	// Version system fields and filters are taken out of the query on the live collection and kept on the nodes
-	const versionFields = options.versioning ? splitVersionFields(context.schema, options.collection, fields) : null;
-	const versionedQuery = options.versioning ? splitVersionedQuery(options.collection, options.query, context) : null;
-
-	if (versionFields) fields = versionFields.fields;
-	if (versionedQuery) options.query = versionedQuery.query;
+	if (options.versioning) {
+		const split = splitVersionFields(fields);
+		fields = split.fields;
+		versionFields = split.versionFields;
+		delete options.query.version;
+	}
 
 	const ast: AST = {
 		type: 'root',
@@ -69,6 +66,11 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 		children: [],
 		cases: [],
 	};
+
+	if (versionFields) {
+		assertVersionedAliases(options.collection, options.query, context.schema);
+		ast.versioning = getVersionedNode(versionFields, null, context);
+	}
 
 	const deep = options.query.deep || {};
 
@@ -91,11 +93,10 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 			query: options.query,
 			deep,
 			accountability: options.accountability,
+			versioning: options.versioning,
 		},
 		context,
 	);
-
-	if (versionFields && versionedQuery) annotateVersionedNodes(ast, versionedQuery, versionFields, context);
 
 	return ast;
 }

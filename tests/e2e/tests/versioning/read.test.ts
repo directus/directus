@@ -1,16 +1,20 @@
-import { aggregate, createDirectus, createItem, readItems, rest, staticToken } from '@directus/sdk';
+import { aggregate, createDirectus, createItem, readItem, readItems, rest, staticToken } from '@directus/sdk';
 import { port } from '@utils/constants.js';
 import { directusError } from '@utils/errors.js';
 import { useSnapshot } from '@utils/use-snapshot.js';
 import { sortBy } from 'lodash-es';
-import { expect, test } from 'vitest';
+import { afterAll, expect, test } from 'vitest';
 import type { Schema } from './schema.d.ts';
 import { snapshot } from './snapshot.js';
-import { readWithMeta, useVersions } from './versions.js';
+import { insertVersion, knex, readWithMeta, SHADOW, useVersions } from './versions.js';
 
 const api = createDirectus<Schema>(`http://localhost:${port}`).with(rest()).with(staticToken('admin'));
 const { collections } = await useSnapshot<Schema>(api, snapshot);
 const versions = useVersions(api);
+
+afterAll(async () => {
+	await knex.destroy();
+});
 
 const author = await api.request(createItem(collections.authors, { name: 'Live author' }));
 
@@ -189,6 +193,39 @@ test('reads the related items of versions', async () => {
 		{ text: 'Draft note', directus_version: { type: 'draft' } },
 		{ text: 'Live note', directus_version: { type: 'published' } },
 	]);
+
+	await versions.delete(collections.posts, draft.directus_version.id);
+});
+
+test('reading an item with versions returns the live item or its archived version, never drafts', async () => {
+	const version = await versions.create(collections.posts, { title: 'Read one' }, { fields: ['directus_version.id'] });
+	const { id } = await versions.publish(collections.posts, version.directus_version.id);
+	const draft = await versions.create(collections.posts, { id, title: 'Read one draft' });
+
+	const query = { version: 'true', fields: ['title', 'directus_version.type'] } as any;
+
+	expect(await api.request(readItem(collections.posts, id, query))).toEqual({
+		title: 'Read one',
+		directus_version: { type: 'published' },
+	});
+
+	await versions.archive(collections.posts, version.directus_version.id);
+
+	expect(await api.request(readItem(collections.posts, id, query))).toEqual({
+		title: 'Read one',
+		directus_version: { type: 'archived' },
+	});
+
+	// An item that only has drafts doesn't exist yet, the API can't create such a draft so it is inserted directly
+	const onlyDraft = await insertVersion(collections.posts, { id: id + 1000, title: 'Only a draft' });
+
+	await expect(api.request(readItem(collections.posts, id + 1000, query))).rejects.toMatchObject(
+		directusError('FORBIDDEN'),
+	);
+
+	await knex(SHADOW + collections.posts)
+		.where({ version_id: onlyDraft })
+		.delete();
 
 	await versions.delete(collections.posts, draft.directus_version.id);
 });
