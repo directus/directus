@@ -2,6 +2,7 @@ import { useEnv } from '@directus/env';
 import type { Accountability } from '@directus/types';
 import { getSimpleHash } from '@directus/utils';
 import { getCache, getCacheValue, setCacheValue } from '../../cache.js';
+import getDatabase from '../../database/index.js';
 import emitter from '../../emitter.js';
 import type { Context } from '../types.js';
 import { type DynamicVariableContext } from './extract-required-dynamic-variable-context.js';
@@ -114,19 +115,26 @@ async function fetchContextData(
 	context: Context,
 ) {
 	const load = () => loadContextData(key, permissionContext, cacheContext, fetch);
-
-	// Lookups made with the caller's own access can be masked by field permissions, and filter hooks
-	// can change or deny each lookup, so neither may be reused
 	const scope = EVENT_SCOPES[key];
 
-	const hasFilterHooks =
-		emitter.countFilterListeners(`${scope}.query`) + emitter.countFilterListeners(`${scope}.read`) > 0;
+	// Read hooks can change or deny each lookup, so their results are never reused
+	const hasReadHooks = () =>
+		emitter.countFilterListeners(`${scope}.query`) +
+			emitter.countFilterListeners(`${scope}.read`) +
+			emitter.countActionListeners(`${scope}.read`) >
+		0;
 
-	if (context.accountability || hasFilterHooks) return await load();
+	// Reuse is limited to plain lookups on the main connection, where writes are detected. Lookups
+	// with the caller's own access can be masked by field permissions, and with response caching on
+	// an old value could end up in a cached response.
+	if (context.accountability || context.knex !== getDatabase() || useEnv().CACHE_ENABLED || hasReadHooks()) {
+		return await load();
+	}
 
 	const memoKey = `dynamic-variable-${key}-${JSON.stringify({ ...cacheContext, fields: Array.from(permissionContext[key]!) })}`;
 
-	return await withRequestMemo(memoKey, context, load);
+	// A hook registered while loading may have shaped the result
+	return await withRequestMemo(memoKey, context, load, () => !hasReadHooks());
 }
 
 async function loadContextData(

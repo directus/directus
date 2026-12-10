@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { useEnv } from '@directus/env';
 import type { Accountability, SchemaOverview } from '@directus/types';
 import type { Request, Response } from 'express';
 import type { Knex } from 'knex';
@@ -11,6 +12,17 @@ import type { Context } from '../types.js';
 import type { DynamicVariableContext } from './extract-required-dynamic-variable-context.js';
 import { fetchDynamicVariableData } from './fetch-dynamic-variable-data.js';
 import { requestMemoMiddleware } from './request-memo.js';
+
+const mainDatabase = vi.hoisted(() => ({ isTransaction: false }));
+
+vi.mock('../../database/index.js', () => ({
+	default: () => mainDatabase,
+}));
+
+vi.mock('@directus/env', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('@directus/env')>();
+	return { ...actual, useEnv: vi.fn(actual.useEnv) };
+});
 
 vi.mock('../../services/users.js', () => ({
 	UsersService: vi.fn(),
@@ -118,7 +130,7 @@ describe('Reuse within a request', () => {
 		},
 	};
 
-	const context = { knex: {} as Knex, schema: {} as SchemaOverview } as Context;
+	const context = { knex: mainDatabase as unknown as Knex, schema: {} as SchemaOverview } as Context;
 
 	function inRequest(callback: () => Promise<unknown>) {
 		let result!: Promise<unknown>;
@@ -155,14 +167,69 @@ describe('Reuse within a request', () => {
 		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(3);
 	});
 
-	test.each(['users.query', 'users.read'])('Loads every time when a "%s" filter hook is registered', async (event) => {
-		emitter.onFilter(event, (payload) => payload);
+	test.each(['users.query', 'users.read', '*.read'])(
+		'Loads every time when a "%s" filter hook is registered',
+		async (event) => {
+			emitter.onFilter(event, (payload) => payload);
+
+			await inRequest(async () => {
+				await fetchDynamicVariableData(options, context);
+				await fetchDynamicVariableData(options, context);
+			});
+
+			expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
+		},
+	);
+
+	test('Loads every time when a "users.read" action hook is registered', async () => {
+		emitter.onAction('users.read', () => {});
 
 		await inRequest(async () => {
 			await fetchDynamicVariableData(options, context);
 			await fetchDynamicVariableData(options, context);
 		});
 
+		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
+	});
+
+	test('Does not reuse a result loaded while a hook was registered', async () => {
+		const hook = (payload: unknown) => payload;
+
+		vi.mocked(UsersService.prototype.readOne).mockImplementationOnce(async () => {
+			emitter.onFilter('users.read', hook);
+			return { organization: 2 };
+		});
+
+		await inRequest(async () => {
+			await fetchDynamicVariableData(options, context);
+			emitter.offFilter('users.read', hook);
+			await fetchDynamicVariableData(options, context);
+		});
+
+		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
+	});
+
+	test('Loads every time on a connection other than the main one', async () => {
+		const otherContext = { ...context, knex: { isTransaction: false } as unknown as Knex };
+
+		await inRequest(async () => {
+			await fetchDynamicVariableData(options, otherContext);
+			await fetchDynamicVariableData(options, otherContext);
+		});
+
+		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
+	});
+
+	test('Loads every time when response caching is on', async () => {
+		const actualEnv = vi.mocked(useEnv).getMockImplementation()!;
+		vi.mocked(useEnv).mockImplementation(() => ({ ...actualEnv(), CACHE_ENABLED: true }));
+
+		await inRequest(async () => {
+			await fetchDynamicVariableData(options, context);
+			await fetchDynamicVariableData(options, context);
+		});
+
+		vi.mocked(useEnv).mockImplementation(actualEnv);
 		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
 	});
 });

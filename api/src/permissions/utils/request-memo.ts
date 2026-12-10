@@ -60,11 +60,13 @@ export function onDatabaseQuery({ method, sql }: { method?: string | undefined; 
 /**
  * Returns what `load` returned for the same key earlier in this request, or calls it.
  * Loads always run inside a transaction, outside a request, and once the request has written.
+ * `canStore` is asked after each load whether its result may be reused.
  */
 export async function withRequestMemo<T>(
 	key: string,
 	context: { knex?: Knex | undefined; schema?: SchemaOverview | undefined },
 	load: () => Promise<T>,
+	canStore: () => boolean = () => true,
 ): Promise<T> {
 	const memo = storage.getStore();
 	const { knex, schema } = context;
@@ -86,7 +88,7 @@ export async function withRequestMemo<T>(
 	// Only finished loads are remembered, so a lookup nested inside `load` can't wait on itself
 	const value = await load();
 
-	if (memo.active) {
+	if (memo.active && canStore()) {
 		let bySchema = memo.entries.get(knex);
 
 		if (!bySchema) {
