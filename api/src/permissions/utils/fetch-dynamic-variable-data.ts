@@ -131,10 +131,11 @@ async function fetchContextData(
 		return await load();
 	}
 
+	const listenerChanges = emitter.listenerChanges;
 	const memoKey = `dynamic-variable-${key}-${JSON.stringify({ ...cacheContext, fields: Array.from(permissionContext[key]!) })}`;
 
-	// A hook registered while loading may have shaped the result
-	return await withRequestMemo(memoKey, context, load, () => !hasReadHooks());
+	// A hook added while loading may have shaped the result, even if it was removed again
+	return await withRequestMemo(memoKey, context, load, () => emitter.listenerChanges === listenerChanges);
 }
 
 async function loadContextData(

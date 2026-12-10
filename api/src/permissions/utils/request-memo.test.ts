@@ -29,11 +29,10 @@ afterEach(() => {
 });
 
 /** Runs `callback` the way a route handler would, inside the middleware's request scope */
-function inRequest<T>(callback: () => Promise<T>) {
-	const res = new EventEmitter() as unknown as Response;
+function inRequest<T>(callback: () => Promise<T>, req: Partial<Request> = {}, res = new EventEmitter()) {
 	let result!: Promise<T>;
 
-	requestMemoMiddleware({} as Request, res, () => {
+	requestMemoMiddleware({ method: 'GET', path: '/items/posts', ...req } as Request, res as unknown as Response, () => {
 		result = callback();
 	});
 
@@ -42,6 +41,58 @@ function inRequest<T>(callback: () => Promise<T>) {
 
 const loadOrganization = (connection: Knex = db) =>
 	vi.fn(async () => (await connection('users').first('organization')) as { organization: number });
+
+describe('requestMemoMiddleware', () => {
+	test.each(['POST', 'PATCH', 'DELETE'])('Loads every time in a %s request', async (method) => {
+		const load = loadOrganization();
+
+		const { result } = inRequest(
+			async () => {
+				await withRequestMemo('key', { knex: db, schema }, load);
+				await withRequestMemo('key', { knex: db, schema }, load);
+			},
+			{ method },
+		);
+
+		await result;
+
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	test('Loads every time for a file download', async () => {
+		const load = loadOrganization();
+
+		const { result } = inRequest(
+			async () => {
+				await withRequestMemo('key', { knex: db, schema }, load);
+				await withRequestMemo('key', { knex: db, schema }, load);
+			},
+			{ path: '/assets/some-file' },
+		);
+
+		await result;
+
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	test('Loads every time when the response already ended', async () => {
+		const load = loadOrganization();
+		const closed = Object.assign(new EventEmitter(), { closed: true });
+
+		const { result } = inRequest(
+			async () => {
+				await withRequestMemo('key', { knex: db, schema }, load);
+				await withRequestMemo('key', { knex: db, schema }, load);
+			},
+			{},
+			closed,
+		);
+
+		await result;
+
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+});
 
 describe('withRequestMemo', () => {
 	test('Loads every time outside of a request', async () => {

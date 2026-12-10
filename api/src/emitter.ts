@@ -7,6 +7,7 @@ export class Emitter {
 	private filterEmitter;
 	private actionEmitter;
 	private initEmitter;
+	private changes = 0;
 
 	constructor() {
 		const emitterOptions = {
@@ -82,11 +83,18 @@ export class Emitter {
 		}
 	}
 
+	/** Goes up whenever a handler is added or removed, so a caller can tell the handlers changed in between */
+	public get listenerChanges(): number {
+		return this.changes;
+	}
+
 	public onFilter<T = unknown>(event: string, handler: FilterHandler<T>): void {
+		this.changes++;
 		this.filterEmitter.on(event, handler);
 	}
 
 	public onAction(event: string, handler: ActionHandler): void {
+		this.changes++;
 		this.actionEmitter.on(event, handler);
 	}
 
@@ -125,10 +133,12 @@ export class Emitter {
 	}
 
 	public offFilter<T = unknown>(event: string, handler: FilterHandler<T>): void {
+		this.changes++;
 		this.filterEmitter.off(event, handler);
 	}
 
 	public offAction(event: string, handler: ActionHandler): void {
+		this.changes++;
 		this.actionEmitter.off(event, handler);
 	}
 
@@ -137,6 +147,7 @@ export class Emitter {
 	}
 
 	public offAll(): void {
+		this.changes++;
 		this.filterEmitter.removeAllListeners();
 		this.actionEmitter.removeAllListeners();
 		this.initEmitter.removeAllListeners();

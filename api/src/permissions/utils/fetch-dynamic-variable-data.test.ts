@@ -4,6 +4,7 @@ import type { Accountability, SchemaOverview } from '@directus/types';
 import type { Request, Response } from 'express';
 import type { Knex } from 'knex';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { getCache, getCacheValue, setCacheValue } from '../../cache.js';
 import emitter from '../../emitter.js';
 import { PoliciesService } from '../../services/policies.js';
 import { RolesService } from '../../services/roles.js';
@@ -22,6 +23,17 @@ vi.mock('../../database/index.js', () => ({
 vi.mock('@directus/env', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@directus/env')>();
 	return { ...actual, useEnv: vi.fn(actual.useEnv) };
+});
+
+vi.mock('../../cache.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../../cache.js')>();
+
+	return {
+		...actual,
+		getCache: vi.fn(actual.getCache),
+		getCacheValue: vi.fn(actual.getCacheValue),
+		setCacheValue: vi.fn(actual.setCacheValue),
+	};
 });
 
 vi.mock('../../services/users.js', () => ({
@@ -134,16 +146,28 @@ describe('Reuse within a request', () => {
 
 	function inRequest(callback: () => Promise<unknown>) {
 		let result!: Promise<unknown>;
-		requestMemoMiddleware({} as Request, new EventEmitter() as unknown as Response, () => (result = callback()));
+		const req = { method: 'GET', path: '/items/posts' } as Request;
+		requestMemoMiddleware(req, new EventEmitter() as unknown as Response, () => (result = callback()));
 		return result;
 	}
 
+	let actualEnv: typeof useEnv;
+
 	beforeEach(() => {
 		vi.mocked(UsersService.prototype.readOne).mockResolvedValue({ organization: 1 });
+
+		// Response caching off, whatever the environment running the tests says
+		actualEnv = vi.mocked(useEnv).getMockImplementation()!;
+		vi.mocked(useEnv).mockImplementation(() => ({ ...actualEnv(), CACHE_ENABLED: false }));
+		vi.mocked(getCache).mockReturnValue({ cache: null } as ReturnType<typeof getCache>);
 	});
 
 	afterEach(() => {
 		emitter.offAll();
+		vi.mocked(useEnv).mockImplementation(actualEnv);
+		vi.mocked(getCache).mockReset();
+		vi.mocked(getCacheValue).mockReset();
+		vi.mocked(setCacheValue).mockReset();
 	});
 
 	test('Loads the current user once', async () => {
@@ -209,6 +233,23 @@ describe('Reuse within a request', () => {
 		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
 	});
 
+	test('Does not reuse a result loaded while a hook was briefly registered', async () => {
+		const hook = (payload: unknown) => payload;
+
+		vi.mocked(UsersService.prototype.readOne).mockImplementationOnce(async () => {
+			emitter.onFilter('users.read', hook);
+			emitter.offFilter('users.read', hook);
+			return { organization: 2 };
+		});
+
+		await inRequest(async () => {
+			await fetchDynamicVariableData(options, context);
+			await fetchDynamicVariableData(options, context);
+		});
+
+		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
+	});
+
 	test('Loads every time on a connection other than the main one', async () => {
 		const otherContext = { ...context, knex: { isTransaction: false } as unknown as Knex };
 
@@ -220,16 +261,26 @@ describe('Reuse within a request', () => {
 		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
 	});
 
-	test('Loads every time when response caching is on', async () => {
-		const actualEnv = vi.mocked(useEnv).getMockImplementation()!;
+	test('Leaves reuse to the response cache when it is on', async () => {
 		vi.mocked(useEnv).mockImplementation(() => ({ ...actualEnv(), CACHE_ENABLED: true }));
 
-		await inRequest(async () => {
-			await fetchDynamicVariableData(options, context);
-			await fetchDynamicVariableData(options, context);
+		const stored = new Map<string, any>();
+		vi.mocked(getCache).mockReturnValue({ cache: {} } as ReturnType<typeof getCache>);
+		vi.mocked(getCacheValue).mockImplementation(async (_cache, key) => stored.get(key));
+		vi.mocked(setCacheValue).mockImplementation(async (_cache, key, value) => void stored.set(key, value));
+
+		const results = await inRequest(async () => {
+			const first = await fetchDynamicVariableData(options, context);
+
+			// Another request updates the cached entry
+			for (const key of stored.keys()) stored.set(key, { organization: 2 });
+
+			return [first, await fetchDynamicVariableData(options, context)];
 		});
 
-		vi.mocked(useEnv).mockImplementation(actualEnv);
-		expect(UsersService.prototype.readOne).toHaveBeenCalledTimes(2);
+		expect(results).toEqual([
+			expect.objectContaining({ $CURRENT_USER: { organization: 1 } }),
+			expect.objectContaining({ $CURRENT_USER: { organization: 2 } }),
+		]);
 	});
 });

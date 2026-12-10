@@ -31,11 +31,28 @@ interface RequestMemo {
 
 const storage = new AsyncLocalStorage<RequestMemo>();
 
+// In a request that writes, a check made before the first write could hand its data to the write's own check
+const READ_REQUEST_METHODS = new Set(['GET', 'HEAD']);
+
+// Browsers may keep a file for a long time, so its checks shouldn't share data that was even briefly outdated
+const ASSETS_PATH = /^\/assets(\/|$)/;
+
 /**
  * Lets permission checks within one read-only request reuse the data they load (e.g. the fields
  * behind `$CURRENT_USER.organization`) instead of loading it again for every check.
  */
-export const requestMemoMiddleware: RequestHandler = (_req, res, next) => {
+export const requestMemoMiddleware: RequestHandler = (req, res, next) => {
+	// A response that already ended (e.g. the client left during an earlier middleware) never reports it again
+	if (
+		!READ_REQUEST_METHODS.has(req.method) ||
+		ASSETS_PATH.test(req.path) ||
+		res.closed ||
+		res.destroyed ||
+		res.writableEnded
+	) {
+		return next();
+	}
+
 	const memo: RequestMemo = { active: true, entries: new WeakMap() };
 
 	const end = () => stop(memo);
@@ -51,10 +68,12 @@ export const requestMemoMiddleware: RequestHandler = (_req, res, next) => {
  * for every check, since a commit isn't reported on every database client.
  */
 export function onDatabaseQuery({ method, sql }: { method?: string | undefined; sql?: string | undefined }): void {
+	const memo = storage.getStore();
+	if (!memo?.active) return;
+
 	if (READ_METHODS.has(method) && !WRITE_KEYWORDS.test(sql ?? '')) return;
 
-	const memo = storage.getStore();
-	if (memo) stop(memo);
+	stop(memo);
 }
 
 /**
