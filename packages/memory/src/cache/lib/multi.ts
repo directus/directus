@@ -1,4 +1,5 @@
 import { processId } from '@directus/utils/node';
+import { LRUCache } from 'lru-cache';
 import { type BusRedis, createBus } from '../../bus/index.js';
 import type { Lock } from '../../kv/types/lock.js';
 import type { Cache } from '../types/class.js';
@@ -21,13 +22,8 @@ export type CacheMultiMessageClear = {
 	key?: string;
 };
 
-/** What is kept in local memory, so expiry can be checked here rather than trusting the LRU timer */
-interface LocalEntry {
-	value: unknown;
-
-	/** `performance.now()` deadline, or null when no TTL is configured */
-	expiresAt: number | null;
-}
+/** Past this many per-key versions, all are reset at once (which also fences every pending read) */
+const MAX_KEY_VERSIONS = 10_000;
 
 export class CacheMulti implements Cache {
 	processId: string = processId();
@@ -52,11 +48,18 @@ export class CacheMulti implements Cache {
 	/** How long a local copy may be used, counted from when its Redis read started */
 	private maxAge: number | undefined;
 
+	/**
+	 * `performance.now()` deadline per local copy, checked here rather than trusting the LRU timer.
+	 * A copy without one counts as expired whenever `maxAge` is set.
+	 */
+	private deadlines: LRUCache<string, number>;
+
 	constructor(config: Omit<CacheConfigMulti, 'type'>) {
 		this.local = new CacheLocal(config.local);
 		this.redis = new CacheRedis(config.redis);
 		this.bus = createBus({ type: 'redis', redis: config.redis.redis, namespace: config.redis.namespace });
 		this.maxAge = config.local.ttl;
+		this.deadlines = new LRUCache({ max: config.local.maxKeys ?? MAX_KEY_VERSIONS });
 
 		// The only place `listening` turns on, once the subscriber has confirmed the channel on a live connection
 		this.bus.onConnectionChange((connected) => this.onConnectionChange(connected));
@@ -70,14 +73,12 @@ export class CacheMulti implements Cache {
 
 	async get<T = unknown>(key: string): Promise<T | undefined> {
 		if (this.listening) {
-			const local = await this.local.get<LocalEntry>(key);
+			const fence = this.fence(key);
+			const local = await this.local.get<T>(key);
 
-			if (local !== undefined) {
-				if (local.expiresAt === null || performance.now() < local.expiresAt) {
-					return local.value as T;
-				}
-
-				await this.local.delete(key);
+			// A clear that arrived during the lookup means the copy may be outdated
+			if (local !== undefined && this.isFresh(key) && this.isUnchanged(key, fence)) {
+				return local;
 			}
 		}
 
@@ -85,8 +86,9 @@ export class CacheMulti implements Cache {
 		const expiresAt = this.deadline();
 		const value = await this.redis.get<T>(key);
 
-		if (value !== undefined && this.canStore(key, fence, expiresAt)) {
-			await this.local.set(key, { value, expiresAt } satisfies LocalEntry);
+		// Copies of Redis reads need an expiry, as they don't see the key expire in Redis
+		if (value !== undefined && expiresAt !== null && this.canStore(key, fence, expiresAt)) {
+			await this.storeLocal(key, value, expiresAt);
 		}
 
 		return value;
@@ -107,7 +109,7 @@ export class CacheMulti implements Cache {
 		this.bumpKey(key);
 
 		if (storable) {
-			await this.local.set(key, { value, expiresAt } satisfies LocalEntry);
+			await this.storeLocal(key, value, expiresAt);
 		} else {
 			await this.local.delete(key);
 		}
@@ -183,14 +185,25 @@ export class CacheMulti implements Cache {
 		return { generation: this.generation, keyVersion: this.keyVersions.get(key) ?? 0 };
 	}
 
+	private isUnchanged(key: string, fence: { generation: number; keyVersion: number }) {
+		return fence.generation === this.generation && fence.keyVersion === (this.keyVersions.get(key) ?? 0);
+	}
+
+	private isFresh(key: string) {
+		if (this.maxAge === undefined) return true;
+
+		const expiresAt = this.deadlines.get(key);
+		return expiresAt !== undefined && performance.now() < expiresAt;
+	}
+
 	/** Whether a value read or written since `fence` was taken may go into local memory */
 	private canStore(key: string, fence: { generation: number; keyVersion: number }, expiresAt: number | null) {
-		return (
-			this.listening &&
-			fence.generation === this.generation &&
-			fence.keyVersion === (this.keyVersions.get(key) ?? 0) &&
-			(expiresAt === null || performance.now() < expiresAt)
-		);
+		return this.listening && this.isUnchanged(key, fence) && (expiresAt === null || performance.now() < expiresAt);
+	}
+
+	private async storeLocal(key: string, value: unknown, expiresAt: number | null) {
+		if (expiresAt !== null) this.deadlines.set(key, expiresAt);
+		await this.local.set(key, value);
 	}
 
 	private deadline() {
@@ -198,6 +211,10 @@ export class CacheMulti implements Cache {
 	}
 
 	private bumpKey(key: string) {
+		if (this.keyVersions.size >= MAX_KEY_VERSIONS) {
+			this.bumpAll();
+		}
+
 		this.keyVersions.set(key, (this.keyVersions.get(key) ?? 0) + 1);
 	}
 

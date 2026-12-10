@@ -14,6 +14,7 @@ vi.mock('ioredis');
 
 const mockLocalConfig = {
 	maxKeys: 5,
+	ttl: 1000,
 };
 
 const mockRedisConfig = {
@@ -36,7 +37,7 @@ function deferred() {
 }
 
 /** Lets a test pause a Redis call midway, to line up a race with another call */
-type Pause = Partial<Record<'get' | 'set' | 'delete' | 'clear', Promise<void> | undefined>>;
+type Pause = Partial<Record<'localGet' | 'get' | 'set' | 'delete' | 'clear', Promise<void> | undefined>>;
 
 let cache: CacheMulti;
 let local: Map<string, unknown>;
@@ -51,7 +52,12 @@ let setConnected: (connected: boolean) => Promise<void>;
 async function createCache(localConfig: Omit<CacheConfigLocal, 'type'> = mockLocalConfig) {
 	const instance = new CacheMulti({ local: localConfig, redis: mockRedisConfig });
 
-	vi.mocked(instance['local'].get).mockImplementation(async (key) => local.get(key) as any);
+	vi.mocked(instance['local'].get).mockImplementation(async (key) => {
+		const value = local.get(key);
+		await pause.localGet;
+		return value as any;
+	});
+
 	vi.mocked(instance['local'].set).mockImplementation(async (key, value) => void local.set(key, value));
 	vi.mocked(instance['local'].delete).mockImplementation(async (key) => void local.delete(key));
 	vi.mocked(instance['local'].clear).mockImplementation(async () => local.clear());
@@ -128,6 +134,47 @@ describe('get', () => {
 		expect(await cache.get(mockKey)).toBe('value');
 		expect(await cache.get(mockKey)).toBe('value');
 		expect(cache['redis'].get).toHaveBeenCalledOnce();
+	});
+
+	test('Keeps plain values in local memory', async () => {
+		remote.set(mockKey, 'value');
+		await cache.get(mockKey);
+
+		expect(await cache['local'].get(mockKey)).toBe('value');
+	});
+
+	test('Does not copy redis reads into local memory without a local expiry', async () => {
+		const { instance, confirm } = await createCache({ maxKeys: 5 });
+		await confirm(true);
+		remote.set(mockKey, 'value');
+
+		await instance.get(mockKey);
+		await instance.get(mockKey);
+
+		expect(local.size).toBe(0);
+		expect(instance['redis'].get).toHaveBeenCalledTimes(2);
+	});
+
+	test('Falls back to redis when a clear arrives during the local lookup', async () => {
+		local.set(mockKey, 'old');
+		cache['deadlines'].set(mockKey, performance.now() + 1000);
+		remote.set(mockKey, 'new');
+		const lookup = deferred();
+		pause.localGet = lookup.promise;
+
+		const pending = cache.get(mockKey);
+		await flush();
+		await cache['onMessageClear']({ type: 'clear', origin: 'other-process', key: mockKey });
+		lookup.resolve();
+
+		expect(await pending).toBe('new');
+	});
+
+	test('Treats a local value without a deadline as expired', async () => {
+		local.set(mockKey, 'old');
+		remote.set(mockKey, 'new');
+
+		expect(await cache.get(mockKey)).toBe('new');
 	});
 
 	test('Does not copy into local memory when the key is missing in redis', async () => {
@@ -318,7 +365,7 @@ describe('set', () => {
 	});
 
 	test('Drops the local copy when a clear for the same key arrives during the write', async () => {
-		local.set(mockKey, { value: 'older', expiresAt: null });
+		local.set(mockKey, 'older');
 		const write = deferred();
 		pause.set = write.promise;
 
@@ -343,6 +390,24 @@ describe('set', () => {
 		await pending;
 
 		expect(local.has(mockKey)).toBe(true);
+	});
+});
+
+describe('per-key versions', () => {
+	test('Are capped, and the reset still fences pending reads', async () => {
+		remote.set(mockKey, 'old');
+		const read = deferred();
+		pause.get = read.promise;
+
+		const pending = cache.get(mockKey);
+		await flush();
+
+		for (let i = 0; i <= 10_000; i++) cache['bumpKey'](`key-${i}`);
+		expect(cache['keyVersions'].size).toBeLessThanOrEqual(10_000);
+
+		read.resolve();
+		await pending;
+		expect(local.has(mockKey)).toBe(false);
 	});
 });
 

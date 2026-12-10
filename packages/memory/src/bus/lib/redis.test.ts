@@ -263,6 +263,26 @@ describe('onConnectionChange', () => {
 		expect(listener).not.toHaveBeenCalledWith(true);
 	});
 
+	test('Turns off the built-in resubscribe, which leaves failures unhandled', () => {
+		expect(mockRedis.duplicate).toHaveBeenCalledWith({ autoResubscribe: false });
+	});
+
+	test('Confirms again when a channel is added while confirming', async () => {
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+
+		vi.mocked(mockSubRedis.subscribe).mockImplementationOnce((async () => {
+			bus['handlers']['test-namespace:added-channel'] = new Set([mockHandler]);
+		}) as any);
+
+		bus.onConnectionChange(listener);
+		await getSubHandler('ready')();
+
+		expect(mockSubRedis.subscribe).toHaveBeenCalledTimes(2);
+		expect(mockSubRedis.subscribe).toHaveBeenLastCalledWith(mockNamespacedChannel, 'test-namespace:added-channel');
+		expect(listener).toHaveBeenCalledWith(true);
+	});
+
 	test('Retries confirming while the connection stays up', async () => {
 		vi.useFakeTimers();
 		const listener = vi.fn();
