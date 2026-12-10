@@ -36,6 +36,13 @@ vi.mock('@/composables/use-permissions', async () => {
 	};
 });
 
+vi.mock('@/stores/fields', () => ({
+	useFieldsStore: () => ({
+		getField: (_collection: string, field: string) =>
+			collectionState.fields.find((existing) => existing.field === field) ?? null,
+	}),
+}));
+
 vi.mock('@/stores/server', () => ({
 	useServerStore: () => ({
 		info: {
@@ -158,6 +165,20 @@ describe('export-sidebar-detail default export fields', () => {
 		const selectedFields = wrapper.findComponent(InterfaceSystemFieldsStub).props('value');
 
 		expect(selectedFields).toEqual(['id']);
+	});
+
+	test('excludes deleted fields from layout query defaults', async () => {
+		const wrapper = mountComponent({
+			layoutQuery: {
+				fields: ['id', 'deleted_field', 'title'],
+			},
+		});
+
+		await wrapper.vm.$nextTick();
+
+		const selectedFields = wrapper.findComponent(InterfaceSystemFieldsStub).props('value');
+
+		expect(selectedFields).toEqual(['id', 'title']);
 	});
 
 	test('passes picker filter that excludes synthetic fields', async () => {
