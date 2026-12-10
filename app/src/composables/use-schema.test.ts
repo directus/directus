@@ -145,12 +145,13 @@ describe('useSchemaOverview', () => {
 		expect(overview.value.collections).toHaveProperty('foo');
 	});
 
-	test('skips folders, which have no database table or primary key', () => {
+	test('skips folders and tables without a primary key', () => {
 		const idField = { field: 'id', type: 'integer', schema: {}, meta: {} } as any;
 
 		mockCollectionsStore.collections = [
 			{ collection: 'items', schema: {}, meta: {} },
 			{ collection: 'folder', schema: null, meta: {} },
+			{ collection: 'no_primary_key', schema: {}, meta: null },
 		];
 
 		mockFieldsStore.getFieldsForCollection.mockImplementation((collection: string) =>

@@ -11,9 +11,9 @@ export function useSchemaOverview(): ComputedRef<SchemaOverview> {
 
 	return computed(() => ({
 		collections: Object.fromEntries(
-			// Folders have no database table, so they have no fields or primary key
+			// Folders and database tables without a primary key aren't usable collections
 			collectionsStore.collections
-				.filter((collection) => collection.schema)
+				.filter((collection) => fieldsStore.getPrimaryKeyFieldForCollection(collection.collection))
 				.map((collection) => {
 					const fields = fieldsStore.getFieldsForCollection(collection.collection).map((field) => [
 						field.field,
