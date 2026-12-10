@@ -10,7 +10,7 @@ import { assertCollectionActive } from '../../../permissions/modules/assert-coll
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
-import { getReadCollections } from '../../../versioning/schema.js';
+import { withShadowCollection } from '../../../versioning/schema.js';
 import { getAllowedSort } from '../utils/get-allowed-sort.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import { convertWildcards } from './convert-wildcards.js';
@@ -265,7 +265,7 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 
 			if (options.accountability && options.accountability.admin === false && policies) {
 				const readCollections = (collection: string) =>
-					getReadCollections(context.schema, collection, options.versioned);
+					options.versioned ? withShadowCollection(context.schema, collection) : collection;
 
 				const permissions = await fetchPermissions(
 					{
@@ -327,7 +327,9 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				const permissions = await fetchPermissions(
 					{
 						action: 'read',
-						collections: getReadCollections(context.schema, relatedCollection, options.versioned),
+						collections: options.versioned
+							? withShadowCollection(context.schema, relatedCollection)
+							: [relatedCollection],
 						policies: policies,
 						accountability: options.accountability,
 					},

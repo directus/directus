@@ -1,6 +1,6 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import { uniq } from 'lodash-es';
-import { getReadCollections } from '../../../versioning/schema.js';
+import { withShadowCollection } from '../../../versioning/schema.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
@@ -26,10 +26,9 @@ export async function fetchAllowedFields(
 ): Promise<string[]> {
 	const policies = await fetchPolicies(accountability, { knex, schema });
 
-	const permissions = await fetchPermissions(
-		{ action, collections: getReadCollections(schema, collection, versioned), policies, accountability },
-		{ knex, schema },
-	);
+	const collections = versioned ? withShadowCollection(schema, collection) : [collection];
+
+	const permissions = await fetchPermissions({ action, collections, policies, accountability }, { knex, schema });
 
 	const allowedFields = [];
 

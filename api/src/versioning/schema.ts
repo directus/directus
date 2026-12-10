@@ -246,8 +246,8 @@ function createCollectionVersioning(
  * Collections whose permissions grant reading the items of the collection: the collection, and for versioned reads its
  * shadow table as well, which grants reading the versions
  */
-export function getReadCollections(schema: SchemaOverview, collection: string, versioned?: boolean): string[] {
-	const shadow = versioned ? schema.versioning?.[collection]?.shadow?.collection : undefined;
+export function withShadowCollection(schema: SchemaOverview, collection: string): string[] {
+	const shadow = schema.versioning?.[collection]?.shadow?.collection;
 
 	return shadow ? [collection, shadow] : [collection];
 }
