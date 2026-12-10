@@ -2,6 +2,7 @@ import { processId } from '@directus/utils/node';
 import { LRUCache } from 'lru-cache';
 import { type BusRedis, createBus } from '../../bus/index.js';
 import type { Lock } from '../../kv/types/lock.js';
+import { deserialize, serialize } from '../../utils/index.js';
 import type { Cache } from '../types/class.js';
 import type { CacheConfigMulti } from '../types/config.js';
 import { CacheLocal } from './local.js';
@@ -58,9 +59,18 @@ export class CacheMulti implements Cache {
 		this.local = new CacheLocal(config.local);
 		this.redis = new CacheRedis(config.redis);
 		this.bus = createBus({ type: 'redis', redis: config.redis.redis, namespace: config.redis.namespace });
-		this.maxAge = config.local.ttl;
-		// A `maxKeys` of 0 means no limit for the local store, which LRUCache doesn't accept
-		this.deadlines = new LRUCache({ max: config.local.maxKeys || MAX_KEY_VERSIONS });
+		// A `ttl` of 0 means no expiry for the local store
+		this.maxAge = config.local.ttl || undefined;
+
+		// A `maxKeys` of 0 means no limit for the local store, so deadlines then age out on the TTL instead
+		this.deadlines =
+			this.maxAge === undefined
+				? new LRUCache({ max: config.local.maxKeys || MAX_KEY_VERSIONS })
+				: new LRUCache({
+						ttl: this.maxAge,
+						ttlAutopurge: true,
+						...(config.local.maxKeys ? { max: config.local.maxKeys } : {}),
+					});
 
 		// The only place `listening` turns on, once the subscriber has confirmed the channel on a live connection
 		this.bus.onConnectionChange((connected) => this.onConnectionChange(connected));
@@ -97,7 +107,10 @@ export class CacheMulti implements Cache {
 		return value;
 	}
 
-	async set(key: string, value: unknown): Promise<void> {
+	async set(key: string, input: unknown): Promise<void> {
+		// Callers may change the object once this returns control, e.g. while Redis is being written
+		const value = deserialize(serialize(input));
+
 		// Stops reads that started before this write from storing the older value
 		this.bumpKey(key);
 		const fence = this.fence(key);

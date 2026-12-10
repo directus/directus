@@ -100,6 +100,9 @@ export class BusRedis implements Bus {
 					// One channel per command, as ioredis miscounts replies when a multi-channel command is
 					// replayed after a partial acknowledgement.
 					for (const channel of channels) {
+						// Skip channels whose last handler was removed while confirming, so they aren't rejoined
+						if (channel in this.handlers === false) continue;
+
 						await this.sub.subscribe(channel);
 					}
 				} catch {

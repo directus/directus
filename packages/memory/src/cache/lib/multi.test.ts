@@ -7,7 +7,6 @@ import { CacheMulti } from './multi.js';
 import { CacheRedis } from './redis.js';
 
 vi.mock('../../bus/index.js');
-vi.mock('../../utils/index.js');
 vi.mock('./local.js');
 vi.mock('./redis.js');
 vi.mock('ioredis');
@@ -195,6 +194,18 @@ describe('get', () => {
 		await expect(createCache({ maxKeys: 0, ttl: 1000 })).resolves.toBeDefined();
 	});
 
+	test('Keeps every local copy usable with a maxKeys of 0', async () => {
+		const { instance, confirm } = await createCache({ maxKeys: 0, ttl: 1000 });
+		await confirm(true);
+
+		for (let i = 0; i <= 10_000; i++) remote.set(`key-${i}`, i);
+		for (let i = 0; i <= 10_000; i++) await instance.get(`key-${i}`);
+		vi.mocked(instance['redis'].get).mockClear();
+
+		expect(await instance.get('key-0')).toBe(0);
+		expect(instance['redis'].get).not.toHaveBeenCalled();
+	});
+
 	test('Treats a local value without a deadline as expired', async () => {
 		local.set(mockKey, 'old');
 		remote.set(mockKey, 'new');
@@ -344,6 +355,31 @@ describe('set', () => {
 		expect(remote.get(mockKey)).toBe('value');
 		expect(await cache.get(mockKey)).toBe('value');
 		expect(cache['redis'].get).not.toHaveBeenCalled();
+	});
+
+	test('Stores the value as it was passed, even if the caller changes it during the write', async () => {
+		const write = deferred();
+		pause.set = write.promise;
+		const value = { admin: false };
+
+		const pending = cache.set(mockKey, value);
+		await flush();
+		value.admin = true;
+		write.resolve();
+		await pending;
+
+		expect(remote.get(mockKey)).toEqual({ admin: false });
+		expect(await cache.get(mockKey)).toEqual({ admin: false });
+	});
+
+	test('Serves its own writes locally with a ttl of 0, which means no expiry', async () => {
+		const { instance, confirm } = await createCache({ maxKeys: 5, ttl: 0 });
+		await confirm(true);
+
+		await instance.set(mockKey, 'value');
+
+		expect(await instance.get(mockKey)).toBe('value');
+		expect(instance['redis'].get).not.toHaveBeenCalled();
 	});
 
 	test('Does not let a read that started before the write restore the older value', async () => {

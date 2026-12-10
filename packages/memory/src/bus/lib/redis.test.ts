@@ -296,6 +296,25 @@ describe('onConnectionChange', () => {
 		expect(listener).toHaveBeenCalledWith(true);
 	});
 
+	test('Does not rejoin a channel removed while confirming', async () => {
+		const listener = vi.fn();
+
+		bus['handlers'] = {
+			[mockNamespacedChannel]: new Set([mockHandler]),
+			'test-namespace:removed-channel': new Set([mockHandler]),
+		};
+
+		vi.mocked(mockSubRedis.subscribe).mockImplementationOnce((async () => {
+			delete bus['handlers']['test-namespace:removed-channel'];
+		}) as any);
+
+		bus.onConnectionChange(listener);
+		await getSubHandler('ready')();
+
+		expect(mockSubRedis.subscribe).not.toHaveBeenCalledWith('test-namespace:removed-channel');
+		expect(listener).toHaveBeenCalledWith(true);
+	});
+
 	test('Retries confirming while the connection stays up', async () => {
 		vi.useFakeTimers();
 		const listener = vi.fn();
