@@ -2,9 +2,17 @@ import { useEnv } from '@directus/env';
 import type { Accountability } from '@directus/types';
 import { getSimpleHash } from '@directus/utils';
 import { getCache, getCacheValue, setCacheValue } from '../../cache.js';
+import emitter from '../../emitter.js';
 import type { Context } from '../types.js';
 import { type DynamicVariableContext } from './extract-required-dynamic-variable-context.js';
 import { withRequestMemo } from './request-memo.js';
+
+const EVENT_SCOPES: Record<keyof DynamicVariableContext, string> = {
+	$CURRENT_USER: 'users',
+	$CURRENT_ROLE: 'roles',
+	$CURRENT_ROLES: 'roles',
+	$CURRENT_POLICIES: 'policies',
+};
 
 export interface FetchDynamicVariableContext {
 	accountability: Pick<Accountability, 'user' | 'role' | 'roles'>;
@@ -105,9 +113,20 @@ async function fetchContextData(
 	fetch: (fields: string[]) => Promise<Record<string, any>>,
 	context: Context,
 ) {
+	const load = () => loadContextData(key, permissionContext, cacheContext, fetch);
+
+	// Lookups made with the caller's own access can be masked by field permissions, and filter hooks
+	// can change or deny each lookup, so neither may be reused
+	const scope = EVENT_SCOPES[key];
+
+	const hasFilterHooks =
+		emitter.countFilterListeners(`${scope}.query`) + emitter.countFilterListeners(`${scope}.read`) > 0;
+
+	if (context.accountability || hasFilterHooks) return await load();
+
 	const memoKey = `dynamic-variable-${key}-${JSON.stringify({ ...cacheContext, fields: Array.from(permissionContext[key]!) })}`;
 
-	return await withRequestMemo(memoKey, context, () => loadContextData(key, permissionContext, cacheContext, fetch));
+	return await withRequestMemo(memoKey, context, load);
 }
 
 async function loadContextData(

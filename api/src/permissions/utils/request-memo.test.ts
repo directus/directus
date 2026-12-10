@@ -25,6 +25,7 @@ beforeEach(async () => {
 
 afterEach(() => {
 	vi.useRealTimers();
+	vi.restoreAllMocks();
 });
 
 /** Runs `callback` the way a route handler would, inside the middleware's request scope */
@@ -177,11 +178,27 @@ describe('withRequestMemo', () => {
 	test('Always loads inside a transaction', async () => {
 		const load = vi.fn().mockResolvedValue('value');
 
+		// Opened outside the request, so its BEGIN statement doesn't turn the memo off first
+		const trx = await db.transaction();
+
 		const { result } = inRequest(async () => {
-			const trx = await db.transaction();
 			await withRequestMemo('key', { knex: trx, schema }, load);
 			await withRequestMemo('key', { knex: trx, schema }, load);
-			await trx.rollback();
+		});
+
+		await result;
+		await trx.rollback();
+
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	test('Loads fresh data after a select that writes', async () => {
+		const load = vi.fn().mockResolvedValue('value');
+
+		const { result } = inRequest(async () => {
+			await withRequestMemo('key', { knex: db, schema }, load);
+			onDatabaseQuery({ method: 'select', sql: 'with moved as (update "users" set "organization" = 2) select 1' });
+			await withRequestMemo('key', { knex: db, schema }, load);
 		});
 
 		await result;
@@ -189,15 +206,33 @@ describe('withRequestMemo', () => {
 		expect(load).toHaveBeenCalledTimes(2);
 	});
 
-	test('Loads again once a remembered value is older than a second', async () => {
-		vi.useFakeTimers({ toFake: ['Date'] });
-		const load = loadOrganization();
+	test('Keeps remembering after a select on columns named like write keywords', async () => {
+		const load = vi.fn().mockResolvedValue('value');
 
 		const { result } = inRequest(async () => {
 			await withRequestMemo('key', { knex: db, schema }, load);
-			vi.advanceTimersByTime(1000);
+			onDatabaseQuery({ method: 'select', sql: 'select "date_updated", "user_created" from "posts"' });
 			await withRequestMemo('key', { knex: db, schema }, load);
-			vi.advanceTimersByTime(1001);
+		});
+
+		await result;
+
+		expect(load).toHaveBeenCalledOnce();
+	});
+
+	test('Loads again once a remembered value is older than a second, whatever the system clock does', async () => {
+		const now = vi.spyOn(performance, 'now');
+		const load = loadOrganization();
+
+		const { result } = inRequest(async () => {
+			now.mockReturnValue(5000);
+			await withRequestMemo('key', { knex: db, schema }, load);
+
+			now.mockReturnValue(6000);
+			vi.setSystemTime(new Date('2000-01-01'));
+			await withRequestMemo('key', { knex: db, schema }, load);
+
+			now.mockReturnValue(6001);
 			await withRequestMemo('key', { knex: db, schema }, load);
 		});
 

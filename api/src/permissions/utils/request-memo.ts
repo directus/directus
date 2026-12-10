@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { performance } from 'node:perf_hooks';
 import type { SchemaOverview } from '@directus/types';
 import type { RequestHandler } from 'express';
 import type { Knex } from 'knex';
@@ -12,6 +13,10 @@ const MAX_AGE = 1000;
 
 // Anything else (writes, raw SQL, transaction statements) may change data that was remembered
 const READ_METHODS = new Set<string | undefined>(['select', 'first', 'pluck']);
+
+// Knex reports a read for a select that writes in a `WITH` clause, so the SQL is checked as well
+const WRITE_KEYWORDS =
+	/\b(insert|update|delete|merge|upsert|replace|truncate|create|alter|drop|grant|revoke|call|exec|execute)\b/i;
 
 interface Entry {
 	value: unknown;
@@ -45,8 +50,8 @@ export const requestMemoMiddleware: RequestHandler = (_req, res, next) => {
  * Called for every database query. After the first write a request goes back to loading fresh data
  * for every check, since a commit isn't reported on every database client.
  */
-export function onDatabaseQuery({ method }: { method?: string | undefined }): void {
-	if (READ_METHODS.has(method)) return;
+export function onDatabaseQuery({ method, sql }: { method?: string | undefined; sql?: string | undefined }): void {
+	if (READ_METHODS.has(method) && !WRITE_KEYWORDS.test(sql ?? '')) return;
 
 	const memo = storage.getStore();
 	if (memo) stop(memo);
@@ -70,12 +75,13 @@ export async function withRequestMemo<T>(
 
 	const remembered = memo.entries.get(knex)?.get(schema)?.get(key);
 
-	if (remembered && Date.now() - remembered.loadedAt <= MAX_AGE) {
+	if (remembered && performance.now() - remembered.loadedAt <= MAX_AGE) {
 		// Every caller gets its own copy, so one caller changing it can't affect another
 		return cloneDeep(remembered.value as T);
 	}
 
-	const loadedAt = Date.now();
+	// Monotonic, so a system clock correction can't extend how long a value is reused
+	const loadedAt = performance.now();
 
 	// Only finished loads are remembered, so a lookup nested inside `load` can't wait on itself
 	const value = await load();
