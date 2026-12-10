@@ -31,7 +31,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
-			context.knex,
+			context,
 		);
 	}
 
@@ -47,7 +47,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
-			context.knex,
+			context,
 		);
 	}
 
@@ -67,7 +67,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
-			context.knex,
+			context,
 		);
 	}
 
@@ -87,7 +87,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 						fields,
 					});
 				},
-				context.knex,
+				context,
 			);
 		} else {
 			// Always create entries for the policies with the `id` field present
@@ -103,11 +103,11 @@ async function fetchContextData(
 	permissionContext: DynamicVariableContext,
 	cacheContext: Record<string, any>,
 	fetch: (fields: string[]) => Promise<Record<string, any>>,
-	knex: Context['knex'] | undefined,
+	context: Context,
 ) {
 	const memoKey = `dynamic-variable-${key}-${JSON.stringify({ ...cacheContext, fields: Array.from(permissionContext[key]!) })}`;
 
-	return await withRequestMemo(memoKey, knex, () => loadContextData(key, permissionContext, cacheContext, fetch));
+	return await withRequestMemo(memoKey, context, () => loadContextData(key, permissionContext, cacheContext, fetch));
 }
 
 async function loadContextData(

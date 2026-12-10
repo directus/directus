@@ -1,26 +1,39 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { SchemaOverview } from '@directus/types';
 import type { RequestHandler } from 'express';
 import type { Knex } from 'knex';
+import { cloneDeep } from 'lodash-es';
+
+/**
+ * How long a remembered value is reused. Bounds how long a change made outside this request
+ * (another request, process or database client) can go unseen by a request that is still running.
+ */
+const MAX_AGE = 1000;
+
+// Anything else (writes, raw SQL, transaction statements) may change data that was remembered
+const READ_METHODS = new Set<string | undefined>(['select', 'first', 'pluck']);
+
+interface Entry {
+	value: unknown;
+	loadedAt: number;
+}
 
 interface RequestMemo {
+	/** Off once the response is sent or the request writes to the database */
 	active: boolean;
-	entries: Map<string, Promise<unknown>>;
+	entries: WeakMap<Knex, WeakMap<SchemaOverview, Map<string, Entry>>>;
 }
 
 const storage = new AsyncLocalStorage<RequestMemo>();
 
 /**
- * Lets permission lookups within one request reuse the data they load (e.g. the fields behind
- * `$CURRENT_USER.organization`). Nothing outlives the response, so work that continues after it
- * (like action hooks and flows) loads fresh data.
+ * Lets permission checks within one read-only request reuse the data they load (e.g. the fields
+ * behind `$CURRENT_USER.organization`) instead of loading it again for every check.
  */
 export const requestMemoMiddleware: RequestHandler = (_req, res, next) => {
-	const memo: RequestMemo = { active: true, entries: new Map() };
+	const memo: RequestMemo = { active: true, entries: new WeakMap() };
 
-	const end = () => {
-		memo.active = false;
-		memo.entries.clear();
-	};
+	const end = () => stop(memo);
 
 	res.once('finish', end);
 	res.once('close', end);
@@ -29,34 +42,66 @@ export const requestMemoMiddleware: RequestHandler = (_req, res, next) => {
 };
 
 /**
- * Drops everything remembered in the current request, so data changed by a write is loaded again.
+ * Called for every database query. After the first write a request goes back to loading fresh data
+ * for every check, since a commit isn't reported on every database client.
  */
-export function forgetRequestMemo(): void {
-	storage.getStore()?.entries.clear();
+export function onDatabaseQuery({ method }: { method?: string | undefined }): void {
+	if (READ_METHODS.has(method)) return;
+
+	const memo = storage.getStore();
+	if (memo) stop(memo);
 }
 
 /**
- * Returns what `load` returned earlier in this request for the same key, or calls it.
- * Loads inside a transaction always run, as their result could still be rolled back.
- * Every caller gets its own copy, so one caller changing it can't affect another.
+ * Returns what `load` returned for the same key earlier in this request, or calls it.
+ * Loads always run inside a transaction, outside a request, and once the request has written.
  */
-export async function withRequestMemo<T>(key: string, knex: Knex | undefined, load: () => Promise<T>): Promise<T> {
+export async function withRequestMemo<T>(
+	key: string,
+	context: { knex?: Knex | undefined; schema?: SchemaOverview | undefined },
+	load: () => Promise<T>,
+): Promise<T> {
 	const memo = storage.getStore();
+	const { knex, schema } = context;
 
-	if (!memo?.active || knex?.isTransaction) {
+	if (!memo?.active || !knex || !schema || knex.isTransaction) {
 		return await load();
 	}
 
-	let pending = memo.entries.get(key) as Promise<T> | undefined;
+	const remembered = memo.entries.get(knex)?.get(schema)?.get(key);
 
-	if (!pending) {
-		pending = load();
-		memo.entries.set(key, pending);
-
-		pending.catch(() => {
-			if (memo.entries.get(key) === pending) memo.entries.delete(key);
-		});
+	if (remembered && Date.now() - remembered.loadedAt <= MAX_AGE) {
+		// Every caller gets its own copy, so one caller changing it can't affect another
+		return cloneDeep(remembered.value as T);
 	}
 
-	return structuredClone(await pending);
+	const loadedAt = Date.now();
+
+	// Only finished loads are remembered, so a lookup nested inside `load` can't wait on itself
+	const value = await load();
+
+	if (memo.active) {
+		let bySchema = memo.entries.get(knex);
+
+		if (!bySchema) {
+			bySchema = new WeakMap();
+			memo.entries.set(knex, bySchema);
+		}
+
+		let entries = bySchema.get(schema);
+
+		if (!entries) {
+			entries = new Map();
+			bySchema.set(schema, entries);
+		}
+
+		entries.set(key, { value: cloneDeep(value), loadedAt });
+	}
+
+	return value;
+}
+
+function stop(memo: RequestMemo) {
+	memo.active = false;
+	memo.entries = new WeakMap();
 }
