@@ -13,6 +13,7 @@ import { isArray, merge } from 'lodash-es';
 import { getExtensionsPath } from '../extensions/lib/get-extensions-path.js';
 import { useLogger } from '../logger/index.js';
 import { useMetrics } from '../metrics/index.js';
+import { forgetRequestMemo } from '../permissions/utils/request-memo.js';
 import { getConfigFromEnv } from '../utils/get-config-from-env.js';
 import { getHelpers } from './helpers/index.js';
 
@@ -22,6 +23,9 @@ type QueryInfo = Partial<Knex.Sql> & {
 	__knexTxId: string;
 	[key: string | number | symbol]: any;
 };
+
+// Anything else (writes, raw SQL, transaction statements) may change data remembered for the request
+const READ_METHODS = new Set<string | undefined>(['select', 'first', 'pluck']);
 
 let database: Knex | null = null;
 let inspector: SchemaInspector | null = null;
@@ -131,6 +135,9 @@ export function getDatabase(): Knex {
 	database
 		.on('query', ({ __knexUid }: QueryInfo) => {
 			times.set(__knexUid, performance.now());
+		})
+		.on('query', ({ method }: QueryInfo) => {
+			if (!READ_METHODS.has(method)) forgetRequestMemo();
 		})
 		.on('query-response', (_response, queryInfo: QueryInfo) => {
 			const time = times.get(queryInfo.__knexUid);

@@ -4,6 +4,7 @@ import { getSimpleHash } from '@directus/utils';
 import { getCache, getCacheValue, setCacheValue } from '../../cache.js';
 import type { Context } from '../types.js';
 import { type DynamicVariableContext } from './extract-required-dynamic-variable-context.js';
+import { withRequestMemo } from './request-memo.js';
 
 export interface FetchDynamicVariableContext {
 	accountability: Pick<Accountability, 'user' | 'role' | 'roles'>;
@@ -30,6 +31,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
+			context.knex,
 		);
 	}
 
@@ -45,6 +47,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
+			context.knex,
 		);
 	}
 
@@ -64,6 +67,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
+			context.knex,
 		);
 	}
 
@@ -83,6 +87,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 						fields,
 					});
 				},
+				context.knex,
 			);
 		} else {
 			// Always create entries for the policies with the `id` field present
@@ -94,6 +99,18 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 }
 
 async function fetchContextData(
+	key: keyof DynamicVariableContext,
+	permissionContext: DynamicVariableContext,
+	cacheContext: Record<string, any>,
+	fetch: (fields: string[]) => Promise<Record<string, any>>,
+	knex: Context['knex'] | undefined,
+) {
+	const memoKey = `dynamic-variable-${key}-${JSON.stringify({ ...cacheContext, fields: Array.from(permissionContext[key]!) })}`;
+
+	return await withRequestMemo(memoKey, knex, () => loadContextData(key, permissionContext, cacheContext, fetch));
+}
+
+async function loadContextData(
 	key: keyof DynamicVariableContext,
 	permissionContext: DynamicVariableContext,
 	cacheContext: Record<string, any>,
