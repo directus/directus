@@ -59,7 +59,8 @@ export class CacheMulti implements Cache {
 		this.redis = new CacheRedis(config.redis);
 		this.bus = createBus({ type: 'redis', redis: config.redis.redis, namespace: config.redis.namespace });
 		this.maxAge = config.local.ttl;
-		this.deadlines = new LRUCache({ max: config.local.maxKeys ?? MAX_KEY_VERSIONS });
+		// A `maxKeys` of 0 means no limit for the local store, which LRUCache doesn't accept
+		this.deadlines = new LRUCache({ max: config.local.maxKeys || MAX_KEY_VERSIONS });
 
 		// The only place `listening` turns on, once the subscriber has confirmed the channel on a live connection
 		this.bus.onConnectionChange((connected) => this.onConnectionChange(connected));
@@ -73,11 +74,13 @@ export class CacheMulti implements Cache {
 
 	async get<T = unknown>(key: string): Promise<T | undefined> {
 		if (this.listening) {
+			// Taken together with the value, so a refill during the lookup can't lend the old value its deadline
 			const fence = this.fence(key);
+			const expiresAt = this.deadlines.get(key);
 			const local = await this.local.get<T>(key);
 
 			// A clear that arrived during the lookup means the copy may be outdated
-			if (local !== undefined && this.isFresh(key) && this.isUnchanged(key, fence)) {
+			if (local !== undefined && this.isFresh(expiresAt) && this.isUnchanged(key, fence)) {
 				return local;
 			}
 		}
@@ -189,10 +192,9 @@ export class CacheMulti implements Cache {
 		return fence.generation === this.generation && fence.keyVersion === (this.keyVersions.get(key) ?? 0);
 	}
 
-	private isFresh(key: string) {
+	private isFresh(expiresAt: number | undefined) {
 		if (this.maxAge === undefined) return true;
 
-		const expiresAt = this.deadlines.get(key);
 		return expiresAt !== undefined && performance.now() < expiresAt;
 	}
 

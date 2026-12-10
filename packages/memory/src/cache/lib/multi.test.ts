@@ -170,6 +170,31 @@ describe('get', () => {
 		expect(await pending).toBe('new');
 	});
 
+	test('Does not let a refill during the lookup make the old value look fresh', async () => {
+		const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+		local.set(mockKey, 'old');
+		cache['deadlines'].set(mockKey, 500);
+		const lookup = deferred();
+		pause.localGet = lookup.promise;
+
+		now.mockReturnValue(600);
+		const pending = cache.get(mockKey);
+		await flush();
+
+		// Another lookup refills the key in the meantime
+		local.set(mockKey, 'new');
+		cache['deadlines'].set(mockKey, 1600);
+		remote.set(mockKey, 'new');
+		lookup.resolve();
+
+		expect(await pending).toBe('new');
+		expect(cache['redis'].get).toHaveBeenCalledOnce();
+	});
+
+	test('Accepts a maxKeys of 0, which means no limit', async () => {
+		await expect(createCache({ maxKeys: 0, ttl: 1000 })).resolves.toBeDefined();
+	});
+
 	test('Treats a local value without a deadline as expired', async () => {
 		local.set(mockKey, 'old');
 		remote.set(mockKey, 'new');

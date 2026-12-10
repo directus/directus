@@ -20,26 +20,12 @@ export class BusRedis implements Bus {
 	private compression: boolean;
 	private compressionMinSize: number;
 	private handlers: Record<string, Set<MessageHandler<any>>>;
-	private connectionListeners = new Set<(connected: boolean) => void>();
-	private drops = 0;
 
 	constructor(config: Omit<BusConfigRedis, 'type'>) {
 		this.namespace = config.namespace;
 		this.pub = config.redis;
-
-		// Resubscribing is done in `resubscribe`, which retries failures and reports when it is done.
-		// The built-in version leaves a failed attempt as an unhandled rejection.
-		this.sub = config.redis.duplicate({ autoResubscribe: false });
-
+		this.sub = config.redis.duplicate();
 		this.sub.on('messageBuffer', (channel, message) => this.messageBufferHandler(channel, message));
-
-		this.sub.on('close', () => {
-			this.drops++;
-			this.connectionListeners.forEach((listener) => listener(false));
-		});
-
-		this.sub.on('ready', () => this.resubscribe());
-
 		this.compression = config.compression ?? true;
 		this.compressionMinSize = config.compressionMinSize ?? 1000;
 		this.handlers = {};
@@ -94,38 +80,44 @@ export class BusRedis implements Bus {
 	 * subscribed to every channel again. Messages published while it is down are lost for good.
 	 */
 	onConnectionChange(listener: (connected: boolean) => void): void {
-		this.connectionListeners.add(listener);
-	}
+		let drops = 0;
 
-	/**
-	 * Subscribes to every channel on a fresh connection, retrying while that connection stays up
-	 * (e.g. after a timeout), then reports the connection as live.
-	 */
-	private async resubscribe() {
-		const dropsAtStart = this.drops;
-		let delay = 100;
+		this.sub.on('close', () => {
+			drops++;
+			listener(false);
+		});
 
-		while (this.drops === dropsAtStart) {
-			const channels = Object.keys(this.handlers);
+		this.sub.on('ready', async () => {
+			const dropsAtStart = drops;
+			let delay = 100;
 
-			try {
-				// Subscribing again is a no-op on the Redis side, but the reply confirms the channels are live
-				if (channels.length > 0) await this.sub.subscribe(...channels);
-			} catch {
-				await new Promise((resolve) => setTimeout(resolve, delay).unref());
-				delay = Math.min(delay * 2, 5000);
-				continue;
+			// Keep trying while this connection stays up, e.g. when a confirmation times out
+			while (drops === dropsAtStart) {
+				const channels = Object.keys(this.handlers);
+
+				try {
+					// Subscribing again is a no-op on the Redis side, but the reply confirms the channel is live.
+					// One channel per command, as ioredis miscounts replies when a multi-channel command is
+					// replayed after a partial acknowledgement.
+					for (const channel of channels) {
+						await this.sub.subscribe(channel);
+					}
+				} catch {
+					await new Promise((resolve) => setTimeout(resolve, delay).unref());
+					delay = Math.min(delay * 2, 5000);
+					continue;
+				}
+
+				// A drop while confirming means this reply came from a connection that is gone
+				if (drops !== dropsAtStart) return;
+
+				// A channel added while confirming may not have been subscribed, so confirm again
+				if (Object.keys(this.handlers).some((channel) => !channels.includes(channel))) continue;
+
+				listener(true);
+				return;
 			}
-
-			// A drop while confirming means this reply came from a connection that is gone
-			if (this.drops !== dropsAtStart) return;
-
-			// A channel added while confirming may not have been subscribed, so confirm again
-			if (Object.keys(this.handlers).some((channel) => !channels.includes(channel))) continue;
-
-			this.connectionListeners.forEach((listener) => listener(true));
-			return;
-		}
+		});
 	}
 
 	/**
