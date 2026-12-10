@@ -89,18 +89,26 @@ export class BusRedis implements Bus {
 
 		this.sub.on('ready', async () => {
 			const dropsAtStart = drops;
-			const channels = Object.keys(this.handlers);
+			let delay = 100;
 
-			try {
-				// Subscribing again is a no-op on the Redis side, but the reply confirms the channels are live
-				if (channels.length > 0) await this.sub.subscribe(...channels);
-			} catch {
-				// The connection dropped again before confirming; the next "ready" retries
+			// Keep trying while this connection stays up, e.g. when a confirmation times out
+			while (drops === dropsAtStart) {
+				const channels = Object.keys(this.handlers);
+
+				try {
+					// Subscribing again is a no-op on the Redis side, but the reply confirms the channels are live
+					if (channels.length > 0) await this.sub.subscribe(...channels);
+				} catch {
+					await new Promise((resolve) => setTimeout(resolve, delay).unref());
+					delay = Math.min(delay * 2, 5000);
+					continue;
+				}
+
+				// A drop while confirming means this reply came from a connection that is gone
+				if (drops === dropsAtStart) listener(true);
+
 				return;
 			}
-
-			// A drop while confirming means this reply came from a connection that is gone
-			if (drops === dropsAtStart) listener(true);
 		});
 	}
 
