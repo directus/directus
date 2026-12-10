@@ -241,3 +241,13 @@ function createCollectionVersioning(
 		references,
 	};
 }
+
+/**
+ * Collections whose permissions grant reading the items of the collection: the collection, and for versioned reads its
+ * shadow table as well, which grants reading the versions
+ */
+export function getReadCollections(schema: SchemaOverview, collection: string, versioned?: boolean): string[] {
+	const shadow = versioned ? schema.versioning?.[collection]?.shadow?.collection : undefined;
+
+	return shadow ? [collection, shadow] : [collection];
+}

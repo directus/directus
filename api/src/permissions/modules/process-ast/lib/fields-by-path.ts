@@ -36,6 +36,24 @@ type Entry = {
 	 * paths are the path of the level followed by the shadow table.
 	 */
 	shadow?: true;
+	/** The fields of the versioned level read at the path, which reads versions from a shadow table */
+	versioned?: VersionedLevel;
+};
+
+/**
+ * Fields of a versioned level that has a shadow table, kept apart from the fields other levels' queries read on its path,
+ * which are validated like any other. Its rows are the live items and their versions, which the cases restrict to the
+ * ones the live collection and the shadow table grant access to respectively.
+ */
+export type VersionedLevel = {
+	shadow: CollectionKey;
+	/** Selected fields, granted by the live collection or the shadow table, as rows without access return them as null */
+	selected: Set<FieldKey>;
+	/**
+	 * Fields of the level's own query, by group. They're used on every row, so require access on both: the shadow entry
+	 * validates them for the versions, and the live collection only does when the live items can be read at all.
+	 */
+	query: { [group in FieldMapGroup]?: Set<FieldKey> };
 };
 
 export type FieldMapGroup = 'action' | 'read';
@@ -55,14 +73,17 @@ export type FieldsByPath = Map<string, Entry>;
  * 'category' → categories { read: { name } }
  * ```
  *
- * Versioned levels also add the shadow tables their query reads, see `Entry['shadow']`.
+ * Versioned levels also add the shadow tables their query reads, see `Entry['shadow']`, and keep their own fields
+ * apart, see `Entry['versioned']`.
  */
 export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 	const { schema } = context;
 	const fieldMap: FieldsByPath = new Map();
 
 	for (const { path, collection, children, query, versioned } of walkAst(ast)) {
-		const fields = addPathToFieldMap(fieldMap, 'action', path, collection);
+		const shadow = versioned ? schema.versioning?.[collection]?.shadow?.collection : undefined;
+		const level = shadow ? addVersionedLevel(fieldMap, path, collection, shadow) : null;
+		const fields = level ? level.selected : addPathToFieldMap(fieldMap, 'action', path, collection);
 
 		for (const child of children) {
 			if (child.type === 'version') {
@@ -96,7 +117,11 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				const [field, a2oCollection] = part.split(':') as [string, string | undefined];
 
 				const partPath = [...path, ...stack];
-				const partFields = addPathToFieldMap(fieldMap, group, partPath, collectionContext);
+
+				const partFields =
+					level && index === 0
+						? (level.query[group] ??= new Set())
+						: addPathToFieldMap(fieldMap, group, partPath, collectionContext);
 
 				// Version system fields aren't relations, their key is the last part of the path
 				if (versioned && field === VERSION_FIELD) {
@@ -156,6 +181,15 @@ export function addPathToFieldMap(
 	collection: CollectionKey,
 ): Set<FieldKey> {
 	return (getEntry(fieldMap, path, collection)[group] ??= new Set());
+}
+
+function addVersionedLevel(
+	fieldMap: FieldsByPath,
+	path: QueryPath,
+	collection: CollectionKey,
+	shadow: CollectionKey,
+): VersionedLevel {
+	return (getEntry(fieldMap, path, collection).versioned ??= { shadow, selected: new Set(), query: {} });
 }
 
 /**

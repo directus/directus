@@ -2463,6 +2463,171 @@ describe('permissions', () => {
 		expect(sql).not.toContain('"directus_union_articles"."version_ref_author",');
 	});
 
+	test('reads only versions with access to only the shadow table', async () => {
+		const { sql, bindings } = await read(
+			'articles',
+			{ fields: ['*'] },
+			{ permissions: [{ collection: 'directus_shadow_articles', fields: ['id', 'title'] }] },
+		);
+
+		expect(sql).toMatchInlineSnapshot(`
+			"select
+			  (
+			    CASE
+			      WHEN (
+			        (not "directus_union_articles"."version_type" = ?)
+			      ) THEN "directus_union_articles"."id"
+			    END
+			  ) AS "id",
+			  (
+			    CASE
+			      WHEN (
+			        (not "directus_union_articles"."version_type" = ?)
+			      ) THEN "directus_union_articles"."title"
+			    END
+			  ) AS "title",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
+			from
+			  "directus_union_articles"
+			where
+			  (
+			    (not "directus_union_articles"."version_type" = ?)
+			  )
+			order by
+			  "directus_union_articles"."id" asc
+			limit
+			  ?"
+		`);
+
+		expect(bindings).toMatchInlineSnapshot(`
+			[
+			  [
+			    "published",
+			    "published",
+			    "published",
+			    "published",
+			    "published",
+			    100,
+			  ],
+			]
+		`);
+	});
+
+	test('returns fields only the shadow table grants as null on live items', async () => {
+		const { sql } = await read(
+			'articles',
+			{ fields: ['id', 'title'] },
+			{
+				permissions: [
+					{ collection: 'articles', fields: ['id'] },
+					{ collection: 'directus_shadow_articles', fields: ['id', 'title'] },
+				],
+			},
+		);
+
+		expect(sql).toMatchInlineSnapshot(`
+			"select
+			  "directus_union_articles"."id",
+			  (
+			    CASE
+			      WHEN (
+			        (not "directus_union_articles"."version_type" = ?)
+			      ) THEN "directus_union_articles"."title"
+			    END
+			  ) AS "title",
+			  "directus_union_articles"."version_id",
+			  "directus_union_articles"."version_name",
+			  "directus_union_articles"."version_type",
+			  "directus_union_articles"."version_date_created",
+			  "directus_union_articles"."version_date_updated",
+			  "directus_union_articles"."version_user_created",
+			  "directus_union_articles"."version_user_updated",
+			  "directus_union_articles"."version_ref_author"
+			from
+			  "directus_union_articles"
+			where
+			  (
+			    ("directus_union_articles"."version_type" = ?)
+			    or (not "directus_union_articles"."version_type" = ?)
+			  )
+			order by
+			  "directus_union_articles"."id" asc
+			limit
+			  ?"
+		`);
+	});
+
+	test('rejects fields neither the collection nor the shadow table grants', async () => {
+		await expect(
+			read(
+				'articles',
+				{ fields: ['id', 'title'] },
+				{
+					permissions: [
+						{ collection: 'articles', fields: ['id'] },
+						{ collection: 'directus_shadow_articles', fields: ['id'] },
+					],
+				},
+			),
+		).rejects.toThrow(
+			'You don\'t have permission to access field "title" in collection "articles" or it does not exist. Queried in root.',
+		);
+	});
+
+	test('rejects reading without access to the collection or the shadow table', async () => {
+		await expect(
+			read('articles', { fields: ['id'] }, { permissions: [{ collection: 'authors', fields: ['*'] }] }),
+		).rejects.toThrow('You don\'t have permission to access collection "articles"');
+	});
+
+	test('requires access to fields filtered and sorted on for live items only with access to them', async () => {
+		const shadow = { collection: 'directus_shadow_articles', fields: ['id', 'title'] };
+
+		for (const query of [
+			{ fields: ['id'], filter: { title: { _eq: 'secret' } } },
+			{ fields: ['id'], sort: ['-title'] },
+		]) {
+			await expect(
+				read('articles', query, { permissions: [{ collection: 'articles', fields: ['id'] }, shadow] }),
+			).rejects.toThrow(
+				'You don\'t have permission to access field "title" in collection "articles" or it does not exist. Queried in root.',
+			);
+
+			await expect(read('articles', query, { permissions: [shadow] })).resolves.toBeDefined();
+		}
+	});
+
+	test('reads related versions with access to only their shadow table', async () => {
+		const { items, sql } = await read(
+			'articles',
+			{ fields: ['id', 'author.name'] },
+			{
+				responses: [
+					[
+						'directus_union_articles',
+						[{ id: 1, author: null, version_ref_author: 7, version_id: 3, version_type: 'draft' }],
+					],
+					['directus_union_authors', [{ id: 2, name: 'Jane', version_id: 7 }]],
+				],
+				permissions: [
+					{ collection: 'articles', fields: ['*'] },
+					{ collection: 'directus_shadow_articles', fields: ['*'] },
+					{ collection: 'directus_shadow_authors', fields: ['id', 'name'] },
+				],
+			},
+		);
+
+		expect(sql).toContain('"directus_union_authors"');
+		expect(items).toEqual([{ id: 1, author: { name: 'Jane' } }]);
+	});
+
 	test('rejects reading versions without access to the shadow table', async () => {
 		await expect(
 			read('articles', { fields: ['id', 'title'] }, { permissions: [{ collection: 'articles', fields: ['*'] }] }),

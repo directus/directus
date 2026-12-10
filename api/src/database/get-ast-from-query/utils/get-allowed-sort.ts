@@ -7,6 +7,8 @@ export type GetAllowedSortFieldOptions = {
 	accountability: Accountability | null;
 	query?: Query;
 	relation?: Relation;
+	/** Fields allowed on the shadow table can be sorted on as well, see `fetchAllowedFields` */
+	versioned?: boolean | undefined;
 };
 
 export async function getAllowedSort(options: GetAllowedSortFieldOptions, context: Context) {
@@ -31,6 +33,7 @@ export async function getAllowedSort(options: GetAllowedSortFieldOptions, contex
 				collection: options.collection,
 				action: 'read',
 				accountability: options.accountability,
+				versioned: options.versioned,
 			},
 			context,
 		);

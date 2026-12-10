@@ -47,7 +47,10 @@ function getLevelCases(
 		// Validation should catch any fields that are attempted to be read that don't have any access control configured.
 		// When there are no access rules for this field, and no rules for "all" fields `*`, we missed something in the validation
 		// and should abort.
-		if (!live.caseMap['*'] && !live.caseMap[fieldKey]) {
+		// Versioned levels may only have access to it on the versions, see `VersionedLevel`
+		const hasCases = (access: Access) => Boolean(access.caseMap['*'] || access.caseMap[fieldKey]);
+
+		if (!hasCases(live) && !(versions && hasCases(versions))) {
 			throw new Error(`Cannot extract access permissions for field "${fieldKey}" in collection "${collection}"`);
 		}
 

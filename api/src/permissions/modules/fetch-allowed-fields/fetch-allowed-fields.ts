@@ -1,5 +1,6 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import { uniq } from 'lodash-es';
+import { getReadCollections } from '../../../versioning/schema.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
@@ -8,6 +9,8 @@ export interface FetchAllowedFieldsOptions {
 	collection: string;
 	action: PermissionsAction;
 	accountability: Pick<Accountability, 'user' | 'role' | 'roles' | 'ip' | 'app'>;
+	/** Include the fields the shadow table of the collection allows, which can be read from its versions */
+	versioned?: boolean | undefined;
 }
 
 /**
@@ -18,13 +21,13 @@ export interface FetchAllowedFieldsOptions {
  * permissions that exist for the collection+action+policy combination
  */
 export async function fetchAllowedFields(
-	{ accountability, action, collection }: FetchAllowedFieldsOptions,
+	{ accountability, action, collection, versioned }: FetchAllowedFieldsOptions,
 	{ knex, schema }: Context,
 ): Promise<string[]> {
 	const policies = await fetchPolicies(accountability, { knex, schema });
 
 	const permissions = await fetchPermissions(
-		{ action, collections: [collection], policies, accountability },
+		{ action, collections: getReadCollections(schema, collection, versioned), policies, accountability },
 		{ knex, schema },
 	);
 

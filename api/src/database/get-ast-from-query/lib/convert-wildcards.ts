@@ -43,6 +43,7 @@ export async function convertWildcards(options: ConvertWildcardsOptions, context
 				collection: options.collection,
 				action: 'read',
 				accountability: options.accountability,
+				versioned: options.versioned,
 			},
 			context,
 		);

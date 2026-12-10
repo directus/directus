@@ -10,6 +10,7 @@ import { assertCollectionActive } from '../../../permissions/modules/assert-coll
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
+import { getReadCollections } from '../../../versioning/schema.js';
 import { getAllowedSort } from '../utils/get-allowed-sort.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import { convertWildcards } from './convert-wildcards.js';
@@ -263,10 +264,13 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 			);
 
 			if (options.accountability && options.accountability.admin === false && policies) {
+				const readCollections = (collection: string) =>
+					getReadCollections(context.schema, collection, options.versioned);
+
 				const permissions = await fetchPermissions(
 					{
 						action: 'read',
-						collections: allowedCollections,
+						collections: allowedCollections.flatMap(readCollections),
 						policies: policies,
 						accountability: options.accountability,
 					},
@@ -274,7 +278,7 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				);
 
 				allowedCollections = allowedCollections.filter((collection) =>
-					permissions.some((permission) => permission.collection === collection),
+					permissions.some((permission) => readCollections(collection).includes(permission.collection)),
 				);
 			}
 
@@ -323,7 +327,7 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				const permissions = await fetchPermissions(
 					{
 						action: 'read',
-						collections: [relatedCollection],
+						collections: getReadCollections(context.schema, relatedCollection, options.versioned),
 						policies: policies,
 						accountability: options.accountability,
 					},
@@ -369,7 +373,12 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 
 			if (isO2MNode(child) && !child.query.sort) {
 				child.query.sort = await getAllowedSort(
-					{ collection: relation.collection, relation, accountability: options.accountability },
+					{
+						collection: relation.collection,
+						relation,
+						accountability: options.accountability,
+						versioned: options.versioned,
+					},
 					context,
 				);
 			}
