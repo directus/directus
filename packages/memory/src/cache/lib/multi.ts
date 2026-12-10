@@ -45,12 +45,14 @@ export class CacheMulti implements Cache {
 		this.redis = new CacheRedis(config.redis);
 		this.bus = createBus({ type: 'redis', redis: config.redis.redis, namespace: config.redis.namespace });
 
+		// The only place `listening` turns on, once the subscriber has confirmed the channel on a live connection
 		this.bus.onConnectionChange((connected) => this.onConnectionChange(connected));
 
-		// Explicitly wrap the function in a lambda to preserve the `this` context
+		// Explicitly wrap the function in a lambda to preserve the `this` context.
+		// A failed first attempt (e.g. with the offline queue disabled) is retried on "ready".
 		this.bus
 			.subscribe<CacheMultiMessageClear>(CACHE_CHANNEL_KEY, (payload) => this.onMessageClear(payload))
-			.then(() => (this.listening = true));
+			.catch(() => {});
 	}
 
 	async get<T = unknown>(key: string): Promise<T | undefined> {
@@ -73,12 +75,15 @@ export class CacheMulti implements Cache {
 	}
 
 	async set(key: string, value: unknown): Promise<void> {
-		const generation = this.generation;
+		// Stops reads that are still running from putting an older value back into local memory
+		const generation = ++this.generation;
 
 		await this.redis.set(key, value);
 
 		if (this.listening && generation === this.generation) {
 			await this.local.set(key, value);
+		} else {
+			await this.local.delete(key);
 		}
 
 		await this.clearOthers(key);
@@ -87,6 +92,11 @@ export class CacheMulti implements Cache {
 	async delete(key: string): Promise<void> {
 		this.generation++;
 		await Promise.all([this.local.delete(key), this.redis.delete(key)]);
+
+		// A read that ran while Redis was being updated may have copied the old value back
+		this.generation++;
+		await this.local.delete(key);
+
 		await this.clearOthers(key);
 	}
 
@@ -106,6 +116,11 @@ export class CacheMulti implements Cache {
 	async clear(): Promise<void> {
 		this.generation++;
 		await Promise.all([this.local.clear(), this.redis.clear()]);
+
+		// A read that ran while Redis was being cleared may have copied an old value back
+		this.generation++;
+		await this.local.clear();
+
 		await this.clearOthers();
 	}
 

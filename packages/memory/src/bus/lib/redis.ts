@@ -80,18 +80,27 @@ export class BusRedis implements Bus {
 	 * subscribed to every channel again. Messages published while it is down are lost for good.
 	 */
 	onConnectionChange(listener: (connected: boolean) => void): void {
-		this.sub.on('close', () => listener(false));
+		let drops = 0;
+
+		this.sub.on('close', () => {
+			drops++;
+			listener(false);
+		});
 
 		this.sub.on('ready', async () => {
+			const dropsAtStart = drops;
 			const channels = Object.keys(this.handlers);
 
 			try {
 				// Subscribing again is a no-op on the Redis side, but the reply confirms the channels are live
 				if (channels.length > 0) await this.sub.subscribe(...channels);
-				listener(true);
 			} catch {
 				// The connection dropped again before confirming; the next "ready" retries
+				return;
 			}
+
+			// A drop while confirming means this reply came from a connection that is gone
+			if (drops === dropsAtStart) listener(true);
 		});
 	}
 

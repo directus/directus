@@ -248,6 +248,21 @@ describe('onConnectionChange', () => {
 		expect(listener).toHaveBeenCalledWith(true);
 	});
 
+	test('Stays disconnected when the connection drops while confirming', async () => {
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+
+		vi.mocked(mockSubRedis.subscribe).mockImplementationOnce((async () => {
+			getSubHandler('close')();
+		}) as any);
+
+		bus.onConnectionChange(listener);
+		await getSubHandler('ready')();
+
+		expect(listener).toHaveBeenCalledWith(false);
+		expect(listener).not.toHaveBeenCalledWith(true);
+	});
+
 	test('Stays disconnected when subscribing again fails', async () => {
 		const listener = vi.fn();
 		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };

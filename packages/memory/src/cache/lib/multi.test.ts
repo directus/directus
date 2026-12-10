@@ -45,8 +45,9 @@ beforeEach(async () => {
 
 	setConnected = vi.mocked((mockBus as any).onConnectionChange).mock.calls[0]![0];
 
-	// Wait for the clear channel subscription to confirm
-	await new Promise((resolve) => setImmediate(resolve));
+	// The subscriber confirms the clear channel on a live connection
+	await setConnected(true);
+	vi.mocked(cache['local'].clear).mockClear();
 
 	vi.mocked(cache['local'].get).mockResolvedValue(mockLocalValue);
 	vi.mocked(cache['redis'].get).mockResolvedValue(mockRedisValue);
@@ -148,8 +149,7 @@ describe('get', () => {
 		expect(result).toBe(mockLocalValue);
 	});
 
-	test('Skips local memory until the clear channel subscription is confirmed', async () => {
-		vi.mocked((mockBus as any).subscribe).mockReturnValueOnce(new Promise(() => {}));
+	test('Skips local memory until the subscriber confirms the clear channel', async () => {
 		const fresh = new CacheMulti({ local: mockLocalConfig, redis: mockRedisConfig });
 		vi.mocked(fresh['redis'].get).mockResolvedValue(mockRedisValue);
 
@@ -157,6 +157,31 @@ describe('get', () => {
 		expect(result).toBe(mockRedisValue);
 		expect(fresh['local'].get).not.toHaveBeenCalled();
 		expect(fresh['local'].set).not.toHaveBeenCalled();
+	});
+
+	test('Handles a failed first subscription and waits for the subscriber to confirm', async () => {
+		vi.mocked((mockBus as any).subscribe).mockRejectedValueOnce(new Error("Stream isn't writeable"));
+		const fresh = new CacheMulti({ local: mockLocalConfig, redis: mockRedisConfig });
+		const confirm = vi.mocked((mockBus as any).onConnectionChange).mock.calls.at(-1)![0];
+		await new Promise((resolve) => setImmediate(resolve));
+
+		expect(fresh['listening']).toBe(false);
+
+		await confirm(true);
+		expect(fresh['listening']).toBe(true);
+	});
+
+	test('Does not copy into local memory when a write on this process overlaps the redis read', async () => {
+		vi.mocked(cache['local'].get).mockResolvedValue(undefined);
+
+		vi.mocked(cache['redis'].get).mockImplementation(async () => {
+			await cache.set(mockKey, 'newer-value');
+			return 'older-value';
+		});
+
+		await cache.get(mockKey);
+		expect(cache['local'].set).not.toHaveBeenCalledWith(mockKey, 'older-value');
+		expect(cache['local'].set).toHaveBeenCalledWith(mockKey, 'newer-value');
 	});
 });
 
@@ -174,13 +199,14 @@ describe('set', () => {
 		expect(cache['local'].set).not.toHaveBeenCalled();
 	});
 
-	test('Skips local memory when a clear arrives during the redis write', async () => {
+	test('Drops the local copy when a clear arrives during the redis write', async () => {
 		vi.mocked(cache['redis'].set).mockImplementation(async () => {
-			await cache['onMessageClear']({ type: 'clear', origin: 'other-process' });
+			await cache['onMessageClear']({ type: 'clear', origin: 'other-process', key: 'unrelated-key' });
 		});
 
 		await cache.set(mockKey, mockValue);
 		expect(cache['local'].set).not.toHaveBeenCalled();
+		expect(cache['local'].delete).toHaveBeenCalledWith(mockKey);
 	});
 });
 
@@ -189,6 +215,15 @@ describe('delete', () => {
 		await cache.delete(mockKey);
 		expect(cache['local'].delete).toHaveBeenCalledWith(mockKey);
 		expect(cache['redis'].delete).toHaveBeenCalledWith(mockKey);
+	});
+
+	test('Drops a value a read copied back while redis was being updated', async () => {
+		const order: string[] = [];
+		vi.mocked(cache['redis'].delete).mockImplementation(async () => void order.push('redis'));
+		vi.mocked(cache['local'].delete).mockImplementation(async () => void order.push('local'));
+
+		await cache.delete(mockKey);
+		expect(order.at(-1)).toBe('local');
 	});
 });
 
@@ -226,9 +261,30 @@ describe('usingLock', () => {
 describe('clear', () => {
 	test('Calls clear for both caches', async () => {
 		const result = await cache.clear();
-		expect(cache['local'].clear).toHaveBeenCalledOnce();
+		expect(cache['local'].clear).toHaveBeenCalled();
 		expect(cache['redis'].clear).toHaveBeenCalledOnce();
 		expect(result).toBeUndefined();
+	});
+
+	test('Drops values a read copied back while redis was being cleared', async () => {
+		const order: string[] = [];
+		vi.mocked(cache['redis'].clear).mockImplementation(async () => void order.push('redis'));
+		vi.mocked(cache['local'].clear).mockImplementation(async () => void order.push('local'));
+
+		await cache.clear();
+		expect(order.at(-1)).toBe('local');
+	});
+
+	test('Does not copy into local memory when the read overlaps a clear on this process', async () => {
+		vi.mocked(cache['local'].get).mockResolvedValue(undefined);
+
+		vi.mocked(cache['redis'].get).mockImplementation(async () => {
+			await cache.clear();
+			return mockRedisValue;
+		});
+
+		await cache.get(mockKey);
+		expect(cache['local'].set).not.toHaveBeenCalled();
 	});
 });
 

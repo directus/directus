@@ -21,8 +21,8 @@ const config: CacheConfig = localOnly
 			},
 			local: {
 				maxKeys: 100,
-				// Safety net: a local copy never outlives this, even if a clear message was missed
-				ttl: 10_000,
+				// Upper bound on how long a local copy can be used after a clear this process hasn't heard about yet
+				ttl: 1000,
 			},
 		};
 
