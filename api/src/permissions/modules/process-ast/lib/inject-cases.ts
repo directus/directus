@@ -47,7 +47,7 @@ function getLevelCases(
 		// Validation should catch any fields that are attempted to be read that don't have any access control configured.
 		// When there are no access rules for this field, and no rules for "all" fields `*`, we missed something in the validation
 		// and should abort.
-		// Versioned levels may only have access to it on the versions, see `VersionedLevel`
+		// Versioned levels may only have access to it on the versions, see `getFieldAccess`
 		const hasCases = (access: Access) => Boolean(access.caseMap['*'] || access.caseMap[fieldKey]);
 
 		if (!hasCases(live) && !(versions && hasCases(versions))) {

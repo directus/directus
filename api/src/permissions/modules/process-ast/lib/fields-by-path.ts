@@ -1,93 +1,67 @@
+import type { Query } from '@directus/types';
 import { getRelationInfo, isImplicitRelation } from '@directus/utils';
-import { uniq } from 'lodash-es';
 import { VERSION_FIELD } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
-import { isVersionSystemField } from '../../../../versioning/fields.js';
-import { getVersionedQueryShadows } from '../../../../versioning/query.js';
 import type { Context } from '../../../types.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
-import type { CollectionKey, FieldKey, QueryPath } from '../types.js';
+import type { AccessRequirement, AccessRule, CollectionKey, FieldKey, FieldMapGroup, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
-import { createFieldsForbiddenError } from '../utils/validate-path/create-error.js';
 import { walkAst } from '../utils/walk-ast.js';
+import { getPublishedVersionShadow, getReferencedShadow, getVersionedLevelRules } from './versioned-access.js';
 
 /**
- * Collection of a query path and its fields, by the permissions they're validated against.
+ * Collection of a query path and the fields the AST touches on it, which have to exist in the schema.
  *
- * Version system fields of versioned levels are fields of their groups as well, `directus_version.<key>`, or
- * `directus_version` itself when used without a key. They aren't fields of the collection and require no field
- * permissions, but their collection still has to be accessible.
- *
- * - `undefined`: the group doesn't use the path, so it isn't validated against the group's permissions
- * - empty set: the group uses the path without any of its fields, like relational counts or `$FOLLOW` relations. The
- *   collection still has to exist, be active and have permissions for the group.
+ * Version system fields of versioned levels are fields as well, `directus_version.<key>`, or `directus_version` itself
+ * when used without a key, which `validatePathExistence` rejects. They aren't fields of the collection and require no
+ * field permissions.
  */
-type Entry = {
-	collection: CollectionKey;
-	/** Selected fields and fields of `aggregate`/`group`, which require permission for the action of the request */
-	action?: Set<FieldKey>;
-	/** Fields used in `filter`/`sort`, which require read permission irrespective of the action */
-	read?: Set<FieldKey>;
-	/**
-	 * The collection is a shadow table a versioned level reads its version rows from, or one of the versions its filters
-	 * reach. Shadow tables aren't collections of the schema, so they're only validated against the permissions. Their
-	 * paths are the path of the level followed by the shadow table.
-	 */
-	shadow?: true;
-	/** The fields of the versioned level read at the path, which reads versions from a shadow table */
-	versioned?: VersionedLevel;
-};
-
-/**
- * Fields of a versioned level that has a shadow table, kept apart from the fields other levels' queries read on its path,
- * which are validated like any other. Its rows are the live items and their versions, which the cases restrict to the
- * ones the live collection and the shadow table grant access to respectively.
- */
-export type VersionedLevel = {
-	shadow: CollectionKey;
-	/** Selected fields, granted by the live collection or the shadow table, as rows without access return them as null */
-	selected: Set<FieldKey>;
-	/**
-	 * Fields of the level's own query, by group. They're used on every row, so require access on both: the shadow entry
-	 * validates them for the versions, and the live collection only does when the live items can be read at all.
-	 */
-	query: { [group in FieldMapGroup]?: Set<FieldKey> };
-};
-
-export type FieldMapGroup = 'action' | 'read';
+export type PathEntry = { collection: CollectionKey; fields: Set<FieldKey> };
 
 /** Fields touched by an AST, by dot-notation query path, f.e. `category.created_by` */
-export type FieldsByPath = Map<string, Entry>;
+export type FieldsByPath = Map<string, PathEntry>;
+
+export type FieldAccess = {
+	paths: FieldsByPath;
+	requirements: AccessRequirement[];
+};
+
+type Requirements = Map<string, AccessRequirement>;
 
 /**
  * Collect the fields each level of the AST touches through its children and its query, to validate them against the
- * schema and the permissions before the AST is run.
+ * schema (`paths`) and the permissions (`requirements`) before the AST is run.
  *
- * For example, `fields=title,author.name&filter[category][name][_eq]=News` on `articles` results in:
+ * For example, `fields=title,author.name&filter[category][name][_eq]=News` on `articles` requires:
  *
  * ```
- * ''         → articles   { action: { title, author }, read: { category } }
- * 'author'   → authors    { action: { name } }
- * 'category' → categories { read: { name } }
+ * ''         articles   action { title, author }, read { category }
+ * 'author'   authors    action { name }
+ * 'category' categories read { name }
  * ```
  *
- * Versioned levels also add the shadow tables their query reads, see `Entry['shadow']`, and keep their own fields
- * apart, see `Entry['versioned']`.
+ * Versioned levels apply the rules of `getVersionedLevelRules` to their selected fields and the fields of their own
+ * query. Their query also reads shadow tables, which aren't collections of the schema, so they're only required for the
+ * permissions, named in errors with the path of the level: their own one, the ones of the versions their filters
+ * reference (see `getReferencedShadow`) and the ones of the published versions of live rows whose version system fields are used.
  */
-export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
+export function getFieldAccess(ast: AST, context: Context): FieldAccess {
 	const { schema } = context;
-	const fieldMap: FieldsByPath = new Map();
+	const levelRequirements: Requirements = new Map();
+	const shadowRequirements: Requirements = new Map();
+
+	const addRequirement = (path: QueryPath, collection: CollectionKey, group: FieldMapGroup, rule?: AccessRule) =>
+		requireFields(levelRequirements, path, collection, group, rule);
 
 	for (const { path, collection, children, query, versioned } of walkAst(ast)) {
-		const shadow = versioned ? schema.versioning?.[collection]?.shadow?.collection : undefined;
-		const level = shadow ? addVersionedLevel(fieldMap, path, collection, shadow) : null;
-		const fields = level ? level.selected : addPathToFieldMap(fieldMap, 'action', path, collection);
+		const rules = getVersionedLevelRules(collection, versioned, context);
+		const fields = addRequirement(path, collection, 'action', rules?.selected);
 
 		for (const child of children) {
 			if (child.type === 'version') {
-				addVersionField(fields, child.fieldKey, path, collection);
+				fields.add(child.fieldKey);
 				continue;
 			}
 
@@ -96,21 +70,21 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 
 			// Relational counts read the related o2m collection, whose permissions are needed for the cases of the count
 			if (child.type === 'functionField' && extractFunctionName(child.name) !== 'json') {
-				addPathToFieldMap(fieldMap, 'action', [...path, fieldKey], child.relatedCollection);
+				addRequirement([...path, fieldKey], child.relatedCollection, 'action');
 			}
 		}
 
-		const { actionPaths, readPaths } = extractPathsFromQuery(query);
+		const versioning = versioned ? schema.versioning?.[collection] : undefined;
+		const ownShadow = versioning?.shadow?.collection ?? null;
+		const requireShadow = (shadow: CollectionKey) => requireFields(shadowRequirements, path, shadow, 'read');
 
-		const groupedPaths = [
-			...actionPaths.map((queryPath) => ['action', queryPath] as const),
-			...readPaths.map((queryPath) => ['read', queryPath] as const),
-		];
+		if (ownShadow) requireShadow(ownShadow);
 
-		// Follow each query path through the relations, adding each part to its collection
-		for (const [group, queryPath] of groupedPaths) {
+		for (const { group, queryPath, isFilter } of getQueryPaths(query)) {
 			const stack: FieldKey[] = [];
 			let collectionContext = collection;
+			// Shadow table the versions at the current part are read from, `null` on live rows
+			let shadow = ownShadow;
 
 			for (const [index, part] of queryPath.entries()) {
 				// a2o parts are scoped to a related collection, `item:pages`
@@ -118,26 +92,41 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 
 				const partPath = [...path, ...stack];
 
-				const partFields =
-					level && index === 0
-						? (level.query[group] ??= new Set())
-						: addPathToFieldMap(fieldMap, group, partPath, collectionContext);
+				const partFields = addRequirement(partPath, collectionContext, group, index === 0 ? rules?.query : undefined);
 
 				// Version system fields aren't relations, their key is the last part of the path
 				if (versioned && field === VERSION_FIELD) {
-					// undefined means it's a filter like { directus_version: { _null: true } }
-					const versionField =
-						queryPath[index + 1] === undefined ? VERSION_FIELD : `${VERSION_FIELD}.${queryPath[index + 1]}`;
+					const key = queryPath[index + 1];
 
-					addVersionField(partFields, versionField, partPath, collectionContext);
+					// undefined means it's a filter like { directus_version: { _null: true } }
+					partFields.add(key === undefined ? VERSION_FIELD : `${VERSION_FIELD}.${key}`);
+
+					// They're columns of the rows of the level and of versions, but not of live related rows
+					const published = index > 0 ? getPublishedVersionShadow(collectionContext, key, isFilter, context) : null;
+					if (published) requireShadow(published);
+
 					break;
 				}
 
 				// $FOLLOW isn't a field, its relation is accounted for from the related collection
-				if (!isImplicitRelation(part)) partFields.add(parseFilterKey(field).fieldName);
+				if (!isImplicitRelation(part)) {
+					const fieldName = parseFilterKey(field).fieldName;
+
+					partFields.add(fieldName);
+					if (shadow) requireShadow(shadow).add(fieldName);
+				}
 
 				const relatedCollection =
 					a2oCollection ?? getRelationInfo(schema.relations, collectionContext, part).oppositeCollection;
+
+				// Filters on the related item match its referenced versions as well, conditions on the field itself don't.
+				// References are looked up on the rows of the level, then on the versions the path references.
+				const rows = index === 0 ? versioning?.union.collection : shadow;
+				const followsReference = rows && isFilter && index < queryPath.length - 1;
+
+				shadow = followsReference ? getReferencedShadow(rows, collectionContext, part, context) : null;
+
+				if (shadow) requireShadow(shadow);
 
 				if (!relatedCollection) continue;
 
@@ -145,78 +134,75 @@ export function getFieldsByPath(ast: AST, context: Context): FieldsByPath {
 				stack.push(part);
 			}
 		}
-
-		if (!versioned) continue;
-
-		for (const [shadow, fields] of getVersionedQueryShadows(collection, query, context)) {
-			const entry = getEntry(fieldMap, [...path, shadow], shadow);
-			entry.shadow = true;
-			entry.read = new Set([...(entry.read ?? []), ...fields]);
-		}
 	}
 
-	return fieldMap;
+	return {
+		paths: getPaths(levelRequirements),
+		requirements: [...levelRequirements.values(), ...shadowRequirements.values()],
+	};
 }
 
 /**
- * Add a version system field, throwing like `validatePathExistence` for keys that don't exist, and for
- * `directus_version` itself. They have to be rejected before the shadows of the level are collected, as rewriting its
- * query maps the keys to columns, which throws a less specific error.
+ * Paths of the query by their group, filters apart from the other read paths as only they match referenced versions
  */
-function addVersionField(fields: Set<FieldKey>, field: FieldKey, path: QueryPath, collection: CollectionKey) {
-	if (!isVersionSystemField(field)) {
-		throw createFieldsForbiddenError(path.join('.'), collection, [field]);
-	}
+function getQueryPaths(query: Query) {
+	const { filter, ...rest } = query;
+	const { actionPaths, readPaths } = extractPathsFromQuery(rest);
 
-	fields.add(field);
+	return [
+		...extractPathsFromQuery(filter ? { filter } : {}).readPaths.map((queryPath) => ({
+			group: 'read' as const,
+			queryPath,
+			isFilter: true,
+		})),
+		...readPaths.map((queryPath) => ({ group: 'read' as const, queryPath, isFilter: false })),
+		...actionPaths.map((queryPath) => ({ group: 'action' as const, queryPath, isFilter: false })),
+	];
 }
 
 /**
- * Add the path to the group if it isn't yet, and return the group's fields of the path.
+ * Fields of the requirement of the path, added if it isn't yet
  */
-export function addPathToFieldMap(
-	fieldMap: FieldsByPath,
+function requireFields(
+	requirements: Requirements,
+	path: QueryPath,
+	collection: CollectionKey,
 	group: FieldMapGroup,
-	path: QueryPath,
-	collection: CollectionKey,
+	{ grantedBy = [collection], optional = false }: AccessRule = {},
 ): Set<FieldKey> {
-	return (getEntry(fieldMap, path, collection)[group] ??= new Set());
-}
+	const key = JSON.stringify([path, collection, group, grantedBy, optional]);
+	let requirement = requirements.get(key);
 
-function addVersionedLevel(
-	fieldMap: FieldsByPath,
-	path: QueryPath,
-	collection: CollectionKey,
-	shadow: CollectionKey,
-): VersionedLevel {
-	return (getEntry(fieldMap, path, collection).versioned ??= { shadow, selected: new Set(), query: {} });
+	if (!requirement) {
+		requirement = { path: path.join('.'), collection, group, fields: new Set(), grantedBy, optional };
+		requirements.set(key, requirement);
+	}
+
+	return requirement.fields;
 }
 
 /**
- * Entry of the path, added if it isn't yet.
+ * Fields of each path of the requirements.
  *
  * Paths are built from real field names, so the schema alone decides their collection. A different collection for an
  * existing path would validate fields against the wrong permissions, so it throws.
  */
-function getEntry(fieldMap: FieldsByPath, path: QueryPath, collection: CollectionKey): Entry {
-	const key = path.join('.');
-	let entry = fieldMap.get(key);
+function getPaths(requirements: Requirements): FieldsByPath {
+	const paths: FieldsByPath = new Map();
 
-	if (!entry) {
-		entry = { collection };
-		fieldMap.set(key, entry);
-	} else if (entry.collection !== collection) {
-		throw new Error(
-			`Query path "${key}" resolves to collection "${collection}", but is already mapped to "${entry.collection}"`,
-		);
+	for (const { path, collection, fields } of requirements.values()) {
+		const entry = paths.get(path);
+
+		if (!entry) {
+			paths.set(path, { collection, fields: new Set(fields) });
+		} else if (entry.collection !== collection) {
+			throw new Error(
+				`Query path "${path}" resolves to collection "${collection}", but is already mapped to "${entry.collection}"`,
+			);
+		} else {
+			for (const field of fields) entry.fields.add(field);
+		}
 	}
 
-	return entry;
-}
-
-/**
- * Collections of all paths, including shadow tables
- */
-export function collectionsInFieldMap(fieldMap: FieldsByPath): CollectionKey[] {
-	return uniq([...fieldMap.values()].map(({ collection }) => collection));
+	return paths;
 }

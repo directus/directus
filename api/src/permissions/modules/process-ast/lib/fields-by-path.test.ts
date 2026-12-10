@@ -1,26 +1,37 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
-import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
-import { getVersionedQueryShadows } from '../../../../versioning/query.js';
 import type { Context } from '../../../types.js';
-import { addPathToFieldMap, collectionsInFieldMap, type FieldsByPath, getFieldsByPath } from './fields-by-path.js';
+import { type FieldAccess, getFieldAccess } from './fields-by-path.js';
 
-vi.mock('../../../../versioning/query.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('../../../../versioning/query.js')>()),
-	getVersionedQueryShadows: vi.fn(),
-}));
-
-beforeEach(() => {
-	vi.mocked(getVersionedQueryShadows).mockReset().mockReturnValue(new Map());
-});
-
+type PathGroups = Map<string, { collection: string; action?: Set<string>; read?: Set<string> }>;
 type GroupEntries = Map<string, { collection: string; fields: Set<string> }>;
+
+function getFieldsByPath(ast: AST, context: Context) {
+	return byPath(getFieldAccess(ast, context));
+}
+
+/**
+ * Fields of the requirements by path and group, for requirements that only the collection of the path grants
+ */
+function byPath({ requirements }: FieldAccess): PathGroups {
+	const paths: PathGroups = new Map();
+
+	for (const { path, collection, group, fields, grantedBy } of requirements) {
+		expect(grantedBy).toEqual([collection]);
+
+		const entry = paths.get(path) ?? paths.set(path, { collection }).get(path)!;
+		entry[group] = new Set([...(entry[group] ?? []), ...fields]);
+	}
+
+	return paths;
+}
 
 /**
  * Split the field map by group, to compare the paths of each group
  */
-function splitGroups(fieldMap: FieldsByPath) {
+function splitGroups(fieldMap: PathGroups) {
 	const groups: { action: GroupEntries; read: GroupEntries } = { action: new Map(), read: new Map() };
 
 	for (const [path, { collection, action, read }] of fieldMap) {
@@ -31,75 +42,7 @@ function splitGroups(fieldMap: FieldsByPath) {
 	return groups;
 }
 
-describe('addPathToFieldMap', () => {
-	test('adds the path with an empty set for the group', () => {
-		const fieldMap: FieldsByPath = new Map();
-
-		addPathToFieldMap(fieldMap, 'action', ['comments'], 'comments');
-
-		expect(fieldMap).toEqual(new Map([['comments', { collection: 'comments', action: new Set() }]]));
-	});
-
-	test('keeps the fields of the existing path', () => {
-		const fieldMap: FieldsByPath = new Map();
-
-		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors').add('name');
-		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors');
-
-		expect(fieldMap).toEqual(new Map([['author', { collection: 'authors', action: new Set(['name']) }]]));
-	});
-
-	test.each(['action', 'read'] as const)('adds the field to the path in group %s', (group) => {
-		const fieldMap: FieldsByPath = new Map();
-
-		addPathToFieldMap(fieldMap, group, ['author'], 'authors').add('name');
-		addPathToFieldMap(fieldMap, group, ['author'], 'authors').add('email');
-
-		expect(fieldMap).toEqual(new Map([['author', { collection: 'authors', [group]: new Set(['name', 'email']) }]]));
-	});
-
-	test('keeps the groups apart on the same path', () => {
-		const fieldMap: FieldsByPath = new Map();
-
-		addPathToFieldMap(fieldMap, 'action', ['author'], 'authors').add('name');
-		addPathToFieldMap(fieldMap, 'read', ['author'], 'authors');
-
-		expect(fieldMap).toEqual(
-			new Map([['author', { collection: 'authors', action: new Set(['name']), read: new Set() }]]),
-		);
-	});
-
-	test('throws when the existing path has a different collection', () => {
-		const fieldMap: FieldsByPath = new Map();
-
-		addPathToFieldMap(fieldMap, 'action', [], 'articles').add('title');
-
-		expect(() => addPathToFieldMap(fieldMap, 'read', [], 'other')).toThrow(
-			'Query path "" resolves to collection "other", but is already mapped to "articles"',
-		);
-	});
-});
-
-test('collectionsInFieldMap returns the collections of all paths', () => {
-	const fieldMap: FieldsByPath = new Map();
-
-	addPathToFieldMap(fieldMap, 'read', [], 'articles');
-	addPathToFieldMap(fieldMap, 'action', ['author'], 'authors');
-	addPathToFieldMap(fieldMap, 'read', ['editor'], 'authors');
-
-	expect(collectionsInFieldMap(fieldMap)).toEqual(['articles', 'authors']);
-});
-
-test('collectionsInFieldMap includes shadow tables', () => {
-	const fieldMap: FieldsByPath = new Map([
-		['', { collection: 'articles', read: new Set() }],
-		['directus_shadow_articles', { collection: 'directus_shadow_articles', shadow: true, read: new Set() }],
-	]);
-
-	expect(collectionsInFieldMap(fieldMap)).toEqual(['articles', 'directus_shadow_articles']);
-});
-
-describe('getFieldsByPath', () => {
+describe('getFieldAccess', () => {
 	test('Extracts fields from children and query', () => {
 		const ast: DeepPartial<AST> = {
 			type: 'root',
@@ -720,7 +663,7 @@ describe('getFieldsByPath', () => {
 			);
 		});
 
-		test('rejects version system fields that do not exist', () => {
+		test('keeps version system fields that do not exist for validatePathExistence to reject', () => {
 			const ast = {
 				type: 'root',
 				name: 'articles',
@@ -730,87 +673,107 @@ describe('getFieldsByPath', () => {
 				cases: [],
 			} as unknown as AST;
 
-			expect(() => getFieldsByPath(ast, { schema } as Context)).toThrow(
-				'You don\'t have permission to access field "directus_version.nope" in collection "authors" or it does not exist. Queried in "author".',
-			);
-
-			expect(getVersionedQueryShadows).not.toHaveBeenCalled();
+			expect(getFieldAccess(ast, { schema } as Context).paths.get('author')).toEqual({
+				collection: 'authors',
+				fields: new Set(['directus_version.nope']),
+			});
 		});
 
-		test('adds the shadow tables of versioned levels as read entries below the level', () => {
+		test('throws when a path resolves to two collections', () => {
 			const ast = {
 				type: 'root',
 				name: 'articles',
-				versioned: true,
 				query: { filter: { author: { name: { _eq: 'Jane' } } } },
 				children: [
 					{
-						type: 'm2o',
-						fieldKey: 'author',
-						versioned: true,
-						relation: { field: 'author', related_collection: 'authors' },
-						query: {},
-						children: [],
-						cases: [],
-					},
-					{
-						type: 'm2o',
-						fieldKey: 'category',
-						relation: { field: 'category', related_collection: 'categories' },
-						query: {},
-						children: [],
-						cases: [],
-					},
-				],
-				cases: [],
-			} as unknown as AST;
-
-			vi.mocked(getVersionedQueryShadows).mockImplementation((collection) =>
-				collection === 'articles'
-					? new Map([
-							['directus_shadow_articles', new Set(['author'])],
-							['directus_shadow_authors', new Set(['name'])],
-						])
-					: new Map([['directus_shadow_authors', new Set()]]),
-			);
-
-			const fieldMap = getFieldsByPath(ast, { schema } as Context);
-
-			expect(getVersionedQueryShadows).toHaveBeenCalledTimes(2);
-
-			expect([...fieldMap].filter(([, entry]) => entry.shadow)).toEqual([
-				[
-					'directus_shadow_articles',
-					{ collection: 'directus_shadow_articles', shadow: true, read: new Set(['author']) },
-				],
-				['directus_shadow_authors', { collection: 'directus_shadow_authors', shadow: true, read: new Set(['name']) }],
-				['author.directus_shadow_authors', { collection: 'directus_shadow_authors', shadow: true, read: new Set() }],
-			]);
-		});
-
-		test('throws when a field of the level has the path of a shadow table', () => {
-			const ast = {
-				type: 'root',
-				name: 'articles',
-				versioned: true,
-				query: {},
-				children: [
-					{
 						type: 'functionField',
-						name: 'count(directus_shadow_articles)',
-						fieldKey: 'directus_shadow_articles',
-						relatedCollection: 'others',
+						name: 'count(author)',
+						fieldKey: 'author_count',
+						relatedCollection: 'comments',
 						whenCase: [],
 					},
 				],
 				cases: [],
 			} as unknown as AST;
 
-			vi.mocked(getVersionedQueryShadows).mockReturnValue(new Map([['directus_shadow_articles', new Set()]]));
-
-			expect(() => getFieldsByPath(ast, { schema } as Context)).toThrow(
-				'Query path "directus_shadow_articles" resolves to collection "directus_shadow_articles", but is already mapped to "others"',
+			expect(() => getFieldAccess(ast, { schema } as Context)).toThrow(
+				'Query path "author" resolves to collection "authors", but is already mapped to "comments"',
 			);
+		});
+
+		describe('versioned levels with a shadow table', () => {
+			const versionedSchema = {
+				...schema,
+				versioning: {
+					articles: {
+						union: { collection: 'directus_union_articles' },
+						shadow: { collection: 'directus_shadow_articles' },
+						references: {},
+					},
+				},
+			} as unknown as SchemaOverview;
+
+			const ast = {
+				type: 'root',
+				name: 'articles',
+				versioned: true,
+				query: { filter: { author: { name: { _eq: 'Jane' } } }, sort: ['title'] },
+				children: [
+					{ type: 'field', name: 'title', fieldKey: 'title', whenCase: [] },
+					{ type: 'version', fieldKey: 'directus_version.name' },
+				],
+				cases: [],
+			} as unknown as AST;
+
+			test('lets the live collection or the shadow table grant selected fields', () => {
+				const { requirements } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+
+				expect(requirements).toContainEqual({
+					path: '',
+					collection: 'articles',
+					group: 'action',
+					fields: new Set(['title', 'directus_version.name']),
+					grantedBy: ['articles', 'directus_shadow_articles'],
+					optional: false,
+				});
+			});
+
+			test('requires the live side of fields of the own query only when the live collection is readable', () => {
+				const { requirements } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+
+				expect(requirements).toContainEqual({
+					path: '',
+					collection: 'articles',
+					group: 'read',
+					fields: new Set(['author', 'title']),
+					grantedBy: ['articles'],
+					optional: true,
+				});
+			});
+
+			test('requires fields of related collections the query reads like on any other level', () => {
+				const { requirements } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+
+				expect(requirements).toContainEqual({
+					path: 'author',
+					collection: 'authors',
+					group: 'read',
+					fields: new Set(['name']),
+					grantedBy: ['authors'],
+					optional: false,
+				});
+			});
+
+			test('validates the existence of the fields of every rule on the path', () => {
+				const { paths } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+
+				expect(paths).toEqual(
+					new Map([
+						['', { collection: 'articles', fields: new Set(['title', 'directus_version.name', 'author']) }],
+						['author', { collection: 'authors', fields: new Set(['name']) }],
+					]),
+				);
+			});
 		});
 
 		test('treats directus_version as a field on levels that are not versioned', () => {

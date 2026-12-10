@@ -6,7 +6,7 @@ import { validatePathExistence } from './validate-path-existence.js';
 test('Throws if collection does not exist in the schema', () => {
 	const schema = new SchemaBuilder().build();
 
-	expect(() => validatePathExistence('test.path', 'test-collection', new Set(), schema)).toThrowError(ForbiddenError);
+	expect(() => validatePathExistence(schema, 'test-collection', new Set(), 'test.path')).toThrowError(ForbiddenError);
 });
 
 test('Throws if field is not present in the schema', () => {
@@ -16,7 +16,7 @@ test('Throws if field is not present in the schema', () => {
 		})
 		.build();
 
-	expect(() => validatePathExistence('test.path', 'test-collection', new Set(['test-field-a']), schema)).toThrowError(
+	expect(() => validatePathExistence(schema, 'test-collection', new Set(['test-field-a']), 'test.path')).toThrowError(
 		ForbiddenError,
 	);
 });
@@ -29,7 +29,7 @@ test('Throws if fields are not present in the schema', () => {
 		.build();
 
 	expect(() =>
-		validatePathExistence('test.path', 'test-collection', new Set(['test-field-a', 'test-field-b']), schema),
+		validatePathExistence(schema, 'test-collection', new Set(['test-field-a', 'test-field-b']), 'test.path'),
 	).toThrowError(ForbiddenError);
 });
 
@@ -40,7 +40,7 @@ test('Returns without throwing an error if the field is present in the schema', 
 		})
 		.build();
 
-	expect(() => validatePathExistence('test.path', 'test-collection', new Set(['test-field-a']), schema)).not.toThrow();
+	expect(() => validatePathExistence(schema, 'test-collection', new Set(['test-field-a']), 'test.path')).not.toThrow();
 });
 
 describe('version fields', () => {
@@ -53,23 +53,23 @@ describe('version fields', () => {
 	test('Returns without throwing an error for existing keys of directus_version', () => {
 		expect(() =>
 			validatePathExistence(
-				'test.path',
+				schema,
 				'test-collection',
 				new Set(['id', 'directus_version.id', 'directus_version.name']),
-				schema,
+				'test.path',
 			),
 		).not.toThrow();
 	});
 
 	test('Throws for keys of directus_version that do not exist', () => {
 		expect(() =>
-			validatePathExistence('test.path', 'test-collection', new Set(['directus_version.foo']), schema),
+			validatePathExistence(schema, 'test-collection', new Set(['directus_version.foo']), 'test.path'),
 		).toThrowError(ForbiddenError);
 	});
 
 	test('Throws for directus_version without a key', () => {
 		expect(() =>
-			validatePathExistence('test.path', 'test-collection', new Set(['directus_version']), schema),
+			validatePathExistence(schema, 'test-collection', new Set(['directus_version']), 'test.path'),
 		).toThrowError(ForbiddenError);
 	});
 });

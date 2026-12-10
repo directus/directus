@@ -7,15 +7,17 @@ import { createCollectionForbiddenError, createFieldsForbiddenError } from './cr
  * Throws if the collection or any of the fields don't exist, including version system fields, `directus_version.<key>`,
  * which aren't fields of the collection
  */
-export function validatePathExistence(path: string, collection: string, fields: Set<string>, schema: SchemaOverview) {
-	const collectionInfo = schema.collections[collection];
+export function validatePathExistence(schema: SchemaOverview, collection: string, fields: Set<string>, path: string) {
+	const collectionOverview = schema.collections[collection];
 
-	if (collectionInfo === undefined) {
+	if (collectionOverview === undefined) {
 		throw createCollectionForbiddenError(path, collection);
 	}
 
 	const nonExistentFields = Array.from(fields).filter((field) =>
-		field.startsWith(`${VERSION_FIELD}.`) ? !isVersionSystemField(field) : collectionInfo.fields[field] === undefined,
+		field.startsWith(`${VERSION_FIELD}.`)
+			? !isVersionSystemField(field)
+			: collectionOverview.fields[field] === undefined,
 	);
 
 	if (nonExistentFields.length > 0) {

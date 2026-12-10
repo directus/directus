@@ -103,14 +103,21 @@ columns used to link and format the rows.
 
 ## 3. `validateAst`: permissions
 
-Permissions are still validated against the **live** collection, ignoring the version system fields. On top of that:
+Permissions are still validated against the **live** collection, ignoring the version system fields. The rules for
+versioned levels live in `permissions/modules/process-ast/lib/versioned-access.ts`, as access requirements of
+`getFieldAccess`. On top of that:
 
 - Every versioned level requires read access to **its own shadow table**. Version rows are read with the shadow table's
   permissions.
 - Every shadow table a filter reaches through a version reference requires read access, limited to the fields the filter
-  reads. `getVersionedQueryShadows` collects them by following the paths of the rewritten query through the union
-  schema, so they're the shadow tables the SQL reads.
+  reads. `getFieldAccess` follows the references while it walks the query paths of the level (`getReferencedShadow`),
+  with the same lookups `rewriteFilter` makes, so they're the shadow tables the SQL reads without rewriting the query
+  during validation.
+- Using a version system field of live related items, other than filtering on `type`, requires read access to the shadow
+  table of their collection, as it's read from their published version (`getPublishedVersionShadow`).
 - Sorting, grouping or aggregating version rows on a field requires that field on the shadow table as well.
+- Selected fields may be granted by the live collection or the shadow table, as rows without access return them as
+  `null`. Fields of the level's own query need both, but the live side only when the live items can be read at all.
 
 `injectCases` builds the cases of a versioned level from both permission sets, each limited to its kind of row:
 
