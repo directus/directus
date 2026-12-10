@@ -28,17 +28,25 @@ const mockLocalValue = 'mock-local-value';
 const mockRedisValue = 'mock-redis-value';
 
 const mockBus = {
-	subscribe: vi.fn(),
+	subscribe: vi.fn().mockResolvedValue(undefined),
 	publish: vi.fn(),
+	onConnectionChange: vi.fn(),
 } as unknown as BusLocal;
 
-beforeEach(() => {
+let setConnected: (connected: boolean) => Promise<void>;
+
+beforeEach(async () => {
 	vi.mocked(createBus).mockReturnValue(mockBus as any);
 
 	cache = new CacheMulti({
 		local: mockLocalConfig,
 		redis: mockRedisConfig,
 	});
+
+	setConnected = vi.mocked((mockBus as any).onConnectionChange).mock.calls[0]![0];
+
+	// Wait for the clear channel subscription to confirm
+	await new Promise((resolve) => setImmediate(resolve));
 
 	vi.mocked(cache['local'].get).mockResolvedValue(mockLocalValue);
 	vi.mocked(cache['redis'].get).mockResolvedValue(mockRedisValue);
@@ -82,13 +90,97 @@ describe('get', () => {
 		expect(cache['redis'].get).toHaveBeenCalledWith(mockKey);
 		expect(result).toBe(mockRedisValue);
 	});
+
+	test('Copies the redis value into local memory', async () => {
+		vi.mocked(cache['local'].get).mockResolvedValue(undefined);
+		await cache.get(mockKey);
+		expect(cache['local'].set).toHaveBeenCalledWith(mockKey, mockRedisValue);
+	});
+
+	test('Does not copy into local memory when the key is missing in redis', async () => {
+		vi.mocked(cache['local'].get).mockResolvedValue(undefined);
+		vi.mocked(cache['redis'].get).mockResolvedValue(undefined);
+		await cache.get(mockKey);
+		expect(cache['local'].set).not.toHaveBeenCalled();
+	});
+
+	test('Does not copy into local memory when a clear arrives during the redis read', async () => {
+		vi.mocked(cache['local'].get).mockResolvedValue(undefined);
+
+		vi.mocked(cache['redis'].get).mockImplementation(async () => {
+			await cache['onMessageClear']({ type: 'clear', origin: 'other-process' });
+			return mockRedisValue;
+		});
+
+		const result = await cache.get(mockKey);
+		expect(result).toBe(mockRedisValue);
+		expect(cache['local'].set).not.toHaveBeenCalled();
+	});
+
+	test('Does not copy into local memory when the subscriber drops during the redis read', async () => {
+		vi.mocked(cache['local'].get).mockResolvedValue(undefined);
+
+		vi.mocked(cache['redis'].get).mockImplementation(async () => {
+			await setConnected(false);
+			await setConnected(true);
+			return mockRedisValue;
+		});
+
+		await cache.get(mockKey);
+		expect(cache['local'].set).not.toHaveBeenCalled();
+	});
+
+	test('Skips local memory while the subscriber is down', async () => {
+		await setConnected(false);
+		expect(cache['local'].clear).toHaveBeenCalled();
+
+		const result = await cache.get(mockKey);
+		expect(result).toBe(mockRedisValue);
+		expect(cache['local'].get).not.toHaveBeenCalled();
+		expect(cache['local'].set).not.toHaveBeenCalled();
+	});
+
+	test('Uses local memory again once the subscriber is back', async () => {
+		await setConnected(false);
+		await setConnected(true);
+
+		const result = await cache.get(mockKey);
+		expect(result).toBe(mockLocalValue);
+	});
+
+	test('Skips local memory until the clear channel subscription is confirmed', async () => {
+		vi.mocked((mockBus as any).subscribe).mockReturnValueOnce(new Promise(() => {}));
+		const fresh = new CacheMulti({ local: mockLocalConfig, redis: mockRedisConfig });
+		vi.mocked(fresh['redis'].get).mockResolvedValue(mockRedisValue);
+
+		const result = await fresh.get(mockKey);
+		expect(result).toBe(mockRedisValue);
+		expect(fresh['local'].get).not.toHaveBeenCalled();
+		expect(fresh['local'].set).not.toHaveBeenCalled();
+	});
 });
 
 describe('set', () => {
-	test('Calls set on both caches in parallel', async () => {
+	test('Calls set on both caches', async () => {
 		await cache.set(mockKey, mockValue);
 		expect(cache['local'].set).toHaveBeenCalledWith(mockKey, mockValue);
 		expect(cache['redis'].set).toHaveBeenCalledWith(mockKey, mockValue);
+	});
+
+	test('Only writes redis while the subscriber is down', async () => {
+		await setConnected(false);
+		await cache.set(mockKey, mockValue);
+		expect(cache['redis'].set).toHaveBeenCalledWith(mockKey, mockValue);
+		expect(cache['local'].set).not.toHaveBeenCalled();
+	});
+
+	test('Skips local memory when a clear arrives during the redis write', async () => {
+		vi.mocked(cache['redis'].set).mockImplementation(async () => {
+			await cache['onMessageClear']({ type: 'clear', origin: 'other-process' });
+		});
+
+		await cache.set(mockKey, mockValue);
+		expect(cache['local'].set).not.toHaveBeenCalled();
 	});
 });
 

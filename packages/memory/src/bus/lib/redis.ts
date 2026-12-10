@@ -76,6 +76,26 @@ export class BusRedis implements Bus {
 	}
 
 	/**
+	 * Calls `listener` with `false` when the subscriber connection drops, and with `true` once it is
+	 * subscribed to every channel again. Messages published while it is down are lost for good.
+	 */
+	onConnectionChange(listener: (connected: boolean) => void): void {
+		this.sub.on('close', () => listener(false));
+
+		this.sub.on('ready', async () => {
+			const channels = Object.keys(this.handlers);
+
+			try {
+				// Subscribing again is a no-op on the Redis side, but the reply confirms the channels are live
+				if (channels.length > 0) await this.sub.subscribe(...channels);
+				listener(true);
+			} catch {
+				// The connection dropped again before confirming; the next "ready" retries
+			}
+		});
+	}
+
+	/**
 	 * To avoid adding unnecessary active handles in node, we have 1 listener for all messages from
 	 * Redis, and call the individual registered callbacks from the handlers object
 	 *

@@ -223,3 +223,39 @@ describe('#messageBufferHandler', () => {
 		expect(deserialize).toHaveBeenCalledWith(mockDecompressedUint8Array);
 	});
 });
+
+describe('onConnectionChange', () => {
+	const getSubHandler = (event: string) =>
+		vi.mocked(mockSubRedis.on).mock.calls.find(([name]) => name === event)![1] as (...args: any[]) => Promise<void>;
+
+	test('Reports a lost connection when the subscriber closes', () => {
+		const listener = vi.fn();
+		bus.onConnectionChange(listener);
+
+		getSubHandler('close')();
+
+		expect(listener).toHaveBeenCalledWith(false);
+	});
+
+	test('Reports the connection back once the channels are subscribed again', async () => {
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+		bus.onConnectionChange(listener);
+
+		await getSubHandler('ready')();
+
+		expect(mockSubRedis.subscribe).toHaveBeenCalledWith(mockNamespacedChannel);
+		expect(listener).toHaveBeenCalledWith(true);
+	});
+
+	test('Stays disconnected when subscribing again fails', async () => {
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+		vi.mocked(mockSubRedis.subscribe).mockRejectedValueOnce(new Error('Connection is closed'));
+		bus.onConnectionChange(listener);
+
+		await getSubHandler('ready')();
+
+		expect(listener).not.toHaveBeenCalled();
+	});
+});

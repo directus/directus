@@ -1,5 +1,5 @@
 import { processId } from '@directus/utils/node';
-import { type Bus, createBus } from '../../bus/index.js';
+import { type BusRedis, createBus } from '../../bus/index.js';
 import type { Lock } from '../../kv/types/lock.js';
 import type { Cache } from '../types/class.js';
 import type { CacheConfigMulti } from '../types/config.js';
@@ -26,33 +26,66 @@ export class CacheMulti implements Cache {
 
 	local: CacheLocal;
 	redis: CacheRedis;
-	bus: Bus;
+	bus: BusRedis;
+
+	/**
+	 * Local values are only trusted while this process is subscribed to clear messages. If the
+	 * subscriber is down, another process could clear a key without this process hearing about it.
+	 */
+	private listening = false;
+
+	/**
+	 * Bumped on every clear, so a Redis read that raced a clear doesn't put the stale value back
+	 * into local memory.
+	 */
+	private generation = 0;
 
 	constructor(config: Omit<CacheConfigMulti, 'type'>) {
 		this.local = new CacheLocal(config.local);
 		this.redis = new CacheRedis(config.redis);
 		this.bus = createBus({ type: 'redis', redis: config.redis.redis, namespace: config.redis.namespace });
 
+		this.bus.onConnectionChange((connected) => this.onConnectionChange(connected));
+
 		// Explicitly wrap the function in a lambda to preserve the `this` context
-		this.bus.subscribe<CacheMultiMessageClear>(CACHE_CHANNEL_KEY, (payload) => this.onMessageClear(payload));
+		this.bus
+			.subscribe<CacheMultiMessageClear>(CACHE_CHANNEL_KEY, (payload) => this.onMessageClear(payload))
+			.then(() => (this.listening = true));
 	}
 
 	async get<T = unknown>(key: string): Promise<T | undefined> {
-		const local = await this.local.get<T>(key);
+		if (this.listening) {
+			const local = await this.local.get<T>(key);
 
-		if (local !== undefined) {
-			return local;
+			if (local !== undefined) {
+				return local;
+			}
 		}
 
-		return await this.redis.get<T>(key);
+		const generation = this.generation;
+		const value = await this.redis.get<T>(key);
+
+		if (value !== undefined && this.listening && generation === this.generation) {
+			await this.local.set(key, value);
+		}
+
+		return value;
 	}
 
 	async set(key: string, value: unknown): Promise<void> {
-		await Promise.all([this.local.set(key, value), this.redis.set(key, value)]);
+		const generation = this.generation;
+
+		await this.redis.set(key, value);
+
+		if (this.listening && generation === this.generation) {
+			await this.local.set(key, value);
+		}
+
 		await this.clearOthers(key);
 	}
 
 	async delete(key: string): Promise<void> {
+		this.generation++;
 		await Promise.all([this.local.delete(key), this.redis.delete(key)]);
 		await this.clearOthers(key);
 	}
@@ -71,6 +104,7 @@ export class CacheMulti implements Cache {
 	}
 
 	async clear(): Promise<void> {
+		this.generation++;
 		await Promise.all([this.local.clear(), this.redis.clear()]);
 		await this.clearOthers();
 	}
@@ -88,10 +122,19 @@ export class CacheMulti implements Cache {
 		// delete methods; we don't need to delete keys that are already up-to-date / already deleted
 		if (payload.origin === this.processId) return;
 
+		this.generation++;
+
 		if (payload.key !== undefined) {
 			await this.local.delete(payload.key);
 		} else {
 			await this.local.clear();
 		}
+	}
+
+	private async onConnectionChange(connected: boolean) {
+		// Update the flag before awaiting, so a quick close/ready pair can't finish out of order
+		this.generation++;
+		this.listening = connected;
+		await this.local.clear();
 	}
 }
