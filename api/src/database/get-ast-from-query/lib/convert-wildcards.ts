@@ -38,7 +38,8 @@ export function convertWildcards(
 	context: ConvertWildCardsContext,
 ): ConvertedWildcards {
 	const fields = [...options.fields];
-	const explicit = new Set(options.fields.filter((fieldKey) => !fieldKey.includes('*')));
+	// Keeps keys with wildcards, `author.*` requests `author` by name even when `*.*` expands to it as well
+	const explicit = new Set(options.fields);
 	const expanded = new Set<string>();
 
 	const fieldsInCollection = Object.keys(context.schema.collections[options.collection]!.fields);
@@ -53,11 +54,19 @@ export function convertWildcards(
 		return isRelationTraversable(context.schema, options.collection, fieldKey, relation);
 	});
 
-	const versionIdField = options.versioned ? [VERSION_FIELD] : [];
+	const versionField = options.versioned ? [VERSION_FIELD] : [];
 
 	const versionFields = options.versioned
 		? Object.keys(VERSION_SYSTEM_FIELDS).map((key) => `${VERSION_FIELD}.${key}`)
 		: [];
+
+	const expandWith = (index: number, fieldKeys: string[]) => {
+		for (const fieldKey of fieldKeys) {
+			expanded.add(fieldKey);
+		}
+
+		fields.splice(index, 1, ...fieldKeys);
+	};
 
 	for (let index = 0; index < fields.length; index++) {
 		const fieldKey = fields[index]!;
@@ -65,7 +74,7 @@ export function convertWildcards(
 		if (fieldKey.includes('*') === false) continue;
 
 		if (options.versioned && fieldKey === `${VERSION_FIELD}.*`) {
-			fields.splice(index, 1, ...versionFields);
+			expandWith(index, versionFields);
 			continue;
 		}
 
@@ -75,9 +84,7 @@ export function convertWildcards(
 				return field !== null && traversableFields.includes(field);
 			});
 
-			for (const fieldKey of [...traversableFields, ...aliases]) expanded.add(fieldKey);
-
-			fields.splice(index, 1, ...traversableFields, ...aliases, ...versionIdField);
+			expandWith(index, [...traversableFields, ...aliases, ...versionField]);
 		}
 
 		// Swap *.* case for *,<relational-field>.*,<another-relational>.*
@@ -99,8 +106,6 @@ export function convertWildcards(
 				(relationalField) => `${relationalField}.${parts.slice(1).join('.')}`,
 			);
 
-			for (const fieldKey of [...relationalExpansions, ...nonRelationalFields]) expanded.add(fieldKey);
-
 			const aliasFields = Object.keys(options.alias ?? {}).map((fieldKey) => {
 				const name = options.alias![fieldKey];
 
@@ -111,7 +116,7 @@ export function convertWildcards(
 				return fieldKey;
 			});
 
-			fields.splice(index, 1, ...relationalExpansions, ...nonRelationalFields, ...aliasFields, ...versionFields);
+			expandWith(index, [...relationalExpansions, ...nonRelationalFields, ...aliasFields, ...versionFields]);
 		}
 	}
 

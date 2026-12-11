@@ -1,7 +1,11 @@
 import { SchemaBuilder } from '@directus/schema-builder';
+import type { SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import { convertWildcards } from './convert-wildcards.js';
+
+vi.mock('../../helpers/fn/json/parse-function.js');
 
 const schema = new SchemaBuilder()
 	.collection('articles', (c) => {
@@ -10,60 +14,6 @@ const schema = new SchemaBuilder()
 		c.field('date').dateTime();
 	})
 	.build();
-
-test('converting nothing', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: [], alias: {}, backlink: true },
-		{ schema },
-	);
-
-	expect(result).toEqual([]);
-});
-
-test('converting * to all fields', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
-		{ schema },
-	);
-
-	expect(result).toEqual(['id', 'title', 'date']);
-});
-
-test('converting invalid field', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['invalid'], alias: {}, backlink: true },
-		{ schema },
-	);
-
-	expect(result).toEqual(['invalid']);
-});
-
-test('converting * with alias set to null', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: null, backlink: true },
-		{ schema },
-	);
-
-	expect(result).toEqual(['id', 'title', 'date']);
-});
-
-test('converting alias field', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: { alias: 'id' }, backlink: true },
-		{ schema },
-	);
-
-	expect(result).toEqual(['id', 'title', 'date', 'alias']);
-});
-
-test('converting invalid alias field', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: { alias: 'invalid' }, backlink: true },
-		{ schema },
-	);
-
-	expect(result).toEqual(['id', 'title', 'date']);
-});
 
 const schemaRelational = new SchemaBuilder()
 	.collection('articles', (c) => {
@@ -79,115 +29,223 @@ const schemaRelational = new SchemaBuilder()
 	})
 	.build();
 
-test('converting *.*', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
-		{ schema: schemaRelational },
-	);
-
-	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
-});
-
-test('converting *.*.*', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*.*.*'], alias: {}, backlink: true },
-		{ schema: schemaRelational },
-	);
-
-	expect(result).toEqual(['author.*.*', 'tags.*.*', 'id', 'title', 'date']);
-});
-
-test('converting *.* and alias', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, backlink: true },
-		{ schema: schemaRelational },
-	);
-
-	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
-});
-
-test('converting alias as year(date)', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: { alias: 'year(date)' }, backlink: true },
-		{ schema: schemaRelational },
-	);
-
-	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
-});
-
-test('converting year(alias) as date', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: { 'year(alias)': 'date' }, backlink: true },
-		{ schema: schemaRelational },
-	);
-
-	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'year(alias)']);
-});
-
-test('backlink set to true', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: true },
-		{
-			schema: schemaRelational,
-			parentRelation: getRelation(schemaRelational.relations, 'articles', 'tags')!,
-		},
-	);
-
-	expect(result).toEqual(['articles_id.*', 'tags_id.*', 'id']);
-});
-
-test('backlink set to false', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: false },
-		{
-			schema: schemaRelational,
-			parentRelation: getRelation(schemaRelational.relations, 'articles', 'tags')!,
-		},
-	);
-
-	expect(result).toEqual(['tags_id.*', 'id', 'articles_id']);
-});
-
-/** `links` is inactive, so it's absent from `collections` while its relations stay behind */
 const schemaInactiveRelated = (() => {
 	const built = new SchemaBuilder()
 		.collection('articles', (c) => {
 			c.field('id').id();
 			c.field('title').string();
 			c.field('author').m2o('users');
+			c.field('editor').m2o('editors');
 			c.field('links').o2m('links', 'article_id');
 		})
 		.collection('users', (c) => {
 			c.field('id').id();
-			c.field('name').string();
+		})
+		.collection('editors', (c) => {
+			c.field('id').id();
 		})
 		.build();
 
-	delete (built.collections as Record<string, unknown>)['links'];
+	const inactive = (collection: string) => ({ ...built.collections[collection]!, status: 'inactive' });
 
-	return built;
+	return {
+		...built,
+		collections: { ...built.collections, editors: inactive('editors'), links: inactive('links') },
+	} as SchemaOverview;
 })();
 
-test('converting * drops an o2m alias whose collection is gone, but keeps an m2o foreign key', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
-		{ schema: schemaInactiveRelated },
-	);
+describe('fields that are not expanded', () => {
+	test('should keep them as they are, whether they exist or not', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['title', 'invalid'], alias: {}, backlink: true },
+			{ schema },
+		);
 
-	expect(result).toEqual(['id', 'title', 'author']);
+		expect(fields).toEqual(['title', 'invalid']);
+	});
+
+	test('should keep nested wildcards for the related collection to expand', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['author.*'], alias: {}, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect(fields).toEqual(['author.*']);
+	});
 });
 
-test('converting *.* drops an o2m alias whose collection is gone, but still expands a live relation', () => {
-	const { fields: result } = convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
-		{ schema: schemaInactiveRelated },
-	);
+describe('*', () => {
+	test('should expand to all fields', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+			{ schema },
+		);
 
-	expect(result).toEqual(['author.*', 'id', 'title']);
+		expect(fields).toEqual(['id', 'title', 'date']);
+	});
+
+	test('should expand to aliases of fields, read directly or through a function', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: { plain: 'id', year: 'year(date)' }, backlink: true },
+			{ schema },
+		);
+
+		expect(fields).toEqual(['id', 'title', 'date', 'plain', 'year']);
+	});
+
+	test('should expand to json aliases of fields', () => {
+		vi.mocked(parseJsonFunction).mockReturnValueOnce({ field: 'title', path: '.color' });
+
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: { color: 'json(title, color)' }, backlink: true },
+			{ schema },
+		);
+
+		expect(fields).toEqual(['id', 'title', 'date', 'color']);
+	});
+
+	test("should leave out aliases of missing fields and json aliases that can't be parsed", () => {
+		vi.mocked(parseJsonFunction).mockImplementationOnce(() => {
+			throw new Error();
+		});
+
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: { missing: 'invalid', broken: 'json(title)' }, backlink: true },
+			{ schema },
+		);
+
+		expect(fields).toEqual(['id', 'title', 'date']);
+	});
+
+	test('should expand without aliases when alias is null', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: null, backlink: true },
+			{ schema },
+		);
+
+		expect(fields).toEqual(['id', 'title', 'date']);
+	});
+
+	test('should leave out o2m relations to inactive collections, but keep the foreign keys of m2o ones', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+			{ schema: schemaInactiveRelated },
+		);
+
+		expect(fields).toEqual(['id', 'title', 'author', 'editor']);
+	});
+});
+
+describe('*.*', () => {
+	test('should expand relations to their fields and keep the other fields', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+	});
+
+	test('should expand relations as deep as the wildcards go', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*.*'], alias: {}, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect(fields).toEqual(['author.*.*', 'tags.*.*', 'id', 'title', 'date']);
+	});
+
+	test('should expand to aliases, and aliases of relations to their fields', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*'], alias: { plain: 'title', writer: 'author' }, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'plain', 'writer.*']);
+	});
+
+	test('should expand without aliases when alias is null', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*'], alias: null, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+	});
+
+	test('should expand only relations to active collections, and keep the foreign keys of other m2o relations', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+			{ schema: schemaInactiveRelated },
+		);
+
+		expect(fields).toEqual(['author.*', 'id', 'title', 'editor']);
+	});
+
+	describe('backlink', () => {
+		const parentRelation = getRelation(schemaRelational.relations, 'articles', 'tags')!;
+
+		test('should expand the relation back to the parent when true', () => {
+			const { fields } = convertWildcards(
+				{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: true },
+				{ schema: schemaRelational, parentRelation },
+			);
+
+			expect(fields).toEqual(['articles_id.*', 'tags_id.*', 'id']);
+		});
+
+		test('should keep the relation back to the parent unexpanded when false', () => {
+			const { fields } = convertWildcards(
+				{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: false },
+				{ schema: schemaRelational, parentRelation },
+			);
+
+			expect(fields).toEqual(['tags_id.*', 'id', 'articles_id']);
+		});
+	});
+});
+
+describe('versioned', () => {
+	const versionFields = [
+		'directus_version.id',
+		'directus_version.name',
+		'directus_version.type',
+		'directus_version.date_created',
+		'directus_version.date_updated',
+		'directus_version.user_created',
+		'directus_version.user_updated',
+	];
+
+	test('should expand * to directus_version as well', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: {}, backlink: true, versioned: true },
+			{ schema },
+		);
+
+		expect(fields).toEqual(['id', 'title', 'date', 'directus_version']);
+	});
+
+	test('should expand *.* to the version system fields as well', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true, versioned: true },
+			{ schema: schemaRelational },
+		);
+
+		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', ...versionFields]);
+	});
+
+	test('should expand directus_version.* to the version system fields', () => {
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['directus_version.*'], alias: {}, backlink: true, versioned: true },
+			{ schema },
+		);
+
+		expect(fields).toEqual(versionFields);
+	});
 });
 
 describe('implicit', () => {
-	test('includes the fields * expands to', () => {
+	test('should include what * expands to', () => {
 		const { implicit } = convertWildcards(
 			{ collection: 'articles', fields: ['*'], alias: { alias: 'id' }, backlink: true },
 			{ schema },
@@ -196,25 +254,25 @@ describe('implicit', () => {
 		expect([...implicit]).toEqual(['id', 'title', 'date', 'alias']);
 	});
 
-	test('excludes the fields requested by name as well', () => {
-		const { implicit } = convertWildcards(
-			{ collection: 'articles', fields: ['*', 'title'], alias: {}, backlink: true },
-			{ schema },
-		);
-
-		expect([...implicit]).toEqual(['id', 'date']);
-	});
-
-	test('includes the relations and fields *.* expands to, but not its aliases', () => {
+	test('should include what *.* expands to', () => {
 		const { implicit } = convertWildcards(
 			{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, backlink: true },
 			{ schema: schemaRelational },
 		);
 
-		expect([...implicit]).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+		expect([...implicit]).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
 	});
 
-	test('is empty without wildcards', () => {
+	test('should exclude what is requested by name as well, including relations with a nested wildcard', () => {
+		const { implicit } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*', 'title', 'author.*'], alias: {}, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect([...implicit]).toEqual(['tags.*', 'id', 'date']);
+	});
+
+	test('should be empty without wildcards', () => {
 		const { implicit } = convertWildcards(
 			{ collection: 'articles', fields: ['id', 'title'], alias: {}, backlink: true },
 			{ schema },
