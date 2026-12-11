@@ -10,12 +10,6 @@ interface FetchGlobalAccessContext {
 	knex: Knex;
 }
 
-export const fetchGlobalAccess = withCache('global-access', _fetchGlobalAccess, ({ user, roles, ip }) => ({
-	user,
-	roles,
-	ip,
-}));
-
 const fetchGlobalAccessForRoles = withCache('global-access-roles', _fetchGlobalAccessForRoles, (roles, { ip }) => ({
 	roles,
 	ip,
@@ -27,9 +21,11 @@ const fetchGlobalAccessForUser = withCache('global-access-user', _fetchGlobalAcc
 }));
 
 /**
- * Re-implements fetchGlobalAccess to add caching, fetches roles and user info separately so they can be cached and reused individually
+ * Re-implements fetchGlobalAccess to add caching, fetches roles and user info separately so they can be cached and reused individually.
+ * The combined result isn't cached: a cache server may hold a role entry for a short while after a clear, and caching
+ * the combination would store that outdated entry under a new key in Redis, where it outlives the local copy.
  */
-export async function _fetchGlobalAccess(
+export async function fetchGlobalAccess(
 	accountability: Pick<Accountability, 'user' | 'roles' | 'ip'>,
 	context: FetchGlobalAccessContext,
 ): Promise<GlobalAccess> {
@@ -41,9 +37,8 @@ export async function _fetchGlobalAccess(
 			ip: accountability.ip,
 		});
 
-		// If app/admin is already true, keep it true
-		access.app ||= userAccess.app;
-		access.admin ||= userAccess.admin;
+		// If app/admin is already true, keep it true. Returns a new object, as `access` may be the cached role entry.
+		return { ...access, app: access.app || userAccess.app, admin: access.admin || userAccess.admin };
 	}
 
 	return access;
