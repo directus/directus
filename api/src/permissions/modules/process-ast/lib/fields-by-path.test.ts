@@ -5,41 +5,41 @@ import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '..
 import type { Context } from '../../../types.js';
 import { type FieldAccess, getFieldAccess } from './fields-by-path.js';
 
-type PathGroups = Map<string, { collection: string; action?: Set<string>; read?: Set<string> }>;
-type GroupEntries = Map<string, { collection: string; fields: Set<string> }>;
+type PathRequirements = Map<string, { collection: string; action?: Set<string>; read?: Set<string> }>;
+type PathFields = Map<string, { collection: string; fields: Set<string> }>;
 
 function getFieldsByPath(ast: AST, context: Context) {
 	return byPath(getFieldAccess(ast, context));
 }
 
 /**
- * Fields of the requirements by path and group, for requirements that only the collection of the path grants
+ * Fields of the requirements by path and the permissions they are checked against, for requirements that only the collection of the path grants
  */
-function byPath({ requirements }: FieldAccess): PathGroups {
-	const paths: PathGroups = new Map();
+function byPath({ requirements }: FieldAccess): PathRequirements {
+	const paths: PathRequirements = new Map();
 
-	for (const { path, collection, group, fields, grantedBy } of requirements) {
+	for (const { path, collection, checkedAs, fields, grantedBy } of requirements) {
 		expect(grantedBy).toEqual([collection]);
 
 		const entry = paths.get(path) ?? paths.set(path, { collection }).get(path)!;
-		entry[group] = new Set([...(entry[group] ?? []), ...fields]);
+		entry[checkedAs] = new Set([...(entry[checkedAs] ?? []), ...fields]);
 	}
 
 	return paths;
 }
 
 /**
- * Split the field map by group, to compare the paths of each group
+ * Split the field map by `checkedAs`, to compare the `action` and `read` paths separately
  */
-function splitGroups(fieldMap: PathGroups) {
-	const groups: { action: GroupEntries; read: GroupEntries } = { action: new Map(), read: new Map() };
+function splitByCheckedAs(fieldMap: PathRequirements) {
+	const split: { action: PathFields; read: PathFields } = { action: new Map(), read: new Map() };
 
 	for (const [path, { collection, action, read }] of fieldMap) {
-		if (action) groups.action.set(path, { collection, fields: action });
-		if (read) groups.read.set(path, { collection, fields: read });
+		if (action) split.action.set(path, { collection, fields: action });
+		if (read) split.read.set(path, { collection, fields: read });
 	}
 
-	return groups;
+	return split;
 }
 
 describe('getFieldAccess', () => {
@@ -145,8 +145,8 @@ describe('getFieldAccess', () => {
 			['item:paragraphs', { collection: 'paragraphs', fields: new Set(['body']) }],
 		]);
 
-		expect(splitGroups(fieldMap).read).toEqual(expectedRead);
-		expect(splitGroups(fieldMap).action).toEqual(expectedAction);
+		expect(splitByCheckedAs(fieldMap).read).toEqual(expectedRead);
+		expect(splitByCheckedAs(fieldMap).action).toEqual(expectedAction);
 	});
 
 	function extract(
@@ -157,7 +157,7 @@ describe('getFieldAccess', () => {
 		return getFieldsByPath({ type: 'root', name: collection, children, query: {}, cases: [] }, { schema } as Context);
 	}
 
-	function createFieldMap({ read, action }: { read?: GroupEntries; action?: GroupEntries } = {}) {
+	function createFieldMap({ read, action }: { read?: PathFields; action?: PathFields } = {}) {
 		return { read: new Map(read), action: new Map(action) };
 	}
 
@@ -165,7 +165,7 @@ describe('getFieldAccess', () => {
 		it('Creates FieldsByPath entry for passed collection', () => {
 			const fieldMap = extract('test-collection', [], {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({ action: new Map([['', { collection: 'test-collection', fields: new Set() }]]) }),
 			);
 		});
@@ -200,7 +200,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], new SchemaBuilder().build());
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-a2o-a']) }],
@@ -255,7 +255,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-a2o-a', 'test-a2o-b']) }],
@@ -314,7 +314,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-m2o-a', 'test-m2o-b']) }],
@@ -353,7 +353,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], new SchemaBuilder().build());
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-m2o-a']) }],
@@ -404,7 +404,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-o2m-a', 'test-o2m-b']) }],
@@ -441,7 +441,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], new SchemaBuilder().build());
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-o2m-a']) }],
@@ -469,7 +469,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-field-name-a']) }],
@@ -492,7 +492,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([['', { collection: 'test-collection', fields: new Set(['metadata']) }]]),
 				}),
@@ -509,7 +509,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-field-name-a', 'test-field-name-b']) }],
@@ -525,7 +525,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitGroups(fieldMap)).toEqual(
+			expect(splitByCheckedAs(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([['', { collection: 'test-collection', fields: new Set(['test-field-name-a']) }]]),
 				}),
@@ -611,7 +611,7 @@ describe('getFieldAccess', () => {
 			relations: [{ collection: 'articles', field: 'author', related_collection: 'authors' }],
 		};
 
-		test('adds version system fields to the groups of versioned levels', () => {
+		test('adds version system fields to the requirements of versioned levels', () => {
 			const ast = {
 				type: 'root',
 				name: 'articles',
@@ -655,7 +655,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = getFieldsByPath(ast, { schema } as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'articles', fields: new Set(['author']) }],
 					['author', { collection: 'authors', fields: new Set(['directus_version.name']) }],
@@ -731,7 +731,7 @@ describe('getFieldAccess', () => {
 				expect(requirements).toContainEqual({
 					path: '',
 					collection: 'articles',
-					group: 'action',
+					checkedAs: 'action',
 					fields: new Set(['title', 'directus_version.name']),
 					grantedBy: ['articles', 'directus_shadow_articles'],
 					optional: false,
@@ -744,7 +744,7 @@ describe('getFieldAccess', () => {
 				expect(requirements).toContainEqual({
 					path: '',
 					collection: 'articles',
-					group: 'read',
+					checkedAs: 'read',
 					fields: new Set(['author', 'title']),
 					grantedBy: ['articles'],
 					optional: true,
@@ -757,7 +757,7 @@ describe('getFieldAccess', () => {
 				expect(requirements).toContainEqual({
 					path: 'author',
 					collection: 'authors',
-					group: 'read',
+					checkedAs: 'read',
 					fields: new Set(['name']),
 					grantedBy: ['authors'],
 					optional: false,
@@ -787,7 +787,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = getFieldsByPath(ast, { schema } as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([['', { collection: 'articles', fields: new Set(['directus_version', 'name']) }]]),
 			);
 		});
@@ -810,7 +810,7 @@ describe('getFieldAccess', () => {
 				schema,
 			} as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([['', { collection: 'test-collection', fields: new Set(['author', 'id']) }]]),
 			);
 		});
@@ -841,7 +841,7 @@ describe('getFieldAccess', () => {
 				schema,
 			} as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['author', 'id']) }],
 					['author', { collection: 'test-collection-authors', fields: new Set(['name']) }],
@@ -880,7 +880,7 @@ describe('getFieldAccess', () => {
 				schema,
 			} as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['categories', 'id']) }],
 					['categories', { collection: 'test-collection-categories', fields: new Set(['name']) }],
@@ -907,7 +907,7 @@ describe('getFieldAccess', () => {
 				schema,
 			} as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['item']) }],
 					['item:headings', { collection: 'headings', fields: new Set(['title']) }],
@@ -965,7 +965,7 @@ describe('getFieldAccess', () => {
 				schema,
 			} as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['item']) }],
 					['item:headings', { collection: 'headings', fields: new Set(['categories', 'status']) }],
@@ -997,7 +997,7 @@ describe('getFieldAccess', () => {
 				schema,
 			} as Context);
 
-			expect(splitGroups(fieldMap).read).toEqual(
+			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'articles', fields: new Set() }],
 					[follow, { collection: relatedCollection, fields: new Set(['title']) }],

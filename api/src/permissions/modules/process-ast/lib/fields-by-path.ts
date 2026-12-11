@@ -6,7 +6,7 @@ import { extractFunctionName } from '../../../../utils/extract-function-name.js'
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
 import type { Context } from '../../../types.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
-import type { AccessRequirement, AccessRule, CollectionKey, FieldKey, FieldMapGroup, QueryPath } from '../types.js';
+import type { AccessRequirement, AccessRule, CollectionKey, FieldKey, PermissionAction, QueryPath } from '../types.js';
 import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
 import { walkAst } from '../utils/walk-ast.js';
 import { getPublishedVersionShadow, getReferencedShadow, getVersionedLevelRules } from './versioned-access.js';
@@ -52,8 +52,8 @@ export function getFieldAccess(ast: AST, context: Context): FieldAccess {
 	const levelRequirements: Requirements = new Map();
 	const shadowRequirements: Requirements = new Map();
 
-	const addRequirement = (path: QueryPath, collection: CollectionKey, group: FieldMapGroup, rule?: AccessRule) =>
-		requireFields(levelRequirements, path, collection, group, rule);
+	const addRequirement = (path: QueryPath, collection: CollectionKey, checkedAs: PermissionAction, rule?: AccessRule) =>
+		requireFields(levelRequirements, path, collection, checkedAs, rule);
 
 	for (const { path, collection, children, query, versioned } of walkAst(ast)) {
 		const rules = getVersionedLevelRules(collection, versioned, context);
@@ -80,7 +80,7 @@ export function getFieldAccess(ast: AST, context: Context): FieldAccess {
 
 		if (ownShadow) requireShadow(ownShadow);
 
-		for (const { group, queryPath, isFilter } of getQueryPaths(query)) {
+		for (const { checkedAs, queryPath, isFilter } of getQueryPaths(query)) {
 			const stack: FieldKey[] = [];
 			let collectionContext = collection;
 			// Shadow table the versions at the current part are read from, `null` on live rows
@@ -92,7 +92,12 @@ export function getFieldAccess(ast: AST, context: Context): FieldAccess {
 
 				const partPath = [...path, ...stack];
 
-				const partFields = addRequirement(partPath, collectionContext, group, index === 0 ? rules?.query : undefined);
+				const partFields = addRequirement(
+					partPath,
+					collectionContext,
+					checkedAs,
+					index === 0 ? rules?.query : undefined,
+				);
 
 				// Version system fields aren't relations, their key is the last part of the path
 				if (versioned && field === VERSION_FIELD) {
@@ -143,7 +148,8 @@ export function getFieldAccess(ast: AST, context: Context): FieldAccess {
 }
 
 /**
- * Paths of the query by their group, filters apart from the other read paths as only they match referenced versions
+ * Paths of the query with the permissions they are checked against, filters apart from the other read paths as only
+ * they match referenced versions
  */
 function getQueryPaths(query: Query) {
 	const { filter, ...rest } = query;
@@ -151,12 +157,12 @@ function getQueryPaths(query: Query) {
 
 	return [
 		...extractPathsFromQuery(filter ? { filter } : {}).readPaths.map((queryPath) => ({
-			group: 'read' as const,
+			checkedAs: 'read' as const,
 			queryPath,
 			isFilter: true,
 		})),
-		...readPaths.map((queryPath) => ({ group: 'read' as const, queryPath, isFilter: false })),
-		...actionPaths.map((queryPath) => ({ group: 'action' as const, queryPath, isFilter: false })),
+		...readPaths.map((queryPath) => ({ checkedAs: 'read' as const, queryPath, isFilter: false })),
+		...actionPaths.map((queryPath) => ({ checkedAs: 'action' as const, queryPath, isFilter: false })),
 	];
 }
 
@@ -167,14 +173,14 @@ function requireFields(
 	requirements: Requirements,
 	path: QueryPath,
 	collection: CollectionKey,
-	group: FieldMapGroup,
+	checkedAs: PermissionAction,
 	{ grantedBy = [collection], optional = false }: AccessRule = {},
 ): Set<FieldKey> {
-	const key = JSON.stringify([path, collection, group, grantedBy, optional]);
+	const key = JSON.stringify([path, collection, checkedAs, grantedBy, optional]);
 	let requirement = requirements.get(key);
 
 	if (!requirement) {
-		requirement = { path: path.join('.'), collection, group, fields: new Set(), grantedBy, optional };
+		requirement = { path: path.join('.'), collection, checkedAs, fields: new Set(), grantedBy, optional };
 		requirements.set(key, requirement);
 	}
 

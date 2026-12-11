@@ -48,14 +48,26 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 		fetchPermissions({ action, policies, collections, accountability }, context);
 
 	const permissions = await fetchFor(action);
-	const readPermissions = action === 'read' ? permissions : await fetchFor('read');
 
-	for (const { path, collection, group, fields, grantedBy, optional } of requirements) {
-		const groupPermissions = group === 'action' ? permissions : readPermissions;
+	if (action === 'read') {
+		for (const requirement of requirements) {
+			const { path, collection, fields, grantedBy, optional } = requirement;
 
-		if (optional && !groupPermissions.some((permission) => grantedBy.includes(permission.collection))) continue;
+			if (optional && !permissions.some((permission) => grantedBy.includes(permission.collection))) continue;
 
-		validatePathPermissions(path, groupPermissions, collection, fields, grantedBy);
+			validatePathPermissions(path, permissions, collection, fields, grantedBy);
+		}
+	} else {
+		const readPermissions = await fetchFor('read');
+
+		for (const requirement of requirements) {
+			const { path, collection, fields, grantedBy, checkedAs, optional } = requirement;
+			const checkPermissions = checkedAs === 'action' ? permissions : readPermissions;
+
+			if (optional && !checkPermissions.some((permission) => grantedBy.includes(permission.collection))) continue;
+
+			validatePathPermissions(path, checkPermissions, collection, fields, grantedBy);
+		}
 	}
 
 	injectCases(ast, permissions, context.schema);
