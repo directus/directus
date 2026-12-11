@@ -243,6 +243,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 
 		// Scoped fields `field:collection` are only valid on a2o fields
 		if (!Array.isArray(nestedFields) && relationType !== 'a2o') {
+			// TODO-CEW: This should use createCollectionForbiddenError
 			throw new ForbiddenError({
 				reason: `You don't have permission to access a2o field "${fieldName}" in collection "${options.parentCollection}" or it does not exist.`,
 			});

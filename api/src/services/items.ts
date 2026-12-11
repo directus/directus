@@ -517,6 +517,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const isVersioned = isVersionedQuery(query);
 
 		if (isVersioned && !this.schema.collections[this.collection]?.versioned) {
+			// TODO-CEW: This should use createCollectionForbiddenError
 			throw new ForbiddenError();
 		}
 
