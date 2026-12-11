@@ -1,13 +1,4 @@
-import {
-	aggregate,
-	createDirectus,
-	createItem,
-	deleteItem,
-	readItem,
-	readItems,
-	rest,
-	staticToken,
-} from '@directus/sdk';
+import { aggregate, createDirectus, createItem, readItem, readItems, rest, staticToken } from '@directus/sdk';
 import { port } from '@utils/constants.js';
 import { directusError } from '@utils/errors.js';
 import { useSnapshot } from '@utils/use-snapshot.js';
@@ -15,16 +6,15 @@ import { sortBy } from 'lodash-es';
 import { afterAll, expect, test } from 'vitest';
 import type { Schema } from './schema.d.ts';
 import { snapshot } from './snapshot.js';
-import { insertVersion, knex, LINK, readWithMeta, SHADOW } from './versions.js';
+import { insertVersion, knex, readWithMeta, SHADOW, useVersions } from './versions.js';
 
 const api = createDirectus<Schema>(`http://localhost:${port}`).with(rest()).with(staticToken('admin'));
 const { collections } = await useSnapshot<Schema>(api, snapshot);
+const versions = useVersions(api);
 
 afterAll(async () => {
 	await knex.destroy();
 });
-
-// Versions can't be written through the API yet, so they are inserted into the shadow tables directly
 
 const author = await api.request(createItem(collections.authors, { name: 'Live author' }));
 
@@ -32,31 +22,23 @@ const author = await api.request(createItem(collections.authors, { name: 'Live a
 const alpha = await api.request(createItem(collections.posts, { title: 'Alpha', views: 10, author: author.id }));
 
 // A live item that was published from a version
-const { id: beta } = await api.request(createItem(collections.posts, { title: 'Beta', views: 20 }));
+const betaVersion = await versions.create(
+	collections.posts,
+	{ title: 'Beta', views: 20 },
+	{ fields: ['directus_version.id'] },
+);
 
-const betaVersion = await insertVersion(collections.posts, {
-	id: beta,
-	title: 'Beta',
-	views: 20,
-	version_type: 'published',
-});
+const { id: beta } = await versions.publish(collections.posts, betaVersion.directus_version.id);
 
-// An archived item, whose live item is gone
-const { id: delta } = await api.request(createItem(collections.posts, { title: 'Delta', views: 40 }));
-await api.request(deleteItem(collections.posts, delta));
-
-const deltaVersion = await insertVersion(collections.posts, {
-	id: delta,
-	title: 'Delta',
-	views: 40,
-	version_type: 'archived',
-});
+// An archived item
+const deltaVersion = await versions.create(collections.posts, { title: 'Delta', views: 40 });
+const { id: delta } = await versions.publish(collections.posts, deltaVersion.directus_version.id);
+await versions.archive(collections.posts, deltaVersion.directus_version.id);
 
 // Drafts: one without an item, one of the Beta item and one referencing a draft author
-await insertVersion(collections.posts, { title: 'Gamma', views: 30 });
-await insertVersion(collections.posts, { id: beta, title: 'Beta draft', views: 20 });
-const draftAuthor = await insertVersion(collections.authors, { name: 'Draft author' });
-await insertVersion(collections.posts, { title: 'Epsilon', views: 50, version_ref_author: draftAuthor });
+await versions.create(collections.posts, { title: 'Gamma', views: 30 });
+await versions.create(collections.posts, { id: beta, title: 'Beta draft' });
+await versions.create(collections.posts, { title: 'Epsilon', views: 50, author: { name: 'Draft author' } });
 
 const read = (query: Record<string, unknown>) =>
 	api.request(readItems(collections.posts, { version: 'true', ...query } as any));
@@ -75,9 +57,9 @@ test('reading with versions returns live items together with drafts and archived
 
 	expect(items).toEqual([
 		{ id: alpha.id, title: 'Alpha', directus_version: { type: 'published', id: null } },
-		{ id: beta, title: 'Beta', directus_version: { type: 'published', id: betaVersion } },
+		{ id: beta, title: 'Beta', directus_version: { type: 'published', id: betaVersion.directus_version.id } },
 		{ id: beta, title: 'Beta draft', directus_version: { type: 'draft', id: expect.any(Number) } },
-		{ id: delta, title: 'Delta', directus_version: { type: 'archived', id: deltaVersion } },
+		{ id: delta, title: 'Delta', directus_version: { type: 'archived', id: deltaVersion.directus_version.id } },
 		{ id: null, title: 'Epsilon', directus_version: { type: 'draft', id: expect.any(Number) } },
 		{ id: null, title: 'Gamma', directus_version: { type: 'draft', id: expect.any(Number) } },
 	]);
@@ -229,13 +211,14 @@ test('selects the version system fields of related items', async () => {
 test('reads the related items of versions', async () => {
 	const note = await api.request(createItem(collections.notes, { text: 'Live note' }));
 
-	const draft = await insertVersion(collections.posts, { title: 'With notes' });
-	const draftNote = await insertVersion(collections.notes, { text: 'Draft note', version_ref_post_id: draft });
-	await knex(LINK + collections.notes).insert({ id: note.id, version_ref_post_id: draft });
+	const draft = await versions.create(collections.posts, {
+		title: 'With notes',
+		notes: [note.id, { text: 'Draft note' }],
+	});
 
 	const [item] = await read({
 		fields: ['notes.text', 'notes.directus_version.type'],
-		filter: { directus_version: { id: { _eq: draft } } },
+		filter: { directus_version: { id: { _eq: draft.directus_version.id } } },
 	});
 
 	expect(sortBy(item!['notes'], 'text')).toEqual([
@@ -243,23 +226,13 @@ test('reads the related items of versions', async () => {
 		{ text: 'Live note', directus_version: { type: 'published' } },
 	]);
 
-	await knex(LINK + collections.notes)
-		.where({ id: note.id })
-		.delete();
-
-	await knex(SHADOW + collections.notes)
-		.where({ version_id: draftNote })
-		.delete();
-
-	await knex(SHADOW + collections.posts)
-		.where({ version_id: draft })
-		.delete();
+	await versions.delete(collections.posts, draft.directus_version.id);
 });
 
 test('reading an item with versions returns the live item or its archived version, never drafts', async () => {
-	const { id } = await api.request(createItem(collections.posts, { title: 'Read one' }));
-	const published = await insertVersion(collections.posts, { id, title: 'Read one', version_type: 'published' });
-	await insertVersion(collections.posts, { id, title: 'Read one draft' });
+	const version = await versions.create(collections.posts, { title: 'Read one' }, { fields: ['directus_version.id'] });
+	const { id } = await versions.publish(collections.posts, version.directus_version.id);
+	const draft = await versions.create(collections.posts, { id, title: 'Read one draft' });
 
 	const query = { version: 'true', fields: ['title', 'directus_version.type'] } as any;
 
@@ -268,25 +241,23 @@ test('reading an item with versions returns the live item or its archived versio
 		directus_version: { type: 'published' },
 	});
 
-	await api.request(deleteItem(collections.posts, id));
-
-	await knex(SHADOW + collections.posts)
-		.where({ version_id: published })
-		.update({ version_type: 'archived' });
+	await versions.archive(collections.posts, version.directus_version.id);
 
 	expect(await api.request(readItem(collections.posts, id, query))).toEqual({
 		title: 'Read one',
 		directus_version: { type: 'archived' },
 	});
 
-	// An item that only has drafts doesn't exist yet
-	await insertVersion(collections.posts, { id: id + 1000, title: 'Only a draft' });
+	// An item that only has drafts doesn't exist yet, the API can't create such a draft so it is inserted directly
+	const onlyDraft = await insertVersion(collections.posts, { id: id + 1000, title: 'Only a draft' });
 
 	await expect(api.request(readItem(collections.posts, id + 1000, query))).rejects.toMatchObject(
 		directusError('FORBIDDEN'),
 	);
 
 	await knex(SHADOW + collections.posts)
-		.whereIn('id', [id, id + 1000])
+		.where({ version_id: onlyDraft })
 		.delete();
+
+	await versions.delete(collections.posts, draft.directus_version.id);
 });

@@ -51,6 +51,40 @@ export function getRowKeyColumns(schema: SchemaOverview, collection: string): st
 	return isUnionCollection(collection) ? [VERSION_SYSTEM_FIELDS.id, primary] : [primary];
 }
 
+/** Version tables schema of each schema, version tables schemas map to themselves */
+const tablesSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
+
+/**
+ * The schema with the shadow and link tables as collections, for reading and writing them directly
+ */
+export function getVersionTablesSchema(schema: SchemaOverview): SchemaOverview {
+	if (!schema.versioning) return schema;
+
+	let tablesSchema = tablesSchemas.get(schema);
+
+	if (!tablesSchema) {
+		const entries = Object.values(schema.versioning);
+
+		const tables = entries
+			.flatMap((versioning) => [versioning.shadow, versioning.link])
+			.filter((table) => table !== null);
+
+		tablesSchema = {
+			collections: {
+				...schema.collections,
+				...Object.fromEntries(tables.map((table) => [table.collection, table])),
+			},
+			relations: [...schema.relations, ...entries.flatMap((versioning) => versioning.tableRelations)],
+			versioning: schema.versioning,
+		};
+
+		tablesSchemas.set(schema, tablesSchema);
+		tablesSchemas.set(tablesSchema, tablesSchema);
+	}
+
+	return tablesSchema;
+}
+
 /** Union schema of each schema, union schemas map to themselves */
 const unionSchemas = new WeakMap<SchemaOverview, SchemaOverview>();
 
@@ -66,20 +100,15 @@ export function getUnionSchema(schema: SchemaOverview): SchemaOverview {
 
 	if (!unionSchema) {
 		const entries = Object.entries(schema.versioning);
-
-		const tables = entries
-			.flatMap(([, versioning]) => [versioning.shadow, versioning.link])
-			.filter((table) => table !== null);
+		const tablesSchema = getVersionTablesSchema(schema);
 
 		unionSchema = {
 			collections: {
-				...schema.collections,
-				...Object.fromEntries(tables.map((table) => [table.collection, table])),
+				...tablesSchema.collections,
 				...Object.fromEntries(entries.map(([, versioning]) => [versioning.union.collection, versioning.union])),
 			},
 			relations: [
-				...schema.relations,
-				...entries.flatMap(([, versioning]) => versioning.tableRelations),
+				...tablesSchema.relations,
 				...entries.flatMap(([, versioning]) => versioning.relations),
 				...entries.flatMap(([collection, versioning]) =>
 					versioning.shadow ? [getPublishedVersionRelation(schema, collection, versioning.shadow.collection)] : [],

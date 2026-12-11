@@ -1159,6 +1159,13 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		await transaction(this.knex, async (trx) => {
 			const previousSeatCount = await captureSeatCount(trx, opts.userIntegrityCheckFlags);
 
+			// Versions of an item are deleted along with it
+			const { versioning } = getHelpers(trx);
+
+			if (this.schema.collections[this.collection]?.versioned) {
+				await trx(versioning.getShadowTableName(this.collection)).whereIn(primaryKeyField, keysAfterHooks).delete();
+			}
+
 			await trx(this.collection).whereIn(primaryKeyField, keysAfterHooks).delete();
 
 			if (opts.userIntegrityCheckFlags) {
