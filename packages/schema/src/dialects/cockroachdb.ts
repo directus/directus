@@ -666,11 +666,12 @@ ORDER BY c.ordinal_position`,
 			JOIN ref USING (constraint_name)
 		`,
 			[
-				// Note we bind the schema-array three times because we used ANY(?) three times.
-				this.explodedSchema,
-				this.explodedSchema,
+				// Bindings are positional, so they follow the order the placeholders appear in above:
+				// the schema array, the optional table name, then the schema array twice more.
 				this.explodedSchema,
 				...(table ? [table] : []),
+				this.explodedSchema,
+				this.explodedSchema,
 			],
 		);
 
