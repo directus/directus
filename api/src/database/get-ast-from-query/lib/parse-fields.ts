@@ -4,7 +4,7 @@ import type { Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isCollectionActive, isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
 import { isEmpty } from 'lodash-es';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
-import type { ChildNode, M2ONode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
+import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import { getSort } from '../utils/get-sort.js';
