@@ -47,6 +47,8 @@ describe('getFieldAccess', () => {
 	test('Extracts fields from children and query', () => {
 		const ast: DeepPartial<AST> = {
 			type: 'root',
+			defaultSort: false,
+			versioned: false,
 			name: 'articles',
 			query: {
 				sort: ['-publish_date'],
@@ -73,6 +75,7 @@ describe('getFieldAccess', () => {
 				{ type: 'field', fieldKey: 'title', name: 'title' },
 				{
 					type: 'm2o',
+					versioned: false,
 					fieldKey: 'author',
 					children: [
 						{
@@ -89,6 +92,7 @@ describe('getFieldAccess', () => {
 				},
 				{
 					type: 'a2o',
+					versioned: false,
 					fieldKey: 'item',
 					names: ['headings', 'paragraphs'],
 					children: {
@@ -155,7 +159,12 @@ describe('getFieldAccess', () => {
 		children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[],
 		schema: SchemaOverview,
 	) {
-		return getFieldsByPath({ type: 'root', name: collection, children, query: {}, cases: [] }, { schema } as Context);
+		return getFieldsByPath(
+			{ type: 'root', name: collection, children, query: {}, cases: [], versioned: false, defaultSort: false },
+			{
+				schema,
+			} as Context,
+		);
 	}
 
 	function createFieldMap({ read, action }: { read?: PathFields; action?: PathFields } = {}) {
@@ -177,6 +186,7 @@ describe('getFieldAccess', () => {
 			const children: Partial<NestedCollectionNode>[] = [
 				{
 					type: 'a2o',
+					versioned: false,
 					fieldKey: 'test-a2o-a',
 					names: ['test-collection-a', 'test-collection-b'],
 					children: {
@@ -228,6 +238,7 @@ describe('getFieldAccess', () => {
 			const children: Partial<NestedCollectionNode>[] = [
 				{
 					type: 'a2o',
+					versioned: false,
 					fieldKey: 'test-a2o-a',
 					names: ['test-collection-a', 'test-collection-b'],
 					children: {
@@ -241,6 +252,7 @@ describe('getFieldAccess', () => {
 				},
 				{
 					type: 'a2o',
+					versioned: false,
 					fieldKey: 'test-a2o-b',
 					names: ['test-collection-a', 'test-collection-c'],
 					children: {
@@ -287,6 +299,7 @@ describe('getFieldAccess', () => {
 			const children: DeepPartial<NestedCollectionNode>[] = [
 				{
 					type: 'm2o',
+					versioned: false,
 					fieldKey: 'test-m2o-a',
 					relation: {
 						field: 'test-m2o-a',
@@ -300,6 +313,7 @@ describe('getFieldAccess', () => {
 				},
 				{
 					type: 'm2o',
+					versioned: false,
 					fieldKey: 'test-m2o-b',
 					relation: {
 						field: 'test-m2o-b',
@@ -336,6 +350,7 @@ describe('getFieldAccess', () => {
 			const children: DeepPartial<NestedCollectionNode>[] = [
 				{
 					type: 'm2o',
+					versioned: false,
 					fieldKey: 'test-m2o-a',
 					relation: {
 						field: 'test-m2o-a',
@@ -373,6 +388,8 @@ describe('getFieldAccess', () => {
 			const children: DeepPartial<NestedCollectionNode>[] = [
 				{
 					type: 'o2m',
+					defaultSort: false,
+					versioned: false,
 					fieldKey: 'test-o2m-a',
 					relation: {
 						collection: 'test-related-collection-a',
@@ -388,6 +405,8 @@ describe('getFieldAccess', () => {
 				},
 				{
 					type: 'o2m',
+					defaultSort: false,
+					versioned: false,
 					fieldKey: 'test-o2m-b',
 					relation: {
 						collection: 'test-related-collection-b',
@@ -426,6 +445,8 @@ describe('getFieldAccess', () => {
 			const children: DeepPartial<NestedCollectionNode>[] = [
 				{
 					type: 'o2m',
+					defaultSort: false,
+					versioned: false,
 					fieldKey: 'test-o2m-a',
 					relation: {
 						collection: 'test-related-collection-a',
@@ -558,6 +579,8 @@ describe('getFieldAccess', () => {
 			const fieldMap = getFieldsByPath(
 				{
 					type: 'root',
+					defaultSort: false,
+					versioned: false,
 					name: 'articles',
 					children,
 					query: { filter: { author: { email: { _starts_with: 'alice' } } } },
@@ -579,6 +602,7 @@ describe('getFieldAccess', () => {
 			const children = [
 				{
 					type: 'm2o',
+					versioned: false,
 					fieldKey: 'writer',
 					relation: { collection: 'articles', field: 'hidden', related_collection: 'vault' },
 					children: [{ type: 'field', fieldKey: 'email', name: 'email' }],
@@ -589,6 +613,8 @@ describe('getFieldAccess', () => {
 			const fieldMap = getFieldsByPath(
 				{
 					type: 'root',
+					defaultSort: false,
+					versioned: false,
 					name: 'articles',
 					children,
 					query: { filter: { writer: { id: { _nnull: true } } } },
@@ -615,6 +641,7 @@ describe('getFieldAccess', () => {
 		test('adds version system fields to the requirements of versioned levels', () => {
 			const ast = {
 				type: 'root',
+				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: {
@@ -647,6 +674,7 @@ describe('getFieldAccess', () => {
 		test('requires read access to related collections whose version system fields are filtered on', () => {
 			const ast = {
 				type: 'root',
+				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: { filter: { author: { directus_version: { name: { _eq: 'Draft' } } } } },
@@ -667,6 +695,7 @@ describe('getFieldAccess', () => {
 		test('keeps version system fields that do not exist for validatePathExistence to reject', () => {
 			const ast = {
 				type: 'root',
+				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: { filter: { author: { directus_version: { nope: { _eq: 1 } } } } },
@@ -693,6 +722,7 @@ describe('getFieldAccess', () => {
 
 			const ast = {
 				type: 'root',
+				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: { filter: { author: { name: { _eq: 'Jane' } } }, sort: ['title'] },
@@ -759,6 +789,8 @@ describe('getFieldAccess', () => {
 		test('treats directus_version as a field on levels that are not versioned', () => {
 			const ast = {
 				type: 'root',
+				defaultSort: false,
+				versioned: false,
 				name: 'articles',
 				query: { filter: { directus_version: { name: { _eq: 'Draft' } } } },
 				children: [],
@@ -786,9 +818,12 @@ describe('getFieldAccess', () => {
 
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
-			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
-				schema,
-			} as Context);
+			const fieldMap = getFieldsByPath(
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{
+					schema,
+				} as Context,
+			);
 
 			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([['', { collection: 'test-collection', fields: new Set(['author', 'id']) }]]),
@@ -817,9 +852,12 @@ describe('getFieldAccess', () => {
 				],
 			};
 
-			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
-				schema,
-			} as Context);
+			const fieldMap = getFieldsByPath(
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{
+					schema,
+				} as Context,
+			);
 
 			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
@@ -856,9 +894,12 @@ describe('getFieldAccess', () => {
 				],
 			};
 
-			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
-				schema,
-			} as Context);
+			const fieldMap = getFieldsByPath(
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{
+					schema,
+				} as Context,
+			);
 
 			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
@@ -883,9 +924,12 @@ describe('getFieldAccess', () => {
 				relations: [],
 			};
 
-			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
-				schema,
-			} as Context);
+			const fieldMap = getFieldsByPath(
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{
+					schema,
+				} as Context,
+			);
 
 			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
@@ -941,9 +985,12 @@ describe('getFieldAccess', () => {
 				],
 			};
 
-			const fieldMap = getFieldsByPath({ type: 'root', name: 'test-collection', query, children: [], cases: [] }, {
-				schema,
-			} as Context);
+			const fieldMap = getFieldsByPath(
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{
+					schema,
+				} as Context,
+			);
 
 			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([
@@ -973,9 +1020,12 @@ describe('getFieldAccess', () => {
 
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
-			const fieldMap = getFieldsByPath({ type: 'root', name: 'articles', query, children: [], cases: [] }, {
-				schema,
-			} as Context);
+			const fieldMap = getFieldsByPath(
+				{ type: 'root', name: 'articles', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{
+					schema,
+				} as Context,
+			);
 
 			expect(splitByCheckedAs(fieldMap).read).toEqual(
 				new Map([

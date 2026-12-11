@@ -2,7 +2,7 @@ import type { Query, SchemaOverview } from '@directus/types';
 import { cloneDeep, isEmpty, uniq } from 'lodash-es';
 import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
-import { getDefaultSort } from './utils/get-default-sort.js';
+import { getSort } from './utils/get-sort.js';
 
 export interface GetAstFromQueryOptions {
 	collection: string;
@@ -48,7 +48,9 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 
 	fields = uniq(fields);
 
-	if (options.versioned) delete options.query.version;
+	const versioned = options.versioned ?? false;
+
+	if (versioned) delete options.query.version;
 
 	const ast: AST = {
 		type: 'root',
@@ -56,9 +58,9 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 		query: options.query,
 		children: [],
 		cases: [],
+		versioned,
+		defaultSort: false,
 	};
-
-	if (options.versioned) ast.versioned = true;
 
 	const deep = options.query.deep || {};
 
@@ -66,10 +68,13 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 	delete options.query.fields;
 	delete options.query.deep;
 
-	if (options.query.sort == null) {
-		options.query.sort = getDefaultSort({ collection: options.collection, query: options.query }, context);
-		if (isEmpty(options.query.group)) ast.defaultSort = true;
-	}
+	const { sort, defaultSort } = getSort(
+		{ collection: options.collection, sort: options.query.sort, group: options.query.group },
+		context,
+	);
+
+	options.query.sort = sort;
+	ast.defaultSort = defaultSort;
 
 	// When no group by is supplied, but an aggregate function is used, only a single row will be
 	// returned. In those cases, we'll ignore the sort field altogether
@@ -83,7 +88,7 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 			fields,
 			query: options.query,
 			deep,
-			versioned: options.versioned,
+			versioned,
 		},
 		context,
 	);

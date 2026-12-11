@@ -61,7 +61,7 @@ function createLevel(
 		collection,
 		path,
 		parent,
-		versioned: node.versioned === true,
+		versioned: node.versioned,
 		get children() {
 			return node.children;
 		},
@@ -89,7 +89,7 @@ function createA2OLevel(node: A2MNode, collection: string, path: string[], paren
 		collection,
 		path,
 		parent,
-		versioned: node.versioned === true,
+		versioned: node.versioned,
 		get children() {
 			return node.children[collection] ?? [];
 		},

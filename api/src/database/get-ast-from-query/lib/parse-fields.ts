@@ -4,10 +4,10 @@ import type { Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isCollectionActive, isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
 import { isEmpty } from 'lodash-es';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
-import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
+import type { ChildNode, M2ONode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
-import { getDefaultSort } from '../utils/get-default-sort.js';
+import { getSort } from '../utils/get-sort.js';
 import { convertWildcards } from './convert-wildcards.js';
 
 interface CollectionScope {
@@ -23,7 +23,7 @@ export interface ParseFieldsOptions {
 	 * Split the version system fields off the fields of every level into a version node, and link the relations to
 	 * versions by their reference column
 	 */
-	versioned?: boolean | undefined;
+	versioned: boolean;
 }
 
 export interface ParseFieldsContext {
@@ -273,6 +273,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				relation: relation,
 				cases: {},
 				whenCase: [],
+				versioned: options.versioned,
 			};
 
 			for (const relatedCollection of collections) {
@@ -330,11 +331,18 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				),
 				cases: [],
 				whenCase: [],
+				versioned: options.versioned,
+				defaultSort: false,
 			};
 
-			if (isO2MNode(child) && !child.query.sort) {
-				child.query.sort = getDefaultSort({ collection: relation.collection, relation }, context);
-				child.defaultSort = true;
+			if (isO2MNode(child)) {
+				const { sort, defaultSort } = getSort(
+					{ collection: relation.collection, sort: child.query.sort, group: child.query.group, relation },
+					context,
+				);
+
+				child.query.sort = sort;
+				child.defaultSort = defaultSort;
 			}
 
 			if (isO2MNode(child) && child.query.group && child.query.group[0] !== relation.field) {
@@ -344,7 +352,6 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			}
 		}
 
-		if (child && options.versioned) child.versioned = true;
 		if (child && !explicitRelationalFields.has(fieldKey)) child.implicit = true;
 
 		if (child) {

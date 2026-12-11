@@ -46,6 +46,7 @@ function getRelation(collection: string, field: string): Relation {
 function m2oNode(overrides: Partial<M2ONode> = {}): M2ONode {
 	return {
 		type: 'm2o',
+		versioned: false,
 		name: 'authors',
 		fieldKey: 'author',
 		parentKey: 'id',
@@ -62,6 +63,8 @@ function m2oNode(overrides: Partial<M2ONode> = {}): M2ONode {
 function o2mNode(overrides: Partial<O2MNode> = {}): O2MNode {
 	return {
 		type: 'o2m',
+		defaultSort: false,
+		versioned: false,
 		name: 'articles',
 		fieldKey: 'articles',
 		parentKey: 'id',
@@ -78,6 +81,7 @@ function o2mNode(overrides: Partial<O2MNode> = {}): O2MNode {
 function a2oNode(overrides: Partial<A2MNode> = {}): A2MNode {
 	return {
 		type: 'a2o',
+		versioned: false,
 		names: ['articles', 'images'],
 		fieldKey: 'item',
 		parentKey: 'id',

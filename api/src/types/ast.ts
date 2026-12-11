@@ -22,10 +22,11 @@ export type M2ONode = {
 	cases: Filter[];
 
 	/** See `AST['versioned']` */
-	versioned?: boolean;
+	versioned: boolean;
 
 	/** See `FieldNode['implicit']` */
 	implicit?: boolean;
+	defaultSort: false;
 };
 
 export type A2MNode = {
@@ -58,7 +59,7 @@ export type A2MNode = {
 	};
 
 	/** See `AST['versioned']` */
-	versioned?: boolean;
+	versioned: boolean;
 
 	/** See `FieldNode['implicit']` */
 	implicit?: boolean;
@@ -85,13 +86,13 @@ export type O2MNode = {
 	cases: Filter[];
 
 	/** See `AST['versioned']` */
-	versioned?: boolean;
+	versioned: boolean;
 
 	/** See `FieldNode['implicit']` */
 	implicit?: boolean;
 
 	/** See `AST['defaultSort']` */
-	defaultSort?: boolean;
+	defaultSort: boolean;
 };
 
 export type NestedCollectionNode = M2ONode | O2MNode | A2MNode;
@@ -162,13 +163,13 @@ export type AST = {
 	 * version, together with all other versions of the collection. The nodes describe the read of the live collections,
 	 * which permissions are validated against. How a collection is read with its versions is in `schema.versioning`.
 	 */
-	versioned?: boolean;
+	versioned: boolean;
 
 	/**
 	 * `query.sort` is the default sort of the collection rather than requested. `validateAst` replaces it with a field
 	 * the user can read.
 	 */
-	defaultSort?: boolean;
+	defaultSort: boolean;
 };
 
 /**
