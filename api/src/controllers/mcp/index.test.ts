@@ -31,6 +31,10 @@ vi.mock('../../ai/mcp/index.js', () => ({
 	}),
 }));
 
+vi.mock('../../utils/project-icon.js', () => ({
+	getProjectIconPng: vi.fn().mockResolvedValue(Buffer.from('png')),
+}));
+
 vi.mock('../../middleware/is-locked.js', () => ({
 	default: vi.fn(() => (_req: unknown, _res: unknown, next: () => void) => next()),
 }));
@@ -137,6 +141,7 @@ describe('mcp controller', () => {
 			allowDeletes: false,
 			systemPromptEnabled: false,
 			systemPrompt: null,
+			project: { name: undefined, descriptor: undefined, url: undefined, icon: expect.any(Buffer) },
 		});
 
 		expect(handleRequest).toHaveBeenCalledWith(req, res);
