@@ -57,7 +57,8 @@ export async function sanitizeQuery(
 	}
 
 	if (rawQuery['groupBy']) {
-		query.group = sanitizeFields(rawQuery['groupBy']);
+		const group = sanitizeGroup(rawQuery['groupBy']);
+		if (group) query.group = group;
 	}
 
 	if (rawQuery['aggregate']) {
@@ -140,6 +141,12 @@ function sanitizeFields(rawFields: any) {
 	fields = fields.map((field) => field.trim());
 
 	return fields;
+}
+
+function sanitizeGroup(rawGroup: any) {
+	const group = sanitizeFields(rawGroup)?.filter((field) => field !== '');
+
+	return group?.length ? group : null;
 }
 
 function sanitizeSort(rawSort: any) {

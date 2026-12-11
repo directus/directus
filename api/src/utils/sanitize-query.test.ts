@@ -170,6 +170,23 @@ describe('group', () => {
 
 		expect(sanitizedQuery.group).toEqual(['group_a']);
 	});
+
+	test('should drop empty group entries', async () => {
+		const groupBy = ['group_a', '', '  ', 'group_b'];
+
+		const sanitizedQuery = await sanitizeQuery({ groupBy }, null as any);
+
+		expect(sanitizedQuery.group).toEqual(['group_a', 'group_b']);
+	});
+
+	test.each([[['']], [['', '   ']], ['   '], [',']])(
+		'should omit group when only empty entries are given: %j',
+		async (groupBy) => {
+			const sanitizedQuery = await sanitizeQuery({ groupBy }, null as any);
+
+			expect(sanitizedQuery.group).toBeUndefined();
+		},
+	);
 });
 
 describe('aggregate', () => {

@@ -68,12 +68,12 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 
 	if (options.query.sort == null) {
 		options.query.sort = getDefaultSort({ collection: options.collection, query: options.query }, context);
-		if (!options.query.group?.[0]) ast.defaultSort = true;
+		if (isEmpty(options.query.group)) ast.defaultSort = true;
 	}
 
 	// When no group by is supplied, but an aggregate function is used, only a single row will be
 	// returned. In those cases, we'll ignore the sort field altogether
-	if (options.query.aggregate && Object.keys(options.query.aggregate).length && !options.query.group?.[0]) {
+	if (!isEmpty(options.query.aggregate) && isEmpty(options.query.group)) {
 		delete options.query.sort;
 	}
 
