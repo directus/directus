@@ -828,6 +828,7 @@ copy: Copy
 copy_to: Copy To...
 no_other_dashboards_copy: You don't have any other Dashboards yet.
 inactive: Inactive
+inactive_license: Inactive (License Exceeded)
 users: Users
 roles: Roles
 activity: Activity
@@ -1541,7 +1542,6 @@ licensing:
   resolve_acknowledge: Acknowledge
   resolve_submit: Deactivate Selected Items
   resolve_show_n_more: 'Show {count} more'
-  resolve_available: Available
   resolve_section_collections: Data Collections
   resolve_section_seats: User Seats
   resolve_section_flows: Flows

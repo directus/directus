@@ -828,6 +828,7 @@ copy: 복사
 copy_to: 복사 ...
 no_other_dashboards_copy: 아직 다른 대시보드가 ​​없습니다.
 inactive: 비활성화
+inactive_license: 비활성(라이선스 한도 초과)
 users: 사용자
 roles: 역할
 activity: 활동
@@ -1541,7 +1542,6 @@ licensing:
   resolve_acknowledge: 확인
   resolve_submit: 선택한 항목 비활성화
   resolve_show_n_more: '{count}개 더 보기'
-  resolve_available: 사용 가능
   resolve_section_collections: 데이터 컬렉션
   resolve_section_seats: 사용자 라이선스
   resolve_section_flows: 플로우
