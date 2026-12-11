@@ -15,9 +15,10 @@ import { dump as toYAML } from 'js-yaml';
 import { parse as toXML } from 'js2xmlparser';
 import { Parser as CSVParser, transforms as CSVTransforms } from 'json2csv';
 import type { Knex } from 'knex';
-import { parseFields } from '../database/get-ast-from-query/lib/parse-fields.js';
+import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
+import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
 import type { ChildNode } from '../types/index.js';
 import { getService } from '../utils/get-service.js';
 import { transaction } from '../utils/transaction.js';
@@ -125,20 +126,14 @@ export class ExportService {
 
 							// to ensure the all headings are included in the CSV file, all possible fields need to be determined.
 
-							const parsedFields = await parseFields(
-								{
-									parentCollection: collection,
-									fields: query.fields,
-									query: query,
-									accountability: this.accountability,
-								},
-								{
-									schema: this.schema,
-									knex: database,
-								},
+							const ast = getAstFromQuery({ collection, query }, { schema: this.schema });
+
+							await validateAst(
+								{ ast, action: 'read', accountability: this.accountability },
+								{ schema: this.schema, knex: database },
 							);
 
-							csvHeadings = getHeadingsForCsvExport(parsedFields);
+							csvHeadings = getHeadingsForCsvExport(ast.children);
 						}
 
 						await appendFile(

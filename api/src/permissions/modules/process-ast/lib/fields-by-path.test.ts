@@ -3,7 +3,8 @@ import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
 import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
 import type { Context } from '../../../types.js';
-import { type FieldAccess, getFieldAccess } from './fields-by-path.js';
+import type { AccessRequirement } from '../types.js';
+import { getFieldAccess } from './fields-by-path.js';
 
 type PathRequirements = Map<string, { collection: string; action?: Set<string>; read?: Set<string> }>;
 type PathFields = Map<string, { collection: string; fields: Set<string> }>;
@@ -15,7 +16,7 @@ function getFieldsByPath(ast: AST, context: Context) {
 /**
  * Fields of the requirements by path and the permissions they are checked against, for requirements that only the collection of the path grants
  */
-function byPath({ requirements }: FieldAccess): PathRequirements {
+function byPath(requirements: AccessRequirement[]): PathRequirements {
 	const paths: PathRequirements = new Map();
 
 	for (const { path, collection, checkedAs, fields, grantedBy } of requirements) {
@@ -673,31 +674,8 @@ describe('getFieldAccess', () => {
 				cases: [],
 			} as unknown as AST;
 
-			expect(getFieldAccess(ast, { schema } as Context).paths.get('author')).toEqual({
-				collection: 'authors',
-				fields: new Set(['directus_version.nope']),
-			});
-		});
-
-		test('throws when a path resolves to two collections', () => {
-			const ast = {
-				type: 'root',
-				name: 'articles',
-				query: { filter: { author: { name: { _eq: 'Jane' } } } },
-				children: [
-					{
-						type: 'functionField',
-						name: 'count(author)',
-						fieldKey: 'author_count',
-						relatedCollection: 'comments',
-						whenCase: [],
-					},
-				],
-				cases: [],
-			} as unknown as AST;
-
-			expect(() => getFieldAccess(ast, { schema } as Context)).toThrow(
-				'Query path "author" resolves to collection "authors", but is already mapped to "comments"',
+			expect(getFieldAccess(ast, { schema } as Context)).toContainEqual(
+				expect.objectContaining({ path: 'author', collection: 'authors', fields: new Set(['directus_version.nope']) }),
 			);
 		});
 
@@ -726,7 +704,7 @@ describe('getFieldAccess', () => {
 			} as unknown as AST;
 
 			test('lets the live collection or the shadow table grant selected fields', () => {
-				const { requirements } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
 
 				expect(requirements).toContainEqual({
 					path: '',
@@ -739,7 +717,7 @@ describe('getFieldAccess', () => {
 			});
 
 			test('requires the live side of fields of the own query only when the live collection is readable', () => {
-				const { requirements } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
 
 				expect(requirements).toContainEqual({
 					path: '',
@@ -752,7 +730,7 @@ describe('getFieldAccess', () => {
 			});
 
 			test('requires fields of related collections the query reads like on any other level', () => {
-				const { requirements } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
 
 				expect(requirements).toContainEqual({
 					path: 'author',
@@ -764,15 +742,17 @@ describe('getFieldAccess', () => {
 				});
 			});
 
-			test('validates the existence of the fields of every rule on the path', () => {
-				const { paths } = getFieldAccess(ast, { schema: versionedSchema } as Context);
+			test('requires read access to the shadow table for the fields of the own query', () => {
+				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
 
-				expect(paths).toEqual(
-					new Map([
-						['', { collection: 'articles', fields: new Set(['title', 'directus_version.name', 'author']) }],
-						['author', { collection: 'authors', fields: new Set(['name']) }],
-					]),
-				);
+				expect(requirements).toContainEqual({
+					path: '',
+					collection: 'directus_shadow_articles',
+					checkedAs: 'read',
+					fields: new Set(['author', 'title']),
+					grantedBy: ['directus_shadow_articles'],
+					optional: false,
+				});
 			});
 		});
 

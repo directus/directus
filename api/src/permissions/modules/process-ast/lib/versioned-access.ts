@@ -1,5 +1,5 @@
 import { getRelationInfo } from '@directus/utils';
-import { getA2ORelatedCollection, getUnionSchema } from '../../../../versioning/schema.js';
+import { getA2ORelatedCollection, getUnionSchema, isShadowCollection } from '../../../../versioning/schema.js';
 import type { Context } from '../../../types.js';
 import type { AccessRule, CollectionKey } from '../types.js';
 
@@ -62,9 +62,7 @@ export function getReferencedShadow(
 	}
 
 	// a2o references in shadow tables resolve to the live collection, see `getA2ORelatedCollection`
-	const isShadow = Object.values(versioning).some(({ shadow }) => shadow?.collection === related);
-
-	return isShadow ? related : null;
+	return related && isShadowCollection(context.schema, related) ? related : null;
 }
 
 /**

@@ -23,6 +23,9 @@ export type M2ONode = {
 
 	/** See `AST['versioned']` */
 	versioned?: boolean;
+
+	/** See `FieldNode['implicit']` */
+	implicit?: boolean;
 };
 
 export type A2MNode = {
@@ -56,6 +59,9 @@ export type A2MNode = {
 
 	/** See `AST['versioned']` */
 	versioned?: boolean;
+
+	/** See `FieldNode['implicit']` */
+	implicit?: boolean;
 };
 
 export type O2MNode = {
@@ -80,6 +86,12 @@ export type O2MNode = {
 
 	/** See `AST['versioned']` */
 	versioned?: boolean;
+
+	/** See `FieldNode['implicit']` */
+	implicit?: boolean;
+
+	/** See `AST['defaultSort']` */
+	defaultSort?: boolean;
 };
 
 export type NestedCollectionNode = M2ONode | O2MNode | A2MNode;
@@ -90,6 +102,12 @@ export type FieldNode = {
 	fieldKey: string;
 	/** If the field was created through alias query parameters */
 	alias: boolean;
+
+	/**
+	 * Added by expanding a wildcard rather than requested by name. `validateAst` drops implicit nodes of fields the
+	 * user can't read instead of rejecting the request.
+	 */
+	implicit?: boolean;
 
 	/**
 	 * Which permission cases have to be met on the current item for this field to return a value
@@ -112,6 +130,9 @@ export type FunctionFieldNode = {
 	 * Permissions rules for the item access of the related collection of this item.
 	 */
 	cases: Filter[];
+
+	/** See `FieldNode['implicit']` */
+	implicit?: boolean;
 };
 
 /**
@@ -142,6 +163,12 @@ export type AST = {
 	 * which permissions are validated against. How a collection is read with its versions is in `schema.versioning`.
 	 */
 	versioned?: boolean;
+
+	/**
+	 * `query.sort` is the default sort of the collection rather than requested. `validateAst` replaces it with a field
+	 * the user can read.
+	 */
+	defaultSort?: boolean;
 };
 
 /**

@@ -1,18 +1,13 @@
 import { REGEX_BETWEEN_PARENS } from '@directus/constants';
 import { ForbiddenError } from '@directus/errors';
-import type { Accountability, Query, Relation, SchemaOverview } from '@directus/types';
+import type { Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isCollectionActive, isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
-import type { Knex } from 'knex';
 import { isEmpty } from 'lodash-es';
-import { fetchPermissions } from '../../../permissions/lib/fetch-permissions.js';
-import { fetchPolicies } from '../../../permissions/lib/fetch-policies.js';
-import { assertCollectionActive } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
-import { withShadowCollection } from '../../../versioning/schema.js';
-import { getAllowedSort } from '../utils/get-allowed-sort.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
+import { getDefaultSort } from '../utils/get-default-sort.js';
 import { convertWildcards } from './convert-wildcards.js';
 
 interface CollectionScope {
@@ -20,7 +15,6 @@ interface CollectionScope {
 }
 
 export interface ParseFieldsOptions {
-	accountability: Accountability | null;
 	parentCollection: string;
 	fields: string[] | null;
 	query: Query;
@@ -34,31 +28,35 @@ export interface ParseFieldsOptions {
 
 export interface ParseFieldsContext {
 	schema: SchemaOverview;
-	knex: Knex;
 	parentRelation?: Relation;
 }
 
-export async function parseFields(options: ParseFieldsOptions, context: ParseFieldsContext): Promise<ChildNode[]> {
-	const fields = options.fields
-		? await convertWildcards(
+/**
+ * Turn the requested fields of a collection into the children of its AST node. Doesn't check permissions, see
+ * `validateAst`. Fields can be listed both as a regular field and as a nested relation, which `validateAst` deduplicates
+ * once it knows whether the relation can be read.
+ */
+export function parseFields(options: ParseFieldsOptions, context: ParseFieldsContext): ChildNode[] {
+	const { fields, implicit } = options.fields
+		? convertWildcards(
 				{
 					fields: options.fields,
 					collection: options.parentCollection,
 					alias: options.query.alias,
-					accountability: options.accountability,
 					backlink: options.query.backlink,
 					versioned: options.versioned,
 				},
 				context,
 			)
-		: [];
+		: { fields: [], implicit: new Set<string>() };
 
 	const children: ChildNode[] = [];
 
-	const policies =
-		options.accountability && options.accountability.admin === false
-			? await fetchPolicies(options.accountability, context)
-			: null;
+	// Regular fields the nested relation of the same key took the place of, f.e. `author` of `*,author.name`
+	const replacedFields = new Map<number, ChildNode>();
+
+	// Relational fields with at least one nested field requested by name, the others only come from wildcards
+	const explicitRelationalFields = new Set<string>();
 
 	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
 
@@ -141,6 +139,7 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 					relatedCollection: options.parentCollection,
 					whenCase: [],
 					cases: [],
+					...(implicit.has(fieldKey) && { implicit: true }),
 				};
 
 				continue;
@@ -176,6 +175,8 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 			}
 
 			trackRootFieldOrder(rootField);
+
+			if (!implicit.has(fieldKey)) explicitRelationalFields.add(rootField);
 
 			if (rootField in relationalStructure === false) {
 				if (collectionScope) {
@@ -213,7 +214,14 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				continue;
 			}
 
-			children[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, whenCase: [], alias };
+			children[trackRootFieldOrder(fieldKey)] = {
+				type: 'field',
+				name,
+				fieldKey,
+				whenCase: [],
+				alias,
+				...(implicit.has(fieldKey) && { implicit: true }),
+			};
 		}
 	}
 
@@ -245,46 +253,18 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 		let child: NestedCollectionNode | null = null;
 
 		if (relationType === 'a2o') {
-			// Scoped fields `item:collection` are object with the collection as key.
-			// Explicitly requested inactive collections get rejected.
-			if (!Array.isArray(nestedFields)) {
-				for (const scopedCollection of Object.keys(nestedFields)) {
-					// Skip non-existent collections
-					if (scopedCollection in context.schema.collections === false) continue;
+			// Inactive collections are skipped, unless requested through the scope syntax `item:collection`, so that
+			// `validateAst` rejects them
+			const scopedCollections = Array.isArray(nestedFields) ? [] : Object.keys(nestedFields);
 
-					await assertCollectionActive(
-						{ accountability: options.accountability, action: 'read', collection: scopedCollection },
-						context,
-					);
-				}
-			}
-
-			let allowedCollections = relation.meta!.one_allowed_collections!.filter((collection) =>
-				isCollectionActive(context.schema.collections[collection]),
+			const collections = relation.meta!.one_allowed_collections!.filter(
+				(collection) =>
+					isCollectionActive(context.schema.collections[collection]) || scopedCollections.includes(collection),
 			);
-
-			if (options.accountability && options.accountability.admin === false && policies) {
-				const readCollections = (collection: string) =>
-					options.versioned ? withShadowCollection(context.schema, collection) : collection;
-
-				const permissions = await fetchPermissions(
-					{
-						action: 'read',
-						collections: allowedCollections.flatMap(readCollections),
-						policies: policies,
-						accountability: options.accountability,
-					},
-					context,
-				);
-
-				allowedCollections = allowedCollections.filter((collection) =>
-					permissions.some((permission) => readCollections(collection).includes(permission.collection)),
-				);
-			}
 
 			child = {
 				type: 'a2o',
-				names: allowedCollections,
+				names: collections,
 				children: {},
 				query: {},
 				relatedKey: {},
@@ -295,7 +275,7 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				whenCase: [],
 			};
 
-			for (const relatedCollection of allowedCollections) {
+			for (const relatedCollection of collections) {
 				const collectionDeep = options.deep?.[`${fieldKey}:${relatedCollection}`];
 
 				const childQuery = { ...options.query };
@@ -306,13 +286,12 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				// reset alias to empty if none are present
 				childQuery.alias = isEmpty(deepAlias) ? {} : deepAlias;
 
-				child.children[relatedCollection] = await parseFields(
+				child.children[relatedCollection] = parseFields(
 					{
 						parentCollection: relatedCollection,
 						fields: Array.isArray(nestedFields) ? nestedFields : nestedFields[relatedCollection] || [],
 						query: childQuery,
 						deep: collectionDeep,
-						accountability: options.accountability,
 						versioned: options.versioned,
 					},
 					{ ...context, parentRelation: relation },
@@ -323,25 +302,6 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				child.relatedKey[relatedCollection] = context.schema.collections[relatedCollection]!.primary;
 			}
 		} else if (relatedCollection) {
-			if (options.accountability && options.accountability.admin === false && policies) {
-				const permissions = await fetchPermissions(
-					{
-						action: 'read',
-						collections: options.versioned
-							? withShadowCollection(context.schema, relatedCollection)
-							: [relatedCollection],
-						policies: policies,
-						accountability: options.accountability,
-					},
-					context,
-				);
-
-				// Skip related collection if no permissions
-				if (permissions.length === 0) {
-					continue;
-				}
-			}
-
 			const childQuery = { ...options.query };
 
 			// update query alias for children parseFields
@@ -358,13 +318,12 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 				relatedKey: context.schema.collections[relatedCollection]!.primary,
 				relation: relation,
 				query: getDeepQuery(options.deep?.[fieldKey] || {}),
-				children: await parseFields(
+				children: parseFields(
 					{
 						parentCollection: relatedCollection,
 						fields: nestedFields as string[],
 						query: childQuery,
 						deep: options.deep?.[fieldKey] || {},
-						accountability: options.accountability,
 						versioned: options.versioned,
 					},
 					{ ...context, parentRelation: relation },
@@ -374,15 +333,8 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 			};
 
 			if (isO2MNode(child) && !child.query.sort) {
-				child.query.sort = await getAllowedSort(
-					{
-						collection: relation.collection,
-						relation,
-						accountability: options.accountability,
-						versioned: options.versioned,
-					},
-					context,
-				);
+				child.query.sort = getDefaultSort({ collection: relation.collection, relation }, context);
+				child.defaultSort = true;
 			}
 
 			if (isO2MNode(child) && child.query.group && child.query.group[0] !== relation.field) {
@@ -393,26 +345,23 @@ export async function parseFields(options: ParseFieldsOptions, context: ParseFie
 		}
 
 		if (child && options.versioned) child.versioned = true;
+		if (child && !explicitRelationalFields.has(fieldKey)) child.implicit = true;
 
 		if (child) {
-			children[trackRootFieldOrder(fieldKey)] = child;
+			const index = trackRootFieldOrder(fieldKey);
+			const replaced = children[index];
+
+			if (replaced?.type === 'field') replacedFields.set(index, replaced);
+
+			children[index] = child;
 		}
 	}
 
-	// Deduplicate any children fields that are included both as a regular field, and as a nested m2o field
-	// Version nodes are keyed by their system key, which may equal a regular field's key
-	const nestedCollectionNodes = children.filter(
-		(childNode) => childNode.type !== 'field' && childNode.type !== 'version',
-	);
-
-	return children.filter((childNode) => {
-		const existsAsNestedRelational = !!nestedCollectionNodes.find(
-			(nestedCollectionNode) => childNode.fieldKey === nestedCollectionNode.fieldKey,
-		);
-
-		if (childNode.type === 'field' && existsAsNestedRelational) return false;
-
-		return true;
+	// Keeps the replaced fields, as the relation may be dropped by `validateAst` if it can't be read. Skips the indexes of
+	// relations that weren't added.
+	return children.flatMap((child, index) => {
+		const replaced = replacedFields.get(index);
+		return replaced ? [replaced, child] : [child];
 	});
 }
 

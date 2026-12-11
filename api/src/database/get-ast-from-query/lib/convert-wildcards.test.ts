@@ -1,21 +1,7 @@
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Accountability } from '@directus/types';
 import { getRelation } from '@directus/utils';
-import knex from 'knex';
-import { expect, test, vi } from 'vitest';
-import { fetchAllowedFields } from '../../../permissions/modules/fetch-allowed-fields/fetch-allowed-fields.js';
-import { Client_SQLite3 } from '../../run-ast/lib/apply-query/mock.js';
+import { describe, expect, test } from 'vitest';
 import { convertWildcards } from './convert-wildcards.js';
-
-vi.mock('../../../permissions/modules/fetch-allowed-fields/fetch-allowed-fields.js');
-
-const fetchAllowedFieldsMock = vi.mocked(fetchAllowedFields);
-
-const accountability = {
-	admin: false,
-} as Accountability;
-
-const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 
 const schema = new SchemaBuilder()
 	.collection('articles', (c) => {
@@ -25,152 +11,55 @@ const schema = new SchemaBuilder()
 	})
 	.build();
 
-test('converting nothing without any permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce([]);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: [], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
+test('converting nothing', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: [], alias: {}, backlink: true },
+		{ schema },
 	);
 
 	expect(result).toEqual([]);
 });
 
-test('converting * without any permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce([]);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
-	);
-
-	expect(result).toEqual([]);
-});
-
-test('converting * without any permissions and alias is null', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce([]);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: null, accountability, backlink: true },
-		{ knex: db, schema },
-	);
-
-	expect(result).toEqual([]);
-});
-
-test('converting * with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
+test('converting * to all fields', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+		{ schema },
 	);
 
 	expect(result).toEqual(['id', 'title', 'date']);
 });
 
-test('converting *.* with * permissions merged in behind another policy', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['id', '*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
-	);
-
-	expect(result).toEqual(['id', 'title', 'date']);
-});
-
-test('converting * with just id permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['id']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
-	);
-
-	expect(result).toEqual(['id']);
-});
-
-test('converting title with any permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['title']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['title'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
-	);
-
-	expect(result).toEqual(['title']);
-});
-
-test('converting invalid field with any permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['invalid'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
+test('converting invalid field', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['invalid'], alias: {}, backlink: true },
+		{ schema },
 	);
 
 	expect(result).toEqual(['invalid']);
 });
 
-test('converting invalid field with id, title permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['id', 'title']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['invalid'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema },
-	);
-
-	expect(result).toEqual(['invalid']);
-});
-
-test('converting * with admin permissions', async () => {
-	const result = await convertWildcards(
-		{
-			collection: 'articles',
-			fields: ['*'],
-			alias: {},
-			accountability: { admin: true } as Accountability,
-			backlink: true,
-		},
-		{ knex: db, schema },
+test('converting * with alias set to null', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*'], alias: null, backlink: true },
+		{ schema },
 	);
 
 	expect(result).toEqual(['id', 'title', 'date']);
 });
 
-test('converting title with admin permissions', async () => {
-	const result = await convertWildcards(
-		{
-			collection: 'articles',
-			fields: ['title'],
-			alias: {},
-			accountability: { admin: true } as Accountability,
-			backlink: true,
-		},
-		{ knex: db, schema },
-	);
-
-	expect(result).toEqual(['title']);
-});
-
-test('converting alias field with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: { alias: 'id' }, accountability, backlink: true },
-		{ knex: db, schema },
+test('converting alias field', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*'], alias: { alias: 'id' }, backlink: true },
+		{ schema },
 	);
 
 	expect(result).toEqual(['id', 'title', 'date', 'alias']);
 });
 
-test('converting invalid alias field with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: { alias: 'invalid' }, accountability, backlink: true },
-		{ knex: db, schema },
+test('converting invalid alias field', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*'], alias: { alias: 'invalid' }, backlink: true },
+		{ schema },
 	);
 
 	expect(result).toEqual(['id', 'title', 'date']);
@@ -190,79 +79,55 @@ const schemaRelational = new SchemaBuilder()
 	})
 	.build();
 
-test('converting *.* with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema: schemaRelational },
+test('converting *.*', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+		{ schema: schemaRelational },
 	);
 
 	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
 });
 
-test('converting *.*.* with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*.*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema: schemaRelational },
+test('converting *.*.*', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*.*.*'], alias: {}, backlink: true },
+		{ schema: schemaRelational },
 	);
 
 	expect(result).toEqual(['author.*.*', 'tags.*.*', 'id', 'title', 'date']);
 });
 
-test('converting *.* and alias with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, accountability, backlink: true },
-		{ knex: db, schema: schemaRelational },
+test('converting *.* and alias', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, backlink: true },
+		{ schema: schemaRelational },
 	);
 
 	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
 });
 
-test('converting alias as year(date) with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: { alias: 'year(date)' }, accountability, backlink: true },
-		{ knex: db, schema: schemaRelational },
+test('converting alias as year(date)', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*.*'], alias: { alias: 'year(date)' }, backlink: true },
+		{ schema: schemaRelational },
 	);
 
 	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
 });
 
-test('converting year(alias) as date with * permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: { 'year(alias)': 'date' }, accountability, backlink: true },
-		{ knex: db, schema: schemaRelational },
+test('converting year(alias) as date', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*.*'], alias: { 'year(alias)': 'date' }, backlink: true },
+		{ schema: schemaRelational },
 	);
 
 	expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'year(alias)']);
 });
 
-test('converting *.* and alias with id, title and author permissions', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['id', 'title', 'author']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, accountability, backlink: true },
-		{ knex: db, schema: schemaRelational },
-	);
-
-	expect(result).toEqual(['author.*', 'id', 'title', 'alias']);
-});
-
-test('backlink set to true', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, accountability, backlink: true },
+test('backlink set to true', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: true },
 		{
-			knex: db,
 			schema: schemaRelational,
 			parentRelation: getRelation(schemaRelational.relations, 'articles', 'tags')!,
 		},
@@ -271,13 +136,10 @@ test('backlink set to true', async () => {
 	expect(result).toEqual(['articles_id.*', 'tags_id.*', 'id']);
 });
 
-test('backlink set to false', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, accountability, backlink: false },
+test('backlink set to false', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: false },
 		{
-			knex: db,
 			schema: schemaRelational,
 			parentRelation: getRelation(schemaRelational.relations, 'articles', 'tags')!,
 		},
@@ -306,24 +168,58 @@ const schemaInactiveRelated = (() => {
 	return built;
 })();
 
-test('converting * drops an o2m alias whose collection is gone, but keeps an m2o foreign key', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema: schemaInactiveRelated },
+test('converting * drops an o2m alias whose collection is gone, but keeps an m2o foreign key', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+		{ schema: schemaInactiveRelated },
 	);
 
 	expect(result).toEqual(['id', 'title', 'author']);
 });
 
-test('converting *.* drops an o2m alias whose collection is gone, but still expands a live relation', async () => {
-	fetchAllowedFieldsMock.mockResolvedValueOnce(['*']);
-
-	const result = await convertWildcards(
-		{ collection: 'articles', fields: ['*.*'], alias: {}, accountability, backlink: true },
-		{ knex: db, schema: schemaInactiveRelated },
+test('converting *.* drops an o2m alias whose collection is gone, but still expands a live relation', () => {
+	const { fields: result } = convertWildcards(
+		{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+		{ schema: schemaInactiveRelated },
 	);
 
 	expect(result).toEqual(['author.*', 'id', 'title']);
+});
+
+describe('implicit', () => {
+	test('includes the fields * expands to', () => {
+		const { implicit } = convertWildcards(
+			{ collection: 'articles', fields: ['*'], alias: { alias: 'id' }, backlink: true },
+			{ schema },
+		);
+
+		expect([...implicit]).toEqual(['id', 'title', 'date', 'alias']);
+	});
+
+	test('excludes the fields requested by name as well', () => {
+		const { implicit } = convertWildcards(
+			{ collection: 'articles', fields: ['*', 'title'], alias: {}, backlink: true },
+			{ schema },
+		);
+
+		expect([...implicit]).toEqual(['id', 'date']);
+	});
+
+	test('includes the relations and fields *.* expands to, but not its aliases', () => {
+		const { implicit } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect([...implicit]).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+	});
+
+	test('is empty without wildcards', () => {
+		const { implicit } = convertWildcards(
+			{ collection: 'articles', fields: ['id', 'title'], alias: {}, backlink: true },
+			{ schema },
+		);
+
+		expect(implicit.size).toBe(0);
+	});
 });

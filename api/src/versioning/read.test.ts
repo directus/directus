@@ -35,7 +35,7 @@ function shadowFields(collection: string, query: Query, context: Context) {
 
 	return Object.fromEntries(
 		getFieldAccess(ast, context)
-			.requirements.filter(({ collection }) => collection.startsWith('directus_shadow_'))
+			.filter(({ collection }) => collection.startsWith('directus_shadow_'))
 			.map(({ collection, fields }) => [collection, [...fields]]),
 	);
 }
@@ -168,10 +168,7 @@ function setup(options: Options = {}) {
 function getAst(collection: string, query: Query) {
 	const db = knex.default({ client: CLIENTS.postgres });
 
-	return getAstFromQuery(
-		{ collection, query, accountability: null, versioned: true },
-		{ knex: db, schema: extractVersioning(db, builtSchema) },
-	);
+	return getAstFromQuery({ collection, query, versioned: true }, { schema: extractVersioning(db, builtSchema) });
 }
 
 async function read(collection: string, query: Query, options: Options = {}) {
@@ -187,7 +184,7 @@ async function read(collection: string, query: Query, options: Options = {}) {
 			.map((permission) => ({ action: 'read', permissions: {}, fields: ['*'], ...permission }) as Permission),
 	);
 
-	let ast = await getAstFromQuery({ collection, query, accountability, versioned: true }, context);
+	let ast = getAstFromQuery({ collection, query, versioned: true }, context);
 
 	ast = await validateAst({ ast, action: 'read', accountability }, context);
 
@@ -212,7 +209,7 @@ describe('version system fields', () => {
 		.sort();
 
 	test('splits version system fields off the other fields', async () => {
-		const ast = await getAst('articles', { fields: ['id', 'directus_version.type'] });
+		const ast = getAst('articles', { fields: ['id', 'directus_version.type'] });
 
 		expect(ast.children).toEqual([
 			expect.objectContaining({ type: 'field', name: 'id' }),
@@ -221,31 +218,31 @@ describe('version system fields', () => {
 	});
 
 	test('returns the id for directus_version, without duplicates', async () => {
-		const ast = await getAst('articles', { fields: ['directus_version', 'directus_version.id'] });
+		const ast = getAst('articles', { fields: ['directus_version', 'directus_version.id'] });
 
 		expect(getVersionFields(ast.children)).toEqual(['directus_version.id']);
 	});
 
 	test('returns the id for *', async () => {
-		const ast = await getAst('articles', { fields: ['*'] });
+		const ast = getAst('articles', { fields: ['*'] });
 
 		expect(getVersionFields(ast.children)).toEqual(['directus_version.id']);
 	});
 
 	test('returns every key for directus_version.*', async () => {
-		const ast = await getAst('articles', { fields: ['id', 'directus_version.type', 'directus_version.*'] });
+		const ast = getAst('articles', { fields: ['id', 'directus_version.type', 'directus_version.*'] });
 
 		expect(getVersionFields(ast.children).sort()).toEqual(allFields);
 	});
 
 	test('combines the id of the wildcard with other keys', async () => {
-		const ast = await getAst('articles', { fields: ['*', 'directus_version.type'] });
+		const ast = getAst('articles', { fields: ['*', 'directus_version.type'] });
 
 		expect(getVersionFields(ast.children).sort()).toEqual(['directus_version.id', 'directus_version.type']);
 	});
 
 	test('marks every level as versioned, without version nodes when no version system fields are requested', async () => {
-		const ast = await getAst('articles', { fields: ['id', 'author.name'] });
+		const ast = getAst('articles', { fields: ['id', 'author.name'] });
 		const node = ast.children.find((child) => child.type === 'm2o')!;
 
 		expect(ast.versioned).toBe(true);
@@ -562,7 +559,7 @@ describe('fields', () => {
 	});
 
 	test('returns version system fields through aliased relations', async () => {
-		const ast = await getAst('articles', { fields: ['writer.directus_version.type'], alias: { writer: 'author' } });
+		const ast = getAst('articles', { fields: ['writer.directus_version.type'], alias: { writer: 'author' } });
 		const node = ast.children.find((child) => child.type === 'm2o')!;
 
 		expect(node.fieldKey).toBe('writer');
@@ -570,7 +567,7 @@ describe('fields', () => {
 	});
 
 	test('returns version system fields of every related collection of unscoped a2o fields', async () => {
-		const ast = await getAst('posts', { fields: ['item.directus_version.type'] });
+		const ast = getAst('posts', { fields: ['item.directus_version.type'] });
 		const node = ast.children.find((child) => child.type === 'a2o')!;
 
 		expect(node.type === 'a2o' && node.children).toEqual({
@@ -606,7 +603,7 @@ describe('fields', () => {
 	});
 
 	test('returns all version system fields for *.* and the version id of related items', async () => {
-		const ast = await getAst('articles', { fields: ['*.*'] });
+		const ast = getAst('articles', { fields: ['*.*'] });
 		const node = ast.children.find((child) => child.type === 'm2o')!;
 
 		expect(getVersionFields(ast.children).sort()).toEqual(
@@ -619,7 +616,7 @@ describe('fields', () => {
 	});
 
 	test('ignores version system fields of paths that are no relation', async () => {
-		const ast = await getAst('articles', { fields: ['id', 'title.directus_version.type'] });
+		const ast = getAst('articles', { fields: ['id', 'title.directus_version.type'] });
 
 		expect(ast.children).toEqual([expect.objectContaining({ type: 'field', name: 'id' })]);
 	});
@@ -2669,13 +2666,11 @@ describe('shadow tables', () => {
 			cases: [],
 		} as unknown as AST;
 
-		expect(
-			getFieldAccess(ast, context).requirements.filter(({ collection }) => collection.startsWith('directus_shadow_')),
-		).toEqual([
+		expect(getFieldAccess(ast, context).filter(({ collection }) => collection.startsWith('directus_shadow_'))).toEqual([
 			{
 				path: '',
 				collection: 'directus_shadow_articles',
-				group: 'read',
+				checkedAs: 'read',
 				fields: new Set(['title']),
 				grantedBy: ['directus_shadow_articles'],
 				optional: false,
@@ -2683,7 +2678,7 @@ describe('shadow tables', () => {
 			{
 				path: 'author',
 				collection: 'directus_shadow_authors',
-				group: 'read',
+				checkedAs: 'read',
 				fields: new Set(),
 				grantedBy: ['directus_shadow_authors'],
 				optional: false,

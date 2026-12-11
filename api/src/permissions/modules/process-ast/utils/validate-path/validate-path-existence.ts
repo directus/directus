@@ -1,13 +1,16 @@
 import type { SchemaOverview } from '@directus/types';
 import { VERSION_FIELD } from '../../../../../services/version-tables/constants.js';
 import { isVersionSystemField } from '../../../../../versioning/fields.js';
+import { isShadowCollection } from '../../../../../versioning/schema.js';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from './create-error.js';
 
 /**
  * Throws if the collection or any of the fields don't exist, including version system fields, `directus_version.<key>`,
- * which aren't fields of the collection
+ * which aren't fields of the collection. Shadow tables aren't collections of the schema and are skipped.
  */
 export function validatePathExistence(schema: SchemaOverview, collection: string, fields: Set<string>, path: string) {
+	if (isShadowCollection(schema, collection)) return;
+
 	const collectionOverview = schema.collections[collection];
 
 	if (collectionOverview === undefined) {

@@ -540,17 +540,9 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 					)
 				: query;
 
-		let ast = await getAstFromQuery(
-			{
-				collection: this.collection,
-				query: updatedQuery,
-				accountability: this.accountability,
-				versioned: isVersioned,
-			},
-			{
-				schema: this.schema,
-				knex: this.knex,
-			},
+		let ast = getAstFromQuery(
+			{ collection: this.collection, query: updatedQuery, versioned: isVersioned },
+			{ schema: this.schema },
 		);
 
 		ast = await validateAst(

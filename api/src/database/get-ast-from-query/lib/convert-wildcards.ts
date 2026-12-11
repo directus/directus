@@ -1,8 +1,5 @@
-import type { Accountability, Query, Relation, SchemaOverview } from '@directus/types';
+import type { Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
-import type { Knex } from 'knex';
-import { cloneDeep } from 'lodash-es';
-import { fetchAllowedFields } from '../../../permissions/modules/fetch-allowed-fields/fetch-allowed-fields.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../../../services/version-tables/constants.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
@@ -13,7 +10,6 @@ export interface ConvertWildcardsOptions {
 	collection: string;
 	fields: string[];
 	alias: Query['alias'];
-	accountability: Accountability | null;
 	backlink: boolean | undefined;
 	/**
 	 * Expand wildcards to version system fields as well: `*` to `directus_version` (its id), `*.*` and
@@ -24,37 +20,30 @@ export interface ConvertWildcardsOptions {
 
 export interface ConvertWildCardsContext {
 	schema: SchemaOverview;
-	knex: Knex;
 	parentRelation?: Relation;
 }
 
-export async function convertWildcards(options: ConvertWildcardsOptions, context: ConvertWildCardsContext) {
-	const fields = cloneDeep(options.fields);
+export interface ConvertedWildcards {
+	fields: string[];
+	/** Fields a wildcard expanded to that weren't requested by name as well, see `FieldNode['implicit']` */
+	implicit: Set<string>;
+}
 
-	const fieldsInCollection = Object.entries(context.schema.collections[options.collection]!.fields).map(
-		([name]) => name,
-	);
+/**
+ * Expand the wildcards of the fields to the fields of the collection. Doesn't check permissions: fields the user can't
+ * read are dropped from the expansion by `validateAst`, which `implicit` tells which ones it may drop.
+ */
+export function convertWildcards(
+	options: ConvertWildcardsOptions,
+	context: ConvertWildCardsContext,
+): ConvertedWildcards {
+	const fields = [...options.fields];
+	const explicit = new Set(options.fields.filter((fieldKey) => !fieldKey.includes('*')));
+	const expanded = new Set<string>();
 
-	let allowedFields: string[] | null = fieldsInCollection;
+	const fieldsInCollection = Object.keys(context.schema.collections[options.collection]!.fields);
 
-	if (options.accountability && options.accountability.admin === false) {
-		allowedFields = await fetchAllowedFields(
-			{
-				collection: options.collection,
-				action: 'read',
-				accountability: options.accountability,
-				versioned: options.versioned,
-			},
-			context,
-		);
-	}
-
-	if (!allowedFields || allowedFields.length === 0) return [];
-
-	// In case of full read permissions
-	if (allowedFields.includes('*')) allowedFields = fieldsInCollection;
-
-	allowedFields = allowedFields.filter((fieldKey) => {
+	const traversableFields = fieldsInCollection.filter((fieldKey) => {
 		const relation = getRelation(context.schema.relations, options.collection, fieldKey);
 
 		if (!relation || (relation.collection === options.collection && relation.field === fieldKey)) {
@@ -81,66 +70,36 @@ export async function convertWildcards(options: ConvertWildcardsOptions, context
 		}
 
 		if (fieldKey === '*') {
-			const aliases = Object.keys(options.alias ?? {});
+			const aliases = Object.keys(options.alias ?? {}).filter((fieldKey) => {
+				const field = getAliasedField(options.alias![fieldKey]!);
+				return field !== null && traversableFields.includes(field);
+			});
 
-			// Set to all fields in collection
-			if (allowedFields.includes('*')) {
-				fields.splice(index, 1, ...fieldsInCollection, ...aliases, ...versionIdField);
-			} else {
-				// Set to all allowed fields
-				const allowedAliases = aliases.filter((fieldKey) => {
-					const aliasValue = options.alias![fieldKey]!;
+			for (const fieldKey of [...traversableFields, ...aliases]) expanded.add(fieldKey);
 
-					if (extractFunctionName(aliasValue) === 'json') {
-						try {
-							const { field } = parseJsonFunction(aliasValue);
-							return allowedFields.includes(field);
-						} catch {
-							return false;
-						}
-					}
-
-					const { fieldName } = parseFilterKey(aliasValue);
-					return allowedFields.includes(fieldName);
-				});
-
-				fields.splice(index, 1, ...allowedFields, ...allowedAliases, ...versionIdField);
-			}
+			fields.splice(index, 1, ...traversableFields, ...aliases, ...versionIdField);
 		}
 
 		// Swap *.* case for *,<relational-field>.*,<another-relational>.*
 		if (fieldKey.includes('.') && fieldKey.split('.')[0] === '*') {
 			const parts = fieldKey.split('.');
 
-			let relationalFields: string[] = [];
+			const relationalFields = traversableFields.filter((fieldKey) => {
+				const relation = getRelation(context.schema.relations, options.collection, fieldKey);
 
-			if (allowedFields.includes('*')) {
-				relationalFields = context.schema.relations.reduce<string[]>((acc, relation) => {
-					if (relation.collection === options.collection && !acc.includes(relation.field)) {
-						acc.push(relation.field);
-					}
-
-					if (relation.related_collection === options.collection && !acc.includes(relation.meta!.one_field!)) {
-						acc.push(relation.meta!.one_field!);
-					}
-
-					return acc;
-				}, []);
-			} else {
-				relationalFields = allowedFields.filter(
-					(fieldKey) => getRelation(context.schema.relations, options.collection, fieldKey) !== undefined,
-				);
-			}
-
-			relationalFields = relationalFields.filter((relationField) => {
-				const relation = getRelation(context.schema.relations, options.collection, relationField);
-
+				if (!relation) return false;
 				if (options.backlink === false && relation === context.parentRelation) return false;
 
-				return isRelationTraversable(context.schema, options.collection, relationField, relation);
+				return isRelationTraversable(context.schema, options.collection, fieldKey, relation);
 			});
 
-			const nonRelationalFields = allowedFields.filter((fieldKey) => relationalFields.includes(fieldKey) === false);
+			const nonRelationalFields = traversableFields.filter((fieldKey) => relationalFields.includes(fieldKey) === false);
+
+			const relationalExpansions = relationalFields.map(
+				(relationalField) => `${relationalField}.${parts.slice(1).join('.')}`,
+			);
+
+			for (const fieldKey of [...relationalExpansions, ...nonRelationalFields]) expanded.add(fieldKey);
 
 			const aliasFields = Object.keys(options.alias ?? {}).map((fieldKey) => {
 				const name = options.alias![fieldKey];
@@ -152,20 +111,26 @@ export async function convertWildcards(options: ConvertWildcardsOptions, context
 				return fieldKey;
 			});
 
-			fields.splice(
-				index,
-				1,
-				...[
-					...relationalFields.map((relationalField) => {
-						return `${relationalField}.${parts.slice(1).join('.')}`;
-					}),
-					...nonRelationalFields,
-					...aliasFields,
-					...versionFields,
-				],
-			);
+			fields.splice(index, 1, ...relationalExpansions, ...nonRelationalFields, ...aliasFields, ...versionFields);
 		}
 	}
 
-	return fields;
+	const implicit = new Set([...expanded].filter((fieldKey) => !explicit.has(fieldKey)));
+
+	return { fields, implicit };
+}
+
+/**
+ * Field of the collection the value of an alias reads, f.e. `date` for `year(date)`
+ */
+function getAliasedField(aliasValue: string): string | null {
+	if (extractFunctionName(aliasValue) === 'json') {
+		try {
+			return parseJsonFunction(aliasValue).field;
+		} catch {
+			return null;
+		}
+	}
+
+	return parseFilterKey(aliasValue).fieldName;
 }

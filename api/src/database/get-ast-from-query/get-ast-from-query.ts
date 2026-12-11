@@ -1,14 +1,12 @@
-import type { Accountability, Query, SchemaOverview } from '@directus/types';
-import type { Knex } from 'knex';
+import type { Query, SchemaOverview } from '@directus/types';
 import { cloneDeep, isEmpty, uniq } from 'lodash-es';
 import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
-import { getAllowedSort } from './utils/get-allowed-sort.js';
+import { getDefaultSort } from './utils/get-default-sort.js';
 
 export interface GetAstFromQueryOptions {
 	collection: string;
 	query: Query;
-	accountability: Accountability | null;
 	/**
 	 * Include versions of the items, for versioned collections
 	 */
@@ -16,7 +14,6 @@ export interface GetAstFromQueryOptions {
 }
 
 export interface GetAstFromQueryContext {
-	knex: Knex;
 	schema: SchemaOverview;
 }
 
@@ -25,9 +22,10 @@ export interface GetAstFromQueryContext {
  * Resolves the requested fields (wildcards, aliases, functions, nested relations) into a tree of nodes,
  * each holding the query for its level. With `versioned`, each level splits off its version system fields into a
  * version node, and relations get the column that links them to versions.
- * Performs no permission checks; the result is meant to go through `validateAst` before `runAst`.
+ * Performs no permission checks: wildcards expand to every field and relations are included regardless of access.
+ * The result has to go through `validateAst` before `runAst`, which drops what the user can't read.
  */
-export async function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): Promise<AST> {
+export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): AST {
 	options.query = cloneDeep(options.query);
 
 	let fields = options.query.fields ?? ['*'];
@@ -68,7 +66,10 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 	delete options.query.fields;
 	delete options.query.deep;
 
-	options.query.sort ??= await getAllowedSort(options, context);
+	if (options.query.sort == null) {
+		options.query.sort = getDefaultSort({ collection: options.collection, query: options.query }, context);
+		if (!options.query.group?.[0]) ast.defaultSort = true;
+	}
 
 	// When no group by is supplied, but an aggregate function is used, only a single row will be
 	// returned. In those cases, we'll ignore the sort field altogether
@@ -76,13 +77,12 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 		delete options.query.sort;
 	}
 
-	ast.children = await parseFields(
+	ast.children = parseFields(
 		{
 			parentCollection: options.collection,
 			fields,
 			query: options.query,
 			deep,
-			accountability: options.accountability,
 			versioned: options.versioned,
 		},
 		context,
