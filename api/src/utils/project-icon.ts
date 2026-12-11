@@ -1,6 +1,8 @@
 import type { RequestHandler } from 'express';
 import sharp from 'sharp';
 import getDatabase from '../database/index.js';
+import { useLogger } from '../logger/index.js';
+import { getStorage } from '../storage/index.js';
 
 const DEFAULT_COLOR = '#6644FF';
 
@@ -18,33 +20,68 @@ export function getProjectIconSvg(color: string | null | undefined): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="100" fill="${fill}"/><path d="${DIRECTUS_LOGO_PATH}" fill="#FFF"/></svg>`;
 }
 
-let cached: { color: string | null; png: Buffer } | undefined;
+let cached: { key: string; png: Buffer } | undefined;
 
 /**
- * The project icon as a 64px PNG, the format every MCP client and favicon reader accepts.
+ * The project icon as a 64px PNG, the format every MCP client and favicon reader accepts. Uses the custom favicon
+ * from Settings → Appearance when set (already public, like the app's own favicon), otherwise the Directus mark in
+ * the project color.
  */
-export async function getProjectIconPng(color: string | null): Promise<Buffer> {
-	if (cached?.color !== color) {
-		cached = {
-			color,
-			png: await sharp(Buffer.from(getProjectIconSvg(color)))
-				.resize(64, 64)
-				.png()
-				.toBuffer(),
-		};
+export async function getProjectIconPng(): Promise<Buffer> {
+	const knex = getDatabase();
+	const settings = await knex.select('project_color', 'public_favicon').from('directus_settings').first();
+
+	const favicon = settings?.public_favicon
+		? await knex
+				.select('storage', 'filename_disk', 'filesize', 'modified_on')
+				.from('directus_files')
+				.where('id', settings.public_favicon)
+				.first()
+		: undefined;
+
+	const color: string | null = settings?.project_color ?? null;
+	const key = favicon ? `file:${favicon.filename_disk}:${favicon.filesize}:${favicon.modified_on}` : `color:${color}`;
+
+	if (cached?.key !== key) {
+		cached = { key, png: (favicon && (await renderFavicon(favicon))) || (await renderMark(color)) };
 	}
 
 	return cached.png;
 }
 
+async function renderFavicon(file: { storage: string; filename_disk: string }): Promise<Buffer | null> {
+	try {
+		const storage = await getStorage();
+		const stream = await storage.location(file.storage).read(file.filename_disk);
+		const chunks: Buffer[] = [];
+
+		for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+
+		return await sharp(Buffer.concat(chunks))
+			.resize(64, 64, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+			.png()
+			.toBuffer();
+	} catch (error) {
+		// Formats sharp can't read (like .ico) or a missing file fall back to the generated mark
+		useLogger().warn(error, 'Could not render the custom favicon as the project icon');
+		return null;
+	}
+}
+
+function renderMark(color: string | null): Promise<Buffer> {
+	return sharp(Buffer.from(getProjectIconSvg(color)))
+		.resize(64, 64)
+		.png()
+		.toBuffer();
+}
+
 /**
- * Serves the project icon at /favicon.ico, so tools that read a site's favicon (MCP clients among them) show the
- * project instead of whatever sits in front of Directus.
+ * Serves the project icon at /favicon.ico. Claude shows a custom connector's icon from a favicon lookup on the
+ * connector's root domain, so this only reaches Claude when Directus runs on its own root domain.
  */
 export const faviconHandler: RequestHandler = async (_req, res, next) => {
 	try {
-		const settings = await getDatabase().select('project_color').from('directus_settings').first();
-		const png = await getProjectIconPng(settings?.project_color ?? null);
+		const png = await getProjectIconPng();
 
 		res.set('Content-Type', 'image/png');
 		res.set('Cache-Control', 'public, max-age=3600');
