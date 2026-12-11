@@ -164,6 +164,19 @@ describe('*.*', () => {
 		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'plain', 'writer.*']);
 	});
 
+	test("should leave out aliases of missing fields and json aliases that can't be parsed", () => {
+		vi.mocked(parseJsonFunction).mockImplementationOnce(() => {
+			throw new Error();
+		});
+
+		const { fields } = convertWildcards(
+			{ collection: 'articles', fields: ['*.*'], alias: { missing: 'invalid', broken: 'json(title)' }, backlink: true },
+			{ schema: schemaRelational },
+		);
+
+		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+	});
+
 	test('should expand without aliases when alias is null', () => {
 		const { fields } = convertWildcards(
 			{ collection: 'articles', fields: ['*.*'], alias: null, backlink: true },

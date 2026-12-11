@@ -54,6 +54,12 @@ export function convertWildcards(
 		return isRelationTraversable(context.schema, options.collection, fieldKey, relation);
 	});
 
+	// Aliases of fields that don't exist or of json paths that can't be parsed are left out
+	const aliases = Object.keys(options.alias ?? {}).filter((alias) => {
+		const field = getAliasedField(options.alias![alias]!);
+		return field !== null && traversableFields.includes(field);
+	});
+
 	const versionField = options.versioned ? [VERSION_FIELD] : [];
 
 	const versionFields = options.versioned
@@ -79,11 +85,6 @@ export function convertWildcards(
 		}
 
 		if (fieldKey === '*') {
-			const aliases = Object.keys(options.alias ?? {}).filter((fieldKey) => {
-				const field = getAliasedField(options.alias![fieldKey]!);
-				return field !== null && traversableFields.includes(field);
-			});
-
 			expandWith(index, [...traversableFields, ...aliases, ...versionField]);
 		}
 
@@ -106,14 +107,14 @@ export function convertWildcards(
 				(relationalField) => `${relationalField}.${parts.slice(1).join('.')}`,
 			);
 
-			const aliasFields = Object.keys(options.alias ?? {}).map((fieldKey) => {
-				const name = options.alias![fieldKey];
+			const aliasFields = aliases.map((alias) => {
+				const name = options.alias![alias]!;
 
-				if (relationalFields.includes(name!)) {
-					return `${fieldKey}.${parts.slice(1).join('.')}`;
+				if (relationalFields.includes(name)) {
+					return `${alias}.${parts.slice(1).join('.')}`;
 				}
 
-				return fieldKey;
+				return alias;
 			});
 
 			expandWith(index, [...relationalExpansions, ...nonRelationalFields, ...aliasFields, ...versionFields]);
