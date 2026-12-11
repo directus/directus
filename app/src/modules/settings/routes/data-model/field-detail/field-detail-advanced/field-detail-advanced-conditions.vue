@@ -22,7 +22,8 @@ const conditionsSync = computed({
 		return { conditions: conditions.value };
 	},
 	set(value) {
-		conditions.value = value.conditions;
+		// VForm drops a key from its edits once it matches the initial value again
+		conditions.value = 'conditions' in value ? value.conditions : conditionsInitial.conditions;
 	},
 });
 
