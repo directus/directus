@@ -13,6 +13,7 @@ import { isArray, merge } from 'lodash-es';
 import { getExtensionsPath } from '../extensions/lib/get-extensions-path.js';
 import { useLogger } from '../logger/index.js';
 import { useMetrics } from '../metrics/index.js';
+import { onDatabaseQuery } from '../permissions/utils/request-memo.js';
 import { getConfigFromEnv } from '../utils/get-config-from-env.js';
 import { getHelpers } from './helpers/index.js';
 
@@ -132,6 +133,7 @@ export function getDatabase(): Knex {
 		.on('query', ({ __knexUid }: QueryInfo) => {
 			times.set(__knexUid, performance.now());
 		})
+		.on('query', onDatabaseQuery)
 		.on('query-response', (_response, queryInfo: QueryInfo) => {
 			const time = times.get(queryInfo.__knexUid);
 			let delta;
