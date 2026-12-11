@@ -19,7 +19,7 @@ import { UserIntegrityCheckFlag } from '@directus/types';
 import { getRelationsForCollection, mergeFilters } from '@directus/utils';
 import type Keyv from 'keyv';
 import type { Knex } from 'knex';
-import { assign, clone, cloneDeep, difference, omit, pick, without } from 'lodash-es';
+import { clone, cloneDeep, difference, omit, pick, without } from 'lodash-es';
 import { getCache } from '../cache.js';
 import { translateDatabaseError } from '../database/errors/translate.js';
 import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
@@ -514,8 +514,6 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	 * Get items by query.
 	 */
 	async readByQuery(query: Query, opts?: QueryOptions): Promise<Item[]> {
-		await this.assertCollectionActive('read');
-
 		const isVersioned = isVersionedQuery(query);
 
 		if (isVersioned && !this.schema.collections[this.collection]?.versioned) {
@@ -1224,8 +1222,6 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	 * Read/treat collection as singleton.
 	 */
 	async readSingleton(query: Query, opts?: QueryOptions): Promise<Partial<Item>> {
-		await this.assertCollectionActive('read');
-
 		query = clone(query);
 
 		query.limit = 1;
