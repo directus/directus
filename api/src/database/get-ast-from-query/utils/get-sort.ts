@@ -8,7 +8,7 @@ export type GetSortOptions = {
 	relation?: Relation | undefined;
 };
 
-export type DefaultSort = {
+export type GetSortResult = {
 	sort: string[];
 	/** See `AST['defaultSort']` */
 	defaultSort: boolean;
@@ -18,7 +18,7 @@ export type DefaultSort = {
  * Sort of a collection read, the requested one or a default. Doesn't check permissions, `validateAst` replaces a field
  * the user can't read when `defaultSort` is set, see `AST['defaultSort']`.
  */
-export function getSort(options: GetSortOptions, context: { schema: SchemaOverview }): DefaultSort {
+export function getSort(options: GetSortOptions, context: { schema: SchemaOverview }): GetSortResult {
 	if (options.sort != null) return { sort: options.sort, defaultSort: false };
 
 	// A grouped query can only be sorted by a grouped column. Not a default sort: the group fields are requested
