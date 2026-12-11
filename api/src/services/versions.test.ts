@@ -407,6 +407,44 @@ describe('Integration Tests', () => {
 			});
 		});
 
+		describe('readOne primary key mapping', () => {
+			test('keeps a manually entered primary key on an item-less version', async () => {
+				vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
+					collection: 'articles_track_all',
+					item: null,
+					delta: { id: 'manual-key', title: 'Draft' },
+				});
+
+				const version = await service.readOne('version-id');
+
+				expect(version.delta).toMatchObject({ id: 'manual-key', title: 'Draft' });
+			});
+
+			test('returns a null primary key on an item-less version without one', async () => {
+				vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
+					collection: 'articles_track_all',
+					item: null,
+					delta: { title: 'Draft' },
+				});
+
+				const version = await service.readOne('version-id');
+
+				expect(version.delta).toMatchObject({ id: null, title: 'Draft' });
+			});
+
+			test('uses the item of the version over a primary key in the delta', async () => {
+				vi.spyOn(ItemsService.prototype, 'readOne').mockResolvedValue({
+					collection: 'articles_track_all',
+					item: '1',
+					delta: { id: 'other', title: 'Draft' },
+				});
+
+				const version = await service.readOne('version-id');
+
+				expect(version.delta).toMatchObject({ id: '1', title: 'Draft' });
+			});
+		});
+
 		describe('createOne item-less on singleton', () => {
 			test('throws when the singleton already contains a published item', async () => {
 				tracker.on.select('singleton_collection').response([{ id: 1 }]);

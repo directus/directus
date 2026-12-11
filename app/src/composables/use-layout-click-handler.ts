@@ -38,7 +38,7 @@ export function useLayoutClickHandler({ props, selection, primaryKeyField, versi
 				selection.value = selection.value.filter((item) => item !== selectionId);
 			}
 		} else {
-			const isItemless = primaryKey === null && versionItemId !== null;
+			const isItemless = versionItemId !== null && (item.$meta?.itemless === true || primaryKey === null);
 
 			const route = getItemRoute(
 				props.collection,
