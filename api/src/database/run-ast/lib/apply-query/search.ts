@@ -3,9 +3,17 @@ import type { FieldOverview, NumericType, Permission, SchemaOverview } from '@di
 import { isIn, isValidUuid, parseNumericString } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getCases } from '../../../../permissions/modules/process-ast/lib/get-cases.js';
+import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
+import { findUnionCollection } from '../../../../versioning/schema.js';
 import { getHelpers } from '../../../helpers/index.js';
 import { applyFilter } from './filter/index.js';
+
+/** Rows of the search with the permissions of one collection, live or version rows of a union collection */
+type SearchScope = {
+	permissionsCollection: string;
+	versionType: '=' | '<>' | null;
+};
 
 export function applySearch(
 	knex: Knex,
@@ -18,45 +26,72 @@ export function applySearch(
 ) {
 	const { number: numberHelper } = getHelpers(knex);
 
-	const allowedFields = new Set(permissions.filter((p) => p.collection === collection).flatMap((p) => p.fields ?? []));
+	const [liveCollection, collectionVersioning] = findUnionCollection(schema, collection) ?? [collection, null];
 
-	let fields = Object.entries(schema.collections[collection]!.fields);
+	// The union collection has no permissions of its own: live items are read with the ones of their collection,
+	// versions with the ones of the shadow table, matching the cases of the level
+	const scopes: SearchScope[] = collectionVersioning
+		? [
+				{ permissionsCollection: liveCollection, versionType: '=' },
+				...(collectionVersioning.shadow
+					? [{ permissionsCollection: collectionVersioning.shadow.collection, versionType: '<>' as const }]
+					: []),
+			]
+		: [{ permissionsCollection: collection, versionType: null }];
 
-	// filter out fields that are not searchable
-	fields = fields.filter(([_name, field]) => field.searchable !== false && field.special.includes('conceal') !== true);
-
-	const { cases, caseMap } = getCases(collection, permissions, []);
-
-	// Add field restrictions if non-admin and "everything" is not allowed
-	if (cases.length !== 0 && !allowedFields.has('*')) {
-		fields = fields.filter((field) => allowedFields.has(field[0]));
-	}
+	// Only the fields of the live collection are searched, not the version fields of a union collection
+	const searchableFields = Object.entries(schema.collections[liveCollection]!.fields).filter(
+		([_name, field]) => field.searchable !== false && field.special.includes('conceal') !== true,
+	);
 
 	dbQuery.andWhere(function (queryBuilder) {
 		let needsFallbackCondition = true;
 
-		fields.forEach(([name, field]) => {
-			// only account for when cases when full access is not given
-			const whenCases = allowedFields.has('*') ? [] : (caseMap[name] ?? []).map((caseIndex) => cases[caseIndex]!);
+		for (const scope of scopes) {
+			const { cases, caseMap } = getCases(scope.permissionsCollection, permissions, []);
 
-			const fieldType = getFieldType(field);
+			const allowedFields = new Set(
+				permissions.filter((p) => p.collection === scope.permissionsCollection).flatMap((p) => p.fields ?? []),
+			);
 
-			if (fieldType !== null) {
-				needsFallbackCondition = false;
+			// Add field restrictions if non-admin and "everything" is not allowed
+			const fields = searchableFields
+				.filter(([name]) => cases.length === 0 || allowedFields.has('*') || allowedFields.has(name))
+				.map(([name, field]) => [name, getFieldType(field)] as const)
+				.filter((entry): entry is [string, 'string' | 'numeric' | 'uuid'] => entry[1] !== null);
+
+			if (fields.length === 0) continue;
+
+			needsFallbackCondition = false;
+
+			const addFieldConditions = (builder: Knex.QueryBuilder) => {
+				for (const [name, fieldType] of fields) {
+					// only account for when cases when full access is not given
+					const whenCases = allowedFields.has('*') ? [] : (caseMap[name] ?? []).map((caseIndex) => cases[caseIndex]!);
+
+					if (cases.length !== 0 && whenCases.length !== 0) {
+						builder.orWhere((subQuery) => {
+							addSearchCondition(subQuery, name, fieldType, 'and');
+
+							applyFilter(knex, schema, subQuery, { _or: whenCases }, collection, aliasMap, cases, permissions);
+						});
+					} else {
+						addSearchCondition(builder, name, fieldType, 'or');
+					}
+				}
+			};
+
+			if (scope.versionType === null) {
+				addFieldConditions(queryBuilder);
 			} else {
-				return;
-			}
+				const versionType = scope.versionType;
 
-			if (cases.length !== 0 && whenCases?.length !== 0) {
 				queryBuilder.orWhere((subQuery) => {
-					addSearchCondition(subQuery, name, fieldType, 'and');
-
-					applyFilter(knex, schema, subQuery, { _or: whenCases }, collection, aliasMap, cases, permissions);
+					subQuery.where(`${collection}.${VERSION_SYSTEM_FIELDS.type}`, versionType, 'published');
+					subQuery.andWhere(addFieldConditions);
 				});
-			} else {
-				addSearchCondition(queryBuilder, name, fieldType, 'or');
 			}
-		});
+		}
 
 		if (needsFallbackCondition) {
 			queryBuilder.orWhereRaw('1 = 0');

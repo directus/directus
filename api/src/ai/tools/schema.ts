@@ -29,8 +29,7 @@ export const QueryInputSchema = z
 			max: z.array(z.string()).optional(),
 		}),
 		backlink: z.boolean(),
-		version: z.string(),
-		versionRaw: z.boolean(),
+		version: z.boolean(),
 		export: z.string(),
 		groupBy: z.array(z.string()),
 	})

@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import {
 	LINK_TABLE_PREFIX,
 	SHADOW_TABLE_PREFIX,
+	UNION_COLLECTION_PREFIX,
 	VERSION_REFERENCE_PREFIX,
 } from '../../../services/version-tables/constants.js';
 import type { VersionTableForeignKey } from '../../../services/version-tables/plan-version-tables.js';
@@ -33,6 +34,13 @@ export class VersioningHelper extends DatabaseHelper {
 
 	getLinkTableName(collection: string): string {
 		return this.prefixName(LINK_TABLE_PREFIX, collection, PRIMARY_KEY_SUFFIX.length);
+	}
+
+	/**
+	 * Alias for the UNION of live an shadow collection
+	 */
+	getUnionCollectionName(collection: string): string {
+		return this.prefixName(UNION_COLLECTION_PREFIX, collection);
 	}
 
 	/**

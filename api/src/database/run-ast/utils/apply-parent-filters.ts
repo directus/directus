@@ -2,6 +2,7 @@ import type { Item, SchemaOverview } from '@directus/types';
 import { toArray } from '@directus/utils';
 import { groupBy, isNil, merge, uniq } from 'lodash-es';
 import type { NestedCollectionNode, O2MNode } from '../../../types/ast.js';
+import { applyVersionedA2OParentFilter, applyVersionedParentFilter } from '../../../versioning/run.js';
 
 /**
  * Scope each nested relational node's query to the parent items that were already fetched, so nested
@@ -13,6 +14,8 @@ import type { NestedCollectionNode, O2MNode } from '../../../types/ast.js';
  *   foreign key field (and the sort field, if configured) is selected so the results can be mapped back.
  * - `a2o`: groups the parents' foreign keys by the collection named in the `one_collection_field` and adds a
  *   filter and limit per related collection.
+ *
+ * Nodes of a versioned read are delegated to the versioning helpers instead.
  *
  * Mutates the given nodes in place.
  *
@@ -32,6 +35,11 @@ export function applyParentFilters(
 		if (!nestedNode.relation) continue;
 
 		if (nestedNode.type === 'a2o') {
+			if (nestedNode.versioned) {
+				applyVersionedA2OParentFilter(nestedNode, parentItems, schema);
+				continue;
+			}
+
 			const parentsPerCollection = groupBy(parentItems, nestedNode.relation.meta!.one_collection_field!);
 
 			for (const relatedCollection of nestedNode.names) {
@@ -49,6 +57,11 @@ export function applyParentFilters(
 		if (nestedNode.type === 'o2m') {
 			addFieldIfMissing(nestedNode, nestedNode.relation.field);
 			if (nestedNode.relation.meta?.sort_field) addFieldIfMissing(nestedNode, nestedNode.relation.meta.sort_field);
+		}
+
+		if (nestedNode.versioned) {
+			applyVersionedParentFilter(nestedNode, parentItems, schema);
+			continue;
 		}
 
 		const [foreignField, parentField] =

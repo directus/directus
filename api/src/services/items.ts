@@ -1,4 +1,4 @@
-import { Action, isPublishedVersionKey } from '@directus/constants';
+import { Action } from '@directus/constants';
 import { ErrorCode, ForbiddenError, InvalidPayloadError, isDirectusError } from '@directus/errors';
 import { isSystemCollection } from '@directus/system-data';
 import type {
@@ -16,10 +16,10 @@ import type {
 	SchemaOverview,
 } from '@directus/types';
 import { UserIntegrityCheckFlag } from '@directus/types';
-import { getRelationsForCollection } from '@directus/utils';
+import { getRelationsForCollection, mergeFilters } from '@directus/utils';
 import type Keyv from 'keyv';
 import type { Knex } from 'knex';
-import { assign, clone, cloneDeep, difference, omit, pick, without } from 'lodash-es';
+import { clone, cloneDeep, difference, omit, pick, without } from 'lodash-es';
 import { getCache } from '../cache.js';
 import { translateDatabaseError } from '../database/errors/translate.js';
 import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
@@ -37,8 +37,9 @@ import { shouldClearCache } from '../utils/should-clear-cache.js';
 import { transaction } from '../utils/transaction.js';
 import { validateKeys } from '../utils/validate-keys.js';
 import { captureSeatCount, validateUserCountIntegrity } from '../utils/validate-user-count-integrity.js';
-import { handleVersion } from '../utils/versioning/handle-version.js';
+import { isVersionedQuery } from '../versioning/query.js';
 import { PayloadService } from './payload.js';
+import { VERSION_FIELD } from './version-tables/constants.js';
 
 export class ItemsService<Item extends AnyItem = AnyItem, Collection extends string = string>
 	implements AbstractService<Item>
@@ -513,10 +514,11 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	 * Get items by query.
 	 */
 	async readByQuery(query: Query, opts?: QueryOptions): Promise<Item[]> {
-		await this.assertCollectionActive('read');
+		const isVersioned = isVersionedQuery(query);
 
-		if (query.version && !isPublishedVersionKey(query.version)) {
-			return (await handleVersion(this, opts?.key ?? null, query, opts)) as Item[];
+		if (isVersioned && !this.schema.collections[this.collection]?.versioned) {
+			// TODO-CEW: This should use createCollectionForbiddenError
+			throw new ForbiddenError();
 		}
 
 		const updatedQuery =
@@ -537,16 +539,9 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 					)
 				: query;
 
-		let ast = await getAstFromQuery(
-			{
-				collection: this.collection,
-				query: updatedQuery,
-				accountability: this.accountability,
-			},
-			{
-				schema: this.schema,
-				knex: this.knex,
-			},
+		let ast = getAstFromQuery(
+			{ collection: this.collection, query: updatedQuery, versioned: isVersioned },
+			{ schema: this.schema },
 		);
 
 		ast = await validateAst(
@@ -611,10 +606,16 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 
 		validateKeys(this.schema, this.collection, primaryKeyField, key);
 
-		const filterWithKey = assign({}, query.filter, { [primaryKeyField]: { _eq: key } });
-		const queryWithKey = assign({}, query, { filter: filterWithKey });
+		const isVersioned = isVersionedQuery(query) && this.schema.collections[this.collection]?.versioned;
 
-		const results: Item[] = await this.readByQuery(queryWithKey, { ...opts, key });
+		const filter = mergeFilters([
+			{ [primaryKeyField]: { _eq: key } },
+			// Don't return draft items on versioning here as only 1 item can be returned published/archived is more important
+			isVersioned ? { [VERSION_FIELD]: { type: { _in: ['published', 'archived'] } } } : null,
+			query.filter,
+		]);
+
+		const results: Item[] = await this.readByQuery({ ...query, filter, limit: 1 }, opts);
 
 		if (results.length === 0) {
 			throw new ForbiddenError();
@@ -632,15 +633,9 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const primaryKeyField = getCollectionFromSchema(this.schema, this.collection).primary;
 		validateKeys(this.schema, this.collection, primaryKeyField, keys);
 
-		const filterWithKey = { _and: [{ [primaryKeyField]: { _in: keys } }, query.filter ?? {}] };
-		const queryWithKey = assign({}, query, { filter: filterWithKey });
+		const filter = mergeFilters([{ [primaryKeyField]: { _in: keys } }, query.filter]);
 
-		// Set query limit as the number of keys
-		if (Array.isArray(keys) && keys.length > 0 && !queryWithKey.limit) {
-			queryWithKey.limit = keys.length;
-		}
-
-		return await this.readByQuery(queryWithKey, opts);
+		return this.readByQuery({ ...query, filter: filter, limit: query.limit ?? -1 }, opts);
 	}
 
 	/**
@@ -651,7 +646,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	async updateByQuery(query: Query, data: Partial<Item>, opts?: MutationOptions): Promise<PrimaryKey[]> {
 		const keys = await this.getKeysByQuery(query);
 
-		return keys.length ? await this.updateMany(keys, data, opts) : [];
+		return keys.length ? this.updateMany(keys, data, opts) : [];
 	}
 
 	/**
@@ -1228,19 +1223,11 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	 * Read/treat collection as singleton.
 	 */
 	async readSingleton(query: Query, opts?: QueryOptions): Promise<Partial<Item>> {
-		await this.assertCollectionActive('read');
-
 		query = clone(query);
 
 		query.limit = 1;
 
 		const collectionInfo = getCollectionFromSchema(this.schema, this.collection);
-
-		if (query.version && !isPublishedVersionKey(query.version)) {
-			const primaryKeyField = collectionInfo.primary;
-			const key = (await this.knex.select(primaryKeyField).from(this.collection).first())?.[primaryKeyField];
-			opts = { ...opts, key };
-		}
 
 		const record = (await this.readByQuery(query, opts))[0];
 

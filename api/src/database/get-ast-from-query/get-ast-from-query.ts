@@ -1,47 +1,40 @@
-/**
- * Generate an AST based on a given collection and query
- */
-
-import type { Accountability, Query, SchemaOverview } from '@directus/types';
-import type { Knex } from 'knex';
-import { cloneDeep, uniq } from 'lodash-es';
+import type { Query, SchemaOverview } from '@directus/types';
+import { cloneDeep, isEmpty, uniq } from 'lodash-es';
 import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
-import { getAllowedSort } from './utils/get-allowed-sort.js';
+import { getSort } from './utils/get-sort.js';
 
 export interface GetAstFromQueryOptions {
 	collection: string;
 	query: Query;
-	accountability: Accountability | null;
+	/**
+	 * Include versions of the items, for versioned collections
+	 */
+	versioned?: boolean | undefined;
 }
 
 export interface GetAstFromQueryContext {
-	knex: Knex;
 	schema: SchemaOverview;
 }
 
-export async function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): Promise<AST> {
+/**
+ * First step of reading data: turns a collection + query into an AST.
+ * Resolves the requested fields (wildcards, aliases, functions, nested relations) into a tree of nodes,
+ * each holding the query for its level. With `versioned`, each level splits off its version system fields into a
+ * version node, and relations get the column that links them to versions.
+ * Performs no permission checks: wildcards expand to every field and relations are included regardless of access.
+ * The result has to go through `validateAst` before `runAst`, which drops what the user can't read.
+ */
+export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): AST {
 	options.query = cloneDeep(options.query);
 
-	const ast: AST = {
-		type: 'root',
-		name: options.collection,
-		query: options.query,
-		children: [],
-		cases: [],
-	};
-
-	let fields = ['*'];
-
-	if (options.query.fields) {
-		fields = options.query.fields;
-	}
+	let fields = options.query.fields ?? ['*'];
 
 	/**
 	 * When using aggregate functions, you can't have any other regular fields
 	 * selected. This makes sure you never end up in a non-aggregate fields selection error
 	 */
-	if (Object.keys(options.query.aggregate || {}).length > 0) {
+	if (!isEmpty(options.query.aggregate)) {
 		fields = [];
 	}
 
@@ -55,27 +48,47 @@ export async function getAstFromQuery(options: GetAstFromQueryOptions, context: 
 
 	fields = uniq(fields);
 
+	const versioned = options.versioned ?? false;
+
+	if (versioned) delete options.query.version;
+
+	const ast: AST = {
+		type: 'root',
+		name: options.collection,
+		query: options.query,
+		children: [],
+		cases: [],
+		versioned,
+		defaultSort: false,
+	};
+
 	const deep = options.query.deep || {};
 
 	// Prevent fields/deep from showing up in the query object in further use
 	delete options.query.fields;
 	delete options.query.deep;
 
-	options.query.sort ??= await getAllowedSort(options, context);
-
 	// When no group by is supplied, but an aggregate function is used, only a single row will be
 	// returned. In those cases, we'll ignore the sort field altogether
-	if (options.query.aggregate && Object.keys(options.query.aggregate).length && !options.query.group?.[0]) {
+	if (!isEmpty(options.query.aggregate) && isEmpty(options.query.group)) {
 		delete options.query.sort;
+	} else {
+		const { sort, defaultSort } = getSort(
+			{ collection: options.collection, sort: options.query.sort, group: options.query.group },
+			context,
+		);
+
+		options.query.sort = sort;
+		ast.defaultSort = defaultSort;
 	}
 
-	ast.children = await parseFields(
+	ast.children = parseFields(
 		{
 			parentCollection: options.collection,
 			fields,
 			query: options.query,
 			deep,
-			accountability: options.accountability,
+			versioned,
 		},
 		context,
 	);

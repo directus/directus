@@ -39,4 +39,37 @@ export type CollectionsOverview = {
 export type SchemaOverview = {
 	collections: CollectionsOverview;
 	relations: Relation[];
+	/**
+	 * Versioning of each collection, by live collection. Holds the tables managed by versioning, kept apart from the
+	 * collections of the project.
+	 */
+	versioning?: Record<string, CollectionVersioning>;
+};
+
+/**
+ * Versioning of a collection: its shadow and link tables, and how it's read together with its versions. The read goes
+ * through the union collection, a collection of its own name that only exists in queries and combines the live items
+ * with their versions.
+ */
+export type CollectionVersioning = {
+	/** The union collection: the live collection with the version fields, under its own name */
+	union: CollectionOverview;
+	/** Relations of the union collection, which follow the ones of its live collection */
+	relations: Relation[];
+	/** Shadow table the versions are read from, whose permissions apply to those rows */
+	shadow: CollectionOverview | null;
+	/** Link table with the references of live items to versions of related items, if there is one */
+	link: CollectionOverview | null;
+	/** Relations of the shadow and link tables */
+	tableRelations: Relation[];
+	/**
+	 * References to versions of related items, which the live collection doesn't have. Together with the version system
+	 * fields, these are the version fields of the union collection.
+	 */
+	referenceFields: string[];
+	/**
+	 * Reference column of each relation field of the collection that has one, e.g. `author` → `version_ref_author`. The
+	 * column links to a version of the related item instead of a live one.
+	 */
+	references: Record<string, string>;
 };

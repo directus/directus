@@ -1,8 +1,18 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { Relation } from '@directus/types';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { A2MNode, FieldNode, M2ONode, O2MNode } from '../../../types/ast.js';
+import { applyVersionedA2OParentFilter, applyVersionedParentFilter } from '../../../versioning/run.js';
 import { applyParentFilters } from './apply-parent-filters.js';
+
+vi.mock('../../../versioning/run.js', () => ({
+	applyVersionedParentFilter: vi.fn(),
+	applyVersionedA2OParentFilter: vi.fn(),
+}));
+
+beforeEach(() => {
+	vi.clearAllMocks();
+});
 
 const schema = new SchemaBuilder()
 	.collection('authors', (c) => {
@@ -36,6 +46,7 @@ function getRelation(collection: string, field: string): Relation {
 function m2oNode(overrides: Partial<M2ONode> = {}): M2ONode {
 	return {
 		type: 'm2o',
+		versioned: false,
 		name: 'authors',
 		fieldKey: 'author',
 		parentKey: 'id',
@@ -52,6 +63,8 @@ function m2oNode(overrides: Partial<M2ONode> = {}): M2ONode {
 function o2mNode(overrides: Partial<O2MNode> = {}): O2MNode {
 	return {
 		type: 'o2m',
+		defaultSort: false,
+		versioned: false,
 		name: 'articles',
 		fieldKey: 'articles',
 		parentKey: 'id',
@@ -68,6 +81,7 @@ function o2mNode(overrides: Partial<O2MNode> = {}): O2MNode {
 function a2oNode(overrides: Partial<A2MNode> = {}): A2MNode {
 	return {
 		type: 'a2o',
+		versioned: false,
 		names: ['articles', 'images'],
 		fieldKey: 'item',
 		parentKey: 'id',
@@ -120,6 +134,16 @@ describe('applyParentFilters', () => {
 
 			expect(node.query.filter).toEqual({ name: { _eq: 'a' }, id: { _in: [1] } });
 		});
+
+		test('delegates to versioning helper when versioned', () => {
+			const node = m2oNode({ versioned: true });
+			const parents = [{ author: 1 }];
+
+			applyParentFilters(schema, [node], parents);
+
+			expect(applyVersionedParentFilter).toHaveBeenCalledWith(node, parents, schema);
+			expect(node.query.filter).toBeUndefined();
+		});
 	});
 
 	describe('o2m', () => {
@@ -167,6 +191,17 @@ describe('applyParentFilters', () => {
 
 			expect(node.children.map((child) => (child as FieldNode).name)).toEqual(['sort', 'book']);
 		});
+
+		test('adds required fields and delegates to versioning helper when versioned', () => {
+			const node = o2mNode({ versioned: true });
+			const parents = [{ id: 1 }];
+
+			applyParentFilters(schema, [node], parents);
+
+			expect(node.children).toHaveLength(1);
+			expect(applyVersionedParentFilter).toHaveBeenCalledWith(node, parents, schema);
+			expect(node.query.filter).toBeUndefined();
+		});
 	});
 
 	describe('a2o', () => {
@@ -195,6 +230,21 @@ describe('applyParentFilters', () => {
 			applyParentFilters(schema, [node], [{ collection: 'articles', item: 1 }]);
 
 			expect(node.query['images']).toEqual({ filter: { uuid: { _in: [] } }, limit: 0 });
+		});
+
+		test("doesn't call the versioned a2o helper when not versioned", () => {
+			applyParentFilters(schema, [a2oNode()], parents);
+
+			expect(applyVersionedA2OParentFilter).not.toHaveBeenCalled();
+		});
+
+		test('delegates to the versioned a2o helper when versioned', () => {
+			const node = a2oNode({ versioned: true });
+
+			applyParentFilters(schema, [node], parents);
+
+			expect(applyVersionedA2OParentFilter).toHaveBeenCalledWith(node, parents, schema);
+			expect(node.query).toEqual({});
 		});
 	});
 

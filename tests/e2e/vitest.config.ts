@@ -38,6 +38,7 @@ export default defineConfig({
 							passWithNoTests: true,
 							exclude: [...configDefaults.exclude, '**/*.sb.test.ts'],
 							testTimeout: 20_000,
+							hookTimeout: 20_000,
 							reporters: ['verbose'],
 							env: {
 								DATABASE: database,

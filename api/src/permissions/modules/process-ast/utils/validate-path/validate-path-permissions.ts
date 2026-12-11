@@ -1,13 +1,19 @@
 import type { Permission } from '@directus/types';
+import { VERSION_FIELD } from '../../../../../services/version-tables/constants.js';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from './create-error.js';
 
+/**
+ * Throws if the permissions of the `grantedBy` collections, combined, don't grant access to the collection or any of the
+ * fields. Version system fields, `directus_version.<key>`, aren't fields of the collection and only require access to it.
+ */
 export function validatePathPermissions(
 	path: string,
 	permissions: Permission[],
 	collection: string,
 	fields: Set<string>,
+	grantedBy: string[] = [collection],
 ) {
-	const permissionsForCollection = permissions.filter((permission) => permission.collection === collection);
+	const permissionsForCollection = permissions.filter((permission) => grantedBy.includes(permission.collection));
 
 	if (permissionsForCollection.length === 0) {
 		throw createCollectionForbiddenError(path, collection);
@@ -31,7 +37,9 @@ export function validatePathPermissions(
 		}
 	}
 
-	const requestedFields = Array.from(fields);
+	const requestedFields = Array.from(fields).filter(
+		(field) => field !== VERSION_FIELD && !field.startsWith(`${VERSION_FIELD}.`),
+	);
 
 	const forbiddenFields = allowedFields.has('*')
 		? []

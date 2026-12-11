@@ -14,6 +14,7 @@ describe('m2o', () => {
 
 	const nestedNode: NestedCollectionNode = {
 		type: 'm2o',
+		versioned: false,
 		name: 'm2o',
 		children: [],
 		query: {},
@@ -198,6 +199,8 @@ describe('o2m', () => {
 
 	const nestedNode: NestedCollectionNode = {
 		type: 'o2m',
+		defaultSort: false,
+		versioned: false,
 		name: 'o2m',
 		children: [],
 		query: {},
@@ -339,6 +342,7 @@ describe('a2o', () => {
 
 	const baseNode = {
 		type: 'a2o' as const,
+		versioned: false,
 		names: ['collection_b', 'collection_c'],
 		children: {},
 		query: {},

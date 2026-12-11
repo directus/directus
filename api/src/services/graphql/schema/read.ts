@@ -38,13 +38,7 @@ export async function getReadableTypes(
 	schema: Schema,
 	inconsistentFields: InconsistentFields,
 ) {
-	const { CollectionTypes: ReadCollectionTypes, VersionTypes: VersionCollectionTypes } = getTypes(
-		schemaComposer,
-		gql.scope,
-		schema,
-		inconsistentFields,
-		'read',
-	);
+	const { CollectionTypes: ReadCollectionTypes } = getTypes(schemaComposer, schema, inconsistentFields, 'read');
 
 	const ReadableCollectionFilterTypes: Record<string, InputTypeComposer> = {};
 	const ReadableCollectionQuantifierFilterTypes: Record<string, InputTypeComposer> = {};
@@ -672,7 +666,7 @@ export async function getReadableTypes(
 			};
 		} else {
 			resolver.args = {
-				version: GraphQLString,
+				version: GraphQLBoolean,
 			};
 		}
 
@@ -711,22 +705,8 @@ export async function getReadableTypes(
 				type: ReadCollectionTypes[collection.collection]!,
 				args: {
 					id: new GraphQLNonNull(GraphQLID),
-					version: GraphQLString,
+					version: GraphQLBoolean,
 				},
-				resolve: dedupeRelationalResolver(({ info }) => resolveQuery(gql, info)),
-			});
-		}
-
-		if (gql.scope === 'items') {
-			VersionCollectionTypes[collection.collection]!.addResolver({
-				name: `${collection.collection}_by_version`,
-				type: VersionCollectionTypes[collection.collection]!,
-				args: collection.singleton
-					? { version: new GraphQLNonNull(GraphQLString) }
-					: {
-							version: new GraphQLNonNull(GraphQLString),
-							id: new GraphQLNonNull(GraphQLID),
-						},
 				resolve: dedupeRelationalResolver(({ info }) => resolveQuery(gql, info)),
 			});
 		}
@@ -841,5 +821,5 @@ export async function getReadableTypes(
 		}
 	}
 
-	return { ReadCollectionTypes, VersionCollectionTypes, ReadableCollectionFilterTypes };
+	return { ReadCollectionTypes, ReadableCollectionFilterTypes };
 }

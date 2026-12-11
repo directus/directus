@@ -16,6 +16,7 @@ import { getQuery } from './parse-query.js';
 
 vi.mock('../../../utils/sanitize-query.js', () => ({
 	sanitizeQuery: vi.fn(async (q) => q),
+	sanitizeAlias: vi.fn((alias) => alias),
 }));
 
 vi.mock('../../../utils/validate-query.js', () => ({

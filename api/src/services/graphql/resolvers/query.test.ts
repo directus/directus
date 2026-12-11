@@ -145,38 +145,6 @@ describe('resolveQuery', () => {
 		expect(collectionArg).toBe('posts');
 	});
 
-	test('query by version injects versionRaw to query', async () => {
-		mockGetSelections.mockReturnValue([{}]);
-		mockParseArgs.mockReturnValue({ id: 'abc' });
-
-		mockGetQuery.mockReturnValue({
-			fields: [],
-		});
-
-		const gql: any = {
-			scope: 'app',
-			schema: {
-				collections: {},
-			},
-			accountability: {},
-			read: vi.fn(),
-		};
-
-		const info: any = {
-			fieldName: 'posts_by_version',
-			fieldNodes: [{ selectionSet: { selections: [{}] }, arguments: [] }],
-			fragments: {},
-			variableValues: {},
-		};
-
-		await resolveQuery(gql, info);
-
-		expect(gql.read).toHaveBeenCalled();
-		const lastCallArgs = gql.read.mock.calls[gql.read.mock.calls.length - 1];
-		const queryArg = lastCallArgs?.[1];
-		expect(queryArg).toEqual(expect.objectContaining({ versionRaw: true }));
-	});
-
 	test('properly resolves fields to correct path for each nested function field', async () => {
 		mockGetSelections.mockReturnValue([{}]);
 		mockParseArgs.mockReturnValue({ id: 'abc' });

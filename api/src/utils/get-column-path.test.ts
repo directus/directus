@@ -1,8 +1,23 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { DeepPartial } from '@directus/types';
+import type { DeepPartial, SchemaOverview } from '@directus/types';
 import { expect, test } from 'vitest';
 import type { ColPathProps } from './get-column-path.js';
 import { getColumnPath } from './get-column-path.js';
+
+function schemaWith(collections: Record<string, string[]>): SchemaOverview {
+	return {
+		collections: Object.fromEntries(
+			Object.entries(collections).map(([collection, fields]) => [
+				collection,
+				{
+					primary: 'id',
+					fields: Object.fromEntries(['id', ...fields].map((field) => [field, { field, type: 'string' }])),
+				},
+			]),
+		),
+		relations: [],
+	} as unknown as SchemaOverview;
+}
 
 /*
 {
@@ -39,7 +54,7 @@ test('Throws an error when the field path is not known in relations', () => {
 		collection: 'articles',
 		aliasMap: {},
 		relations: [],
-	};
+	} as unknown as ColPathProps;
 
 	expect(() => getColumnPath(input)).toThrowError(InvalidQueryError);
 });
@@ -81,6 +96,7 @@ test('Extracts path scope and returns correct alias for a2o', () => {
 				},
 			},
 		],
+		schema: schemaWith({ headings: ['text'] }),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -112,6 +128,7 @@ test('Returns correct alias for m2o', () => {
 				schema: null,
 			},
 		],
+		schema: schemaWith({ directus_roles: ['name'] }),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -145,6 +162,7 @@ test('Returns correct alias for o2m', () => {
 				schema: null,
 			},
 		],
+		schema: schemaWith({ categories: ['name'] }),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -176,6 +194,7 @@ test('Returns correct alias for nested o2m', () => {
 				schema: null,
 			},
 		],
+		schema: schemaWith({ article: ['name'] }),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -206,6 +225,7 @@ test('Returns correct alias for o2m (& uses the table name if no alias exists)',
 				schema: null,
 			},
 		],
+		schema: schemaWith({ categories: ['name'] }),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -245,6 +265,7 @@ test('Returns correct alias when there are multiple joins to the same table', ()
 				schema: null,
 			},
 		],
+		schema: schemaWith({ directus_roles: ['name'] }),
 	};
 
 	const result = getColumnPath(input as ColPathProps);

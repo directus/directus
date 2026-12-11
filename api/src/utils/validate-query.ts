@@ -26,8 +26,7 @@ const querySchema = Joi.object({
 	meta: Joi.array().items(Joi.string().valid('total_count', 'filter_count')),
 	search: Joi.string(),
 	export: Joi.string().valid('csv', 'csv_utf8', 'json', 'xml', 'yaml'),
-	version: Joi.string(),
-	versionRaw: Joi.boolean(),
+	version: Joi.boolean(),
 	aggregate: Joi.object(),
 	deep: Joi.object(),
 	alias: Joi.object(),
@@ -267,7 +266,7 @@ export function getMaxRelationalDepth(): number {
 function validateRelationalDepth(query: Query) {
 	const maxRelationalDepth = getMaxRelationalDepth();
 
-	// Process the fields in the same way as api/src/utils/get-ast-from-query.ts
+	// Process the fields in the same way as `getAstFromQuery`
 	let fields = ['*'];
 
 	if (query.fields) {

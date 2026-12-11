@@ -75,6 +75,8 @@ export async function validateItemAccess(
 			options.fields?.map((field) => ({ type: 'field', name: field, fieldKey: field, whenCase: [], alias: false })) ??
 			[],
 		cases: [],
+		versioned: false,
+		defaultSort: false,
 	};
 
 	await validateAst({ ast, ...options }, context);
@@ -123,7 +125,7 @@ export async function validateItemAccess(
 				alias: false,
 			}));
 
-			injectCases(ast, permissions);
+			injectCases(ast, permissions, context.schema);
 		}
 	}
 

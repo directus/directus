@@ -1,4 +1,3 @@
-import { VERSION_KEY_PUBLISHED, VERSION_KEY_PUBLISHED_LEGACY } from '@directus/constants';
 import { CollectionInactiveError } from '@directus/errors';
 import { SchemaBuilder } from '@directus/schema-builder';
 import { type Accountability, UserIntegrityCheckFlag } from '@directus/types';
@@ -9,7 +8,6 @@ import { SchemaHelperMSSQL } from '../database/helpers/schema/dialects/mssql.js'
 import { getDatabaseClient } from '../database/index.js';
 import { assertCollectionActive } from '../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { validateUserCountIntegrity } from '../utils/validate-user-count-integrity.js';
-import { handleVersion } from '../utils/versioning/handle-version.js';
 import { ActivityService } from './activity.js';
 import { ItemsService } from './items.js';
 import { RevisionsService } from './revisions.js';
@@ -21,7 +19,6 @@ vi.mock('../../src/database/index', () => ({
 
 vi.mock('../permissions/modules/assert-collection-active/assert-collection-active.js');
 vi.mock('../utils/validate-user-count-integrity.js');
-vi.mock('../utils/versioning/handle-version.js', { spy: true });
 
 const schema = new SchemaBuilder()
 	.collection('test', (c) => {
@@ -29,12 +26,6 @@ const schema = new SchemaBuilder()
 		c.field('status').string();
 		c.field('sort').integer().sort();
 		c.field('name').string();
-	})
-	.collection('directus_versions', (c) => {
-		c.field('id').id();
-		c.field('item').string();
-		c.field('collection').string();
-		c.field('key').string();
 	})
 	.build();
 
@@ -69,61 +60,28 @@ describe('Integration Tests', () => {
 			vi.clearAllMocks();
 		});
 
-		describe('read with version "test"', () => {
-			test('on readOne', async () => {
-				vi.mocked(handleVersion).mockReturnValueOnce(new Promise((resolve) => resolve([{ id: 1 }])));
-
-				await service.readOne(1, { version: 'test' });
-
-				expect(handleVersion).toHaveBeenCalled();
-			});
-
-			test('on readSingleton', async () => {
-				vi.mocked(handleVersion).mockReturnValueOnce(new Promise((resolve) => resolve([{ id: 1 }])));
-
-				vi.spyOn(db, 'select').mockReturnValueOnce({
-					from: () => ({
-						first: async () => ({ id: 1 }),
-					}),
-				} as any);
-
-				await service.readSingleton({ version: 'test' });
-
-				expect(handleVersion).toHaveBeenCalled();
+		describe('read with version "true"', () => {
+			test('throws forbidden when the collection is not versioned', async () => {
+				await expect(service.readByQuery({ version: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+				await expect(service.readOne(1, { version: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 			});
 		});
 
-		describe('read with published version key', () => {
-			test('on readOne with current key', async () => {
-				service.readByQuery = vi.fn(async () => [{ id: 1 }]);
+		describe('readMany', () => {
+			test('should not limit the results when no limit is given', async () => {
+				const readByQuerySpy = vi.spyOn(service, 'readByQuery').mockResolvedValue([]);
 
-				await service.readOne(1, { version: VERSION_KEY_PUBLISHED });
+				await service.readMany([1, 2]);
 
-				expect(handleVersion).not.toHaveBeenCalled();
+				expect(readByQuerySpy).toHaveBeenCalledWith(expect.objectContaining({ limit: -1 }), undefined);
 			});
 
-			test('on readSingleton with current key', async () => {
-				service.readByQuery = vi.fn(async () => [{ id: 1 }]);
+			test('should keep an explicit limit', async () => {
+				const readByQuerySpy = vi.spyOn(service, 'readByQuery').mockResolvedValue([]);
 
-				await service.readSingleton({ version: VERSION_KEY_PUBLISHED });
+				await service.readMany([1, 2], { limit: 1 });
 
-				expect(handleVersion).not.toHaveBeenCalled();
-			});
-
-			test('on readOne with legacy key (backwards compat)', async () => {
-				service.readByQuery = vi.fn(async () => [{ id: 1 }]);
-
-				await service.readOne(1, { version: VERSION_KEY_PUBLISHED_LEGACY });
-
-				expect(handleVersion).not.toHaveBeenCalled();
-			});
-
-			test('on readSingleton with legacy key (backwards compat)', async () => {
-				service.readByQuery = vi.fn(async () => [{ id: 1 }]);
-
-				await service.readSingleton({ version: VERSION_KEY_PUBLISHED_LEGACY });
-
-				expect(handleVersion).not.toHaveBeenCalled();
+				expect(readByQuerySpy).toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }), undefined);
 			});
 		});
 

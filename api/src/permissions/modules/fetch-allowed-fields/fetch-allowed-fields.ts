@@ -1,4 +1,4 @@
-import type { Accountability, PermissionsAction } from '@directus/types';
+import type { Accountability, Permission, PermissionsAction, SchemaOverview } from '@directus/types';
 import { uniq } from 'lodash-es';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
@@ -28,12 +28,15 @@ export async function fetchAllowedFields(
 		{ knex, schema },
 	);
 
-	const allowedFields = [];
+	return getAllowedFields(permissions, collection, schema);
+}
 
-	for (const { fields } of permissions) {
-		if (!fields) continue;
-		allowedFields.push(...fields);
-	}
+/**
+ * Fields of the collection the given permissions allow combined, `*` for all of them. Fields of permissions of other
+ * collections count as well, as long as the collection has them, f.e. the ones of its shadow table.
+ */
+export function getAllowedFields(permissions: Permission[], collection: string, schema: SchemaOverview): string[] {
+	const allowedFields = permissions.flatMap(({ fields }) => fields ?? []);
 
 	return uniq(allowedFields).filter(
 		(field) => field === '*' || field in (schema.collections[collection]?.fields ?? {}),

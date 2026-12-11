@@ -1,11 +1,13 @@
 import { useEnv } from '@directus/env';
-import type { Accountability, Filter, Item, Permission, Query, SchemaOverview } from '@directus/types';
+import type { Accountability, Item, Permission, SchemaOverview } from '@directus/types';
 import { cloneDeep, merge } from 'lodash-es';
 import { fetchPermissions } from '../../permissions/lib/fetch-permissions.js';
 import { fetchPolicies } from '../../permissions/lib/fetch-policies.js';
 import { PayloadService } from '../../services/payload.js';
-import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode, O2MNode } from '../../types/ast.js';
+import type { AST, NestedCollectionNode, O2MNode, ReadLevel } from '../../types/ast.js';
 import { extractFunctionName } from '../../utils/extract-function-name.js';
+import { applyVersionedRead, formatVersionedLevel } from '../../versioning/run.js';
+import { getUnionSchema } from '../../versioning/schema.js';
 import getDatabase from '../index.js';
 import { getDBQuery } from './lib/get-db-query.js';
 import { parseCurrentLevel } from './lib/parse-current-level.js';
@@ -16,7 +18,10 @@ import { mergeWithParentItems } from './utils/merge-with-parent-items.js';
 import { removeTemporaryFields } from './utils/remove-temporary-fields.js';
 
 /**
- * Execute a given AST using Knex. Returns array of items based on requested AST.
+ * Final step of reading data: executes an AST that went through `validateAst` using Knex.
+ * Queries each level of the tree (versioned nodes read from the combined live and shadow rows),
+ * applies the permission `cases`, merges nested relational results into their parent items and
+ * runs the items through the payload transforms. Returns the item(s), or a map per collection for a2o nodes.
  */
 export async function runAst(
 	originalAST: AST | NestedCollectionNode,
@@ -28,32 +33,50 @@ export async function runAst(
 
 	const knex = options?.knex || getDatabase();
 
+	// Every level of a versioned read reads from a union collection, which the union schema adds
+	if (ast.versioned) schema = getUnionSchema(schema);
+
 	if (ast.type === 'a2o') {
 		const results: { [collection: string]: null | Item | Item[] } = {};
 
 		for (const collection of ast.names) {
-			results[collection] = await run(
+			results[collection] = await run({
 				collection,
-				ast.children[collection]!,
-				ast.query[collection]!,
-				ast.cases[collection] ?? [],
-				accountability,
-			);
+				children: ast.children[collection]!,
+				query: ast.query[collection]!,
+				cases: ast.cases[collection] ?? [],
+			});
 		}
 
 		return results;
-	} else {
-		return await run(ast.name, ast.children, options?.query || ast.query, ast.cases, accountability);
 	}
 
-	async function run(
-		collection: string,
-		children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[],
-		query: Query,
-		cases: Filter[],
-		accountability: Accountability | null,
-	) {
+	return await run({
+		collection: ast.name,
+		children: ast.children,
+		query: options?.query || ast.query,
+		cases: ast.cases,
+	});
+
+	/**
+	 * Reads one level of the AST and recursively resolves its nested relations.
+	 *
+	 * 1. Levels with versioning are read from the union collection of their collection instead, see `applyVersionedRead`.
+	 * 2. Determines the columns to select and the nested relational nodes of this level.
+	 * 3. Queries the items of this level, applying the permission `cases`.
+	 * 4. Runs the raw rows through the payload transforms, and formats versioned rows (`formatVersionedLevel`).
+	 * 5. Limits every nested node to the fetched items (`applyParentFilters`), fetches it with a nested `runAst` call
+	 *    (o2m in batches of `RELATIONAL_BATCH_SIZE`, honoring per-item field access flags) and merges the results into
+	 *    the parent items.
+	 * 6. For the root call, strips fields that were only added for nesting.
+	 *
+	 * @returns The item(s) of this level with their nested relations, or `null` if nothing was found
+	 */
+	async function run(level: ReadLevel) {
 		const env = useEnv();
+		const collectionVersioning = ast.versioned ? applyVersionedRead(level, schema, knex) : undefined;
+
+		const { collection, children, query, cases, source } = level;
 
 		// Retrieve the database columns to select in the current AST
 		const { fieldNodes, primaryKeyField, nestedCollectionNodes } = await parseCurrentLevel(
@@ -81,6 +104,7 @@ export async function runAst(
 				query,
 				cases,
 				permissions,
+				source,
 			},
 			{ schema, knex },
 		);
@@ -111,6 +135,9 @@ export async function runAst(
 		);
 
 		if (!items || (Array.isArray(items) && items.length === 0)) return items;
+
+		// Formatted before the nested nodes are read, so merging sees the same rows as the parent of a nested read
+		if (collectionVersioning) items = formatVersionedLevel(items, level, collectionVersioning, knex);
 
 		// Apply the `_in` filters to the nested collection batches
 		const nestedNodes = applyParentFilters(schema, nestedCollectionNodes, items);

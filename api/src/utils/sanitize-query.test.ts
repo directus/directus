@@ -170,6 +170,23 @@ describe('group', () => {
 
 		expect(sanitizedQuery.group).toEqual(['group_a']);
 	});
+
+	test('should drop empty group entries', async () => {
+		const groupBy = ['group_a', '', '  ', 'group_b'];
+
+		const sanitizedQuery = await sanitizeQuery({ groupBy }, null as any);
+
+		expect(sanitizedQuery.group).toEqual(['group_a', 'group_b']);
+	});
+
+	test.each([[['']], [['', '   ']], ['   '], [',']])(
+		'should omit group when only empty entries are given: %j',
+		async (groupBy) => {
+			const sanitizedQuery = await sanitizeQuery({ groupBy }, null as any);
+
+			expect(sanitizedQuery.group).toBeUndefined();
+		},
+	);
 });
 
 describe('aggregate', () => {
@@ -544,6 +561,24 @@ describe('search', () => {
 	});
 });
 
+describe('version', () => {
+	test.each([
+		[true, true],
+		['true', true],
+		['', true],
+		[false, false],
+		['false', false],
+	])('should sanitize %o to %s', async (version, expected) => {
+		const sanitizedQuery = await sanitizeQuery({ version }, null as any);
+
+		expect(sanitizedQuery.version).toBe(expected);
+	});
+
+	test('should throw on a non-boolean value', async () => {
+		await expect(sanitizeQuery({ version: 'draft' }, null as any)).rejects.toBeInstanceOf(InvalidQueryError);
+	});
+});
+
 describe('export', () => {
 	test('should accept valid value', async () => {
 		const format = 'json';
@@ -670,5 +705,26 @@ describe('alias', () => {
 		const sanitizedQuery = await sanitizeQuery({ alias }, null as any);
 
 		expect(sanitizedQuery.alias).toEqual({ field_a: 'testField' });
+	});
+
+	test.each(['version_type', 'version_ref_author', 'directus_version'])(
+		'should throw on aliases named like the columns versions are read with, %s',
+		async (alias) => {
+			await expect(sanitizeQuery({ version: true, alias: { [alias]: 'title' } }, null as any)).rejects.toThrow(
+				`"${alias}" can't be used as an alias when reading versions`,
+			);
+		},
+	);
+
+	test('should throw on reserved aliases in deep when reading versions', async () => {
+		await expect(
+			sanitizeQuery({ version: true, deep: { author: { _alias: { version_id: 'name' } } } }, null as any),
+		).rejects.toThrow(`"version_id" can't be used as an alias when reading versions`);
+	});
+
+	test('should accept reserved aliases when not reading versions', async () => {
+		const sanitizedQuery = await sanitizeQuery({ alias: { version_type: 'title' } }, null as any);
+
+		expect(sanitizedQuery.alias).toEqual({ version_type: 'title' });
 	});
 });

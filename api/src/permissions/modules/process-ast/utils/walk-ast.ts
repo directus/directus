@@ -1,71 +1,112 @@
 import type { Filter, Query } from '@directus/types';
-import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
+import type { A2MNode, AST, ChildNode, M2ONode, NestedCollectionNode, O2MNode } from '../../../../types/ast.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 
 /**
- * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node, so a2o nodes
- * don't need to be handled separately.
+ * A collection read of the AST: the root, an m2o or o2m node, or one related collection of an a2o node. Its properties
+ * read and write the node, so a2o nodes don't need to be handled separately.
  */
 export type CollectionNode = {
-	readonly collection: string;
+	node: AST | NestedCollectionNode;
+	collection: string;
 	/**
 	 * Query path of the level by real field names, never aliases, so it matches the paths of the query. Uses
 	 * `field:collection` for the related collections of a2o nodes.
 	 */
-	readonly path: string[];
-	readonly children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[];
-	readonly query: Query;
+	path: string[];
+	parent: CollectionNode | null;
+	children: ChildNode[];
+	query: Query;
+	/** The level is part of a versioned read, see `AST['versioned']` */
+	readonly versioned: boolean;
 	cases: Filter[];
 };
 
 /**
- * Levels of the AST, parents before their children
+ * Levels of the AST, parents before their children. The children of a level are read after it has been handled, so
+ * they can be replaced while iterating.
  */
-export function* walkAst(ast: AST, node?: CollectionNode): Generator<CollectionNode> {
-	node ??= {
-		collection: ast.name,
-		path: [],
-		children: ast.children,
-		query: ast.query,
-		get cases() {
-			return ast.cases;
-		},
-		set cases(cases) {
-			ast.cases = cases;
-		},
-	};
+export function* walkAst(ast: AST): Generator<CollectionNode> {
+	yield* walk(createLevel(ast, ast.name, [], null));
+}
 
-	yield node;
+function* walk(level: CollectionNode): Generator<CollectionNode> {
+	yield level;
 
-	for (const child of node.children) {
+	for (const child of level.children) {
 		if (child.type === 'a2o') {
 			for (const collection of child.names) {
-				yield* walkAst(ast, {
-					collection,
-					path: [...node.path, `${getUnaliasedFieldKey(child)}:${collection}`],
-					children: child.children[collection] ?? [],
-					query: child.query[collection]!,
-					get cases() {
-						return child.cases[collection] ?? [];
-					},
-					set cases(cases) {
-						child.cases[collection] = cases;
-					},
-				});
+				yield* walk(
+					createA2OLevel(child, collection, [...level.path, `${getUnaliasedFieldKey(child)}:${collection}`], level),
+				);
 			}
-		} else if (child.type === 'm2o' || child.type === 'o2m') {
-			yield* walkAst(ast, {
-				collection: child.type === 'm2o' ? child.relation.related_collection! : child.relation.collection,
-				path: [...node.path, getUnaliasedFieldKey(child)],
-				children: child.children,
-				query: child.query,
-				get cases() {
-					return child.cases;
-				},
-				set cases(cases) {
-					child.cases = cases;
-				},
-			});
+		} else if (child.type === 'm2o') {
+			yield* walk(
+				createLevel(child, child.relation.related_collection!, [...level.path, getUnaliasedFieldKey(child)], level),
+			);
+		} else if (child.type === 'o2m') {
+			yield* walk(createLevel(child, child.relation.collection, [...level.path, getUnaliasedFieldKey(child)], level));
 		}
 	}
+}
+
+function createLevel(
+	node: AST | M2ONode | O2MNode,
+	collection: string,
+	path: string[],
+	parent: CollectionNode | null,
+): CollectionNode {
+	return {
+		node,
+		collection,
+		path,
+		parent,
+		versioned: node.versioned,
+		get children() {
+			return node.children;
+		},
+		set children(children) {
+			node.children = children;
+		},
+		get query() {
+			return node.query;
+		},
+		set query(query) {
+			node.query = query;
+		},
+		get cases() {
+			return node.cases;
+		},
+		set cases(cases) {
+			node.cases = cases;
+		},
+	};
+}
+
+function createA2OLevel(node: A2MNode, collection: string, path: string[], parent: CollectionNode): CollectionNode {
+	return {
+		node,
+		collection,
+		path,
+		parent,
+		versioned: node.versioned,
+		get children() {
+			return node.children[collection] ?? [];
+		},
+		set children(children) {
+			node.children[collection] = children;
+		},
+		get query() {
+			return node.query[collection]!;
+		},
+		set query(query) {
+			node.query[collection] = query;
+		},
+		get cases() {
+			return node.cases[collection] ?? [];
+		},
+		set cases(cases) {
+			node.cases[collection] = cases;
+		},
+	};
 }

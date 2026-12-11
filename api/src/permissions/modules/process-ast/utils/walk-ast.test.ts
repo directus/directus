@@ -56,16 +56,18 @@ function createAst(): AST {
 	} as unknown as AST;
 }
 
-describe('getAstLevels', () => {
+describe('walkAst', () => {
 	test('yields the levels of the AST, parents first', () => {
 		const levels = [...walkAst(createAst())];
 
-		expect(levels.map(({ collection, path }) => [collection, path.join('.')])).toEqual([
-			['articles', ''],
-			['authors', 'author'],
-			['books', 'author.books'],
-			['pages', 'item:pages'],
-			['posts', 'item:posts'],
+		expect(
+			levels.map(({ collection, path, parent }) => [collection, path.join('.'), parent?.collection ?? null]),
+		).toEqual([
+			['articles', '', null],
+			['authors', 'author', 'articles'],
+			['books', 'author.books', 'authors'],
+			['pages', 'item:pages', 'articles'],
+			['posts', 'item:posts', 'articles'],
 		]);
 	});
 
@@ -80,5 +82,28 @@ describe('getAstLevels', () => {
 		expect(ast.cases).toEqual([{ id: { _eq: 0 } }]);
 		expect((ast.children[1] as any).cases).toEqual([{ id: { _eq: 1 } }]);
 		expect((ast.children[2] as any).cases).toEqual({ pages: [{ id: { _eq: 2 } }] });
+	});
+
+	test('writes the query to the related collection of a2o nodes', () => {
+		const ast = createAst();
+		const pages = [...walkAst(ast)].find(({ collection }) => collection === 'pages')!;
+
+		pages.query = { limit: 1 };
+
+		const a2o = ast.children[2] as any;
+
+		expect(a2o.query).toEqual({ pages: { limit: 1 }, posts: {} });
+	});
+
+	test('reads the children of a level after it has been handled', () => {
+		const collections: string[] = [];
+
+		for (const level of walkAst(createAst())) {
+			collections.push(level.collection);
+
+			if (level.collection === 'authors') level.children = [];
+		}
+
+		expect(collections).not.toContain('books');
 	});
 });

@@ -1,5 +1,5 @@
 import type { Query, SchemaOverview } from '@directus/types';
-import type { FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../types/ast.js';
+import type { ChildNode, FieldNode, NestedCollectionNode } from '../../../types/ast.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
@@ -7,7 +7,7 @@ import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 export async function parseCurrentLevel(
 	schema: SchemaOverview,
 	collection: string,
-	children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[],
+	children: ChildNode[],
 	query: Query,
 ) {
 	const primaryKeyField = schema.collections[collection]!.primary;
@@ -17,6 +17,8 @@ export async function parseCurrentLevel(
 	const nestedCollectionNodes: NestedCollectionNode[] = [];
 
 	for (const child of children) {
+		if (child.type === 'version') continue;
+
 		if (child.type === 'field' || child.type === 'functionField') {
 			let fieldName;
 

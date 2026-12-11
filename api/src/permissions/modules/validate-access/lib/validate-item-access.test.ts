@@ -129,10 +129,12 @@ test('Queries the database', async () => {
 			primaryKeys: [1],
 			ast: {
 				type: 'root',
+				defaultSort: false,
 				name: 'collection-a',
 				query: expect.objectContaining({ limit: 1 }),
 				children: [],
 				cases: [],
+				versioned: false,
 			},
 		},
 		{ schema },
@@ -141,9 +143,11 @@ test('Queries the database', async () => {
 	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
 		{
 			type: 'root',
+			defaultSort: false,
 			name: 'collection-a',
 			children: [],
 			cases: [],
+			versioned: false,
 			query: {
 				filter: {
 					'field-a': {
