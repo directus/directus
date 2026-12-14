@@ -124,8 +124,8 @@ pre:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 <div class="scroll"><table>
 <thead><tr><th scope="col">Workflow</th><th scope="col">Paths tested</th><th scope="col">Result</th></tr></thead>
 <tbody>
-<!-- REPEAT once per workflow. class: ok = completed, part = partly completed, bad = a step failed -->
-<tr><th scope="row">{{WORKFLOW}}</th><td>{{Steps; separated; by semicolons}}<div class="routes"><code>{{/route}}</code> <code>{{/route/&lt;id&gt;}}</code></div></td><td class="{{ok|part|bad}}">{{Completed | Partly completed: reason | What fails; what completed}}</td></tr>
+<!-- REPEAT once per workflow. class: ok = completed, part = partly completed, bad = a step failed. One <code>{{ROUTE}}</code> per screen address, such as /users or /users/(id) -->
+<tr><th scope="row">{{WORKFLOW}}</th><td>{{Steps; separated; by semicolons}}<div class="routes"><code>{{ROUTE}}</code> <code>{{ROUTE}}</code></div></td><td class="{{ok|part|bad}}">{{Completed | Partly completed: reason | What fails; what completed}}</td></tr>
 </tbody></table></div>
 </div>
 </section>
