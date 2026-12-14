@@ -1,9 +1,15 @@
 import type { ReadLicenseOutput } from '@directus/license';
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from 'vitest';
 import { useLicenseStore } from './license';
 import { i18n } from '@/lang';
+import sdk from '@/sdk';
+import { useCollectionsStore } from '@/stores/collections';
+import { useFlowsStore } from '@/stores/flows';
+import { useUserStore } from '@/stores/user';
 import { localizedFormat } from '@/utils/localized-format';
+
+vi.mock('@/sdk', () => ({ default: { request: vi.fn() } }));
 
 const entitlements: ReadLicenseOutput['entitlements'] = {
 	seats: { limit: 10 },
@@ -352,5 +358,170 @@ describe('hasPinnedNotice', () => {
 		});
 
 		expect(licenseStore.hasPinnedNotice).toBe(false);
+	});
+});
+
+describe('resolved items', () => {
+	const user = (id: string, provider = 'default') => ({
+		id,
+		first_name: null,
+		last_name: null,
+		avatar: null,
+		email: null,
+		provider,
+	});
+
+	function asAdmin(admin = true) {
+		useUserStore().currentUser = { id: 'admin', admin_access: admin } as any;
+	}
+
+	function commands() {
+		return vi.mocked(sdk.request).mock.calls.map(([command]) => (command as any)());
+	}
+
+	function mockCandidates({ users = [] as any[], flows = [] as any[], collections = [] as any[] } = {}) {
+		vi.mocked(sdk.request).mockImplementation(async (command: any) => {
+			const { path } = command();
+			if (path === '/users') return users;
+			if (path === '/flows') return flows;
+			if (path === '/collections') return collections;
+			return undefined;
+		});
+	}
+
+	let collectionsHydrate: MockInstance;
+	let flowsHydrate: MockInstance;
+
+	beforeEach(() => {
+		collectionsHydrate = vi.spyOn(useCollectionsStore(), 'hydrate').mockResolvedValue();
+		flowsHydrate = vi.spyOn(useFlowsStore(), 'hydrate').mockResolvedValue();
+	});
+
+	afterEach(() => {
+		vi.mocked(sdk.request).mockReset();
+	});
+
+	test('hydrateResolvedItems queries items with the inactive-license status', async () => {
+		asAdmin();
+		mockCandidates();
+
+		await useLicenseStore().hydrateResolvedItems();
+
+		const byPath = Object.fromEntries(commands().map((command) => [command.path, command]));
+
+		expect(byPath['/users'].params).toMatchObject({ filter: { status: { _eq: 'inactive-license' } } });
+		expect(byPath['/flows'].params).toMatchObject({ filter: { status: { _eq: 'inactive-license' } } });
+		expect(byPath['/collections']).toBeDefined();
+	});
+
+	test('resolvedItems groups candidates and takes limits from the license', async () => {
+		asAdmin();
+
+		mockCandidates({
+			users: [user('u1'), user('s1', 'github')],
+			flows: [{ id: 'f1', name: 'a' }],
+			collections: [
+				{ collection: 'c1', meta: { status: 'inactive-license' } },
+				{ collection: 'c2', meta: { status: 'inactive' } },
+				{ collection: 'c3', meta: null },
+			],
+		});
+
+		const store = useLicenseStore();
+		store.info = createLicenseInfo();
+
+		await store.hydrateResolvedItems();
+
+		expect(store.resolvedItems).toEqual({
+			collections: { limit: 7, usage: 7, candidates: [{ id: 'c1' }] },
+			flows: { limit: -1, usage: 100, candidates: [{ id: 'f1', name: 'a' }] },
+			seats: { limit: 10, usage: 8, candidates: [user('u1')] },
+			sso_users: { entitled: false, limit: 10, usage: 8, candidates: [user('s1', 'github')] },
+		});
+
+		expect(store.resolvedCount).toBe(4);
+	});
+
+	test('restore sends one update per item type and re-hydrates', async () => {
+		asAdmin();
+		mockCandidates();
+
+		const result = await useLicenseStore().restore({
+			collections: ['c1'],
+			flows: ['f1'],
+			seats: ['u1'],
+			sso_users: ['s1'],
+		});
+
+		const updates = commands().filter((command) => command.method === 'PATCH');
+
+		expect(updates).toEqual([
+			expect.objectContaining({
+				path: '/collections',
+				body: JSON.stringify([{ collection: 'c1', meta: { status: 'active' } }]),
+			}),
+			expect.objectContaining({
+				path: '/flows',
+				body: JSON.stringify({ keys: ['f1'], data: { status: 'active' } }),
+			}),
+			expect.objectContaining({
+				path: '/users',
+				body: JSON.stringify({ keys: ['u1', 's1'], data: { status: 'active' } }),
+			}),
+		]);
+
+		expect(result).toEqual({
+			restored: { collections: ['c1'], flows: ['f1'], seats: ['u1'], sso_users: ['s1'] },
+			errors: [],
+		});
+
+		expect(collectionsHydrate).toHaveBeenCalledOnce();
+		expect(flowsHydrate).toHaveBeenCalledOnce();
+	});
+
+	test('restore keeps the other item types when one update fails', async () => {
+		asAdmin();
+		const limitError = new Error('LIMIT_EXCEEDED');
+
+		vi.mocked(sdk.request).mockImplementation(async (command: any) => {
+			const { path, method } = command();
+			if (path === '/flows' && method === 'PATCH') throw limitError;
+			return [];
+		});
+
+		const result = await useLicenseStore().restore({ flows: ['f1'], seats: ['u1'] });
+
+		expect(result).toEqual({ restored: { seats: ['u1'] }, errors: [limitError] });
+		expect(flowsHydrate).not.toHaveBeenCalled();
+	});
+
+	test('restore skips item types with nothing selected', async () => {
+		asAdmin();
+		mockCandidates();
+
+		await useLicenseStore().restore({ seats: ['u1'] });
+
+		const updates = commands().filter((command) => command.method === 'PATCH');
+
+		expect(updates.map((command) => command.path)).toEqual(['/users']);
+		expect(collectionsHydrate).not.toHaveBeenCalled();
+		expect(flowsHydrate).not.toHaveBeenCalled();
+	});
+
+	test('resolve re-hydrates resolved items', async () => {
+		asAdmin();
+		mockCandidates();
+
+		await useLicenseStore().resolve({ flows: ['f1'] });
+
+		expect(commands().map((command) => command.path)).toContain('/flows');
+	});
+
+	test('non-admins skip hydrateResolvedItems', async () => {
+		asAdmin(false);
+
+		await useLicenseStore().hydrateResolvedItems();
+
+		expect(sdk.request).not.toHaveBeenCalled();
 	});
 });

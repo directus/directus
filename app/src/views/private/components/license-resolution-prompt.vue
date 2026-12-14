@@ -28,15 +28,19 @@ const isGracePrompt = computed(
 // Downgrade acknowledgement clears server-side after resolve()
 const isDowngradePrompt = computed(() => downgradeReason.value !== null && !isLocked.value);
 
+// Core grace can be resolved later from Settings > License, so its downgrade prompt is dismissible
+const isAcknowledgeable = computed(() => (isDowngradePrompt.value ? isCoreGrace.value : isGracePrompt.value));
+
 const open = computed({
 	get: () => {
 		if (!userStore.isAdmin) return false;
-		if (isDowngradePrompt.value) return true;
-		if (isGracePrompt.value) return acknowledged.value !== acknowledgeKey.value;
-		return false;
+		if (isAcknowledgeable.value) return acknowledged.value !== acknowledgeKey.value;
+		return isDowngradePrompt.value;
 	},
 	set: (value) => {
-		if (value === false && isGracePrompt.value) acknowledged.value = acknowledgeKey.value;
+		if (value || !isAcknowledgeable.value) return;
+		cookies.set('license-resolution-acknowledged', acknowledgeKey.value, { path: '/' });
+		acknowledged.value = acknowledgeKey.value;
 	},
 });
 
