@@ -8,7 +8,7 @@ import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables
 import type { A2MNode, FieldNode, M2ONode, O2MNode, ReadLevel } from '../types/ast.js';
 import { isVersionSystemField } from './fields.js';
 import { rewriteVersionedQuery } from './query.js';
-import { findUnionCollection } from './schema.js';
+import { findUnionCollection, getRowKeyColumns } from './schema.js';
 import { getUnionSource } from './source.js';
 
 const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
@@ -31,6 +31,14 @@ export function applyVersionedRead(level: ReadLevel, schema: SchemaOverview, kne
 	const query = rewriteVersionedQuery(level.collection, level.query, { knex, schema });
 
 	const isAggregate = Boolean(query.group || Object.keys(query.aggregate ?? {}).length > 0);
+
+	// The primary key repeats on the versions of an item, so the row key breaks ties to keep pagination stable
+	if (!isAggregate) {
+		const sortFields = new Set(query.sort?.map((sort) => (sort.startsWith('-') ? sort.slice(1) : sort)));
+		const rowKeyColumns = getRowKeyColumns(schema, collection);
+
+		query.sort = [...(query.sort ?? []), ...rowKeyColumns.filter((column) => !sortFields.has(column))];
+	}
 
 	const children = level.children.map((child) => {
 		if (child.type === 'm2o' || child.type === 'a2o') {
@@ -343,7 +351,7 @@ export function mergeVersionedO2M(node: O2MNode, nestedItems: Item[], parents: I
 	}
 
 	for (const item of nestedItems) {
-		const key = item[field]?.[node.parentKey] ?? item[field];
+		const key = getRelatedKey(item, field, node.parentKey);
 
 		if (isLiveRow(item) && !isNil(key)) live.get(String(key))?.[node.fieldKey].push(item);
 		if (reference && !isNil(item[reference])) versions.get(String(item[reference]))?.[node.fieldKey].push(item);

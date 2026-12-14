@@ -67,6 +67,38 @@ describe('Integration Tests', () => {
 			});
 		});
 
+		describe('readSingleton', () => {
+			const versionedSchema = new SchemaBuilder()
+				.collection('settings', (c) => {
+					c.field('id').id();
+				})
+				.options({ versioning: true })
+				.build();
+
+			test('only reads the live item of versioned singletons', async () => {
+				const versionedService = new ItemsService('settings', { knex: db, schema: versionedSchema });
+				const readByQuerySpy = vi.spyOn(versionedService, 'readByQuery').mockResolvedValue([]);
+
+				await versionedService.readSingleton({ version: true, filter: { id: { _eq: 1 } } });
+
+				expect(readByQuerySpy).toHaveBeenCalledWith(
+					expect.objectContaining({
+						limit: 1,
+						filter: { _and: [{ directus_version: { type: { _eq: 'published' } } }, { id: { _eq: 1 } }] },
+					}),
+					undefined,
+				);
+			});
+
+			test('keeps the filter of reads without versions', async () => {
+				const readByQuerySpy = vi.spyOn(service, 'readByQuery').mockResolvedValue([]);
+
+				await service.readSingleton({ filter: { id: { _eq: 1 } } });
+
+				expect(readByQuerySpy).toHaveBeenCalledWith(expect.objectContaining({ filter: { id: { _eq: 1 } } }), undefined);
+			});
+		});
+
 		describe('readMany', () => {
 			test('should not limit the results when no limit is given', async () => {
 				const readByQuerySpy = vi.spyOn(service, 'readByQuery').mockResolvedValue([]);

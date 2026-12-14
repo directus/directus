@@ -1229,6 +1229,11 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 
 		const collectionInfo = getCollectionFromSchema(this.schema, this.collection);
 
+		// Drafts and archived versions share the singleton's primary key, only the live item is the singleton
+		if (isVersionedQuery(query) && collectionInfo.versioned) {
+			query.filter = mergeFilters([{ [VERSION_FIELD]: { type: { _eq: 'published' } } }, query.filter]);
+		}
+
 		const record = (await this.readByQuery(query, opts))[0];
 
 		if (!record) {

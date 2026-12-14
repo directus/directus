@@ -336,7 +336,8 @@ describe('source of the union collection', () => {
 			      not "directus_shadow_articles"."version_type" = ?
 			  ) as "directus_union_articles"
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -403,7 +404,8 @@ describe('source of the union collection', () => {
 			      not "directus_shadow_tags"."version_type" = ?
 			  ) as "directus_union_tags"
 			order by
-			  "directus_union_tags"."id" asc
+			  "directus_union_tags"."id" asc,
+			  "directus_union_tags"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -466,7 +468,8 @@ describe('source of the union collection', () => {
 			      not "directus_shadow_pages"."version_type" = ?
 			  ) as "directus_union_pages"
 			order by
-			  "directus_union_pages"."slug" asc
+			  "directus_union_pages"."slug" asc,
+			  "directus_union_pages"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -508,7 +511,8 @@ describe('fields', () => {
 			from
 			  "directus_union_articles"
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -542,7 +546,8 @@ describe('fields', () => {
 			from
 			  "directus_union_articles"
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -646,7 +651,8 @@ describe('filter', () => {
 			  "directus_union_articles"."version_type" = ?
 			  and "directus_union_articles"."version_name" like ?
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -691,7 +697,8 @@ describe('filter', () => {
 			    or (not "directus_union_articles"."version_type" = ?)
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -741,7 +748,8 @@ describe('filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -790,7 +798,8 @@ describe('filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -839,7 +848,8 @@ describe('filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -880,7 +890,8 @@ describe('filter', () => {
 			where
 			  ((1 = ?))
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -919,7 +930,8 @@ describe('filter', () => {
 			where
 			  "directus_union_articles"."category" is not null
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -963,7 +975,8 @@ describe('filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -1019,7 +1032,8 @@ describe('filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -1058,7 +1072,8 @@ describe('filter', () => {
 			where
 			  "directus_union_articles"."author" is null
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -1097,7 +1112,8 @@ describe('filter', () => {
 			    select distinct
 			      "directus_union_articles"."version_id",
 			      "directus_union_articles"."id",
-			      "directus_union_articles"."id" as "mmfno"
+			      "directus_union_articles"."id" as "aholf",
+			      "directus_union_articles"."version_id" as "akisj"
 			    from
 			      "directus_union_articles"
 			      left join "tags" as "jaiqf" on "directus_union_articles"."id" = "jaiqf"."article"
@@ -1116,7 +1132,8 @@ describe('filter', () => {
 			        and "directus_union_articles"."version_type" = ?
 			      )
 			    order by
-			      "directus_union_articles"."id" asc
+			      "directus_union_articles"."id" asc,
+			      "directus_union_articles"."version_id" asc
 			    limit
 			      ?
 			  ) as "inner" on "directus_union_articles"."version_id" = "inner"."version_id"
@@ -1126,7 +1143,8 @@ describe('filter', () => {
 			    and "inner"."version_id" is null
 			  )
 			order by
-			  "inner"."mmfno" asc"
+			  "inner"."aholf" asc,
+			  "inner"."akisj" asc"
 		`);
 
 		expect(bindings).toMatchInlineSnapshot(`
@@ -1242,7 +1260,8 @@ describe('filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -1312,7 +1331,8 @@ describe('filter', () => {
 			    select distinct
 			      "directus_union_articles"."version_id",
 			      "directus_union_articles"."id",
-			      "directus_union_articles"."id" as "mmfno"
+			      "directus_union_articles"."id" as "aholf",
+			      "directus_union_articles"."version_id" as "akisj"
 			    from
 			      "directus_union_articles"
 			      left join "tags" as "eyhmf" on "directus_union_articles"."id" = "eyhmf"."article"
@@ -1322,7 +1342,8 @@ describe('filter', () => {
 			    where
 			      (("amnan"."version_name" = ?))
 			    order by
-			      "directus_union_articles"."id" asc
+			      "directus_union_articles"."id" asc,
+			      "directus_union_articles"."version_id" asc
 			    limit
 			      ?
 			  ) as "inner" on "directus_union_articles"."version_id" = "inner"."version_id"
@@ -1332,7 +1353,8 @@ describe('filter', () => {
 			    and "inner"."version_id" is null
 			  )
 			order by
-			  "inner"."mmfno" asc"
+			  "inner"."aholf" asc,
+			  "inner"."akisj" asc"
 		`);
 	});
 
@@ -1359,7 +1381,8 @@ describe('filter', () => {
 			    select distinct
 			      "directus_union_articles"."version_id",
 			      "directus_union_articles"."id",
-			      "directus_union_articles"."id" as "mmfno"
+			      "directus_union_articles"."id" as "aholf",
+			      "directus_union_articles"."version_id" as "akisj"
 			    from
 			      "directus_union_articles"
 			      left join "tags" as "vmgni" on "directus_union_articles"."id" = "vmgni"."article"
@@ -1383,7 +1406,8 @@ describe('filter', () => {
 			        and "directus_union_articles"."version_type" = ?
 			      )
 			    order by
-			      "directus_union_articles"."id" asc
+			      "directus_union_articles"."id" asc,
+			      "directus_union_articles"."version_id" asc
 			    limit
 			      ?
 			  ) as "inner" on "directus_union_articles"."version_id" = "inner"."version_id"
@@ -1393,7 +1417,8 @@ describe('filter', () => {
 			    and "inner"."version_id" is null
 			  )
 			order by
-			  "inner"."mmfno" asc"
+			  "inner"."aholf" asc,
+			  "inner"."akisj" asc"
 		`);
 	});
 
@@ -1433,7 +1458,9 @@ describe('sort', () => {
 			  "directus_union_articles"
 			order by
 			  "directus_union_articles"."version_date_created" desc,
-			  "directus_union_articles"."title" asc
+			  "directus_union_articles"."title" asc,
+			  "directus_union_articles"."version_id" asc,
+			  "directus_union_articles"."id" asc
 			limit
 			  ?"
 		`);
@@ -1447,6 +1474,22 @@ describe('sort', () => {
 			  ],
 			]
 		`);
+	});
+
+	test('sorts by the version id and key to keep the order of versions of an item stable', async () => {
+		const { sql } = await read('articles', { fields: ['id'] });
+
+		expect(sql).toContain(
+			'order by\n  "directus_union_articles"."id" asc,\n  "directus_union_articles"."version_id" asc\n',
+		);
+	});
+
+	test("doesn't repeat sorts on the version id or key", async () => {
+		const { sql } = await read('articles', { fields: ['id'], sort: ['-directus_version.id'] });
+
+		expect(sql).toContain(
+			'order by\n  "directus_union_articles"."version_id" desc,\n  "directus_union_articles"."id" asc\n',
+		);
 	});
 });
 
@@ -1608,7 +1651,8 @@ describe('version references', () => {
 			from
 			  "directus_union_articles"
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?
 
@@ -1625,7 +1669,10 @@ describe('version references', () => {
 			from
 			  "directus_union_authors"
 			where
-			  "directus_union_authors"."version_id" in (?)"
+			  "directus_union_authors"."version_id" in (?)
+			order by
+			  "directus_union_authors"."version_id" asc,
+			  "directus_union_authors"."id" asc"
 		`);
 
 		expect(bindings).toMatchInlineSnapshot(`
@@ -1684,7 +1731,8 @@ describe('version references', () => {
 			from
 			  "directus_union_articles"
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?
 
@@ -1705,7 +1753,8 @@ describe('version references', () => {
 			where
 			  "directus_union_tags"."version_ref_article" in (?)
 			order by
-			  "directus_union_tags"."id" asc
+			  "directus_union_tags"."id" asc,
+			  "directus_union_tags"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -1727,6 +1776,28 @@ describe('version references', () => {
 		`);
 
 		expect(items[0]!['tags']).toEqual([{ label: 'live' }, { label: 'draft' }]);
+	});
+
+	test('only adds o2m related items linked to a version of their parent to that version', async () => {
+		const { items } = await read(
+			'articles',
+			{ fields: ['id', 'tags.article.title'] },
+			{
+				responses: [
+					[
+						'directus_union_articles',
+						[
+							{ id: 1, version_type: 'published' },
+							{ id: 1, version_id: 3, version_type: 'draft' },
+						],
+					],
+					['directus_union_tags', [{ id: 10, article: null, version_type: 'published', version_ref_article: 3 }]],
+					['directus_union_articles', [{ id: 1, title: 'draft', version_id: 3, version_type: 'draft' }]],
+				],
+			},
+		);
+
+		expect(items.map((item) => item['tags'])).toEqual([[], [{ article: { title: 'draft' } }]]);
 	});
 
 	test('only returns the reference to versions of m2o related items without subfields', async () => {
@@ -2003,7 +2074,8 @@ describe('version references', () => {
 			from
 			  "directus_union_posts"
 			order by
-			  "directus_union_posts"."id" asc
+			  "directus_union_posts"."id" asc,
+			  "directus_union_posts"."version_id" asc
 			limit
 			  ?
 
@@ -2027,6 +2099,9 @@ describe('version references', () => {
 			    )
 			    or "directus_union_authors"."version_id" in (?, ?)
 			  )
+			order by
+			  "directus_union_authors"."version_id" asc,
+			  "directus_union_authors"."id" asc
 
 			select
 			  "directus_union_categories"."name",
@@ -2044,7 +2119,10 @@ describe('version references', () => {
 			  (
 			    "directus_union_categories"."id" in (?)
 			    and "directus_union_categories"."version_type" = ?
-			  )"
+			  )
+			order by
+			  "directus_union_categories"."version_id" asc,
+			  "directus_union_categories"."id" asc"
 		`);
 
 		expect(bindings).toMatchInlineSnapshot(`
@@ -2194,7 +2272,8 @@ describe('a2o filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_posts"."id" asc
+			  "directus_union_posts"."id" asc,
+			  "directus_union_posts"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -2234,7 +2313,8 @@ describe('a2o filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_posts"."id" asc
+			  "directus_union_posts"."id" asc,
+			  "directus_union_posts"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -2288,7 +2368,8 @@ describe('a2o filter', () => {
 			    )
 			  )
 			order by
-			  "directus_union_posts"."id" asc
+			  "directus_union_posts"."id" asc,
+			  "directus_union_posts"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -2318,7 +2399,8 @@ describe('a2o filter', () => {
 			where
 			  "hppgs"."name" = ?
 			order by
-			  "directus_union_posts"."id" asc
+			  "directus_union_posts"."id" asc,
+			  "directus_union_posts"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -2388,7 +2470,8 @@ describe('permissions', () => {
 			    )
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -2500,7 +2583,8 @@ describe('permissions', () => {
 			    (not "directus_union_articles"."version_type" = ?)
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
@@ -2557,7 +2641,8 @@ describe('permissions', () => {
 			    or (not "directus_union_articles"."version_type" = ?)
 			  )
 			order by
-			  "directus_union_articles"."id" asc
+			  "directus_union_articles"."id" asc,
+			  "directus_union_articles"."version_id" asc
 			limit
 			  ?"
 		`);
