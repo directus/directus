@@ -1,13 +1,15 @@
 import { useEnv } from '@directus/env';
 import { ErrorCode, InternalServerError, isDirectusError } from '@directus/errors';
 import type { DeepPartial } from '@directus/types';
-import { isObject, toBoolean } from '@directus/utils';
+import { isObject } from '@directus/utils';
 import { getNodeEnv } from '@directus/utils/node';
 import type { ErrorRequestHandler } from 'express';
 import { buildMcpWWWAuthenticateHeader as buildMcpChallengeHeader, getMcpUrls, isMcpPath } from '../ai/mcp/utils.js';
 import getDatabase from '../database/index.js';
 import emitter from '../emitter.js';
 import { useLogger } from '../logger/index.js';
+import { SettingsService } from '../services/settings.js';
+import { getSchema } from '../utils/get-schema.js';
 
 type ApiError = {
 	message: string;
@@ -22,8 +24,11 @@ const FALLBACK_ERROR = new InternalServerError();
 /** Project settings, so projects without MCP or with MCP OAuth off keep Directus's usual 401 */
 async function isMcpOAuthSettingOn(): Promise<boolean> {
 	try {
-		const settings = await getDatabase()('directus_settings').select('mcp_enabled', 'mcp_oauth_enabled').first();
-		return toBoolean(settings?.mcp_enabled) && toBoolean(settings?.mcp_oauth_enabled);
+		const settings = new SettingsService({ schema: await getSchema() });
+		const { mcp_enabled, mcp_oauth_enabled } = await settings.readSingleton({
+			fields: ['mcp_enabled', 'mcp_oauth_enabled'],
+		});
+		return mcp_enabled === true && mcp_oauth_enabled === true;
 	} catch {
 		return false;
 	}

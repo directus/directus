@@ -4,10 +4,14 @@
 '@directus/app': patch
 ---
 
-Turned MCP OAuth on by default, with clients identifying themselves through a metadata URL (CIMD). Dynamic client registration stays off. Projects created with `directus bootstrap` or `directus init` get both settings on; existing projects keep their saved settings. MCP itself stays opt-in
+Turned MCP OAuth on by default, with clients identifying themselves through a metadata URL (CIMD). Dynamic client
+registration stays off, and MCP itself stays opt-in
 
 ::: notice
 
-`MCP_OAUTH_ENABLED` and `MCP_OAUTH_CIMD_ENABLED` now default to `true`. Set them to `false` to keep OAuth off. MCP OAuth also turns itself off with a warning when `PUBLIC_URL` isn't a full URL
+MCP OAuth and CIMD are now on for every project, including existing ones, through a migration and new
+`MCP_OAUTH_ENABLED` and `MCP_OAUTH_CIMD_ENABLED` defaults of `true`. To keep OAuth off, set `MCP_OAUTH_ENABLED=false`,
+or turn it off again in Settings → AI. MCP OAuth also stays off, with a startup warning that names the problem, when
+`PUBLIC_URL` isn't a full URL
 
 :::

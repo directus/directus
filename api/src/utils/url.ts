@@ -85,3 +85,30 @@ export class Url {
 		return `${!rootRelative ? origin : ''}${path}${trailingSlash}${query}${hash}`;
 	}
 }
+
+/**
+ * Why a PUBLIC_URL can't be used as written for links handed to other apps (like MCP OAuth metadata and redirects),
+ * or null when it can. Paths get appended to it as is, so it must already be in the form `new URL()` produces.
+ */
+export function getPublicUrlProblem(value: unknown): string | null {
+	const url = String(value);
+
+	if (!/^https?:\/\/[^/]/i.test(url) || !URL.canParse(url)) {
+		return 'must start with http:// or https:// and a host, like https://cms.example.com';
+	}
+
+	if (/[?#]/.test(url)) return "can't have a query string (?) or fragment (#)";
+
+	const { origin, pathname, username, password } = new URL(url);
+
+	if (username || password || /^https?:\/\/[^/]*@/i.test(url)) return "can't include a username or password";
+
+	const canonical = (origin + pathname).toLowerCase();
+	const given = url.toLowerCase();
+
+	if (given !== canonical && !(pathname === '/' && `${given}/` === canonical)) {
+		return "can't have spaces, backslashes, ../ segments, or other characters that get rewritten. Use the URL as a browser shows it";
+	}
+
+	return null;
+}

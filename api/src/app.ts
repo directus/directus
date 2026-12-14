@@ -86,7 +86,7 @@ import telemetrySchedule from './schedules/telemetry.js';
 import tusSchedule from './schedules/tus.js';
 import { getConfigFromEnv } from './utils/get-config-from-env.js';
 import { faviconHandler } from './utils/project-icon.js';
-import { Url } from './utils/url.js';
+import { getPublicUrlProblem, Url } from './utils/url.js';
 import { validateStorage } from './utils/validate-storage.js';
 
 const require = createRequire(import.meta.url);
@@ -119,19 +119,19 @@ export default async function createApp(): Promise<express.Application> {
 		);
 	}
 
-	if (!new Url(env.PUBLIC_URL).isAbsolute()) {
-		logger.warn('"PUBLIC_URL" should be a full URL');
-	}
-
 	// OAuth is on by default, so projects that turned MCP off shouldn't be warned about it
 	if (env.MCP_ENABLED === false) {
 		env.MCP_OAUTH_ENABLED = false;
 	}
 
-	// OAuth metadata and redirects are built from PUBLIC_URL, so anything but a full http(s) URL sends clients nowhere
-	if (env.MCP_OAUTH_ENABLED === true && !isFullHttpUrl(env.PUBLIC_URL)) {
-		logger.warn('MCP OAuth is off: set "PUBLIC_URL" to the full URL of this project, like https://cms.example.com.');
+	const publicUrlProblem = getPublicUrlProblem(env.PUBLIC_URL);
+
+	// MCP OAuth hands PUBLIC_URL to other apps, so it needs a stricter URL than the rest of Directus
+	if (publicUrlProblem && env.MCP_OAUTH_ENABLED === true) {
+		logger.warn(`"PUBLIC_URL" ${publicUrlProblem}. MCP OAuth is off until it's fixed.`);
 		env.MCP_OAUTH_ENABLED = false;
+	} else if (!new Url(env.PUBLIC_URL).isAbsolute()) {
+		logger.warn('"PUBLIC_URL" should be a full URL');
 	}
 
 	await validateDatabaseExtensions();
@@ -433,22 +433,4 @@ export default async function createApp(): Promise<express.Application> {
 	await emitter.emitInit('app.after', { app });
 
 	return app;
-}
-
-function isFullHttpUrl(value: unknown): boolean {
-	const url = String(value);
-
-	if (!/^https?:\/\//i.test(url)) return false;
-
-	try {
-		const { origin, pathname } = new URL(url);
-		// PUBLIC_URL is used as written, so it must already be in the form new URL() would produce. That rules out
-		// queries and fragments (paths get appended), credentials (published in discovery), and anything new URL()
-		// repairs or encodes, like whitespace, backslashes, dot segments and non-ASCII hosts.
-		const canonical = (origin + pathname).toLowerCase();
-		const given = url.toLowerCase();
-		return given === canonical || (pathname === '/' && `${given}/` === canonical);
-	} catch {
-		return false;
-	}
 }
