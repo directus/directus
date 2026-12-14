@@ -52,7 +52,7 @@ type Rule = { filter: Filter; fields: ReadonlySet<FieldKey> };
 /** Rules of a collection per action. `read` is always present, empty without read access; other actions are left out without access */
 type CollectionRules = { read: Rule[] } & Partial<Record<Exclude<PermissionsAction, 'read'>, Rule[]>>;
 
-export type Access = ReadonlyMap<CollectionKey, CollectionRules>;
+export type Access = ReadonlyMap<CollectionKey, CollectionRules> | null;
 export class ItemsService<Item extends AnyItem = AnyItem, Collection extends string = string>
 	implements AbstractService<Item>
 {
@@ -550,7 +550,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 				: query;
 
 		// TODO: cache the access per policies + app, invalidated with a generation token stored in the permission cache
-		let access: Access | null = null;
+		let access: Access = null;
 
 		if (!isAdmin(this.accountability)) {
 			const policies = await fetchPolicies(this.accountability, { knex: this.knex, schema: this.schema });

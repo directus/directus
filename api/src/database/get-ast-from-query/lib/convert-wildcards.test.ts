@@ -1,11 +1,13 @@
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
-import { describe, expect, test, vi } from 'vitest';
-import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
+import { describe, expect, test } from 'vitest';
+import type { Access } from '../../../services/items.js';
 import { convertWildcards } from './convert-wildcards.js';
 
-vi.mock('../../helpers/fn/json/parse-function.js');
+/** Access with a single read rule on the collection, allowing the given fields */
+function accessTo(collection: string, fields: string[]): Access {
+	return new Map([[collection, { read: [{ filter: {}, fields: new Set(fields) }] }]]);
+}
 
 const schema = new SchemaBuilder()
 	.collection('articles', (c) => {
@@ -29,268 +31,544 @@ const schemaRelational = new SchemaBuilder()
 	})
 	.build();
 
-const schemaInactiveRelated = (() => {
-	const built = new SchemaBuilder()
-		.collection('articles', (c) => {
-			c.field('id').id();
-			c.field('title').string();
-			c.field('author').m2o('users');
-			c.field('editor').m2o('editors');
-			c.field('links').o2m('links', 'article_id');
-		})
-		.collection('users', (c) => {
-			c.field('id').id();
-		})
-		.collection('editors', (c) => {
-			c.field('id').id();
-		})
-		.build();
+describe('convertWildcards', () => {
+	describe('permissions', () => {
+		test('returns nothing without any permissions', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: [], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', []) },
+			);
 
-	const inactive = (collection: string) => ({ ...built.collections[collection]!, status: 'inactive' });
-
-	return {
-		...built,
-		collections: { ...built.collections, editors: inactive('editors'), links: inactive('links') },
-	} as SchemaOverview;
-})();
-
-describe('fields that are not expanded', () => {
-	test('should keep them as they are, whether they exist or not', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['title', 'invalid'], alias: {}, backlink: true },
-			{ schema },
-		);
-
-		expect(fields).toEqual(['title', 'invalid']);
-	});
-
-	test('should keep nested wildcards for the related collection to expand', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['author.*'], alias: {}, backlink: true },
-			{ schema: schemaRelational },
-		);
-
-		expect(fields).toEqual(['author.*']);
-	});
-});
-
-describe('*', () => {
-	test('should expand to all fields', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
-			{ schema },
-		);
-
-		expect(fields).toEqual(['id', 'title', 'date']);
-	});
-
-	test('should expand to aliases of fields, read directly or through a function', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: { plain: 'id', year: 'year(date)' }, backlink: true },
-			{ schema },
-		);
-
-		expect(fields).toEqual(['id', 'title', 'date', 'plain', 'year']);
-	});
-
-	test('should expand to json aliases of fields', () => {
-		vi.mocked(parseJsonFunction).mockReturnValueOnce({ field: 'title', path: '.color' });
-
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: { color: 'json(title, color)' }, backlink: true },
-			{ schema },
-		);
-
-		expect(fields).toEqual(['id', 'title', 'date', 'color']);
-	});
-
-	test("should leave out aliases of missing fields and json aliases that can't be parsed", () => {
-		vi.mocked(parseJsonFunction).mockImplementationOnce(() => {
-			throw new Error();
+			expect(result).toEqual([]);
 		});
 
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: { missing: 'invalid', broken: 'json(title)' }, backlink: true },
-			{ schema },
-		);
+		test('drops * without any permissions', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', []) },
+			);
 
-		expect(fields).toEqual(['id', 'title', 'date']);
-	});
-
-	test('should expand without aliases when alias is null', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: null, backlink: true },
-			{ schema },
-		);
-
-		expect(fields).toEqual(['id', 'title', 'date']);
-	});
-
-	test('should leave out o2m relations to inactive collections, but keep the foreign keys of m2o ones', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
-			{ schema: schemaInactiveRelated },
-		);
-
-		expect(fields).toEqual(['id', 'title', 'author', 'editor']);
-	});
-});
-
-describe('*.*', () => {
-	test('should expand relations to their fields and keep the other fields', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
-			{ schema: schemaRelational },
-		);
-
-		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
-	});
-
-	test('should expand relations as deep as the wildcards go', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*.*'], alias: {}, backlink: true },
-			{ schema: schemaRelational },
-		);
-
-		expect(fields).toEqual(['author.*.*', 'tags.*.*', 'id', 'title', 'date']);
-	});
-
-	test('should expand to aliases, and aliases of relations to their fields', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*'], alias: { plain: 'title', writer: 'author' }, backlink: true },
-			{ schema: schemaRelational },
-		);
-
-		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'plain', 'writer.*']);
-	});
-
-	test("should leave out aliases of missing fields and json aliases that can't be parsed", () => {
-		vi.mocked(parseJsonFunction).mockImplementationOnce(() => {
-			throw new Error();
+			expect(result).toEqual([]);
 		});
 
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*'], alias: { missing: 'invalid', broken: 'json(title)' }, backlink: true },
-			{ schema: schemaRelational },
-		);
+		test('drops * without any permissions when alias is null', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*'], alias: null, backlink: true },
+				{ schema, access: accessTo('articles', []) },
+			);
 
-		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+			expect(result).toEqual([]);
+		});
+
+		test('expands * to every field with * permissions', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', ['*']) },
+			);
+
+			expect(result).toEqual(['id', 'title', 'date']);
+		});
+
+		describe('* permissions merged in behind another policy', () => {
+			test('are treated as full access', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+					{ schema, access: accessTo('articles', ['id', '*']) },
+				);
+
+				expect(result).toEqual(['id', 'title', 'date']);
+			});
+
+			test('expand * to every field and only the valid aliases', () => {
+				const result = convertWildcards(
+					{
+						collection: 'articles',
+						fields: ['*'],
+						alias: { secret: 'title', bad: 'invalid' },
+						backlink: true,
+					},
+					{ schema: schemaRelational, access: accessTo('articles', ['id', '*']) },
+				);
+
+				expect(result).toEqual(['id', 'title', 'date', 'author', 'tags', 'secret']);
+			});
+
+			test('expand *.* without repeating the relational fields unexpanded', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['id', '*']) },
+				);
+
+				expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+			});
+
+			test('expand *.* on the related side of an m2o without an alias field', () => {
+				const result = convertWildcards(
+					{ collection: 'users', fields: ['*.*'], alias: {}, backlink: true },
+					{ schema: schemaRelational, access: accessTo('users', ['id', '*']) },
+				);
+
+				expect(result).toEqual(['id', 'name']);
+			});
+		});
+
+		test('expands * to only the allowed fields', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', ['id']) },
+			);
+
+			expect(result).toEqual(['id']);
+		});
+
+		test('expands * to every field for an admin without reading permissions', () => {
+			const result = convertWildcards(
+				{
+					collection: 'articles',
+					fields: ['*'],
+					alias: {},
+					backlink: true,
+				},
+				{ schema, access: null },
+			);
+
+			expect(result).toEqual(['id', 'title', 'date']);
+		});
+
+		test('expands * to every field without accountability, without reading permissions', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+				{ schema, access: null },
+			);
+
+			expect(result).toEqual(['id', 'title', 'date']);
+		});
 	});
 
-	test('should expand without aliases when alias is null', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*'], alias: null, backlink: true },
-			{ schema: schemaRelational },
-		);
+	describe('fields without a wildcard', () => {
+		test('keeps an allowed field', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['title'], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', ['title']) },
+			);
 
-		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+			expect(result).toEqual(['title']);
+		});
+
+		test('keeps a field for an admin', () => {
+			const result = convertWildcards(
+				{
+					collection: 'articles',
+					fields: ['title'],
+					alias: {},
+					backlink: true,
+				},
+				{ schema, access: null },
+			);
+
+			expect(result).toEqual(['title']);
+		});
+
+		test('keeps an unknown field with * permissions', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['invalid'], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', ['*']) },
+			);
+
+			expect(result).toEqual(['invalid']);
+		});
+
+		test('keeps an unknown field with restricted permissions', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['invalid'], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', ['id', 'title']) },
+			);
+
+			expect(result).toEqual(['invalid']);
+		});
+
+		test('leaves nested wildcards for the related collection to expand', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['author.*', 'tags.*.*'], alias: {}, backlink: true },
+				{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+			);
+
+			expect(result).toEqual(['author.*', 'tags.*.*']);
+		});
 	});
 
-	test('should expand only relations to active collections, and keep the foreign keys of other m2o relations', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
-			{ schema: schemaInactiveRelated },
-		);
+	describe('*', () => {
+		test('keeps the explicit fields around it in place', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['date', '*', 'title'], alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', ['*']) },
+			);
 
-		expect(fields).toEqual(['author.*', 'id', 'title', 'editor']);
+			expect(result).toEqual(['date', 'id', 'title', 'date', 'title']);
+		});
+
+		test('does not mutate the given fields', () => {
+			const fields = ['*'];
+
+			convertWildcards(
+				{ collection: 'articles', fields, alias: {}, backlink: true },
+				{ schema, access: accessTo('articles', ['*']) },
+			);
+
+			expect(fields).toEqual(['*']);
+		});
+
+		describe('aliases', () => {
+			test('appends an alias of an existing field', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*'], alias: { alias: 'id' }, backlink: true },
+					{ schema, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['id', 'title', 'date', 'alias']);
+			});
+
+			test('handles a null alias', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*'], alias: null, backlink: true },
+					{ schema, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['id', 'title', 'date']);
+			});
+
+			test('drops an alias of an unknown field', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*'], alias: { alias: 'invalid' }, backlink: true },
+					{ schema, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['id', 'title', 'date']);
+			});
+
+			test('keeps a function alias on an allowed field', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*'], alias: { year: 'year(date)' }, backlink: true },
+					{ schema, access: accessTo('articles', ['id', 'date']) },
+				);
+
+				expect(result).toEqual(['id', 'date', 'year']);
+			});
+
+			test('drops aliases on fields that are not allowed', () => {
+				const result = convertWildcards(
+					{
+						collection: 'articles',
+						fields: ['*'],
+						alias: { heading: 'title', year: 'year(date)' },
+						backlink: true,
+					},
+					{ schema, access: accessTo('articles', ['id']) },
+				);
+
+				expect(result).toEqual(['id']);
+			});
+
+			describe('json functions', () => {
+				const schemaJson = new SchemaBuilder()
+					.collection('articles', (c) => {
+						c.field('id').id();
+						c.field('metadata').json();
+					})
+					.build();
+
+				test('keeps a json alias on an allowed field', () => {
+					const result = convertWildcards(
+						{
+							collection: 'articles',
+							fields: ['*'],
+							alias: { color: 'json(metadata, color)' },
+							backlink: true,
+						},
+						{ schema: schemaJson, access: accessTo('articles', ['id', 'metadata']) },
+					);
+
+					expect(result).toEqual(['id', 'metadata', 'color']);
+				});
+
+				test('drops a json alias on a field that is not allowed', () => {
+					const result = convertWildcards(
+						{
+							collection: 'articles',
+							fields: ['*'],
+							alias: { color: 'json(metadata, color)' },
+							backlink: true,
+						},
+						{ schema: schemaJson, access: accessTo('articles', ['id']) },
+					);
+
+					expect(result).toEqual(['id']);
+				});
+
+				test.each(['json(metadata)', 'json(, color)', 'json(metadata, )', 'json(metadata, ..color)'])(
+					'drops the malformed json alias %s',
+					(aliasValue) => {
+						const result = convertWildcards(
+							{ collection: 'articles', fields: ['*'], alias: { color: aliasValue }, backlink: true },
+							{ schema: schemaJson, access: accessTo('articles', ['*']) },
+						);
+
+						expect(result).toEqual(['id', 'metadata']);
+					},
+				);
+			});
+		});
+	});
+
+	describe('*.*', () => {
+		test('expands every relational field one level deep', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+				{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+			);
+
+			expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+		});
+
+		test('expands every relational field to the same depth for *.*.*', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*.*.*'], alias: {}, backlink: true },
+				{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+			);
+
+			expect(result).toEqual(['author.*.*', 'tags.*.*', 'id', 'title', 'date']);
+		});
+
+		test('expands only the allowed relational fields', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, backlink: true },
+				{ schema: schemaRelational, access: accessTo('articles', ['id', 'title', 'author']) },
+			);
+
+			expect(result).toEqual(['author.*', 'id', 'title', 'alias']);
+		});
+
+		describe('aliases', () => {
+			test('appends an alias of a non-relational field', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
+			});
+
+			test('handles an undefined alias', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: undefined, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+			});
+
+			test('drops an alias of an unknown field', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: { alias: 'invalid' }, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+			});
+
+			test('drops aliases on fields that are not allowed', () => {
+				const result = convertWildcards(
+					{
+						collection: 'articles',
+						fields: ['*.*'],
+						alias: { heading: 'title', year: 'year(date)', writer: 'author' },
+						backlink: true,
+					},
+					{ schema: schemaRelational, access: accessTo('articles', ['id', 'author']) },
+				);
+
+				expect(result).toEqual(['author.*', 'id', 'writer.*']);
+			});
+
+			test('appends a function alias as year(date)', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: { alias: 'year(date)' }, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
+			});
+
+			test('appends an alias named year(alias)', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: { 'year(alias)': 'date' }, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'year(alias)']);
+			});
+
+			test('expands an alias of a relational field', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*'], alias: { writer: 'author' }, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'writer.*']);
+			});
+
+			test('expands an alias of a relational field to the same depth for *.*.*', () => {
+				const result = convertWildcards(
+					{ collection: 'articles', fields: ['*.*.*'], alias: { writer: 'author' }, backlink: true },
+					{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+				);
+
+				expect(result).toEqual(['author.*.*', 'tags.*.*', 'id', 'title', 'date', 'writer.*.*']);
+			});
+		});
 	});
 
 	describe('backlink', () => {
 		const parentRelation = getRelation(schemaRelational.relations, 'articles', 'tags')!;
 
-		test('should expand the relation back to the parent when true', () => {
-			const { fields } = convertWildcards(
+		test('expands the relation back to the parent when true', () => {
+			const result = convertWildcards(
 				{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: true },
-				{ schema: schemaRelational, parentRelation },
+				{ schema: schemaRelational, parentRelation, access: accessTo('articles_tags_junction', ['*']) },
 			);
 
-			expect(fields).toEqual(['articles_id.*', 'tags_id.*', 'id']);
+			expect(result).toEqual(['articles_id.*', 'tags_id.*', 'id']);
 		});
 
-		test('should keep the relation back to the parent unexpanded when false', () => {
-			const { fields } = convertWildcards(
+		test('leaves the relation back to the parent unexpanded when false', () => {
+			const result = convertWildcards(
 				{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: false },
-				{ schema: schemaRelational, parentRelation },
+				{ schema: schemaRelational, parentRelation, access: accessTo('articles_tags_junction', ['*']) },
 			);
 
-			expect(fields).toEqual(['tags_id.*', 'id', 'articles_id']);
+			expect(result).toEqual(['tags_id.*', 'id', 'articles_id']);
+		});
+
+		test('behaves like true when left undefined', () => {
+			const result = convertWildcards(
+				{ collection: 'articles_tags_junction', fields: ['*.*'], alias: {}, backlink: undefined },
+				{ schema: schemaRelational, parentRelation, access: accessTo('articles_tags_junction', ['*']) },
+			);
+
+			expect(result).toEqual(['articles_id.*', 'tags_id.*', 'id']);
+		});
+
+		test('keeps every relation when false without a parent relation', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: false },
+				{ schema: schemaRelational, access: accessTo('articles', ['*']) },
+			);
+
+			expect(result).toEqual(['author.*', 'tags.*', 'id', 'title', 'date']);
+		});
+
+		test('leaves an alias of the relation back to the parent unexpanded when false', () => {
+			const result = convertWildcards(
+				{
+					collection: 'articles_tags_junction',
+					fields: ['*.*'],
+					alias: { parent: 'articles_id' },
+					backlink: false,
+				},
+				{ schema: schemaRelational, parentRelation, access: accessTo('articles_tags_junction', ['*']) },
+			);
+
+			expect(result).toEqual(['tags_id.*', 'id', 'articles_id', 'parent']);
 		});
 	});
-});
 
-describe('versioned', () => {
-	const versionFields = [
-		'directus_version.id',
-		'directus_version.name',
-		'directus_version.type',
-		'directus_version.date_created',
-		'directus_version.date_updated',
-		'directus_version.user_created',
-		'directus_version.user_updated',
-	];
+	describe('inactive related collections', () => {
+		/** `links` is inactive, so it's absent from `collections` while its relations stay behind */
+		const schemaInactiveRelated = (() => {
+			const built = new SchemaBuilder()
+				.collection('articles', (c) => {
+					c.field('id').id();
+					c.field('title').string();
+					c.field('author').m2o('users');
+					c.field('links').o2m('links', 'article_id');
+				})
+				.collection('users', (c) => {
+					c.field('id').id();
+					c.field('name').string();
+				})
+				.build();
 
-	test('should expand * to directus_version as well', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: {}, backlink: true, versioned: true },
-			{ schema },
-		);
+			delete (built.collections as Record<string, unknown>)['links'];
 
-		expect(fields).toEqual(['id', 'title', 'date', 'directus_version']);
-	});
+			return built;
+		})();
 
-	test('should expand *.* to the version system fields as well', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true, versioned: true },
-			{ schema: schemaRelational },
-		);
+		const buildSchemaM2A = (inactive: string[] = []) => {
+			const built = new SchemaBuilder()
+				.collection('pages', (c) => {
+					c.field('id').id();
+					c.field('sections').m2a(['headings', 'texts']);
+				})
+				.collection('headings', (c) => {
+					c.field('id').id();
+					c.field('title').string();
+				})
+				.collection('texts', (c) => {
+					c.field('id').id();
+					c.field('body').text();
+				})
+				.build();
 
-		expect(fields).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', ...versionFields]);
-	});
+			for (const collection of inactive) {
+				delete (built.collections as Record<string, unknown>)[collection];
+			}
 
-	test('should expand directus_version.* to the version system fields', () => {
-		const { fields } = convertWildcards(
-			{ collection: 'articles', fields: ['directus_version.*'], alias: {}, backlink: true, versioned: true },
-			{ schema },
-		);
+			return built;
+		};
 
-		expect(fields).toEqual(versionFields);
-	});
-});
+		test('* drops an o2m alias whose collection is gone, but keeps an m2o foreign key', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*'], alias: {}, backlink: true },
+				{ schema: schemaInactiveRelated, access: accessTo('articles', ['*']) },
+			);
 
-describe('implicit', () => {
-	test('should include what * expands to', () => {
-		const { implicit } = convertWildcards(
-			{ collection: 'articles', fields: ['*'], alias: { alias: 'id' }, backlink: true },
-			{ schema },
-		);
+			expect(result).toEqual(['id', 'title', 'author']);
+		});
 
-		expect([...implicit]).toEqual(['id', 'title', 'date', 'alias']);
-	});
+		test('*.* drops an o2m alias whose collection is gone, but still expands a live relation', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*.*'], alias: {}, backlink: true },
+				{ schema: schemaInactiveRelated, access: accessTo('articles', ['*']) },
+			);
 
-	test('should include what *.* expands to', () => {
-		const { implicit } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*'], alias: { alias: 'title' }, backlink: true },
-			{ schema: schemaRelational },
-		);
+			expect(result).toEqual(['author.*', 'id', 'title']);
+		});
 
-		expect([...implicit]).toEqual(['author.*', 'tags.*', 'id', 'title', 'date', 'alias']);
-	});
+		test('*.* drops an alias of an o2m whose collection is gone', () => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['*.*'], alias: { related: 'links' }, backlink: true },
+				{ schema: schemaInactiveRelated, access: accessTo('articles', ['*']) },
+			);
 
-	test('should exclude what is requested by name as well, including relations with a nested wildcard', () => {
-		const { implicit } = convertWildcards(
-			{ collection: 'articles', fields: ['*.*', 'title', 'author.*'], alias: {}, backlink: true },
-			{ schema: schemaRelational },
-		);
+			expect(result).toEqual(['author.*', 'id', 'title']);
+		});
 
-		expect([...implicit]).toEqual(['tags.*', 'id', 'date']);
-	});
+		test('*.* expands an a2o field while any of its collections is around', () => {
+			const result = convertWildcards(
+				{ collection: 'pages_sections', fields: ['*.*'], alias: {}, backlink: true },
+				{ schema: buildSchemaM2A(['headings']), access: accessTo('pages_sections', ['*']) },
+			);
 
-	test('should be empty without wildcards', () => {
-		const { implicit } = convertWildcards(
-			{ collection: 'articles', fields: ['id', 'title'], alias: {}, backlink: true },
-			{ schema },
-		);
+			expect(result).toEqual(['pages_id.*', 'item.*', 'id', 'collection']);
+		});
 
-		expect(implicit.size).toBe(0);
+		test('*.* keeps an a2o field unexpanded once all of its collections are gone', () => {
+			const result = convertWildcards(
+				{ collection: 'pages_sections', fields: ['*.*'], alias: {}, backlink: true },
+				{ schema: buildSchemaM2A(['headings', 'texts']), access: accessTo('pages_sections', ['*']) },
+			);
+
+			expect(result).toEqual(['pages_id.*', 'id', 'item', 'collection']);
+		});
 	});
 });

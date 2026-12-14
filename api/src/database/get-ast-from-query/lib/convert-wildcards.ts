@@ -1,5 +1,6 @@
 import type { Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
+import type { Access } from '../../../services/items.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../../../services/version-tables/constants.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
@@ -21,122 +22,112 @@ export interface ConvertWildcardsOptions {
 export interface ConvertWildCardsContext {
 	schema: SchemaOverview;
 	parentRelation?: Relation;
+	access: Access;
 }
 
-export interface ConvertedWildcards {
-	fields: string[];
-	/** Fields a wildcard expanded to that weren't requested by name as well, see `FieldNode['implicit']` */
-	implicit: Set<string>;
-}
+const VERSION_FIELDS = Object.keys(VERSION_SYSTEM_FIELDS).map((key) => `${VERSION_FIELD}.${key}`);
 
 /**
- * Expand the wildcards of the fields to the fields of the collection. Doesn't check permissions: fields the user can't
- * read are dropped from the expansion by `validateAst`, which `implicit` tells which ones it may drop.
+ * Expands wildcard fields into the readable fields of a collection. Explicitly requested fields are preserved without
+ * permission checks (handled by validateAst), and nested wildcards (e.g. `author.*`) are left for the related collection to expand.
+ *
+ * @param options The collection, requested fields and query options (`alias`, `backlink` and `versioned`)
+ * @param context The schema, read permissions and relation through which the collection was reached
+ * @returns The expanded fields.
+ *
+ * @example `*` expands to all readable fields and their aliases.
+ * @example `*.*` expands to readable relations with nested wildcards, e.g. `author.*`.
+ * @example `*.*.*` expands to `author.*.*` and other readable relations.
+ *
  */
-export function convertWildcards(
-	options: ConvertWildcardsOptions,
-	context: ConvertWildCardsContext,
-): ConvertedWildcards {
-	const fields = [...options.fields];
-	// Keeps keys with wildcards, `author.*` requests `author` by name even when `*.*` expands to it as well
-	const explicit = new Set(options.fields);
-	const expanded = new Set<string>();
+export function convertWildcards(options: ConvertWildcardsOptions, context: ConvertWildCardsContext): string[] {
+	const { collection, backlink, versioned } = options;
+	const { schema } = context;
 
-	const fieldsInCollection = Object.keys(context.schema.collections[options.collection]!.fields);
+	const fieldsInCollection = Object.keys(schema.collections[collection]!.fields);
+	const rules = context.access?.get(collection)?.read ?? [];
 
-	const traversableFields = fieldsInCollection.filter((fieldKey) => {
-		const relation = getRelation(context.schema.relations, options.collection, fieldKey);
+	const canReadAll = context.access === null || rules.some((rule) => rule.fields.has('*'));
 
-		if (!relation || (relation.collection === options.collection && relation.field === fieldKey)) {
-			return true;
-		}
+	const readableFields = canReadAll
+		? fieldsInCollection
+		: fieldsInCollection.filter((field) => rules.some((rule) => rule.fields.has(field)));
 
-		return isRelationTraversable(context.schema, options.collection, fieldKey, relation);
-	});
+	if (options.fields.some((field) => field.includes('*')) === false) return [...options.fields];
 
-	// Aliases of fields that don't exist or of json paths that can't be parsed are left out
-	const aliases = Object.keys(options.alias ?? {}).filter((alias) => {
-		const field = getAliasedField(options.alias![alias]!);
-		return field !== null && traversableFields.includes(field);
-	});
+	// Fields `*` expands to, and the relations among them `*.*` nests into
+	const wildcardFields: string[] = [];
+	const nestableRelations = new Set<string>();
 
-	const versionField = options.versioned ? [VERSION_FIELD] : [];
+	for (const field of readableFields) {
+		const relation = getRelation(schema.relations, collection, field);
 
-	const versionFields = options.versioned
-		? Object.keys(VERSION_SYSTEM_FIELDS).map((key) => `${VERSION_FIELD}.${key}`)
-		: [];
-
-	const expandWith = (index: number, fieldKeys: string[]) => {
-		for (const fieldKey of fieldKeys) {
-			expanded.add(fieldKey);
-		}
-
-		fields.splice(index, 1, ...fieldKeys);
-	};
-
-	for (let index = 0; index < fields.length; index++) {
-		const fieldKey = fields[index]!;
-
-		if (fieldKey.includes('*') === false) continue;
-
-		if (options.versioned && fieldKey === `${VERSION_FIELD}.*`) {
-			expandWith(index, versionFields);
+		if (!relation) {
+			wildcardFields.push(field);
 			continue;
 		}
 
-		if (fieldKey === '*') {
-			expandWith(index, [...traversableFields, ...aliases, ...versionField]);
+		const isTraversable = isRelationTraversable(schema, collection, field, relation);
+
+		// An m2o is a column of the collection as well, so its foreign key stays when its related collection is gone
+		const isForeignKey = relation.collection === collection && relation.field === field;
+
+		if (isTraversable || isForeignKey) {
+			wildcardFields.push(field);
 		}
 
-		// Swap *.* case for *,<relational-field>.*,<another-relational>.*
-		if (fieldKey.includes('.') && fieldKey.split('.')[0] === '*') {
-			const parts = fieldKey.split('.');
+		const skipBacklink = backlink === false && relation === context.parentRelation;
 
-			const relationalFields = traversableFields.filter((fieldKey) => {
-				const relation = getRelation(context.schema.relations, options.collection, fieldKey);
-
-				if (!relation) return false;
-				if (options.backlink === false && relation === context.parentRelation) return false;
-
-				return isRelationTraversable(context.schema, options.collection, fieldKey, relation);
-			});
-
-			const nonRelationalFields = traversableFields.filter((fieldKey) => relationalFields.includes(fieldKey) === false);
-
-			const relationalExpansions = relationalFields.map(
-				(relationalField) => `${relationalField}.${parts.slice(1).join('.')}`,
-			);
-
-			const aliasFields = aliases.map((alias) => {
-				const name = options.alias![alias]!;
-
-				if (relationalFields.includes(name)) {
-					return `${alias}.${parts.slice(1).join('.')}`;
-				}
-
-				return alias;
-			});
-
-			expandWith(index, [...relationalExpansions, ...nonRelationalFields, ...aliasFields, ...versionFields]);
+		if (isTraversable && !skipBacklink) {
+			nestableRelations.add(field);
 		}
 	}
 
-	const implicit = new Set([...expanded].filter((fieldKey) => !explicit.has(fieldKey)));
+	// Aliases of fields that can't be read or don't exist, or of json paths that can't be parsed, are left out
+	const aliases = Object.entries(options.alias ?? {}).filter(([, value]) => {
+		const field = extractFieldName(value);
+		return field !== null && wildcardFields.includes(field);
+	});
 
-	return { fields, implicit };
+	const expandLevel = () => [...wildcardFields, ...aliases.map(([key]) => key), ...(versioned ? [VERSION_FIELD] : [])];
+
+	const expandNested = (rest: string) => [
+		...wildcardFields.filter((field) => nestableRelations.has(field)).map((field) => `${field}.${rest}`),
+		...wildcardFields.filter((field) => !nestableRelations.has(field)),
+		...aliases.map(([key, value]) => (nestableRelations.has(value) ? `${key}.${rest}` : key)),
+		...(versioned ? VERSION_FIELDS : []),
+	];
+
+	return options.fields.flatMap((field) => {
+		if (field === '*') return expandLevel();
+
+		// `*.<rest>` passes `<rest>` on to every relation, e.g. `*.*.*` becomes `author.*.*`
+		if (field.startsWith('*.')) return expandNested(field.slice('*.'.length));
+
+		if (versioned && field === `${VERSION_FIELD}.*`) return VERSION_FIELDS;
+
+		return [field];
+	});
 }
 
 /**
- * Field of the collection the value of an alias reads, f.e. `date` for `year(date)`
+ * Extract the collection field an alias reads.
+ *
+ *  @example `title` → `title`
+ * @example `year(date)` → `date`
+ * @example `json(metadata, color)` → `metadata`
+ *
+ * @param value The alias value: a field or a function call on a field
+ * @returns The collection field, or `null` if a `json()` expression can't be parsed
  */
-function getAliasedField(aliasValue: string): string | null {
-	if (extractFunctionName(aliasValue) === 'json') {
+function extractFieldName(value: string): string | null {
+	if (extractFunctionName(value) === 'json') {
 		try {
-			return parseJsonFunction(aliasValue).field;
+			return parseJsonFunction(value).field;
 		} catch {
 			return null;
 		}
 	}
 
-	return parseFilterKey(aliasValue).fieldName;
+	return parseFilterKey(value).fieldName;
 }
