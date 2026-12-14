@@ -1,0 +1,278 @@
+<!doctype html>
+<!-- prettier-ignore -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Directus Studio WCAG 2.2 Audit - {{DATE}}</title>
+<meta name="claude:search" content="Accessibility audit report of the Directus Studio web app against WCAG 2.2 Level A and AA. It counts remediation tasks by severity, ranks what engineering should fix first, and gives reproduction steps, evidence, source links and acceptance tests in expandable sections. Also known as an a11y audit, conformance review or VPAT-style findings report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--sub:light-dark(#4a5058,#a9b4b8);--rule:light-dark(#d9dcdf,#2a3538);--teal:light-dark(#0b5d63,#6fc7cc);--panel:light-dark(#f4f6f7,#152024);--crit:light-dark(#9b1c1c,#ff8f8f);--ser:light-dark(#8a4b00,#ffb766);--mod:light-dark(#0b5d63,#6fc7cc);--min:light-dark(#4a5058,#b8c2c6)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:700;line-height:1.1;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(30px,4.2vw,46px);margin:0 0 14px}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 12px;padding-top:8px;border-top:2px solid var(--ink)}
+h3{font-size:20px;margin:0}
+p{max-width:72ch}
+a{color:var(--teal);text-underline-offset:2px}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.lede{font-size:18px;max-width:68ch}
+.head{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:clamp(20px,4vw,48px);align-items:center}
+.gauge{--g:var({{GAUGE_COLOR}});margin:0;text-align:center}
+.gauge svg{display:block;width:160px;height:160px;margin:0 auto 8px}
+.gauge text{font:700 34px Inter,sans-serif;fill:var(--g);text-anchor:middle}
+.gauge figcaption{font-size:14px;color:var(--sub)}
+.gauge strong{display:block;color:var(--ink);font-size:16px}
+.top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-top:22px}
+.tally{border-top:1px solid var(--rule)}
+.row{display:grid;grid-template-columns:9em minmax(0,1fr) 3em;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.row .bar{height:26px;background:var(--rule);position:relative}
+.row .bar span{position:absolute;inset:0 auto 0 0;background:currentColor}
+.row b{font-size:26px;text-align:right;font-variant-numeric:tabular-nums}
+.lab{font-weight:600}
+.c{color:var(--crit)}.s{color:var(--ser)}.m{color:var(--mod)}.n{color:var(--min)}
+.lab small{display:block;font-weight:400;color:var(--sub);font-size:13px}
+.meta{background:var(--panel);padding:16px 18px;font-size:14px}
+.meta dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.meta dt{color:var(--sub)}
+.meta dd{margin:0;overflow-wrap:anywhere}
+.meta h2{font-size:18px;border:0;padding:0}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,48px)}
+ol.first li,ul.blk li{margin-bottom:8px}
+.badge{display:inline-block;font:600 13px/1 Inter,sans-serif;padding:5px 8px;border:1.5px solid currentColor;white-space:nowrap;margin-right:8px;vertical-align:3px}
+.task{border-top:1px solid var(--rule);padding:18px 0}
+.task .imp{margin:8px 0 6px}
+.task .ref{font-size:14px;color:var(--sub);margin:0}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--teal)}
+details>div{padding:4px 0 0 18px;border-left:2px solid var(--rule);margin-top:8px}
+details h4{font-size:15px;margin:14px 0 4px}
+details ol,details ul{padding-left:22px;margin:4px 0}
+code{font-size:.9em;overflow-wrap:anywhere;background:var(--panel);padding:1px 4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--rule)}
+thead th{border-bottom:2px solid var(--ink)}
+td.ok{color:var(--teal);font-weight:600}
+td.bad{color:var(--crit);font-weight:600}
+td.part{color:var(--ser);font-weight:600}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+pre:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.routes{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 8px}
+#tested td:last-child{width:30%}
+.note{font-size:14px;color:var(--sub)}
+@media(max-width:820px){.top,.cols,.head{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:7.5em minmax(0,1fr) 2.2em}.row b{font-size:20px}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<div class="head">
+<div>
+<h1>Directus Studio WCAG 2.2 Audit - {{DATE}}</h1>
+<p class="lede">Directus Studio {{VERSION}} does not conform to WCAG 2.2 Level AA. This run found <strong>{{TOTAL}} distinct remediation tasks</strong>: {{N_CRITICAL}} Critical, {{N_SERIOUS}} Serious, {{N_MODERATE}} Moderate, {{N_MINOR}} Minor.</p>
+</div>
+<figure class="gauge">
+<svg viewBox="0 0 120 120" role="img" aria-label="Automated accessibility score: {{SCORE}} out of 100, {{BAND}}"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--rule)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="{{SCORE}} 100" transform="rotate(-90 60 60)"/><text x="60" y="72">{{SCORE}}</text></svg>
+<figcaption><strong>Automated score: {{BAND}}</strong>Lighthouse weights applied to this audit's axe results. <a href="#score">How it is calculated</a></figcaption>
+</figure>
+</div>
+<nav class="nav" aria-label="Report sections"><a href="#tested">Paths tested</a><a href="#blocked">Blocked tasks</a><a href="#fix-first">Fix first</a><a href="#tasks">All tasks</a><a href="#coverage">Workflow coverage</a><a href="#criteria">WCAG criteria</a><a href="#gaps">Blocked, partial, untested</a><a href="#method">Method</a></nav>
+<div class="top">
+<section aria-labelledby="tally-h">
+<h2 id="tally-h" style="border:0;padding:0;font-size:20px">Remediation tasks by severity</h2>
+<div class="tally" role="list">
+<div class="row" role="listitem"><span class="lab c">Critical<small>Task blocked, no workaround</small></span><span class="bar c" aria-hidden="true"><span style="width:{{PCT_CRITICAL}}%"></span></span><b class="c">{{N_CRITICAL}}</b></div>
+<div class="row" role="listitem"><span class="lab s">Serious<small>Task very hard or blocked for one group</small></span><span class="bar s" aria-hidden="true"><span style="width:{{PCT_SERIOUS}}%"></span></span><b class="s">{{N_SERIOUS}}</b></div>
+<div class="row" role="listitem"><span class="lab m">Moderate<small>Task harder, workaround exists</small></span><span class="bar m" aria-hidden="true"><span style="width:{{PCT_MODERATE}}%"></span></span><b class="m">{{N_MODERATE}}</b></div>
+<div class="row" role="listitem"><span class="lab n">Minor<small>Friction or markup noise</small></span><span class="bar n" aria-hidden="true"><span style="width:{{PCT_MINOR}}%"></span></span><b class="n">{{N_MINOR}}</b></div>
+</div>
+<p class="note">Ranked by observed user impact, workaround, workflow importance and reach. Where a rating differs from axe, the original axe impact is quoted in the task. Severity is always written as text; colour only repeats it. {{SCREEN_READER_STATEMENT: what was announced by a real screen reader, or that only the accessibility tree was read and verification is pending}} (see <a href="#gaps">gaps</a>).</p>
+</section>
+<aside class="meta" aria-labelledby="meta-h">
+<h2 id="meta-h">Audit record</h2>
+<dl>
+<dt>Date</dt><dd>{{DATE}}</dd>
+<dt>Target</dt><dd>{{STUDIO_URL}} ({{dev server or production build, API address}})</dd>
+<dt>Version</dt><dd>Directus {{VERSION}} (app {{APP_VERSION}}, api {{API_VERSION}})</dd>
+<dt>Commit</dt><dd><a href="https://github.com/directus/directus/commit/{{COMMIT_SHA}}">{{COMMIT_SHORT}}</a> on {{BRANCH}}, {{clean tree or local changes}}</dd>
+<dt>Browser</dt><dd>{{BROWSER_AND_VERSION}}, {{headed or headless}}, via Playwright; {{OS_AND_VERSION}}</dd>
+<dt>Viewports</dt><dd>{{VIEWPORTS: default, reflow, 200% equivalent, mobile emulation}}</dd>
+<dt>Themes</dt><dd>Light and dark, switched with the browser color scheme; {{user and project appearance, theme names, overrides}}</dd>
+<dt>Tools</dt><dd>Playwright {{V}}; axe-core {{V}} via @axe-core/playwright {{V}} (tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice); Node {{V}}</dd>
+<dt>Account</dt><dd>{{ROLE}}. {{How the sign-in was done without storing credentials}}</dd>
+<dt>Scans</dt><dd>{{N_SCANS}} axe scans</dd>
+</dl>
+</aside>
+</div>
+</div>
+</header>
+
+<main>
+<section class="band" id="tested" aria-labelledby="tested-h" style="padding-top:0">
+<div class="wrap">
+<h2 id="tested-h">Which paths were tested</h2>
+<p>{{N_WORKFLOWS}} workflows, run as {{ROLE}} in the Studio UI. "Completed" means the steps could be finished, not that they are accessible{{: every workflow has findings, if true}}. Screen addresses are relative to <code>/admin</code>. See <a href="#coverage">step-by-step coverage</a> and <a href="#gaps">what was not tested</a>.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Workflow</th><th scope="col">Paths tested</th><th scope="col">Result</th></tr></thead>
+<tbody>
+<!-- REPEAT once per workflow. class: ok = completed, part = partly completed, bad = a step failed -->
+<tr><th scope="row">{{WORKFLOW}}</th><td>{{Steps; separated; by semicolons}}<div class="routes"><code>{{/route}}</code> <code>{{/route/&lt;id&gt;}}</code></div></td><td class="{{ok|part|bad}}">{{Completed | Partly completed: reason | What fails; what completed}}</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="blocked" aria-labelledby="blocked-h" style="padding-top:0">
+<div class="wrap cols">
+<div>
+<h2 id="blocked-h">Which user tasks are blocked or difficult</h2>
+<ul class="blk">
+<!-- REPEAT: blocked tasks first, then difficult tasks -->
+<li><strong>{{Blocked | Difficult}}, {{user group}} users:</strong> {{task}}. {{One sentence of evidence}} ({{Tn}}).</li>
+</ul>
+</div>
+<div id="fix-first">
+<h2>What engineering should fix first</h2>
+<ol class="first">
+<!-- REPEAT: up to 6 entries, highest impact for the least work first -->
+<li><strong>{{Tn Action title}}</strong> in <code>{{file}}</code>. {{Why it comes here}}.</li>
+</ol>
+<p class="note">{{One or two sentences: what is small and shared, what needs design work}}</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="tasks" aria-labelledby="tasks-h">
+<div class="wrap">
+<h2 id="tasks-h">Remediation tasks</h2>
+<p class="note">Source links point to commit {{COMMIT_SHORT}} and were checked to resolve. Abbreviations: AX name = name in the Chromium accessibility tree as reported by Playwright <code>ariaSnapshot</code>.</p>
+
+<!-- REPEAT once per task: Critical, then Serious, Moderate, Minor. Number T1, T2 and so on without gaps.
+     badge class: c = Critical, s = Serious, m = Moderate, n = Minor.
+     Minor tasks may use a shorter body, but always keep evidence, fix and acceptance test. -->
+<article class="task" id="t{{n}}">
+<h3><span class="badge {{c|s|m|n}}">{{Critical | Serious | Moderate | Minor}}</span>T{{n}} {{Short action title, starts with a verb}}</h3>
+<p class="imp">{{One sentence: who is affected and what they cannot do}}</p>
+<p class="ref">WCAG {{1.3.1, 4.1.2}} · axe <code>{{rule}}</code> ({{original axe impact}}, {{n}} instances in {{n}} states) {{or: manual finding}}{{. Light theme only | Dark theme only, when the finding is not in both}}{{. Rated X: reason, when the rating differs from axe}}</p>
+<details><summary>Steps, evidence, fix and test</summary><div>
+<h4>Reproduce</h4>
+<ol><li>{{Step that works on the test data}}</li></ol>
+<h4>Expected</h4><p>{{Expected behaviour}}</p>
+<h4>Observed</h4>
+<ul><li>{{Measured evidence: accessible name, attribute, ratio, focus target}}</li></ul>
+<h4>Where to change</h4>
+<ul><li><a href="https://github.com/directus/directus/blob/{{COMMIT_SHA}}/{{path}}#L{{line}}">{{file}} L{{line}}</a>: {{what to change}}</li></ul>
+<h4>Acceptance test</h4><p>{{Concrete check with a pass or fail result}}</p>
+<h4>Retest</h4><p>{{Other screens that use the same component}}</p>
+</div></details>
+</article>
+</div>
+</section>
+
+<section class="band" id="coverage" aria-labelledby="cov-h">
+<div class="wrap">
+<h2 id="cov-h">Workflow coverage</h2>
+<p class="note">{{How the steps ran: real keys, and where focus was placed by script instead of Tab}}. "Verified" means the saved value was read back by reopening in Studio and, where noted, by the REST API.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Workflow and step</th><th scope="col">Opened</th><th scope="col">Submitted</th><th scope="col">Saved result verified</th><th scope="col">Findings</th></tr></thead>
+<tbody>
+<!-- REPEAT once per step. Use class ok, part or bad. Use a dash where a column does not apply -->
+<tr><td>{{Workflow}}: {{step}}</td><td class="ok">Yes</td><td class="ok">Yes</td><td class="ok">{{Yes, how it was verified}}</td><td>{{T1, T2}}</td></tr>
+<tr><td>{{Workflow}}: {{blocked step}}</td><td class="ok">Yes</td><td class="part">{{Partly: what was sent}}</td><td class="bad">{{Blocked: reason}}</td><td>{{T1}}</td></tr>
+<tr><td>{{Workflow}}: {{step that does not apply}}</td><td colspan="3">{{Not applicable: reason}}</td><td>—</td></tr>
+</tbody></table></div>
+<p class="note">{{Exactly which interfaces and configuration edits were tested, and which were not}}</p>
+<p class="note">Fixtures: {{collections, items, users and files used; note records that were left untouched}}</p>
+</div>
+</section>
+
+<section class="band" id="criteria" aria-labelledby="crit-h">
+<div class="wrap">
+<h2 id="crit-h">WCAG 2.2 criterion coverage</h2>
+<p class="note">A clean axe scan alone does not establish conformance; "Pass" here means no failure was seen in the states tested.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Result</th><th scope="col">Tasks or notes</th></tr></thead>
+<tbody>
+<!-- Move untested criteria to the note below. Add a row for any other criterion you tested -->
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html">1.1.1 Non-text Content</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html">1.3.1 Info and Relationships</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html">1.3.5 Identify Input Purpose</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">1.4.3 Contrast (Minimum)</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html">1.4.4 Resize Text</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/reflow.html">1.4.10 Reflow</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">1.4.11 Non-text Contrast</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html">1.4.12 Text Spacing</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html">2.1.1 Keyboard</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html">2.1.2 No Keyboard Trap</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html">2.4.1 Bypass Blocks</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html">2.4.2 Page Titled</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html">2.4.3 Focus Order</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html">2.4.4 Link Purpose (In Context)</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html">2.4.6 Headings and Labels</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html">2.4.7 Focus Visible</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html">2.5.3 Label in Name</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html">2.5.7 Dragging Movements</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html">2.5.8 Target Size (Minimum)</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html">3.1.1 Language of Page</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html">3.3.1 Error Identification</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html">3.3.2 Labels or Instructions</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/error-suggestion.html">3.3.3 Error Suggestion</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html">3.3.8 Accessible Authentication (Minimum)</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html">4.1.2 Name, Role, Value</a></td><td>A</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+<tr><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html">4.1.3 Status Messages</a></td><td>AA</td><td class="{{ok|bad|part}}">{{Pass | Fail | Partial}}</td><td>{{Tasks or note}}</td></tr>
+</tbody></table></div>
+<p class="note">Not tested: {{every other Level A and AA criterion, with a reason where it is out of scope}}. axe rule references: <a href="https://dequeuniversity.com/rules/axe/4.14/button-name">button-name</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/link-name">link-name</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/label">label</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/aria-allowed-attr">aria-allowed-attr</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/aria-required-attr">aria-required-attr</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/color-contrast">color-contrast</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/meta-viewport">meta-viewport</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/target-size">target-size</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/nested-interactive">nested-interactive</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/list">list</a>, <a href="https://dequeuniversity.com/rules/axe/4.14/listitem">listitem</a>.</p>
+</div>
+</section>
+
+<section class="band" id="gaps" aria-labelledby="gaps-h">
+<div class="wrap cols">
+<div>
+<h2 id="gaps-h">Blocked, partial and untested checks</h2>
+<h3 style="margin-top:12px">Blocked</h3>
+<ul><li>{{Check}}: {{what stopped it}}. {{What was still tested}}</li></ul>
+<h3 style="margin-top:12px">Partial</h3>
+<ul><li>{{Check}}: {{what was covered and what was not}}</li></ul>
+<h3 style="margin-top:12px">Untested</h3>
+<ul><li>{{Check}}</li></ul>
+</div>
+<div id="method">
+<h2>Method</h2>
+<ul>
+<li>{{Browser setup, and where real Tab order was walked}}</li>
+<li>{{When axe-core ran, and which scans were limited to an overlay}}</li>
+<li><strong>Simulated failure:</strong> {{how it was produced, or remove this line}}</li>
+<li>{{What the REST API was used for}}</li>
+<li>Excluded: the Vue DevTools overlay (<code>.vue-devtools__anchor-btn</code>), which the dev server injects and production builds do not ship.</li>
+<li>Run notes: {{anything that interrupted the run and how it was handled}}</li>
+</ul>
+<h3 id="score" style="margin-top:12px">How the score of {{SCORE}} is calculated</h3>
+<ul>
+<li>The score uses the audit weights from the Lighthouse 13.8.0 accessibility category (10, 7, 3 or 1 per rule). It is the weight of passed rules divided by the weight of all applicable rules: {{EARNED}} of {{TOTAL_WEIGHT}}.</li>
+<li>Light theme: {{LIGHT_SCORE}}. Dark theme: {{DARK_SCORE}}. Rules that failed in one theme only: {{rules and theme, or none}}.</li>
+<li>A rule counts as failed if it failed in any scanned state, in either theme. {{N}} weighted rules failed. Scored one by one, the {{N}} full-page states range from {{MIN}} to {{MAX}}, with a median of {{MEDIAN}}.</li>
+<li>Lighthouse itself was not run. A Lighthouse run scores one page load, so its number will differ.</li>
+<li>The score covers automated rules only. It does not count manual findings such as {{examples with task numbers}}. It is not a conformance percentage. Bands follow Lighthouse: 0–49 poor, 50–89 needs improvement, 90–100 good.</li>
+</ul>
+<h3 style="margin-top:12px">States scanned with axe</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">State and actions that reached it</th><th scope="col">Theme</th><th scope="col">Rules</th><th scope="col">Nodes</th></tr></thead>
+<tbody>
+<!-- REPEAT once per scan, light then dark for each state. Take the numbers from score.mjs -->
+<tr><td>{{State}}, {{actions that reached it}}</td><td>{{Light | Dark}}</td><td>{{rules}}</td><td>{{nodes}}</td></tr>
+</tbody></table></div>
+</div>
+</div>
+</section>
+</main>
+<footer class="band note"><div class="wrap">Directus Studio accessibility audit, {{DATE}}, commit {{COMMIT_SHORT}}. {{How it was prepared and what is still pending}}.</div></footer>
+</body>
+</html>
