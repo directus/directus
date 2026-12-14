@@ -1,5 +1,6 @@
 import type { Query, SchemaOverview } from '@directus/types';
 import { cloneDeep, isEmpty, uniq } from 'lodash-es';
+import type { Access } from '../../services/items.js';
 import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
 import { getSort } from './utils/get-sort.js';
@@ -15,6 +16,7 @@ export interface GetAstFromQueryOptions {
 
 export interface GetAstFromQueryContext {
 	schema: SchemaOverview;
+	access: Access | null;
 }
 
 /**
@@ -73,13 +75,10 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 	if (!isEmpty(options.query.aggregate) && isEmpty(options.query.group)) {
 		delete options.query.sort;
 	} else {
-		const { sort, defaultSort } = getSort(
+		options.query.sort = getSort(
 			{ collection: options.collection, sort: options.query.sort, group: options.query.group },
 			context,
 		);
-
-		options.query.sort = sort;
-		ast.defaultSort = defaultSort;
 	}
 
 	ast.children = parseFields(

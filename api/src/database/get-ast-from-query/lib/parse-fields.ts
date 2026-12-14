@@ -37,7 +37,7 @@ export interface ParseFieldsContext {
  * once it knows whether the relation can be read.
  */
 export function parseFields(options: ParseFieldsOptions, context: ParseFieldsContext): ChildNode[] {
-	const { fields, implicit } = options.fields
+	const fields = options.fields
 		? convertWildcards(
 				{
 					fields: options.fields,
@@ -48,7 +48,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				},
 				context,
 			)
-		: { fields: [], implicit: new Set<string>() };
+		: [];
 
 	const children: ChildNode[] = [];
 
