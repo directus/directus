@@ -275,6 +275,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				cases: {},
 				whenCase: [],
 				versioned: options.versioned,
+				defaultSort: false,
 			};
 
 			for (const relatedCollection of collections) {
