@@ -36,11 +36,11 @@ getAstFromQuery ──► validateAst ──► runAst
                       inject cases    format directus_version
 ```
 
-## 1. Schema: `extractVersioning` and `getUnionSchema`
+## 1. Schema: `createCollectionVersioning` and `getUnionSchema`
 
-`getSchema` loads shadow and link tables like any other table. It also stitches their foreign keys into relations.
-`extractVersioning` ([schema.ts](./schema.ts)) then **moves them out of** `schema.collections` / `schema.relations` into
-`schema.versioning`, so they never show up anywhere that lists the collections of the project:
+`getSchema` keeps shadow and link tables, and the relations stitched from their foreign keys, **apart from**
+`schema.collections` / `schema.relations`, and builds `schema.versioning` from them with `createCollectionVersioning`
+([schema.ts](./schema.ts)), so they never show up anywhere that lists the collections of the project:
 
 ```ts
 schema.versioning['articles'] = {
@@ -476,7 +476,7 @@ count(distinct case when T."version_id" is not null then T."version_id" end)
 
 | File                                                    | Responsibility                                                                                              |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [schema.ts](./schema.ts)                                | `extractVersioning`, `getUnionSchema`, `getRowIdentity`, published-version relation                         |
+| [schema.ts](./schema.ts)                                | `createCollectionVersioning`, `getUnionSchema`, `getRowIdentity`, published-version relation                |
 | [query.ts](./query.ts)                                  | `isVersionedQuery`, splitting queries and fields, annotating AST nodes                                      |
 | [filter.ts](./filter.ts)                                | Rewriting filters for the union collection, in-memory matching of published system fields                   |
 | [fields.ts](./fields.ts)                                | Mapping `directus_version.<key>` ↔ `version_<key>`, related collection of a field path                     |

@@ -1,8 +1,13 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { CollectionVersioning, FieldOverview, Relation, SchemaOverview } from '@directus/types';
-import type { Knex } from 'knex';
-import { partition, pick, uniq } from 'lodash-es';
-import { getHelpers } from '../database/helpers/index.js';
+import type {
+	CollectionsOverview,
+	CollectionVersioning,
+	FieldOverview,
+	Relation,
+	SchemaOverview,
+} from '@directus/types';
+import { uniq } from 'lodash-es';
+import type { Helpers } from '../database/helpers/index.js';
 import {
 	SYSTEM_COLUMNS,
 	VERSION_FIELD,
@@ -10,36 +15,6 @@ import {
 	VERSION_SYSTEM_FIELDS,
 } from '../services/version-tables/constants.js';
 import { isUnionCollection, isVersioningTable } from '../services/version-tables/utils.js';
-
-/**
- * Move the shadow and link tables of the schema to the versioning of their collection, which keeps them out
- * of everything that lists the collections of the project. Version tables without their live collection are dropped.
- */
-export function extractVersioning(knex: Knex, schema: SchemaOverview): SchemaOverview {
-	const collectionNames = Object.keys(schema.collections).filter((name) => !isVersioningTable(name));
-
-	const [tableRelations, relations] = partition(
-		schema.relations,
-		(relation) => isVersioningTable(relation.collection) || isVersioningTable(relation.related_collection ?? ''),
-	);
-
-	const { versioning: helper } = getHelpers(knex);
-
-	const versioning = Object.fromEntries(
-		collectionNames.map((collection) => [
-			collection,
-			createCollectionVersioning(helper, schema, collection, tableRelations),
-		]),
-	);
-
-	return {
-		collections: pick(schema.collections, collectionNames),
-		relations,
-		versioning,
-	};
-}
-
-type VersioningHelper = ReturnType<typeof getHelpers>['versioning'];
 
 /**
  * Columns that identify a row of the collection, the first one unless it's null. The primary key of a union collection
@@ -147,21 +122,23 @@ export function getA2ORelatedCollection(schema: SchemaOverview, relation: Relati
  * Versioning of the collection: its shadow and link tables with their relations, and the union collection with its
  * version fields, the key of the combined rows and its relations
  *
- * @param schema - The schema with the shadow and link tables as collections
+ * @param schema - The schema of the project, without the version tables
+ * @param tables - The shadow and link tables of all collections
  * @param tableRelations - Relations of the shadow and link tables of all collections
  */
-function createCollectionVersioning(
-	helper: VersioningHelper,
+export function createCollectionVersioning(
+	helper: Helpers['versioning'],
 	schema: SchemaOverview,
+	tables: CollectionsOverview,
 	collection: string,
 	tableRelations: Relation[],
 ): CollectionVersioning {
 	const name = helper.getUnionCollectionName(collection);
 	const live = schema.collections[collection]!;
 	const { primary } = live;
-	const shadow = schema.collections[helper.getShadowTableName(collection)] ?? null;
-	const link = schema.collections[helper.getLinkTableName(collection)] ?? null;
-	const tables = [shadow?.collection, link?.collection].filter((table) => table !== undefined);
+	const shadow = tables[helper.getShadowTableName(collection)] ?? null;
+	const link = tables[helper.getLinkTableName(collection)] ?? null;
+	const ownTables = [shadow?.collection, link?.collection].filter((table) => table !== undefined);
 
 	const referenceFields = uniq([
 		...Object.keys(shadow?.fields ?? {}).filter((field) => field.startsWith(VERSION_REFERENCE_PREFIX)),
@@ -193,7 +170,7 @@ function createCollectionVersioning(
 
 	// Relations of the live collection apply to the union collection as well, the references to versions of related
 	// items come from the shadow table
-	const relations = schema.relations.flatMap((relation): Relation[] => [
+	const relations = [...schema.relations, ...tableRelations].flatMap((relation): Relation[] => [
 		...(relation.collection === collection ||
 		(relation.collection === shadow?.collection && relation.field.startsWith(VERSION_REFERENCE_PREFIX))
 			? [{ ...relation, collection: name }]
@@ -220,7 +197,7 @@ function createCollectionVersioning(
 				...relation.meta!,
 				many_collection: name,
 				many_field: field,
-				one_allowed_collections: allowed.filter((related) => schema.collections[helper.getShadowTableName(related)]),
+				one_allowed_collections: allowed.filter((related) => tables[helper.getShadowTableName(related)]),
 			},
 		});
 	}
@@ -233,8 +210,8 @@ function createCollectionVersioning(
 		// Relations between version tables belong to the table they're defined on
 		tableRelations: tableRelations.filter((relation) =>
 			isVersioningTable(relation.collection)
-				? tables.includes(relation.collection)
-				: tables.includes(relation.related_collection ?? ''),
+				? ownTables.includes(relation.collection)
+				: ownTables.includes(relation.related_collection ?? ''),
 		),
 		referenceFields,
 		references,

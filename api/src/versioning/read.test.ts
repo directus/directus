@@ -12,8 +12,8 @@ import { validateAst } from '../permissions/modules/process-ast/validate-ast.js'
 import type { Context } from '../permissions/types.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
+import { withVersioning } from '../test-utils/versioning.js';
 import type { AST, ChildNode } from '../types/ast.js';
-import { extractVersioning } from './schema.js';
 
 vi.mock('../permissions/lib/fetch-policies.js', () => ({ fetchPolicies: vi.fn().mockResolvedValue(['policy']) }));
 vi.mock('../permissions/lib/fetch-permissions.js', () => ({ fetchPermissions: vi.fn().mockResolvedValue([]) }));
@@ -171,13 +171,13 @@ function setup(options: Options = {}) {
 function getAst(collection: string, query: Query) {
 	const db = knex.default({ client: CLIENTS.postgres });
 
-	return getAstFromQuery({ collection, query, versioned: true }, { schema: extractVersioning(db, builtSchema) });
+	return getAstFromQuery({ collection, query, versioned: true }, { schema: withVersioning(db, builtSchema) });
 }
 
 async function read(collection: string, query: Query, options: Options = {}) {
 	const { db, queries } = setup(options);
 
-	const context = { knex: db, schema: extractVersioning(db, builtSchema) };
+	const context = { knex: db, schema: withVersioning(db, builtSchema) };
 
 	const accountability = options.permissions ? ({ user: 'user', role: null, admin: false } as Accountability) : null;
 
@@ -1417,7 +1417,7 @@ describe('filter', () => {
 
 	test('requires read access to the shadow tables of live related items filtered on version system fields', async () => {
 		const db = knex.default({ client: CLIENTS.postgres });
-		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
+		const context = { knex: db, schema: withVersioning(db, builtSchema) };
 
 		const shadows = shadowFields(
 			'articles',
@@ -2168,7 +2168,7 @@ describe('version references', () => {
 	test('links a2o fields to versions by their reference column', () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 
-		expect(extractVersioning(db, builtSchema).versioning!['posts']!.references).toEqual({ item: 'version_ref_item' });
+		expect(withVersioning(db, builtSchema).versioning!['posts']!.references).toEqual({ item: 'version_ref_item' });
 	});
 
 	test('returns version system fields of a2o related items', async () => {
@@ -2401,7 +2401,7 @@ describe('a2o filter', () => {
 
 	test('requires read access to the shadow tables of referenced versions', async () => {
 		const db = knex.default({ client: CLIENTS.postgres });
-		const context = { knex: db, schema: extractVersioning(db, builtSchema) };
+		const context = { knex: db, schema: withVersioning(db, builtSchema) };
 
 		const shadows = shadowFields('posts', { filter: { 'item:authors': { name: { _eq: 'Jane' } } } }, context);
 
@@ -2714,7 +2714,7 @@ describe('permissions', () => {
 
 describe('shadow tables', () => {
 	const db = knex.default({ client: CLIENTS.postgres });
-	const context = { knex: db, schema: extractVersioning(db, builtSchema) };
+	const context = { knex: db, schema: withVersioning(db, builtSchema) };
 
 	const shadows = (collection: string, query: Query) => shadowFields(collection, query, context);
 

@@ -2,17 +2,18 @@ import { useEnv } from '@directus/env';
 import type { SchemaInspector } from '@directus/schema';
 import { createInspector } from '@directus/schema';
 import { isSystemCollection, systemCollectionRows } from '@directus/system-data';
-import type { BaseCollectionMeta, CollectionMeta, Filter, SchemaOverview } from '@directus/types';
+import type { BaseCollectionMeta, CollectionMeta, CollectionsOverview, Filter, SchemaOverview } from '@directus/types';
 import { parseJSON, toArray, toBoolean } from '@directus/utils';
 import type { Knex } from 'knex';
 import { mapValues } from 'lodash-es';
 import { getMemorySchemaCache, setMemorySchemaCache } from '../cache.js';
 import { ALIAS_TYPES } from '../constants.js';
+import { getHelpers } from '../database/helpers/index.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
 import { RelationsService } from '../services/relations.js';
 import { isVersioningTable } from '../services/version-tables/utils.js';
-import { extractVersioning } from '../versioning/schema.js';
+import { createCollectionVersioning } from '../versioning/schema.js';
 import getDefaultValue from './get-default-value.js';
 import { getSystemFieldRowsWithAuthProviders } from './get-field-system-rows.js';
 import getLocalType from './get-local-type.js';
@@ -89,6 +90,9 @@ async function getDatabaseSchema(database: Knex, schemaInspector: SchemaInspecto
 		relations: [],
 	};
 
+	// Version tables are managed by versioning and only accessed through it
+	const versionTables: CollectionsOverview = {};
+
 	const systemFieldRows = getSystemFieldRowsWithAuthProviders();
 
 	const schemaOverview = await schemaInspector.overview();
@@ -120,7 +124,9 @@ async function getDatabaseSchema(database: Knex, schemaInspector: SchemaInspecto
 				? collectionMeta.status
 				: 'active';
 
-		result.collections[collection] = {
+		const target = isVersioningTable(collection) ? versionTables : result.collections;
+
+		target[collection] = {
 			collection,
 			primary: info.primary,
 			singleton: toBoolean(collectionMeta?.singleton),
@@ -201,17 +207,19 @@ async function getDatabaseSchema(database: Knex, schemaInspector: SchemaInspecto
 	result.relations = await relationsService.readAll(undefined, undefined, true);
 
 	// Foreign keys of version tables are left out of the relations of the project, but versioning reads through them
-	if (Object.keys(result.collections).some(isVersioningTable)) {
-		const foreignKeys = await schemaInspector.foreignKeys();
+	const versionTableRelations =
+		Object.keys(versionTables).length > 0
+			? stitchRelations(
+					[],
+					(await schemaInspector.foreignKeys()).filter((foreignKey) => isVersioningTable(foreignKey.table)),
+				)
+			: [];
 
-		result.relations.push(
-			...stitchRelations(
-				[],
-				foreignKeys.filter((foreignKey) => isVersioningTable(foreignKey.table)),
-			),
-		);
-	}
+	const { versioning: helper } = getHelpers(database);
 
-	// Version tables are managed by versioning and only accessed through it
-	return extractVersioning(database, result);
+	result.versioning = mapValues(result.collections, (_, collection) =>
+		createCollectionVersioning(helper, result, versionTables, collection, versionTableRelations),
+	);
+
+	return result;
 }

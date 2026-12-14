@@ -2,12 +2,13 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import knex from 'knex';
 import { MockClient } from 'knex-mock-client';
 import { describe, expect, test } from 'vitest';
-import { extractVersioning, getA2ORelatedCollection, getUnionSchema } from './schema.js';
+import { withVersioning } from '../test-utils/versioning.js';
+import { getA2ORelatedCollection, getUnionSchema } from './schema.js';
 
 // The database helpers derive the dialect from the class name of the client
 const db = knex.default({ client: class Client_PG extends MockClient {} });
 
-const schema = extractVersioning(
+const schema = withVersioning(
 	db,
 	new SchemaBuilder()
 		.collection('articles', (c) => {
@@ -32,7 +33,7 @@ const schema = extractVersioning(
 		.build(),
 );
 
-describe('extractVersioning', () => {
+describe('createCollectionVersioning', () => {
 	test('moves version tables and their relations to the reads of their collection', () => {
 		const reads = schema.versioning!;
 
@@ -131,7 +132,7 @@ describe('getUnionSchema', () => {
 });
 
 describe('a2o version references', () => {
-	const a2oSchema = extractVersioning(
+	const a2oSchema = withVersioning(
 		db,
 		new SchemaBuilder()
 			.collection('posts', (c) => {
