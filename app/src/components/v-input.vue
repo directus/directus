@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { keyMap, systemKeys } from '@directus/composables';
 import slugify from '@sindresorhus/slugify';
-import { isNil, omit } from 'lodash-es';
+import { isNil, omit, omitBy } from 'lodash-es';
 import { computed, ref, useAttrs } from 'vue';
 import { useI18n } from 'vue-i18n';
 import VIcon from './v-icon/v-icon.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 defineOptions({ inheritAttrs: false });
 
@@ -107,7 +108,12 @@ const listeners = computed(() => ({
 	focus: (e: PointerEvent) => emit('focus', e),
 }));
 
-const attributes = computed(() => omit(attrs, ['class']));
+const fieldAria = useFormFieldAria(attrs);
+
+const attributes = computed(() => ({
+	...fieldAria.value,
+	...omitBy(omit(attrs, ['class']), (value) => value === undefined),
+}));
 
 const classes = computed(() => [
 	{

@@ -11,6 +11,7 @@ import CollabIndicatorField from '@/views/private/components/collab/CollabIndica
 const props = withDefaults(
 	defineProps<{
 		field: FormField;
+		labelId?: string;
 		toggle: (event: Event) => any;
 		batchMode?: boolean;
 		batchActive?: boolean;
@@ -61,7 +62,9 @@ const isPromotableField = computed(() => {
 		<component
 			:is="disabledMenu ? 'div' : 'button'"
 			class="field-name"
-			v-bind="!disabledMenu ? { type: 'button', onClick: toggle } : {}"
+			v-bind="
+				!disabledMenu ? { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': active, onClick: toggle } : {}
+			"
 		>
 			<span v-if="edited" v-tooltip="$t('edited')" class="edit-dot" />
 			<VCheckbox
@@ -80,7 +83,7 @@ const isPromotableField = computed(() => {
 			/>
 
 			<div class="field-label-content">
-				<VTextOverflow :text="field.name" />
+				<VTextOverflow :id="labelId" :text="field.name" />
 
 				<span v-if="showHiddenIndicator" class="hidden-indicator">({{ $t('hidden') }})</span>
 
@@ -91,6 +94,7 @@ const isPromotableField = computed(() => {
 					sup
 					name="star"
 					filled
+					aria-hidden="true"
 				/>
 
 				<VChip v-if="badge" class="badge" :label="false" x-small>{{ badge }}</VChip>

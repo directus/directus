@@ -40,6 +40,7 @@ function toggleHidePassword() {
 		:autofocus="autofocus"
 		:placeholder="placeholder ?? $t('password')"
 		:disabled="disabled"
+		:aria-label="$attrs['aria-label']"
 		@update:model-value="emit('input', $event)"
 	>
 		<template #append>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const MAX_TICK_COUNT = 101;
 
@@ -37,6 +38,8 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits(['change', 'update:modelValue']);
+
+const fieldAria = useFormFieldAria();
 
 const styles = computed(() => {
 	const min = props.min;
@@ -82,6 +85,7 @@ function onInput(event: Event) {
 			:class="{ disabled, 'thumb-label-visible': showThumbLabel && alwaysShowValue, 'non-editable': nonEditable }"
 		>
 			<input
+				v-bind="fieldAria"
 				:disabled="disabled"
 				type="range"
 				:value="modelValue"

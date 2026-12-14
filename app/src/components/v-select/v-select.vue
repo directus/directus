@@ -364,7 +364,14 @@ function useDisplayValue() {
 
 			<VListItem v-if="internalItemsCount > 10 || search">
 				<VListItemContent>
-					<VInput v-model="search" autofocus small :placeholder="$t('search')" @click.stop.prevent>
+					<VInput
+						v-model="search"
+						autofocus
+						small
+						:placeholder="$t('search')"
+						:aria-label="$t('search')"
+						@click.stop.prevent
+					>
 						<template #append>
 							<VIcon small name="search" />
 						</template>

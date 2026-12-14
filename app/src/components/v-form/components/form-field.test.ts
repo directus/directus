@@ -66,6 +66,23 @@ const global = {
 };
 
 describe('FormField', () => {
+	it('gives the label and the note an id and hides the required star from assistive technology', () => {
+		const wrapper = mount(FormField, {
+			props: {
+				field: { ...baseField, meta: { ...baseField.meta, interface: 'input', note: 'A note', required: true } },
+			},
+			global,
+		});
+
+		const labelId = wrapper.get('.field-label .v-text-overflow').attributes('id');
+		const noteId = wrapper.get('small.type-note').attributes('id');
+
+		expect(labelId).toBeTruthy();
+		expect(noteId).toBeTruthy();
+		expect(noteId).not.toBe(labelId);
+		expect(wrapper.get('.field-label .required').attributes('aria-hidden')).toBe('true');
+	});
+
 	it('shows a note when the field relates to an inactive collection', async () => {
 		collectionInactive.value = true;
 

@@ -11,6 +11,7 @@ import {
 	unregisterDialogTrap,
 	useFocusTrapManager,
 } from '@/composables/use-focus-trap-manager';
+import { clearFormFieldAria } from '@/composables/use-form-field-aria';
 
 export type ApplyShortcut = 'meta+enter' | 'meta+s';
 
@@ -33,6 +34,8 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits(['esc', 'apply', 'update:modelValue']);
+
+clearFormFieldAria();
 
 useShortcut('escape', (_event, cancelNext) => {
 	if (internalActive.value) {

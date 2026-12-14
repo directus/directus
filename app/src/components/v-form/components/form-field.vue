@@ -2,7 +2,7 @@
 import { ValidationError } from '@directus/types';
 import { parseJSON } from '@directus/utils';
 import { isEqual } from 'lodash-es';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ComparisonContext, FormField } from '../types';
 import FormFieldInterface from './form-field-interface.vue';
@@ -13,6 +13,7 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VMenu from '@/components/v-menu.vue';
 import { useClipboard } from '@/composables/use-clipboard';
 import { CollabFieldContext } from '@/composables/use-collab';
+import { provideFormFieldAria } from '@/composables/use-form-field-aria';
 import type { ContentVersionMaybeNew } from '@/types/versions';
 import { isFieldCollectionInactive } from '@/utils/collection-status';
 import { formatFieldFunction } from '@/utils/format-field-function';
@@ -86,6 +87,23 @@ const isLabelHidden = computed(() => {
 	if ((props.batchMode || !!props.comparison) && !props.field.meta?.special?.includes('no-data')) return false;
 	return props.field.hideLabel;
 });
+
+const labelId = useId();
+const noteId = useId();
+const errorId = useId();
+
+provideFormFieldAria(
+	computed(() => {
+		const describedby = [props.field.meta?.note && noteId, props.validationError && errorId].filter(Boolean).join(' ');
+
+		return {
+			label: props.field.name,
+			labelledby: isLabelHidden.value ? undefined : labelId,
+			describedby: describedby || undefined,
+			required: props.field.meta?.required === true,
+		};
+	}),
+);
 
 // set by interfaces that lock themselves read-only for a data-integrity reason (not permissions),
 // e.g. WYSIWYG content the editor can't represent; gates the field menu's raw-value editing
@@ -223,6 +241,7 @@ function useComputedValues() {
 			<template #activator="{ toggle, active }">
 				<FormFieldLabel
 					:field="field"
+					:label-id="labelId"
 					:toggle="toggle"
 					:active="active"
 					:batch-mode="batchMode"
@@ -294,9 +313,14 @@ function useComputedValues() {
 
 		<small v-if="collectionInactive" class="type-note">{{ $t('collection_inactive') }}</small>
 
-		<small v-if="field.meta && field.meta.note" v-md="{ value: field.meta.note, target: '_blank' }" class="type-note" />
+		<small
+			v-if="field.meta && field.meta.note"
+			:id="noteId"
+			v-md="{ value: field.meta.note, target: '_blank' }"
+			class="type-note"
+		/>
 
-		<small v-if="validationError" class="validation-error">
+		<small v-if="validationError" :id="errorId" class="validation-error">
 			<template v-if="showCustomValidationMessage">
 				{{ field.meta?.validation_message }}
 				<VIcon v-tooltip="validationMessage" small right name="help" />
