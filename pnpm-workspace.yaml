@@ -14,7 +14,6 @@ savePrefix: ''
 
 overrides:
   nodemon>minimatch: 11.0.10
-  typedoc>minimatch: 11.0.10
   tar: 8.1.3
   terser: 5.51.4
   pm2>ws: 8.23.1
@@ -378,7 +377,3 @@ catalog:
   zod: 4.6.7
 
 catalogMode: strict
-patchedDependencies:
-  node-gyp@12.4.0: patches/node-gyp@12.4.0.patch
-  sqlite3@6.0.1: patches/sqlite3@6.0.1.patch
-  typedoc@0.28.20: patches/typedoc@0.28.20.patch
