@@ -27,6 +27,7 @@ overrides:
   zod: 4.6.7
   '@hono/node-server': 2.1.8
   archiver>readdir-glob: 4.0.0
+  css-what: 8.1.0
 
 allowBuilds:
   '@fortawesome/fontawesome-common-types': true
