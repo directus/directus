@@ -1,11 +1,17 @@
 # Accessibility audit
 
-Run a WCAG 2.2 Level A and AA audit of Directus Studio with an AI coding agent, and get the same report format every
-time.
+A repeatable WCAG 2.2 Level A and AA audit of Directus Studio. An AI coding agent runs it, and each run gives a report
+in the same format. Compare two reports to see what changed between releases.
+
+After you sign in to a dedicated local instance, the agent walks the main workflows with the mouse and with the keyboard
+only, and runs axe-core on each screen in the light and dark theme. The result is one HTML file with a score,
+prioritized tasks that point to the source code, and a list of what it did not test.
+
+The audit does not replace a test with a real screen reader or with real users.
 
 | File                                             | Use                                                                  |
 | ------------------------------------------------ | -------------------------------------------------------------------- |
-| `ACCESSIBILITY_AUDIT.md`                         | Setup steps and the audit prompt                                     |
+| `README.md`                                      | Setup steps and the audit prompt                                     |
 | [`seed-a11y-audit.mjs`](./seed-a11y-audit.mjs)   | Creates the test data: one collection, two articles, two users, file |
 | [`score.mjs`](./score.mjs)                       | Calculates the automated score from the axe results                  |
 | [`report-template.html`](./report-template.html) | Fixes the title, sections, order and style of the report             |
