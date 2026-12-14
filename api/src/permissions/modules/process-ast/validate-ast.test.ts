@@ -14,7 +14,7 @@ import { validateAst } from './validate-ast.js';
 vi.mock('../../lib/fetch-policies.js');
 vi.mock('../../lib/fetch-permissions.js');
 
-vi.mock('./lib/fields-by-path.js', async (importOriginal) => {
+vi.mock('./lib/field-access.js', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('./lib/field-access.js')>();
 	return { ...actual, getFieldAccess: vi.fn(actual.getFieldAccess) };
 });
@@ -805,6 +805,40 @@ describe('pruning', () => {
 
 		expect(fetchPermissions).toHaveBeenCalledOnce();
 		expect(vi.mocked(fetchPermissions).mock.calls[0]![0].collections).toEqual(['articles', 'users']);
+	});
+
+	test('prunes with the permissions of the action, not the read permissions', async () => {
+		vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
+
+		vi.mocked(fetchPermissions).mockImplementation(async (options) =>
+			options.action === 'update'
+				? [
+						{
+							policy: 'test-policy-1',
+							collection: 'articles',
+							action: 'update',
+							fields: ['*'],
+							permissions: {},
+							validation: null,
+							presets: null,
+						},
+					]
+				: [],
+		);
+
+		const ast: AST = {
+			type: 'root',
+			name: 'articles',
+			query: {},
+			children: [{ type: 'field', name: 'title', fieldKey: 'title', whenCase: [], alias: false }],
+			cases: [],
+			versioned: false,
+			defaultSort: false,
+		};
+
+		await validateAst({ ast, action: 'update', accountability }, { schema } as Context);
+
+		expect(ast.children.map((child) => child.fieldKey)).toEqual(['title']);
 	});
 
 	test('rejects an inactive collection named through the a2o scope syntax', async () => {

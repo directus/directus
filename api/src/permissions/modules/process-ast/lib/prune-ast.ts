@@ -19,7 +19,8 @@ import { getVersionedLevelRules } from './versioned-access.js';
  * included as a nested relation as well. Versioned levels can be read with access to the live collection or its shadow
  * table, see `getVersionedLevelRules`. Mutates the given AST.
  *
- * @param permissions - Read permissions of the user, `null` for the system and admins, who can read everything
+ * @param permissions - Permissions of the user for the action of the request, `null` for the system and admins, who can
+ *   access everything
  */
 export function pruneAst(ast: AST, permissions: Permission[] | null, context: Context): void {
 	for (const level of walkAst(ast)) {

@@ -22,7 +22,7 @@ export interface ValidateAstOptions {
 /**
  * Second step of reading data: validates an AST from `getAstFromQuery` against the schema and the
  * accountability's permissions, before it is executed with `runAst`.
- * First drops what the user can't read but didn't request by name, see `pruneAst`. Then throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing
+ * First drops what the user can't access but didn't request by name, see `pruneAst`. Then throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing
  * (including read access to the shadow tables of versioned nodes and the fields their filters read from them). Versioned
  * nodes can be read with access to only the live collection's fields or only the shadow table's, see `getFieldAccess`.
  * For non-admins, also injects the permission rules as `cases` into the AST, which `runAst` uses to
@@ -46,7 +46,7 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 		readPermissions = action === 'read' ? permissions : await fetchFor('read');
 	}
 
-	pruneAst(ast, readPermissions, context);
+	pruneAst(ast, permissions, context);
 
 	const requirements = getFieldAccess(ast, context);
 
