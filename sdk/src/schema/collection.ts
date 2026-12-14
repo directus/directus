@@ -32,7 +32,7 @@ export type DirectusCollection<Schema = any> = {
 			collapse: StringLiteralUnion<'open' | 'closed' | 'locked'>;
 			preview_url: string | null;
 			versioning: boolean;
-			status: StringLiteralUnion<'active' | 'inactive'>;
+			status: StringLiteralUnion<'active' | 'inactive' | 'inactive-license'>;
 			autosave_revision_interval: number | null;
 			// Only true for injected system-collection rows, all others exclude the field
 			system?: true;

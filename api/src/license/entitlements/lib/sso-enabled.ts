@@ -43,7 +43,11 @@ export async function resolveSSOUsers(
 	await usersService.updateByQuery(
 		{
 			filter: {
-				_and: [{ provider: { _neq: DEFAULT_AUTH_PROVIDER, _nnull: true } }, { id: { _neq: adminId } }],
+				_and: [
+					{ provider: { _neq: DEFAULT_AUTH_PROVIDER, _nnull: true } },
+					{ status: { _eq: 'active' } },
+					{ id: { _neq: adminId } },
+				],
 			},
 		},
 		{ status: USER_INACTIVE_LICENSE_STATUS },

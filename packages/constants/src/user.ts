@@ -1,1 +1,1 @@
-export const USER_INACTIVE_LICENSE_STATUS = 'inactive-license';
+export { INACTIVE_LICENSE_STATUS as USER_INACTIVE_LICENSE_STATUS } from './license.js';
