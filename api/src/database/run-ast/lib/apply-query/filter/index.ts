@@ -206,7 +206,6 @@ export function applyFilter(
 			const { columnPath, targetCollection, addNestedPkField } = getColumnPath({
 				path: filterPath,
 				collection,
-				relations,
 				aliasMap,
 				schema,
 			});

@@ -1,5 +1,5 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { Relation, SchemaOverview } from '@directus/types';
+import type { SchemaOverview } from '@directus/types';
 import { getRelationInfo } from '@directus/utils';
 import { getA2ORelatedCollection } from '../versioning/schema.js';
 
@@ -9,7 +9,6 @@ export type ColPathProps = {
 	path: string[];
 	collection: string;
 	aliasMap: AliasMap;
-	relations: Relation[];
 	schema: SchemaOverview;
 };
 
@@ -25,7 +24,7 @@ export type ColPathResult = {
  * Also returns the target collection of the column: 'directus_roles'
  * If the last filter path is an alias field, a nested PK is appended to the path
  */
-export function getColumnPath({ path, collection, aliasMap, relations, schema }: ColPathProps) {
+export function getColumnPath({ path, collection, aliasMap, schema }: ColPathProps) {
 	return followRelation(path);
 
 	function followRelation(
@@ -38,7 +37,7 @@ export function getColumnPath({ path, collection, aliasMap, relations, schema }:
 		 * For A2M fields, the path can contain an optional collection scope <field>:<scope>
 		 */
 		const pathRoot = pathParts[0]!.split(':')[0];
-		const { relation, relationType } = getRelationInfo(relations, parentCollection, pathRoot!);
+		const { relation, relationType } = getRelationInfo(schema.relations, parentCollection, pathRoot!);
 
 		if (!relation) {
 			throw new InvalidQueryError({ reason: `"${parentCollection}.${pathRoot}" is not a relational field` });

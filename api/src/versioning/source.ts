@@ -2,7 +2,7 @@ import type { CollectionOverview, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { parseJsonFunction } from '../database/helpers/fn/json/parse-function.js';
 import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
-import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
+import { SYSTEM_COLUMNS, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { ReadLevel } from '../types/ast.js';
 import { extractFunctionName } from '../utils/extract-function-name.js';
 import { parseFilterKey } from '../utils/parse-filter-key.js';
@@ -24,7 +24,7 @@ export function getUnionSource(
 	const { primary } = live;
 	const fields = getUnionColumns(schema, collection, level);
 	const isSelected = (field: string) => fields.has(field);
-	const systemFields = Object.values(VERSION_SYSTEM_FIELDS).filter(isSelected);
+	const systemFields = SYSTEM_COLUMNS.filter(isSelected);
 	const referenceFields = versioning.referenceFields.filter(isSelected);
 
 	const columns = Object.values(live.fields)

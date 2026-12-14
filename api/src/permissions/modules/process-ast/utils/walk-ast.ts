@@ -1,5 +1,5 @@
 import type { Filter, Query } from '@directus/types';
-import type { A2MNode, AST, ChildNode, M2ONode, NestedCollectionNode, O2MNode } from '../../../../types/ast.js';
+import type { AST, ChildNode, NestedCollectionNode } from '../../../../types/ast.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 
 /**
@@ -37,7 +37,7 @@ function* walk(level: CollectionNode): Generator<CollectionNode> {
 		if (child.type === 'a2o') {
 			for (const collection of child.names) {
 				yield* walk(
-					createA2OLevel(child, collection, [...level.path, `${getUnaliasedFieldKey(child)}:${collection}`], level),
+					createLevel(child, collection, [...level.path, `${getUnaliasedFieldKey(child)}:${collection}`], level),
 				);
 			}
 		} else if (child.type === 'm2o') {
@@ -51,62 +51,26 @@ function* walk(level: CollectionNode): Generator<CollectionNode> {
 }
 
 function createLevel(
-	node: AST | M2ONode | O2MNode,
+	node: AST | NestedCollectionNode,
 	collection: string,
 	path: string[],
 	parent: CollectionNode | null,
 ): CollectionNode {
-	return {
-		node,
-		collection,
-		path,
-		parent,
-		versioned: node.versioned,
-		get children() {
-			return node.children;
-		},
-		set children(children) {
-			node.children = children;
-		},
-		get query() {
-			return node.query;
-		},
-		set query(query) {
-			node.query = query;
-		},
-		get cases() {
-			return node.cases;
-		},
-		set cases(cases) {
-			node.cases = cases;
-		},
-	};
-}
+	const level = { node, collection, path, parent, versioned: node.versioned } as CollectionNode;
 
-function createA2OLevel(node: A2MNode, collection: string, path: string[], parent: CollectionNode): CollectionNode {
-	return {
-		node,
-		collection,
-		path,
-		parent,
-		versioned: node.versioned,
-		get children() {
-			return node.children[collection] ?? [];
-		},
-		set children(children) {
-			node.children[collection] = children;
-		},
-		get query() {
-			return node.query[collection]!;
-		},
-		set query(query) {
-			node.query[collection] = query;
-		},
-		get cases() {
-			return node.cases[collection] ?? [];
-		},
-		set cases(cases) {
-			node.cases[collection] = cases;
-		},
-	};
+	for (const key of ['children', 'query', 'cases'] as const) {
+		// a2o nodes hold these per related collection
+		const [target, property]: [Record<string, any>, string] =
+			node.type === 'a2o' ? [node[key], collection] : [node, key];
+
+		Object.defineProperty(level, key, {
+			enumerable: true,
+			get: () => target[property] ?? (key === 'query' ? undefined : []),
+			set: (value) => {
+				target[property] = value;
+			},
+		});
+	}
+
+	return level;
 }

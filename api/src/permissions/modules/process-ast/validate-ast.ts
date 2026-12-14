@@ -7,7 +7,7 @@ import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { getFieldAccess } from './lib/fields-by-path.js';
+import { getFieldAccess } from './lib/field-access.js';
 import { injectCases } from './lib/inject-cases.js';
 import { pruneAst } from './lib/prune-ast.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';

@@ -7,7 +7,7 @@ import type { AST } from '../../../types/ast.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
 import type { Context } from '../../types.js';
-import { getFieldAccess } from './lib/fields-by-path.js';
+import { getFieldAccess } from './lib/field-access.js';
 import type { AccessRequirement } from './types.js';
 import { validateAst } from './validate-ast.js';
 
@@ -15,7 +15,7 @@ vi.mock('../../lib/fetch-policies.js');
 vi.mock('../../lib/fetch-permissions.js');
 
 vi.mock('./lib/fields-by-path.js', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('./lib/fields-by-path.js')>();
+	const actual = await importOriginal<typeof import('./lib/field-access.js')>();
 	return { ...actual, getFieldAccess: vi.fn(actual.getFieldAccess) };
 });
 

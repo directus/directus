@@ -63,6 +63,7 @@ export type A2MNode = {
 
 	/** See `FieldNode['implicit']` */
 	implicit?: boolean;
+	defaultSort: false;
 };
 
 export type O2MNode = {

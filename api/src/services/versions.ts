@@ -157,35 +157,6 @@ export class VersionsService extends ItemsService<ContentVersion> {
 		return { outdated: hash !== mainHash, mainHash };
 	}
 
-	async getVersionSaves(key: string, collection: string, item: PrimaryKey | null, mapDelta = true) {
-		let itemFilter = {};
-
-		if (item) {
-			itemFilter = { item: { _eq: item } };
-		}
-
-		let versions = await this.readByQuery({
-			filter: {
-				key: { _eq: key },
-				collection: { _eq: collection },
-				...itemFilter,
-			},
-			limit: -1,
-		});
-
-		if (mapDelta) {
-			versions = versions.map((version) => {
-				if (version.delta) {
-					version.delta = this.mapDelta(version);
-				}
-
-				return version;
-			});
-		}
-
-		return versions;
-	}
-
 	override async createOne(data: Partial<Item>, opts?: MutationOptions): Promise<PrimaryKey> {
 		await this.validateCreateData(data);
 

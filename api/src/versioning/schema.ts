@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { partition, pick, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
 import {
+	SYSTEM_COLUMNS,
 	VERSION_FIELD,
 	VERSION_REFERENCE_PREFIX,
 	VERSION_SYSTEM_FIELDS,
@@ -187,9 +188,7 @@ function createCollectionVersioning(
 
 	const fields: Record<string, FieldOverview> = {
 		...live.fields,
-		...Object.fromEntries(
-			[...Object.values(VERSION_SYSTEM_FIELDS), ...referenceFields].map((field) => [field, versionField(field)]),
-		),
+		...Object.fromEntries([...SYSTEM_COLUMNS, ...referenceFields].map((field) => [field, versionField(field)])),
 	};
 
 	// Relations of the live collection apply to the union collection as well, the references to versions of related

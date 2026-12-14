@@ -112,7 +112,6 @@ export function applySort(
 			path: column,
 			collection,
 			aliasMap,
-			relations,
 			schema,
 		});
 

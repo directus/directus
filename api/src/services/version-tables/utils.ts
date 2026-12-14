@@ -2,9 +2,9 @@ import { InvalidPayloadError } from '@directus/errors';
 import {
 	LINK_TABLE_PREFIX,
 	SHADOW_TABLE_PREFIX,
+	SYSTEM_COLUMNS,
 	UNION_COLLECTION_PREFIX,
 	VERSION_REFERENCE_PREFIX,
-	VERSION_SYSTEM_FIELDS,
 } from './constants.js';
 
 export function isVersioningTable(table: string) {
@@ -19,9 +19,7 @@ export function isUnionCollection(collection: string) {
 }
 
 export function isVersionSystemField(field: string) {
-	return (
-		(Object.values(VERSION_SYSTEM_FIELDS) as string[]).includes(field) || field.startsWith(VERSION_REFERENCE_PREFIX)
-	);
+	return SYSTEM_COLUMNS.includes(field) || field.startsWith(VERSION_REFERENCE_PREFIX);
 }
 
 /**

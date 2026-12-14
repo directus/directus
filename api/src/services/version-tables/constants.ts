@@ -13,6 +13,8 @@ export const VERSION_SYSTEM_FIELDS = {
 	user_updated: 'version_user_updated',
 } as const;
 
+export const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
+
 export const VERSION_TYPES = ['draft', 'published', 'archived'] as const;
 
 /** Field that holds the version system fields of an item in the API */

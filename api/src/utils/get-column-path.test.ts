@@ -1,10 +1,10 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { DeepPartial, SchemaOverview } from '@directus/types';
+import type { DeepPartial, Relation, SchemaOverview } from '@directus/types';
 import { expect, test } from 'vitest';
 import type { ColPathProps } from './get-column-path.js';
 import { getColumnPath } from './get-column-path.js';
 
-function schemaWith(collections: Record<string, string[]>): SchemaOverview {
+function schemaWith(collections: Record<string, string[]>, relations: DeepPartial<Relation>[] = []): SchemaOverview {
 	return {
 		collections: Object.fromEntries(
 			Object.entries(collections).map(([collection, fields]) => [
@@ -15,45 +15,16 @@ function schemaWith(collections: Record<string, string[]>): SchemaOverview {
 				},
 			]),
 		),
-		relations: [],
+		relations,
 	} as unknown as SchemaOverview;
 }
-
-/*
-{
-  path: [ 'author', 'role', 'name' ],
-  collection: 'articles',
-  aliasMap: {
-    author: { alias: 'grenv', collection: 'directus_users' },
-	'author.role': { alias: 'ljnsv', collection: 'directus_roles' },
-  },
-  relations: []
-
-ljnsv.name
-
-{
-  path: [ 'author', 'first_name' ],
-  collection: 'articles',
-  aliasMap: { author: { alias: 'rnmxt', collection: 'authors' } },
-  relations: []
-
-rnmxt.first_name
-
-{
-  path: [ 'item:headings', 'text' ],
-  collection: 'pages_sections',
-  aliasMap: { 'item:headings': { alias: 'yllus', collection: 'headings' } },
-  relations: []
-
-yllus.text
-*/
 
 test('Throws an error when the field path is not known in relations', () => {
 	const input = {
 		path: ['author', 'first_name'],
 		collection: 'articles',
 		aliasMap: {},
-		relations: [],
+		schema: schemaWith({}),
 	} as unknown as ColPathProps;
 
 	expect(() => getColumnPath(input)).toThrowError(InvalidQueryError);
@@ -64,7 +35,7 @@ test('Throws an error when an a2o is used without a collection scope', () => {
 		path: ['item', 'type'],
 		collection: 'pages',
 		aliasMap: {},
-		relations: [
+		schema: schemaWith({}, [
 			{
 				collection: 'pages',
 				field: 'item',
@@ -74,8 +45,8 @@ test('Throws an error when an a2o is used without a collection scope', () => {
 					one_allowed_collections: ['paragraphs', 'headings'],
 				},
 			},
-		],
-	} as ColPathProps;
+		]),
+	} as unknown as ColPathProps;
 
 	expect(() => getColumnPath(input)).toThrowError(InvalidQueryError);
 });
@@ -85,7 +56,7 @@ test('Extracts path scope and returns correct alias for a2o', () => {
 		path: ['item:headings', 'text'],
 		collection: 'pages',
 		aliasMap: { 'item:headings': { alias: 'abcdef', collection: 'headings' } },
-		relations: [
+		schema: schemaWith({ headings: ['text'] }, [
 			{
 				collection: 'pages',
 				field: 'item',
@@ -95,8 +66,7 @@ test('Extracts path scope and returns correct alias for a2o', () => {
 					one_allowed_collections: ['paragraphs', 'headings'],
 				},
 			},
-		],
-		schema: schemaWith({ headings: ['text'] }),
+		]),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -112,7 +82,7 @@ test('Returns correct alias for m2o', () => {
 			author: { alias: 'ljnsv', collection: 'directus_users' },
 			'author.role': { alias: 'grenv', collection: 'directus_roles' },
 		},
-		relations: [
+		schema: schemaWith({ directus_roles: ['name'] }, [
 			{
 				collection: 'articles',
 				field: 'author',
@@ -127,8 +97,7 @@ test('Returns correct alias for m2o', () => {
 				meta: null,
 				schema: null,
 			},
-		],
-		schema: schemaWith({ directus_roles: ['name'] }),
+		]),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -144,7 +113,7 @@ test('Returns correct alias for o2m', () => {
 			categories: { alias: 'aaaa', collection: 'categories_articles' },
 			'categories.category_id': { alias: 'bbbb', collection: 'categories' },
 		},
-		relations: [
+		schema: schemaWith({ categories: ['name'] }, [
 			{
 				collection: 'categories_articles',
 				field: 'category_id',
@@ -161,8 +130,7 @@ test('Returns correct alias for o2m', () => {
 				},
 				schema: null,
 			},
-		],
-		schema: schemaWith({ categories: ['name'] }),
+		]),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -180,7 +148,7 @@ test('Returns correct alias for nested o2m', () => {
 			'articles.article_id.articles': { alias: 'cccc', collection: 'article' },
 			'articles.article_id.articles.article_id': { alias: 'dddd', collection: 'article' },
 		},
-		relations: [
+		schema: schemaWith({ article: ['name'] }, [
 			{
 				collection: 'articles_o2m',
 				field: 'article_id',
@@ -193,8 +161,7 @@ test('Returns correct alias for nested o2m', () => {
 				},
 				schema: null,
 			},
-		],
-		schema: schemaWith({ article: ['name'] }),
+		]),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -207,7 +174,7 @@ test('Returns correct alias for o2m (& uses the table name if no alias exists)',
 		path: ['categories', 'category_id', 'name'],
 		collection: 'articles',
 		aliasMap: {},
-		relations: [
+		schema: schemaWith({ categories: ['name'] }, [
 			{
 				collection: 'categories_articles',
 				field: 'category_id',
@@ -224,8 +191,7 @@ test('Returns correct alias for o2m (& uses the table name if no alias exists)',
 				},
 				schema: null,
 			},
-		],
-		schema: schemaWith({ categories: ['name'] }),
+		]),
 	};
 
 	const result = getColumnPath(input as ColPathProps);
@@ -242,7 +208,7 @@ test('Returns correct alias when there are multiple joins to the same table', ()
 			'author.role': { alias: 'grenv', collection: 'directus_roles' },
 			'author.secondary_role': { alias: 'psgwn', collection: 'directus_roles' },
 		},
-		relations: [
+		schema: schemaWith({ directus_roles: ['name'] }, [
 			{
 				collection: 'articles',
 				field: 'author',
@@ -264,8 +230,7 @@ test('Returns correct alias when there are multiple joins to the same table', ()
 				meta: null,
 				schema: null,
 			},
-		],
-		schema: schemaWith({ directus_roles: ['name'] }),
+		]),
 	};
 
 	const result = getColumnPath(input as ColPathProps);

@@ -4,14 +4,12 @@ import type { Knex } from 'knex';
 import { isNil, isPlainObject, mapKeys, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
 import { getUnaliasedFieldKey } from '../permissions/utils/get-unaliased-field-key.js';
-import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
+import { SYSTEM_COLUMNS, VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { A2MNode, FieldNode, M2ONode, O2MNode, ReadLevel } from '../types/ast.js';
-import { isVersionSystemField } from './fields.js';
+import { isVersionFieldPath } from './fields.js';
 import { rewriteVersionedQuery } from './query.js';
 import { findUnionCollection, getRowKeyColumns } from './schema.js';
 import { getUnionSource } from './source.js';
-
-const SYSTEM_COLUMNS: string[] = Object.values(VERSION_SYSTEM_FIELDS);
 
 /** Version system field keys by their column in the shadow table */
 const SYSTEM_FIELD_KEYS = new Map<string, string>(
@@ -362,7 +360,7 @@ export function mergeVersionedO2M(node: O2MNode, nestedItems: Item[], parents: I
  * Value of a field of a row of a versioned level, which has its version system fields under `directus_version`
  */
 export function getVersionedValue(row: Item, field: string) {
-	return isVersionSystemField(field) ? row[VERSION_FIELD]?.[field.slice(VERSION_FIELD.length + 1)] : row[field];
+	return isVersionFieldPath(field) ? row[VERSION_FIELD]?.[field.slice(VERSION_FIELD.length + 1)] : row[field];
 }
 
 /**

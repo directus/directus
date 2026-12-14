@@ -1,19 +1,11 @@
 import type { Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { getHelpers } from '../database/helpers/index.js';
-import type { ChildNode } from '../types/ast.js';
 import { toVersionSystemColumn } from './fields.js';
 import { rewriteFilter } from './filter.js';
 import { getUnionSchema } from './schema.js';
 
 type Context = { knex: Knex; schema: SchemaOverview };
-
-/**
- * Whether the query asks for versions, using `version=true`
- */
-export function isVersionedQuery(query: Query) {
-	return query.version === true;
-}
 
 /**
  * Rewrite the query of a versioned level for the combined rows of live items and versions: version system fields
@@ -50,11 +42,4 @@ export function rewriteVersionedQuery(collection: string, query: Query, context:
 	}
 
 	return rewritten;
-}
-
-/**
- * Requested version fields of a level, `directus_version` or `directus_version.<key>`
- */
-export function getVersionFields(children: ChildNode[]): string[] {
-	return children.flatMap((child) => (child.type === 'version' ? [child.fieldKey] : []));
 }

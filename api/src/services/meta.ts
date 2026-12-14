@@ -9,7 +9,6 @@ import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
 import { getCases } from '../permissions/modules/process-ast/lib/get-cases.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { isAdmin } from '../utils/is-admin.js';
-import { isVersionedQuery } from '../versioning/query.js';
 import { ItemsService } from './items.js';
 
 export class MetaService {
@@ -28,7 +27,7 @@ export class MetaService {
 
 		const results = await Promise.all(
 			query.meta.map((metaVal: string) => {
-				if (isVersionedQuery(query) && this.schema.collections[collection]?.versioned) {
+				if (query.version && this.schema.collections[collection]?.versioned) {
 					if (metaVal === 'total_count') return this.versionedCount(collection, {});
 					if (metaVal === 'filter_count') return this.versionedCount(collection, query);
 				}

@@ -4,7 +4,7 @@ import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
 import type { Context } from '../../../types.js';
 import type { AccessRequirement } from '../types.js';
-import { getFieldAccess } from './fields-by-path.js';
+import { getFieldAccess } from './field-access.js';
 
 type PathRequirements = Map<string, { collection: string; action?: Set<string>; read?: Set<string> }>;
 type PathFields = Map<string, { collection: string; fields: Set<string> }>;

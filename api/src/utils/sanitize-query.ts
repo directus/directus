@@ -13,11 +13,8 @@ import {
 	createDynamicVariableContext,
 } from '../permissions/utils/extract-required-dynamic-variable-context.js';
 import { fetchDynamicVariableData } from '../permissions/utils/fetch-dynamic-variable-data.js';
-import {
-	VERSION_FIELD,
-	VERSION_REFERENCE_PREFIX,
-	VERSION_SYSTEM_FIELDS,
-} from '../services/version-tables/constants.js';
+import { SYSTEM_COLUMNS, VERSION_FIELD, VERSION_REFERENCE_PREFIX } from '../services/version-tables/constants.js';
+import { isVersionSystemField } from '../services/version-tables/utils.js';
 import { Meta } from '../types/index.js';
 import { getFieldRelationalDepth } from './get-field-relational-depth.js';
 import { getQueryLimits, type QueryLimits } from './query-limits.js';
@@ -361,10 +358,7 @@ export function sanitizeAlias(rawAlias: any, versioned = false) {
 	// Aliases of a versioned read can't replace the columns its combined rows are linked and formatted by
 	if (versioned) {
 		for (const key of Object.keys(alias ?? {})) {
-			if (
-				[VERSION_FIELD, ...Object.values(VERSION_SYSTEM_FIELDS)].includes(key) ||
-				key.startsWith(VERSION_REFERENCE_PREFIX)
-			) {
+			if (key === VERSION_FIELD || isVersionSystemField(key)) {
 				throw new InvalidQueryError({ reason: `"${key}" can't be used as an alias when reading versions` });
 			}
 		}

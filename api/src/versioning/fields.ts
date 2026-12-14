@@ -4,7 +4,7 @@ import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables
 /**
  * Whether the field is a version system field, `directus_version.<key>` with a key that exists
  */
-export function isVersionSystemField(field: string) {
+export function isVersionFieldPath(field: string) {
 	const prefix = `${VERSION_FIELD}.`;
 	return field.startsWith(prefix) && Object.hasOwn(VERSION_SYSTEM_FIELDS, field.slice(prefix.length));
 }

@@ -46,7 +46,7 @@ export function pruneAst(ast: AST, permissions: Permission[] | null, context: Co
 			const { node } = level;
 			const sortField = level.query.sort?.[0];
 
-			if ((node.type === 'root' || node.type === 'o2m') && node.defaultSort && sortField && !canRead(sortField)) {
+			if (node.defaultSort && sortField && !canRead(sortField)) {
 				level.query.sort = allowedFields.length > 0 ? [allowedFields[0]!] : null;
 			}
 		}

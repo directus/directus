@@ -37,7 +37,6 @@ import { shouldClearCache } from '../utils/should-clear-cache.js';
 import { transaction } from '../utils/transaction.js';
 import { validateKeys } from '../utils/validate-keys.js';
 import { captureSeatCount, validateUserCountIntegrity } from '../utils/validate-user-count-integrity.js';
-import { isVersionedQuery } from '../versioning/query.js';
 import { PayloadService } from './payload.js';
 import { VERSION_FIELD } from './version-tables/constants.js';
 
@@ -514,9 +513,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	 * Get items by query.
 	 */
 	async readByQuery(query: Query, opts?: QueryOptions): Promise<Item[]> {
-		const isVersioned = isVersionedQuery(query);
-
-		if (isVersioned && !this.schema.collections[this.collection]?.versioned) {
+		if (query.version && !this.schema.collections[this.collection]?.versioned) {
 			// TODO-CEW: This should use createCollectionForbiddenError
 			throw new ForbiddenError();
 		}
@@ -540,7 +537,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 				: query;
 
 		let ast = getAstFromQuery(
-			{ collection: this.collection, query: updatedQuery, versioned: isVersioned },
+			{ collection: this.collection, query: updatedQuery, versioned: query.version ?? false },
 			{ schema: this.schema },
 		);
 
@@ -606,7 +603,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 
 		validateKeys(this.schema, this.collection, primaryKeyField, key);
 
-		const isVersioned = isVersionedQuery(query) && this.schema.collections[this.collection]?.versioned;
+		const isVersioned = query.version && this.schema.collections[this.collection]?.versioned;
 
 		const filter = mergeFilters([
 			{ [primaryKeyField]: { _eq: key } },
@@ -1230,7 +1227,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 		const collectionInfo = getCollectionFromSchema(this.schema, this.collection);
 
 		// Drafts and archived versions share the singleton's primary key, only the live item is the singleton
-		if (isVersionedQuery(query) && collectionInfo.versioned) {
+		if (query.version && collectionInfo.versioned) {
 			query.filter = mergeFilters([{ [VERSION_FIELD]: { type: { _eq: 'published' } } }, query.filter]);
 		}
 

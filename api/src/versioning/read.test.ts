@@ -7,13 +7,12 @@ import { describe, expect, test, vi } from 'vitest';
 import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { getFieldAccess } from '../permissions/modules/process-ast/lib/fields-by-path.js';
+import { getFieldAccess } from '../permissions/modules/process-ast/lib/field-access.js';
 import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
 import type { Context } from '../permissions/types.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
-import type { AST } from '../types/ast.js';
-import { getVersionFields, isVersionedQuery } from './query.js';
+import type { AST, ChildNode } from '../types/ast.js';
 import { extractVersioning } from './schema.js';
 
 vi.mock('../permissions/lib/fetch-policies.js', () => ({ fetchPolicies: vi.fn().mockResolvedValue(['policy']) }));
@@ -38,6 +37,10 @@ function shadowFields(collection: string, query: Query, context: Context) {
 			.filter(({ collection }) => collection.startsWith('directus_shadow_'))
 			.map(({ collection, fields }) => [collection, [...fields]]),
 	);
+}
+
+function getVersionFields(children: ChildNode[]): string[] {
+	return children.flatMap((child) => (child.type === 'version' ? [child.fieldKey] : []));
 }
 
 function versionSystemFields(c: CollectionBuilder) {
@@ -192,16 +195,6 @@ async function read(collection: string, query: Query, options: Options = {}) {
 
 	return { items, ...queries() };
 }
-
-describe('isVersionedQuery', () => {
-	test.each([
-		[{ version: true }, true],
-		[{ version: false }, false],
-		[{}, false],
-	] as [Query, boolean][])('%o → %s', (query, expected) => {
-		expect(isVersionedQuery(query)).toBe(expected);
-	});
-});
 
 describe('version system fields', () => {
 	const allFields = Object.keys(VERSION_SYSTEM_FIELDS)

@@ -1,6 +1,6 @@
 import type { SchemaOverview } from '@directus/types';
 import { VERSION_FIELD } from '../../../../../services/version-tables/constants.js';
-import { isVersionSystemField } from '../../../../../versioning/fields.js';
+import { isVersionFieldPath } from '../../../../../versioning/fields.js';
 import { isShadowCollection } from '../../../../../versioning/schema.js';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from './create-error.js';
 
@@ -18,9 +18,7 @@ export function validatePathExistence(schema: SchemaOverview, collection: string
 	}
 
 	const nonExistentFields = Array.from(fields).filter((field) =>
-		field.startsWith(`${VERSION_FIELD}.`)
-			? !isVersionSystemField(field)
-			: collectionOverview.fields[field] === undefined,
+		field.startsWith(`${VERSION_FIELD}.`) ? !isVersionFieldPath(field) : collectionOverview.fields[field] === undefined,
 	);
 
 	if (nonExistentFields.length > 0) {

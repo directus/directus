@@ -2,8 +2,7 @@ import type { Item, SchemaOverview } from '@directus/types';
 import { toArray } from '@directus/utils';
 import { cloneDeep, pick } from 'lodash-es';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
-import type { AST, NestedCollectionNode } from '../../../types/ast.js';
-import { getVersionFields } from '../../../versioning/query.js';
+import type { AST, ChildNode, NestedCollectionNode } from '../../../types/ast.js';
 import { isLiveRow } from '../../../versioning/run.js';
 import { applyFunctionToColumnName } from './apply-function-to-column-name.js';
 
@@ -140,4 +139,11 @@ function pickFields(rawItem: Item, fields: string[], aliasFields: string[], vers
 	}
 
 	return item;
+}
+
+/**
+ * Requested version fields of a level, `directus_version` or `directus_version.<key>`
+ */
+function getVersionFields(children: ChildNode[]): string[] {
+	return children.flatMap((child) => (child.type === 'version' ? [child.fieldKey] : []));
 }
