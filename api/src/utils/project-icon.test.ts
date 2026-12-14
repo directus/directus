@@ -2,27 +2,34 @@ import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import getDatabase from '../database/index.js';
-import { getStorage } from '../storage/index.js';
 import { faviconHandler } from './project-icon.js';
 
+const getAsset = vi.fn();
+
 vi.mock('../database/index.js');
-vi.mock('../storage/index.js');
+vi.mock('./get-schema.js', () => ({ getSchema: vi.fn().mockResolvedValue({}) }));
+
+vi.mock('../services/assets.js', () => ({
+	AssetsService: vi.fn(function () {
+		return { getAsset };
+	}),
+}));
+
 vi.mock('../logger/index.js', () => ({ useLogger: () => ({ warn: vi.fn() }) }));
 
-const read = vi.fn();
 let uploads = 0;
 
 function mockSettings(settings: { project_color?: string | null; public_favicon?: string | null }) {
-	const file = { storage: 'local', filename_disk: 'favicon.png', filesize: 1, modified_on: `upload-${++uploads}` };
-
 	vi.mocked(getDatabase).mockReturnValue({
-		select: () => ({
-			from: (table: string) =>
-				table === 'directus_settings'
-					? { first: async () => settings }
-					: { where: () => ({ first: async () => file }) },
-		}),
+		select: () => ({ from: () => ({ first: async () => settings }) }),
 	} as any);
+}
+
+function mockFavicon(contents: Buffer) {
+	getAsset.mockResolvedValue({
+		file: { id: 'favicon-id', filesize: contents.length, modified_on: `upload-${++uploads}` },
+		stream: async () => Readable.from([contents]),
+	});
 }
 
 async function requestFavicon() {
@@ -46,7 +53,6 @@ async function pixel(png: Buffer, left: number, top: number) {
 describe('faviconHandler', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.mocked(getStorage).mockResolvedValue({ location: () => ({ read }) } as any);
 	});
 
 	test('serves a 64px PNG in the project color', async () => {
@@ -74,21 +80,59 @@ describe('faviconHandler', () => {
 			.png()
 			.toBuffer();
 
-		read.mockResolvedValue(Readable.from([green]));
+		mockFavicon(green);
 
 		const { png } = await requestFavicon();
+
+		expect(getAsset).toHaveBeenCalledWith(
+			'favicon-id',
+			{
+				transformationParams: {
+					transforms: [
+						['resize', expect.objectContaining({ width: 64 })],
+						['toFormat', 'png'],
+					],
+				},
+			},
+			undefined,
+			true,
+		);
 
 		expect(await sharp(png).metadata()).toMatchObject({ format: 'png', width: 64, height: 64 });
 		expect(await pixel(png, 32, 32)).toEqual([0x00, 0xff, 0x00]);
 	});
 
+	test('rasterizes an SVG favicon, which the asset transform passes through as is', async () => {
+		mockSettings({ project_color: '#E35169', public_favicon: 'favicon-id' });
+
+		mockFavicon(
+			Buffer.from(
+				'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#0000FF"/></svg>',
+			),
+		);
+
+		const { png } = await requestFavicon();
+
+		expect(await sharp(png).metadata()).toMatchObject({ format: 'png', width: 64, height: 64 });
+		expect(await pixel(png, 32, 32)).toEqual([0x00, 0x00, 0xff]);
+	});
+
 	test('falls back to the project color when the custom favicon is unreadable', async () => {
 		mockSettings({ project_color: '#123456', public_favicon: 'favicon-id' });
-		read.mockResolvedValue(Readable.from([Buffer.from('not an image')]));
+		mockFavicon(Buffer.from('not an image'));
 
 		const { png } = await requestFavicon();
 
 		expect(await pixel(png, 10, 32)).toEqual([0x12, 0x34, 0x56]);
+	});
+
+	test('falls back to the project color when the favicon asset cannot be loaded', async () => {
+		mockSettings({ project_color: '#654321', public_favicon: 'favicon-id' });
+		getAsset.mockRejectedValue(new Error('too large to transform'));
+
+		const { png } = await requestFavicon();
+
+		expect(await pixel(png, 10, 32)).toEqual([0x65, 0x43, 0x21]);
 	});
 
 	test('passes database errors on', async () => {

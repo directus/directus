@@ -1,15 +1,22 @@
-import { describe, expect, test } from 'vitest';
+import { useEnv } from '@directus/env';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getServerInfo } from './server-info.js';
 
+vi.mock('@directus/env');
+
+beforeEach(() => {
+	vi.mocked(useEnv).mockReturnValue({ PUBLIC_URL: 'https://directus.example.com' } as any);
+});
+
 describe('getServerInfo', () => {
-	test('uses Directus defaults when the project has no branding', () => {
+	test('uses Directus defaults and PUBLIC_URL when the project has no branding', () => {
 		const info = getServerInfo();
 
 		expect(info).toEqual({
 			name: 'directus',
 			title: 'Directus',
 			version: expect.any(String),
-			websiteUrl: 'https://directus.com',
+			websiteUrl: 'https://directus.example.com',
 			description: expect.any(String),
 		});
 	});
@@ -32,9 +39,15 @@ describe('getServerInfo', () => {
 	});
 
 	test.each(['example.org/docs', 'javascript:alert(1)', 'https://'])(
-		'falls back to directus.com for website %j',
+		'falls back to PUBLIC_URL for website %j',
 		(url) => {
-			expect(getServerInfo({ url }).websiteUrl).toBe('https://directus.com');
+			expect(getServerInfo({ url }).websiteUrl).toBe('https://directus.example.com');
 		},
 	);
+
+	test('leaves the website out when neither URL is absolute', () => {
+		vi.mocked(useEnv).mockReturnValue({ PUBLIC_URL: '/' } as any);
+
+		expect(getServerInfo()).not.toHaveProperty('websiteUrl');
+	});
 });

@@ -1,10 +1,22 @@
+import type { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
+import type { Transformation } from '@directus/types';
 import type { RequestHandler } from 'express';
 import sharp from 'sharp';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
-import { getStorage } from '../storage/index.js';
+import { AssetsService } from '../services/assets.js';
+import { getSharpInstance } from '../services/files/lib/get-sharp-instance.js';
+import { getSchema } from './get-schema.js';
 
 const DEFAULT_COLOR = '#6644FF';
+
+const ICON_RESIZE = { width: 64, height: 64, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } } as const;
+
+const ICON_TRANSFORMS: Transformation[] = [
+	['resize', ICON_RESIZE],
+	['toFormat', 'png'],
+];
 
 // Same mark as the app favicon (app/src/utils/generate-favicon.ts)
 const DIRECTUS_LOGO_PATH =
@@ -13,7 +25,7 @@ const DIRECTUS_LOGO_PATH =
 /**
  * The Directus mark on a circle in the project color, like the app favicon.
  */
-export function getProjectIconSvg(color: string | null | undefined): string {
+function getProjectIconSvg(color: string | null | undefined): string {
 	// The color lands in SVG markup, so only accept plain hex values
 	const fill = color && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : DEFAULT_COLOR;
 
@@ -30,39 +42,43 @@ let cached: { key: string; png: Buffer } | undefined;
 export async function getProjectIconPng(): Promise<Buffer> {
 	const knex = getDatabase();
 	const settings = await knex.select('project_color', 'public_favicon').from('directus_settings').first();
-
-	const favicon = settings?.public_favicon
-		? await knex
-				.select('storage', 'filename_disk', 'filesize', 'modified_on')
-				.from('directus_files')
-				.where('id', settings.public_favicon)
-				.first()
-		: undefined;
-
 	const color: string | null = settings?.project_color ?? null;
-	const key = favicon ? `file:${favicon.filename_disk}:${favicon.filesize}:${favicon.modified_on}` : `color:${color}`;
+	const favicon = settings?.public_favicon ? await getFavicon(settings.public_favicon) : null;
+
+	const key = favicon
+		? `file:${favicon.file.id}:${favicon.file.filesize}:${favicon.file.modified_on}`
+		: `color:${color}`;
 
 	if (cached?.key !== key) {
-		cached = { key, png: (favicon && (await renderFavicon(favicon))) || (await renderMark(color)) };
+		cached = { key, png: (favicon && (await renderFavicon(favicon.stream))) || (await renderMark(color)) };
 	}
 
 	return cached.png;
 }
 
-async function renderFavicon(file: { storage: string; filename_disk: string }): Promise<Buffer | null> {
+async function getFavicon(id: string) {
 	try {
-		const storage = await getStorage();
-		const stream = await storage.location(file.storage).read(file.filename_disk);
-		const chunks: Buffer[] = [];
+		const service = new AssetsService({ knex: getDatabase(), schema: await getSchema() });
 
-		for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-
-		return await sharp(Buffer.concat(chunks))
-			.resize(64, 64, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-			.png()
-			.toBuffer();
+		return await service.getAsset(id, { transformationParams: { transforms: ICON_TRANSFORMS } }, undefined, true);
 	} catch (error) {
-		// Formats sharp can't read (like .ico) or a missing file fall back to the generated mark
+		useLogger().warn(error, 'Could not load the custom favicon for the project icon');
+		return null;
+	}
+}
+
+async function renderFavicon(stream: () => Promise<Readable>): Promise<Buffer | null> {
+	try {
+		// Raster favicons arrive as a 64px PNG already. SVG, GIF, and ICO skip the asset transform, so size them here.
+		const input = await buffer(await stream());
+
+		const transformer = getSharpInstance().resize(ICON_RESIZE).png();
+
+		transformer.end(input);
+
+		return await transformer.toBuffer();
+	} catch (error) {
+		// Formats sharp can't read (like .ico) fall back to the generated mark
 		useLogger().warn(error, 'Could not render the custom favicon as the project icon');
 		return null;
 	}
