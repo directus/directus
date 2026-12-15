@@ -28,17 +28,13 @@ export interface ConvertWildCardsContext {
 const VERSION_FIELDS = Object.keys(VERSION_SYSTEM_FIELDS).map((key) => `${VERSION_FIELD}.${key}`);
 
 /**
- * Expands wildcard fields into the readable fields of a collection. Explicitly requested fields are preserved without
- * permission checks (handled by validateAst), and nested wildcards (e.g. `author.*`) are left for the related collection to expand.
+ * Expands wildcard fields into the readable fields of a collection. Only this level is expanded: wildcards that reach
+ * into a relation are passed on as nested wildcards (e.g. `*.*` becomes `author.*`). Explicitly requested fields are
+ * kept as-is, without permission checks (handled by `validateAst`).
  *
  * @param options The collection, requested fields and query options (`alias`, `backlink` and `versioned`)
  * @param context The schema, read permissions and relation through which the collection was reached
- * @returns The expanded fields.
- *
- * @example `*` expands to all readable fields and their aliases.
- * @example `*.*` expands to readable relations with nested wildcards, e.g. `author.*`.
- * @example `*.*.*` expands to `author.*.*` and other readable relations.
- *
+ * @returns The fields of this level, with wildcards expanded.
  */
 export function convertWildcards(options: ConvertWildcardsOptions, context: ConvertWildCardsContext): string[] {
 	const { collection, backlink, versioned } = options;
