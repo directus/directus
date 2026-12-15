@@ -17,7 +17,7 @@ beforeEach(() => {
 
 /** Access with a single read rule on the collection, allowing the given fields */
 function accessTo(collection: string, fields: string[]): Access {
-	return new Map([[collection, { read: [{ filter: {}, fields: new Set(fields) }] }]]);
+	return { read: new Map([[collection, [{ filter: {}, fields: new Set(fields) }]]]) };
 }
 
 const schema = new SchemaBuilder()
@@ -866,10 +866,12 @@ describe('parseFields', () => {
 				{ collection: 'articles', versioned: false, query: { fields: ['id', 'author.name', 'links.id'] } },
 				{
 					schema: schemaRelational,
-					access: new Map([
-						['articles', { read: [{ filter: {}, fields: new Set(['*']) }] }],
-						['links', { read: [{ filter: {}, fields: new Set(['*']) }] }],
-					]),
+					access: {
+						read: new Map([
+							['articles', [{ filter: {}, fields: new Set(['*']) }]],
+							['links', [{ filter: {}, fields: new Set(['*']) }]],
+						]),
+					},
 				},
 			);
 
@@ -899,10 +901,12 @@ describe('parseFields', () => {
 					{ collection: 'articles', versioned: versioned, query: { fields: ['author.name'] } },
 					{
 						schema,
-						access: new Map([
-							['articles', { read: [{ filter: {}, fields: new Set(['*']) }] }],
-							['directus_shadow_users', { read: [{ filter: {}, fields: new Set(['*']) }] }],
-						]),
+						access: {
+							read: new Map([
+								['articles', [{ filter: {}, fields: new Set(['*']) }]],
+								['directus_shadow_users', [{ filter: {}, fields: new Set(['*']) }]],
+							]),
+						},
 					},
 				);
 

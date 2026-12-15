@@ -43,7 +43,7 @@ export function getSort(options: GetSortOptions, context: BuildAstContext): stri
 		? withShadowCollection(context.schema, collection.collection)
 		: [collection.collection];
 
-	const rules = grantedBy.flatMap((key) => context.access?.get(key)?.read ?? []);
+	const rules = grantedBy.flatMap((key) => context.access?.read.get(key) ?? []);
 	const canRead = (field: string) => rules.some((rule) => rule.fields.has('*') || rule.fields.has(field));
 
 	if (canRead(sortField)) return [sortField];

@@ -47,7 +47,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 	const canRead = (collection: string) =>
 		access === null ||
 		(options.versioned ? withShadowCollection(context.schema, collection) : [collection]).some(
-			(grantedBy) => (access?.get(grantedBy)?.read.length ?? 0) > 0,
+			(grantedBy) => (access?.read.get(grantedBy)?.length ?? 0) > 0,
 		);
 
 	const fields = convertWildcards(

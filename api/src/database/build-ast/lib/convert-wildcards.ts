@@ -41,7 +41,7 @@ export function convertWildcards(options: ConvertWildcardsOptions, context: Conv
 	const { schema } = context;
 
 	const fieldsInCollection = Object.keys(schema.collections[collection]!.fields);
-	const rules = context.access?.get(collection)?.read ?? [];
+	const rules = context.access?.read.get(collection) ?? [];
 
 	const canReadAll = context.access === null || rules.some((rule) => rule.fields.has('*'));
 

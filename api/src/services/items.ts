@@ -27,15 +27,12 @@ import { getHelpers } from '../database/helpers/index.js';
 import getDatabase, { getDatabaseClient } from '../database/index.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import emitter from '../emitter.js';
-import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
+import { fetchRules } from '../permissions/lib/fetch-rules.js';
 import { assertCollectionActive } from '../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { processPayload } from '../permissions/modules/process-payload/process-payload.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { validateAst } from '../permissions/modules/validate-ast/validate-ast.js';
-import type { Access, CollectionKey, CollectionRules, Rule } from '../permissions/types.js';
 import { createMutationTracker } from '../utils/create-mutation-tracker.js';
-import { isAdmin } from '../utils/is-admin.js';
 import { getCollectionFromSchema } from '../utils/schema/get-collection-from-schema.js';
 import { shouldClearCache } from '../utils/should-clear-cache.js';
 import { transaction } from '../utils/transaction.js';
@@ -540,41 +537,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 					)
 				: query;
 
-		// TODO: cache the access per policies + app, invalidated with a generation token stored in the permission cache
-		let access: Access | null = null;
-
-		if (!isAdmin(this.accountability)) {
-			const policies = await fetchPolicies(this.accountability, { knex: this.knex, schema: this.schema });
-
-			// TODO: `bypassDynamicVariableProcessing` also drops the minimal app permissions and skips the share
-			// permissions. Use `fetchRawPermissions` with `accountability` instead and handle shares separately
-			// TODO: fetch the permissions of every action, not only `read`
-			const permissions = await fetchPermissions(
-				{ policies, action: 'read', bypassDynamicVariableProcessing: true },
-				{ knex: this.knex, schema: this.schema },
-			);
-
-			const collectionRules = new Map<CollectionKey, CollectionRules>();
-
-			// TODO: deduplicate the rules by filter per collection and action (`dedupeAccess`), so there is at most one rule
-			// with an empty filter and no duplicate cases
-			for (const { collection, fields, action, permissions: filter } of permissions) {
-				const accessRule: CollectionRules = collectionRules.get(collection) ?? { read: [] };
-
-				// TODO: resolve `*` to the fields of the collection (and of the live collection for shadow tables) and drop
-				// fields that aren't in the schema, a `*` permission currently grants no field
-				const rule: Rule = {
-					filter: filter ?? {},
-					fields: new Set(fields),
-				};
-
-				(accessRule[action] ??= []).push(rule);
-
-				collectionRules.set(collection, accessRule);
-			}
-
-			access = collectionRules;
-		}
+		const access = await fetchRules({ accountability: this.accountability }, { knex: this.knex, schema: this.schema });
 
 		let ast = buildAst(
 			{ collection: this.collection, query: updatedQuery, versioned: query.version ?? false },

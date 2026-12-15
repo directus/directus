@@ -6,7 +6,7 @@ import { getSort } from './get-sort.js';
 
 /** Access with a single read rule on the collection, allowing the given fields */
 function accessTo(collection: string, fields: string[]): Access {
-	return new Map([[collection, { read: [{ filter: {}, fields: new Set(fields) }] }]]);
+	return { read: new Map([[collection, [{ filter: {}, fields: new Set(fields) }]]]) };
 }
 
 const schemaWithPrimary = new SchemaBuilder()
@@ -166,17 +166,17 @@ describe('getSort', () => {
 		});
 
 		test('should combine the fields granted by every rule of the collection', () => {
-			const access: Access = new Map([
-				[
-					'collection',
-					{
-						read: [
+			const access: Access = {
+				read: new Map([
+					[
+						'collection',
+						[
 							{ filter: {}, fields: new Set(['title']) },
 							{ filter: {}, fields: new Set(['primary']) },
 						],
-					},
-				],
-			]);
+					],
+				]),
+			};
 
 			const result = getSort({ collection: 'collection' }, { schema: schemaWithTitle, access });
 

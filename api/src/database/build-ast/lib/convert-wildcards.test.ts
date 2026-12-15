@@ -6,7 +6,7 @@ import { convertWildcards } from './convert-wildcards.js';
 
 /** Access with a single read rule on the collection, allowing the given fields */
 function accessTo(collection: string, fields: string[]): Access {
-	return new Map([[collection, { read: [{ filter: {}, fields: new Set(fields) }] }]]);
+	return { read: new Map([[collection, [{ filter: {}, fields: new Set(fields) }]]]) };
 }
 
 const schema = new SchemaBuilder()
@@ -193,7 +193,7 @@ describe('convertWildcards', () => {
 
 		test.each([
 			['a permission without fields', accessTo('articles', [])],
-			['no permission', new Map()],
+			['no permission', { read: new Map() }],
 		])('keeps a field with %s, for validateAst to reject', (_, access) => {
 			const result = convertWildcards(
 				{ collection: 'articles', query: { fields: ['title'], alias: {}, backlink: true } },
