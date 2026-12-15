@@ -1,6 +1,9 @@
-/** Coerce an env value to a number, or null when unset or non-numeric. */
+/**
+ * Coerce an env value to a number, or null when unset, disabled or non-numeric. The env parses durations into
+ * milliseconds and sizes into bytes, and sets some durations to false to disable them.
+ */
 export function numberOrNull(value: unknown): number | null {
-	if (value === undefined || value === null || value === '') return null;
+	if (value === undefined || value === null || value === '' || typeof value === 'boolean') return null;
 	const parsed = Number(value);
 	return Number.isFinite(parsed) ? parsed : null;
 }

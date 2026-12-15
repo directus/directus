@@ -159,18 +159,22 @@ export interface TelemetryConfig {
 	extensions: {
 		must_load: boolean;
 		auto_reload: boolean;
-		cache_ttl: string | null;
+		/** Milliseconds */
+		cache_ttl: number | null;
 		limit: number | null;
 		rolldown: boolean;
 		storage_max_concurrency: number | null;
 	};
 	files: {
-		max_upload_size: string | null;
-		import_max_file_size: string | null;
+		/** Bytes */
+		max_upload_size: number | null;
+		/** Bytes */
+		import_max_file_size: number | null;
 	};
 	flows: {
 		run_script_timeout: number | null;
-		run_script_max_memory: string | null;
+		/** Megabytes */
+		run_script_max_memory: number | null;
 	};
 	graphql: {
 		introspection: boolean;
@@ -197,9 +201,12 @@ export interface TelemetryConfig {
 	};
 	retention: {
 		enabled: boolean;
-		activity: string;
-		revisions: string;
-		flow_logs: string;
+		/** Milliseconds, or null when retention is disabled for it */
+		activity: number | null;
+		/** Milliseconds, or null when retention is disabled for it */
+		revisions: number | null;
+		/** Milliseconds, or null when retention is disabled for it */
+		flow_logs: number | null;
 	};
 	websockets: {
 		enabled: boolean;

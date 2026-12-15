@@ -57,7 +57,7 @@ vi.mock('./config/extensions.js', () => ({
 vi.mock('./config/files.js', () => ({
 	collectFilesConfig: vi.fn((): TelemetryConfig['files'] => ({
 		max_upload_size: null,
-		import_max_file_size: '50mb',
+		import_max_file_size: 52_428_800,
 	})),
 }));
 
@@ -119,9 +119,9 @@ vi.mock('./config/redis.js', () => ({
 vi.mock('./config/retention.js', () => ({
 	collectRetention: vi.fn((): TelemetryConfig['retention'] => ({
 		enabled: false,
-		activity: '90d',
-		revisions: '90d',
-		flow_logs: '90d',
+		activity: 7_776_000_000,
+		revisions: 7_776_000_000,
+		flow_logs: 7_776_000_000,
 	})),
 }));
 
