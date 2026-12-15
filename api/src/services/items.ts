@@ -514,12 +514,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	 * Get items by query.
 	 */
 	async readByQuery(query: Query, opts?: QueryOptions): Promise<Item[]> {
-		if (query.version && !this.schema.collections[this.collection]?.versioned) {
-			// TODO-CEW: This should use createCollectionForbiddenError
-			throw new ForbiddenError();
-		}
-
-		const updatedQuery =
+		const queryAfterHooks =
 			opts?.emitEvents !== false
 				? await emitter.emitFilter(
 						this.eventScope === 'items'
@@ -539,10 +534,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 
 		const access = await fetchRules({ accountability: this.accountability }, { knex: this.knex, schema: this.schema });
 
-		const builtAst = buildAst(
-			{ collection: this.collection, query: updatedQuery, versioned: query.version ?? false },
-			{ schema: this.schema, access },
-		);
+		const builtAst = buildAst({ collection: this.collection, query: queryAfterHooks }, { schema: this.schema, access });
 
 		const validatedAst = validateAst(builtAst, { action: 'read' }, { schema: this.schema, access });
 
@@ -558,13 +550,13 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			throw new ForbiddenError();
 		}
 
-		const filteredRecords =
+		const recordsAfterHooks =
 			opts?.emitEvents !== false
 				? await emitter.emitFilter(
 						this.eventScope === 'items' ? ['items.read', `${this.collection}.items.read`] : `${this.eventScope}.read`,
 						records,
 						{
-							query: updatedQuery,
+							query: queryAfterHooks,
 							collection: this.collection,
 						},
 						{
@@ -579,8 +571,8 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			emitter.emitAction(
 				this.eventScope === 'items' ? ['items.read', `${this.collection}.items.read`] : `${this.eventScope}.read`,
 				{
-					payload: filteredRecords,
-					query: updatedQuery,
+					payload: recordsAfterHooks,
+					query: queryAfterHooks,
 					collection: this.collection,
 				},
 				{
@@ -591,7 +583,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			);
 		}
 
-		return filteredRecords as Item[];
+		return recordsAfterHooks as Item[];
 	}
 
 	/**

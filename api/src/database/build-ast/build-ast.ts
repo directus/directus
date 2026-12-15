@@ -1,6 +1,7 @@
 import type { Query, SchemaOverview } from '@directus/types';
 import { cloneDeep, isEmpty, uniq } from 'lodash-es';
 import type { Access } from '../../permissions/types.js';
+import { createCollectionForbiddenError } from '../../permissions/utils/create-error.js';
 import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
 import { getSort } from './utils/get-sort.js';
@@ -8,10 +9,6 @@ import { getSort } from './utils/get-sort.js';
 export interface BuildAstOptions {
 	collection: string;
 	query: Query;
-	/**
-	 * Include versions of the items, for versioned collections
-	 */
-	versioned?: boolean | undefined;
 }
 
 export interface BuildAstContext {
@@ -26,10 +23,18 @@ export interface BuildAstContext {
  * Wildcards only expand to readable fields and relations to collections without read access are skipped, all other
  * permissions are checked by `validateAst`, which must run before `runAst`.
  *
- * @returns The root node, without `fields` and `deep` in its query as they're resolved into its children
+ * @throws {ForbiddenError} For `version: true` on a collection without versioning
+ * @returns The AST
  */
 export function buildAst(options: BuildAstOptions, context: BuildAstContext): AST {
-	const { fields: requestedFields, deep, ...query } = cloneDeep(options.query);
+	const { fields: requestedFields, deep, version, ...query } = cloneDeep(options.query);
+
+	const versioned = version === true;
+
+	if (versioned && !context.schema.collections[options.collection]?.versioned) {
+		// TODO-CEW: Add a version flag to createCollectionForbiddenError so the reason mentions it may not be versioned
+		throw createCollectionForbiddenError('', options.collection);
+	}
 
 	let fields = requestedFields ?? ['*'];
 
@@ -44,10 +49,6 @@ export function buildAst(options: BuildAstOptions, context: BuildAstContext): AS
 	}
 
 	fields = uniq(fields);
-
-	const versioned = options.versioned ?? false;
-
-	if (versioned) delete query.version;
 
 	const ast: AST = {
 		type: 'root',

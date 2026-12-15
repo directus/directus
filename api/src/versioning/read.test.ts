@@ -179,7 +179,10 @@ function setup(options: Options = {}) {
 function getAst(collection: string, query: Query) {
 	const db = knex.default({ client: CLIENTS.postgres });
 
-	return buildAst({ collection, query, versioned: true }, { schema: withVersioning(db, builtSchema), access: null });
+	return buildAst(
+		{ collection, query: { ...query, version: true } },
+		{ schema: withVersioning(db, builtSchema), access: null },
+	);
 }
 
 /** Access of the read as `readByQuery` builds it from the read permissions, `null` for admins */
@@ -205,7 +208,7 @@ async function read(collection: string, query: Query, options: Options = {}) {
 
 	const accountability = options.permissions ? ({ user: 'user', role: null, admin: false } as Accountability) : null;
 
-	const builtAst = buildAst({ collection, query, versioned: true }, context);
+	const builtAst = buildAst({ collection, query: { ...query, version: true } }, context);
 
 	const validatedAst = validateAst(builtAst, { action: 'read' }, context);
 

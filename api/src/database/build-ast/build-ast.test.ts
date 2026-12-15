@@ -14,6 +14,10 @@ const schema = new SchemaBuilder()
 		c.field('id').id();
 		c.field('title').string();
 	})
+	.options({ versioning: true })
+	.collection('categories', (c) => {
+		c.field('id').id();
+	})
 	.build();
 
 beforeEach(() => {
@@ -208,20 +212,16 @@ describe('buildAst', () => {
 	});
 
 	describe('versioned', () => {
-		test('should not read versions by default', () => {
-			const ast = buildAst(
-				{ collection: 'articles', query: { fields: ['id'], version: true } },
-				{ schema, access: null },
-			);
+		test.each([null, false])('should not read versions when version is %s', (version) => {
+			const ast = buildAst({ collection: 'articles', query: { fields: ['id'], version } }, { schema, access: null });
 
 			expect(ast.versioned).toBe(false);
-			expect(ast.query.version).toBe(true);
 			expect(parseFields).toHaveBeenCalledWith(expect.objectContaining({ versioned: false }), { schema, access: null });
 		});
 
 		test('should read versions and remove the version parameter from the query', () => {
 			const ast = buildAst(
-				{ collection: 'articles', query: { fields: ['id'], version: true }, versioned: true },
+				{ collection: 'articles', query: { fields: ['id'], version: true } },
 				{ schema, access: null },
 			);
 
@@ -235,6 +235,12 @@ describe('buildAst', () => {
 
 			expect(parseFields).toHaveBeenCalledWith(expect.objectContaining({ versioned: true }), { schema, access: null });
 			expect(getSort).toHaveBeenCalledWith(expect.objectContaining({ versioned: true }), { schema, access: null });
+		});
+
+		test.each(['categories', 'missing'])('should forbid reading versions of %s', (collection) => {
+			expect(() => buildAst({ collection, query: { version: true } }, { schema, access: null })).toThrow(
+				`You don't have permission to access collection "${collection}" or it does not exist. Queried in root.`,
+			);
 		});
 	});
 });

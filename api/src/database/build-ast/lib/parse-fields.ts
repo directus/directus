@@ -61,8 +61,10 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
 
 	for (const fieldKey of fields) {
-		// Version system fields are returned under `directus_version` instead of being selected, `directus_version`
-		// itself requests its id. Keys that don't exist are rejected when the AST is validated.
+		// Versioned rows always carry their `version_*` columns, so these aren't selected, only picked for the response.
+		// Unknown keys fail in `validateAst`.
+		// TODO-CEW: `directus_version.id` is returned as the id itself like `directus_version`, unlike `author.id` of an
+		// m2o which returns `{ id }`. Keep the bare key as its own node if it should match m2o.
 		if (options.versioned && (fieldKey === VERSION_FIELD || fieldKey.startsWith(`${VERSION_FIELD}.`))) {
 			const versionField = fieldKey === VERSION_FIELD ? `${VERSION_FIELD}.id` : fieldKey;
 			nodes.set(versionField, { type: 'version', fieldKey: versionField });
@@ -336,7 +338,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 		}
 	}
 
-	// Relations skipped above (no read access, not a relation, $FOLLOW or o2a) never filled their reserved slot
+	// Relations skipped above (no read access, not a relation, etc) never filled their reserved slot
 	return [...nodes.values()].filter((node) => node !== null);
 }
 

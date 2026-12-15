@@ -303,7 +303,7 @@ const users = {
 	]),
 };
 
-type Scenario = { name: string; collection: string; query: Query; versioned?: boolean };
+type Scenario = { name: string; collection: string; query: Query };
 
 const queries: Scenario[] = [
 	{ name: 'flat', collection: 'articles', query: { fields: ['*'], limit: 100 } },
@@ -359,12 +359,16 @@ const queries: Scenario[] = [
 ];
 
 const versionedQueries: Scenario[] = [
-	...queries.map((scenario) => ({ ...scenario, name: `versioned ${scenario.name}`, versioned: true })),
+	...queries.map((scenario) => ({
+		...scenario,
+		name: `versioned ${scenario.name}`,
+		query: { ...scenario.query, version: true },
+	})),
 	{
 		name: 'versioned filter and sort on version fields',
 		collection: 'articles',
-		versioned: true,
 		query: {
+			version: true,
 			fields: ['id', 'title', 'directus_version.*', 'author.name', 'author.directus_version.type'],
 			filter: {
 				directus_version: { type: { _in: ['draft', 'archived'] } },
@@ -383,7 +387,7 @@ const variants: { name: string; accountability: Accountability; cold?: boolean }
 	{ name: 'editor, cold permission cache', accountability: users.editor, cold: true },
 ];
 
-describe.each([...queries, ...versionedQueries])('read: $name', ({ name, collection, query, versioned }) => {
+describe.each([...queries, ...versionedQueries])('read: $name', ({ name, collection, query }) => {
 	for (const { name: variant, accountability, cold } of variants) {
 		const { phase, options } = createPhases(`read: ${name} › ${variant}`);
 
@@ -392,8 +396,11 @@ describe.each([...queries, ...versionedQueries])('read: $name', ({ name, collect
 			async () => {
 				if (cold) await clearCache();
 
-				const access = await phase('fetch', () => fetchRules({ accountability }, { knex: db, schema }));
-				const ast = await phase('build', () => buildAst({ collection, query, versioned }, { schema, access }));
+				const context = { knex: db, schema };
+
+				const access = await phase('fetch', () => fetchRules({ accountability }, context));
+
+				const ast = await phase('build', () => buildAst({ collection, query }, { schema, access }));
 				const validated = await phase('validate', () => validateAst(ast, { action: 'read' }, { schema, access }));
 
 				await phase('run', () =>
