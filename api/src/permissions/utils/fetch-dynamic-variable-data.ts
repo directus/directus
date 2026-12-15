@@ -6,12 +6,19 @@ import type { Context } from '../types.js';
 import { type DynamicVariableContext } from './extract-required-dynamic-variable-context.js';
 
 export interface FetchDynamicVariableContext {
+	/** Whose user, role and roles the variables refer to */
 	accountability: Pick<Accountability, 'user' | 'role' | 'roles'>;
 	policies: string[];
 	dynamicVariableContext: DynamicVariableContext;
 }
 
-export async function fetchDynamicVariableData(options: FetchDynamicVariableContext, context: Context) {
+export async function fetchDynamicVariableData(
+	options: FetchDynamicVariableContext,
+	context: Context & {
+		/** Whose permissions the data is read with, set for request filters. Full access without, for permission filters */
+		accountability?: Accountability;
+	},
+) {
 	const { UsersService } = await import('../../services/users.js');
 	const { RolesService } = await import('../../services/roles.js');
 	const { PoliciesService } = await import('../../services/policies.js');

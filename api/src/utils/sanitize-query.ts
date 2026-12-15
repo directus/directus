@@ -228,15 +228,13 @@ async function sanitizeFilter(
 
 			const policies = await fetchPolicies(accountability, context);
 
-			context.accountability = accountability;
-
 			filterContext = await fetchDynamicVariableData(
 				{
 					dynamicVariableContext,
 					accountability,
 					policies,
 				},
-				context,
+				{ ...context, accountability },
 			);
 		}
 
