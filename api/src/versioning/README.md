@@ -110,9 +110,14 @@ gets the rows of the other, and fields a row's side doesn't grant are returned a
 `validateAst` checks the requirements of `getAccessRequirements`
 (`permissions/modules/validate-ast/lib/access-requirements.ts`) the same way: on the rows of versioned levels, and on
 the versions their filters reach through version references (`versioning.references`), the requirements are `versioned`,
-and either the collection or its shadow table (`withShadowCollection`) may grant their fields. Filters, sorts and
-aggregates use the columns as they are, without the cases of the fields, so a field either side grants is used on the
-rows of both.
+and either the collection or its shadow table (`withShadowCollection`) may grant their fields.
+
+Filters use the columns as they are, without the cases of the fields, so `rewriteFilter` limits the condition on each
+field to the rows of the sides that grant it (`restrictToGrantedRows`): live items and `published` versions with the
+rules of the collection, other versions with the ones of its shadow table. A field only the collection grants matches
+`version_type = 'published'`, one only the shadow table grants `version_type <> 'published'`, on the rows of the level
+and on the referenced rows of the shadow tables alike. Live related items never match a field only the shadow table
+grants. Sorts and aggregates still use the columns of both sides.
 
 Version system fields aren't fields of the collection and only require access to it. Live items get the ones of their
 published version, apart from `type`, which `getUnionSource` should only return where the shadow cases allow reading the

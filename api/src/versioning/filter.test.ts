@@ -230,6 +230,122 @@ describe('nestOrExists', () => {
 	});
 });
 
+describe('rewriteFilter with read rules', () => {
+	const versionedSchema = {
+		...schema,
+		versioning: {
+			articles: { union: { collection: 'articles' }, shadow: { collection: 'directus_shadow_articles' } },
+			authors: { union: { collection: 'directus_union_authors' }, shadow: { collection: 'directus_shadow_authors' } },
+		},
+	} as unknown as SchemaOverview;
+
+	const rule = (...fields: string[]) => ({ filter: {}, fields: new Set(fields) });
+
+	function rewriteWithRules(filter: Filter, rules: Record<string, string[]>) {
+		return rewrite(
+			filter,
+			{},
+			{
+				schema: versionedSchema,
+				rules: new Map(Object.entries(rules).map(([collection, fields]) => [collection, [rule(...fields)]])),
+			},
+		).result;
+	}
+
+	test('keeps conditions on fields both the collection and its shadow table grant', () => {
+		expect(
+			rewriteWithRules({ title: { _eq: 'a' } } as Filter, {
+				articles: ['title'],
+				directus_shadow_articles: ['*'],
+			}),
+		).toEqual({ title: { _eq: 'a' } });
+	});
+
+	test('limits conditions on fields only the collection grants to the live rows', () => {
+		expect(
+			rewriteWithRules({ title: { _eq: 'a' } } as Filter, { articles: ['title'], directus_shadow_articles: ['id'] }),
+		).toEqual({ _and: [{ _and: [{ title: { _eq: 'a' } }, { version_type: { _eq: 'published' } }] }] });
+	});
+
+	test('limits conditions on fields only the shadow table grants to the versions', () => {
+		expect(rewriteWithRules({ title: { _eq: 'a' } } as Filter, { directus_shadow_articles: ['title'] })).toEqual({
+			_and: [{ _and: [{ title: { _eq: 'a' } }, { version_type: { _neq: 'published' } }] }],
+		});
+	});
+
+	test('limits the referenced versions of related items to the published ones when only the related collection grants the field', () => {
+		const result = rewriteWithRules({ author: { name: { _eq: 'Jane' } } } as Filter, {
+			articles: ['*'],
+			directus_shadow_articles: ['*'],
+			authors: ['name'],
+		});
+
+		expect(result).toEqual({
+			_and: [
+				{
+					_or: [
+						{ author: { name: { _eq: 'Jane' } } },
+						{
+							_and: [
+								{ author: { _null: true } },
+								{
+									_and: [
+										{
+											_and: [
+												{ version_ref_author: { name: { _eq: 'Jane' } } },
+												{ version_ref_author: { version_type: { _eq: 'published' } } },
+											],
+										},
+									],
+								},
+							],
+						},
+					],
+				},
+			],
+		});
+	});
+
+	test('never matches the live related items when only the shadow table of the related collection grants the field', () => {
+		const result = rewriteWithRules({ author: { name: { _eq: 'Jane' } } } as Filter, {
+			articles: ['*'],
+			directus_shadow_articles: ['*'],
+			directus_shadow_authors: ['name'],
+		});
+
+		expect(result).toEqual({
+			_and: [
+				{
+					_or: [
+						{ author: { id: { _in: [] } } },
+						{
+							_and: [
+								{ author: { _null: true } },
+								{
+									_and: [
+										{
+											_and: [
+												{ version_ref_author: { name: { _eq: 'Jane' } } },
+												{ version_ref_author: { version_type: { _neq: 'published' } } },
+											],
+										},
+									],
+								},
+							],
+						},
+					],
+				},
+			],
+		});
+	});
+
+	test('leaves conditions unchanged without rules', () => {
+		expect(rewrite({ title: { _eq: 'a' } } as Filter, {}, { schema: versionedSchema, rules: null }).result).toEqual({
+			title: { _eq: 'a' },
+		});
+	});
+});
+
 describe('nestFilter', () => {
 	test('nests a single condition', () => {
 		expect(nestFilter('author', { name: { _eq: 'Jane' } } as Filter)).toEqual({ author: { name: { _eq: 'Jane' } } });

@@ -10,7 +10,6 @@ import {
 	updatePolicy,
 } from '@directus/sdk';
 import { port } from '@utils/constants.js';
-import { directusError } from '@utils/errors.js';
 import { useSnapshot } from '@utils/use-snapshot.js';
 import { afterAll, expect, test } from 'vitest';
 import type { Schema } from './schema.d.ts';
@@ -58,15 +57,27 @@ async function setPermissions(...list: Record<string, unknown>[]) {
 	await api.request(updatePolicy(policy.id, { permissions: list as any }));
 }
 
-test('reading versions requires read permissions on the shadow collection', async () => {
+test('reading versions with read permissions on only one of the live and shadow collection returns only its rows', async () => {
+	await api.request(createItem(collections.posts, { title: 'One side live' }));
+	await insertVersion(collections.posts, { title: 'One side draft' });
+
+	const titles = async () =>
+		(
+			await userApi.request(
+				readItems(collections.posts, {
+					version: 'true',
+					fields: ['title'],
+					filter: { title: { _starts_with: 'One side' } },
+					limit: -1,
+				} as any),
+			)
+		).map((item: any) => item.title);
+
 	await setPermissions(permission(collections.posts));
+	expect(await titles()).toEqual(['One side live']);
 
-	await expect(userApi.request(readItems(collections.posts, { version: 'true' } as any))).rejects.toMatchObject(
-		directusError('FORBIDDEN'),
-	);
-
-	// Live items are unaffected
-	expect(await userApi.request(readItems(collections.posts))).toBeInstanceOf(Array);
+	await setPermissions(permission(shadowPosts));
+	expect(await titles()).toEqual(['One side draft']);
 });
 
 test('reading versions applies the item permissions of the live collection to live items and of the shadow collection to versions', async () => {

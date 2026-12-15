@@ -1,15 +1,19 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { Filter, SchemaOverview } from '@directus/types';
-import { getRelationInfo, toArray } from '@directus/utils';
+import { getRelationInfo, isImplicitRelation, toArray } from '@directus/utils';
 import { isPlainObject, mapKeys } from 'lodash-es';
 import type { VersioningHelper } from '../database/helpers/versioning/types.js';
+import type { ActionRules } from '../permissions/types.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
+import { parseFilterKey } from '../utils/parse-filter-key.js';
 import { assertSystemColumn, type SystemKey } from './fields.js';
 import { getA2ORelatedCollection } from './schema.js';
 
 export type FilterContext = {
 	schema: SchemaOverview;
 	versioning: VersioningHelper;
+	/** Read rules the conditions on fields are limited by, see `restrictToGrantedRows`. Full access when missing */
+	rules?: ActionRules | null;
 };
 
 export type FilterOptions = {
@@ -50,7 +54,7 @@ export function rewriteFilter(filter: Filter, options: FilterOptions, context: F
 				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, options, context));
 			}
 		} else {
-			const rewritten = rewriteField(key, value, options, context);
+			const rewritten = restrictToGrantedRows(key, rewriteField(key, value, options, context), options, context);
 
 			if ('_and' in rewritten || '_or' in rewritten) conditions.push(rewritten);
 			else Object.assign(result, rewritten);
@@ -64,6 +68,59 @@ export function rewriteFilter(filter: Filter, options: FilterOptions, context: F
 }
 
 /**
+ * Limit the condition on a field to the rows whose rules grant reading the field. `validateAst` allows filtering on a
+ * field that either the live collection or its shadow table grants, but filters use the columns as they are, so the
+ * condition only matches the rows of the side that grants it: live items and `published` versions with the rules of
+ * the live collection, other versions with the ones of the shadow table.
+ */
+function restrictToGrantedRows(key: string, filter: Filter, options: FilterOptions, context: FilterContext): Filter {
+	const { rules, schema } = context;
+
+	// `$FOLLOW` isn't a field, it only requires access to the related collection
+	if (!rules || isImplicitRelation(key)) return filter;
+
+	const { fieldName } = parseFilterKey(key.split(':')[0]!);
+	const { live, shadow } = getRowCollections(schema, options.collection);
+
+	const grants = (collection: string | null) =>
+		collection !== null &&
+		(rules.get(collection) ?? []).some((rule) => rule.fields.has('*') || rule.fields.has(fieldName));
+
+	const liveGranted = grants(live);
+	const versionsGranted = options.hasSystemFields && grants(shadow);
+
+	if (liveGranted && (versionsGranted || !options.hasSystemFields)) return filter;
+
+	if (!liveGranted && !versionsGranted) return never(schema, options.collection);
+
+	return {
+		_and: [filter, { [VERSION_SYSTEM_FIELDS.type]: { [liveGranted ? '_eq' : '_neq']: 'published' } }],
+	} as Filter;
+}
+
+/**
+ * Collections whose rules apply to the rows of a union collection, shadow table or live collection: the live
+ * collection for live items and `published` versions, its shadow table for the other versions
+ */
+function getRowCollections(schema: SchemaOverview, collection: string): { live: string; shadow: string | null } {
+	for (const [live, versioning] of Object.entries(schema.versioning ?? {})) {
+		const shadow = versioning.shadow?.collection ?? null;
+
+		if (versioning.union.collection === collection || shadow === collection) return { live, shadow };
+	}
+
+	return { live: collection, shadow: null };
+}
+
+/**
+ * A condition that never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still
+ * match rows without a related item, as relations are left joined
+ */
+function never(schema: SchemaOverview, collection: string): Filter {
+	return { [schema.collections[collection]!.primary]: { _in: [] } } as Filter;
+}
+
+/**
  * Conditions on the version system fields of live items read from the live table, like related items. Live items are
  * always `published`. The other system fields of live items of versioned collections are the ones of their published
  * version, joined through `directus_version` (see `isPublishedVersionRelation`). Collections that aren't versioned have
@@ -74,9 +131,6 @@ function rewriteLiveSystemFilter(
 	{ collection }: FilterOptions,
 	{ schema }: FilterContext,
 ): Filter[] {
-	// Never matches, as an empty `_in` compiles to `1 = 0`. A `_null` check on the primary key would still match
-	// rows without a related item, as relations are left joined
-	const never = { [schema.collections[collection]!.primary]: { _in: [] } } as Filter;
 	const shadow = schema.versioning?.[collection]?.shadow?.collection;
 	const { type, ...columns } = filter ?? {};
 
@@ -89,7 +143,7 @@ function rewriteLiveSystemFilter(
 		});
 	}
 
-	if (type && !matchesPublishedType(type)) return [never];
+	if (type && !matchesPublishedType(type)) return [never(schema, collection)];
 
 	if (!shadow) return [];
 

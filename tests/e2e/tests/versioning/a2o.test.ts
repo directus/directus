@@ -10,7 +10,6 @@ import {
 	updatePolicy,
 } from '@directus/sdk';
 import { port } from '@utils/constants.js';
-import { directusError } from '@utils/errors.js';
 import { useSnapshot } from '@utils/use-snapshot.js';
 import { sortBy } from 'lodash-es';
 import { afterAll, describe, expect, test } from 'vitest';
@@ -269,39 +268,46 @@ describe('m2a field', () => {
 });
 
 describe('permissions', () => {
-	const filterDraftText = () =>
-		userApi.request(
-			readItems(collections.posts, {
-				version: 'true',
-				fields: ['title'],
-				filter: { [`attachment:${collections.text}`]: { content: { _eq: 'Draft text' } } },
-			} as any),
-		);
+	const filterText = async (content: string) =>
+		(
+			await userApi.request(
+				readItems(collections.posts, {
+					version: 'true',
+					fields: ['title'],
+					filter: { [`attachment:${collections.text}`]: { content: { _eq: content } } },
+				} as any),
+			)
+		)
+			.map((item: any) => item.title)
+			.sort();
 
-	test('filtering through a version reference requires read access to the shadow table', async () => {
+	async function setTextPermissions(...textCollections: string[]) {
 		await api.request(
 			updatePolicy(policy.id, {
 				permissions: [
 					permission(collections.posts),
 					permission(SHADOW + collections.posts),
-					permission(collections.text),
+					...textCollections.map((collection) => permission(collection)),
 				] as any,
 			}),
 		);
+	}
 
-		await expect(filterDraftText()).rejects.toMatchObject(directusError('FORBIDDEN'));
+	test('filtering through a version reference only matches the referenced rows the user can read the field on', async () => {
+		// Live items and published versions are read with the permissions of the live collection
+		await setTextPermissions(collections.text);
 
-		await api.request(
-			updatePolicy(policy.id, {
-				permissions: [
-					permission(collections.posts),
-					permission(SHADOW + collections.posts),
-					permission(collections.text),
-					permission(SHADOW + collections.text),
-				] as any,
-			}),
-		);
+		expect(await filterText('Draft text')).toEqual([]);
+		expect(await filterText('Live text')).toEqual(['draft to live text', 'draft to published text', 'live to text']);
 
-		expect(await filterDraftText()).toEqual([{ title: 'draft to draft text' }]);
+		// Other versions with the ones of the shadow table
+		await setTextPermissions(SHADOW + collections.text);
+
+		expect(await filterText('Draft text')).toEqual(['draft to draft text']);
+		expect(await filterText('Live text')).toEqual([]);
+
+		await setTextPermissions(collections.text, SHADOW + collections.text);
+
+		expect(await filterText('Draft text')).toEqual(['draft to draft text']);
 	});
 });

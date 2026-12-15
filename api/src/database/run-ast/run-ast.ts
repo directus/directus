@@ -85,7 +85,10 @@ async function runNode(
 	 */
 	async function run(level: ReadLevel) {
 		const env = useEnv();
-		const collectionVersioning = ast.versioned ? applyVersionedRead(level, schema, knex) : undefined;
+
+		const collectionVersioning = ast.versioned
+			? applyVersionedRead(level, schema, knex, access?.read ?? null)
+			: undefined;
 
 		const { collection, children, query, cases, source } = level;
 

@@ -3,6 +3,7 @@ import { mergeFilters, toArray } from '@directus/utils';
 import type { Knex } from 'knex';
 import { isNil, isPlainObject, mapKeys, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
+import type { ActionRules } from '../permissions/types.js';
 import { getUnaliasedFieldKey } from '../permissions/utils/get-unaliased-field-key.js';
 import { SYSTEM_COLUMNS, VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { A2MNode, FieldNode, M2ONode, O2MNode, ReadLevel } from '../types/ast.js';
@@ -21,12 +22,17 @@ const SYSTEM_FIELD_KEYS = new Map<string, string>(
  * query rewritten for the combined rows, the relations of the nested nodes pointing at the union collection, and the
  * live primary key and system columns selected. Returns the versioning of the collection.
  */
-export function applyVersionedRead(level: ReadLevel, schema: SchemaOverview, knex: Knex): CollectionVersioning {
+export function applyVersionedRead(
+	level: ReadLevel,
+	schema: SchemaOverview,
+	knex: Knex,
+	rules: ActionRules | null,
+): CollectionVersioning {
 	const collectionVersioning = schema.versioning![level.collection]!;
 	const collection = collectionVersioning.union.collection;
 	const { primary } = schema.collections[level.collection]!;
 
-	const query = rewriteVersionedQuery(level.collection, level.query, { knex, schema });
+	const query = rewriteVersionedQuery(level.collection, level.query, { knex, schema, rules });
 
 	const isAggregate = Boolean(query.group || Object.keys(query.aggregate ?? {}).length > 0);
 
