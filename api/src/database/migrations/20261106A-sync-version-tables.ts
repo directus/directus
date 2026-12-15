@@ -13,7 +13,7 @@ export async function up(knex: Knex): Promise<void> {
 	const service = new VersionTablesService({ knex, schema });
 
 	await service.syncCollections(null);
-	// TODO: handle data migration as well
+	// TODO-CEW: handle data migration as well
 }
 
 export async function down(knex: Knex): Promise<void> {

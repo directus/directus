@@ -275,7 +275,7 @@ export class VersionTablesService {
 
 		// Only touch the nullability when it changes: Oracle rejects setting the one a column already has and Postgres
 		// can't drop the `not null` of a primary key. Re-adding the primary key while altering would fail as well
-		// TODO: WHY?
+		// TODO-CEW: WHY?
 		if (existing.is_nullable === nullable) {
 			columnBuilder.alter({ alterNullable: false });
 			return;
