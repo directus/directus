@@ -18,7 +18,7 @@ import type { Knex } from 'knex';
 import { buildAst } from '../database/build-ast/build-ast.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
-import { validateAst } from '../permissions/modules/validate-ast/validate-ast.js';
+import { fetchRules } from '../permissions/lib/fetch-rules.js';
 import type { ChildNode } from '../types/index.js';
 import { getService } from '../utils/get-service.js';
 import { transaction } from '../utils/transaction.js';
@@ -126,12 +126,12 @@ export class ExportService {
 
 							// to ensure the all headings are included in the CSV file, all possible fields need to be determined.
 
-							const ast = buildAst({ collection, query }, { schema: this.schema });
-
-							await validateAst(
-								{ ast, action: 'read', accountability: this.accountability },
+							const access = await fetchRules(
+								{ accountability: this.accountability },
 								{ schema: this.schema, knex: database },
 							);
+
+							const ast = buildAst({ collection, query }, { schema: this.schema, access });
 
 							csvHeadings = getHeadingsForCsvExport(ast.children);
 						}
