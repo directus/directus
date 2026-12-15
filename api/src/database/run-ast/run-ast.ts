@@ -1,6 +1,8 @@
 import { useEnv } from '@directus/env';
-import type { Item } from '@directus/types';
+import type { Accountability, Item, SchemaOverview } from '@directus/types';
+import type { Knex } from 'knex';
 import { cloneDeep, merge } from 'lodash-es';
+import type { Access } from '../../permissions/types.js';
 import { PayloadService } from '../../services/payload.js';
 import type { AST, NestedCollectionNode, O2MNode, ReadLevel, ValidatedAST } from '../../types/ast.js';
 import { extractFunctionName } from '../../utils/extract-function-name.js';
@@ -8,11 +10,30 @@ import { applyVersionedRead, formatVersionedLevel } from '../../versioning/run.j
 import { getUnionSchema } from '../../versioning/schema.js';
 import { getDBQuery } from './lib/get-db-query.js';
 import { parseCurrentLevel } from './lib/parse-current-level.js';
-import type { RunAstContext, RunAstOptions } from './types.js';
 import { applyFunctionToColumnName } from './utils/apply-function-to-column-name.js';
 import { applyParentFilters } from './utils/apply-parent-filters.js';
 import { mergeWithParentItems } from './utils/merge-with-parent-items.js';
 import { removeTemporaryFields } from './utils/remove-temporary-fields.js';
+
+export interface RunAstOptions {
+	/**
+	 * Whether to strip out the fields that were only added to nest the items, f.e. keys. Defaults to `true`
+	 */
+	stripNonRequested?: boolean;
+}
+
+export interface RunAstContext {
+	schema: SchemaOverview;
+	knex: Knex;
+	/**
+	 * Access the AST was validated with, see `validateAst`. `null` for full access
+	 */
+	access: Access | null;
+	/**
+	 * Only for the payload transforms, which decrypt encrypted fields for the system (`null`) only
+	 */
+	accountability: Accountability | null;
+}
 
 /**
  * Final step of reading data: executes an AST that went through `validateAst` using Knex.
