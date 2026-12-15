@@ -504,7 +504,7 @@ describe('MetaService', () => {
 				query,
 				mockSchema,
 				mockCases,
-				[],
+				null,
 			);
 		});
 
@@ -536,7 +536,7 @@ describe('MetaService', () => {
 				},
 				mockSchema,
 				[],
-				[],
+				null,
 			);
 		});
 	});

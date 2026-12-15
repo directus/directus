@@ -1,11 +1,10 @@
-import type { AbstractServiceOptions, Accountability, Permission, Query, SchemaOverview } from '@directus/types';
+import type { AbstractServiceOptions, Accountability, Query, SchemaOverview } from '@directus/types';
 import { mergeFilters } from '@directus/utils';
 import type { Knex } from 'knex';
 import { isArray } from 'lodash-es';
 import getDatabase from '../database/index.js';
 import applyQuery from '../database/run-ast/lib/apply-query/index.js';
-import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
+import { fetchRules } from '../permissions/lib/fetch-rules.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { getCases } from '../permissions/utils/get-cases.js';
 import { isAdmin } from '../utils/is-admin.js';
@@ -74,13 +73,11 @@ export class MetaService {
 	}
 
 	async filterCount(collection: string, query: Query): Promise<number> {
-		let permissions: Permission[] = [];
+		const context = { knex: this.knex, schema: this.schema };
 
 		let filter = query.filter ?? null;
 
 		if (!isAdmin(this.accountability)) {
-			const context = { knex: this.knex, schema: this.schema };
-
 			await validateAccess(
 				{
 					accountability: this.accountability,
@@ -90,16 +87,14 @@ export class MetaService {
 				context,
 			);
 
-			const policies = await fetchPolicies(this.accountability, context);
-
-			permissions = await fetchPermissions({ action: 'read', accountability: this.accountability, policies }, context);
-
 			if (collection === 'directus_folders') {
 				filter = mergeFilters(filter, { type: { _neq: 'flows' } });
 			}
 		}
 
-		const { cases } = getCases(collection, permissions, []);
+		const access = await fetchRules({ accountability: this.accountability }, context);
+		const rules = access?.read ?? null;
+		const { cases } = getCases(rules?.get(collection) ?? [], []);
 
 		const { query: dbQuery, hasJoins } = applyQuery(
 			this.knex,
@@ -111,7 +106,7 @@ export class MetaService {
 			},
 			this.schema,
 			cases,
-			permissions,
+			rules,
 		);
 
 		if (hasJoins) {
