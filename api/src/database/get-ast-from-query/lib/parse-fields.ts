@@ -341,7 +341,12 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 
 			if (isO2MNode(child)) {
 				child.query.sort = getSort(
-					{ collection: relation.collection, sort: child.query.sort, group: child.query.group, relation },
+					{
+						collection: relation.collection,
+						query: child.query,
+						relation,
+						versioned: options.versioned,
+					},
 					context,
 				);
 			}

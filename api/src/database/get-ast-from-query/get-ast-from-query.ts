@@ -74,10 +74,7 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 	if (!isEmpty(options.query.aggregate) && isEmpty(options.query.group)) {
 		delete options.query.sort;
 	} else {
-		options.query.sort = getSort(
-			{ collection: options.collection, sort: options.query.sort, group: options.query.group },
-			context,
-		);
+		options.query.sort = getSort({ collection: options.collection, query: options.query, versioned }, context);
 	}
 
 	ast.children = parseFields(
