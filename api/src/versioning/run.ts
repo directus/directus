@@ -1,5 +1,5 @@
 import type { CollectionVersioning, Filter, Item, Relation, SchemaOverview } from '@directus/types';
-import { mergeFilters, toArray } from '@directus/utils';
+import { mergeFilters } from '@directus/utils';
 import type { Knex } from 'knex';
 import { isNil, isPlainObject, mapKeys, uniq } from 'lodash-es';
 import { getHelpers } from '../database/helpers/index.js';
@@ -108,15 +108,13 @@ export function applyVersionedRead(
  * as nested node, are set to `{ directus_version: id }`.
  */
 export function formatVersionedLevel(
-	items: Item | Item[],
+	items: Item[],
 	level: ReadLevel,
 	collectionVersioning: CollectionVersioning,
 	knex: Knex,
-): Item | Item[] {
+): Item[] {
 	const { versioning } = getHelpers(knex);
 	const aggregates = Object.keys(level.query.aggregate ?? {});
-	const isArray = Array.isArray(items);
-	items = toArray(items);
 
 	const references = level.children.flatMap((child) => {
 		if (child.type !== 'field') return [];
@@ -131,7 +129,7 @@ export function formatVersionedLevel(
 		return key ? `${VERSION_FIELD}.${key}` : column;
 	};
 
-	items = items.map((row: Item) => {
+	return items.map((row) => {
 		const result: Item = {};
 		const system: Item = {};
 
@@ -159,8 +157,6 @@ export function formatVersionedLevel(
 
 		return result;
 	});
-
-	return isArray ? items : items.at(0);
 }
 
 /**

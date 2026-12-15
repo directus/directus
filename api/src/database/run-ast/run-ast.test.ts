@@ -188,6 +188,7 @@ describe('runAst', () => {
 		database({ articles: [], authors: [{ id: 10, name: 'Ada' }] });
 
 		expect(await read(root([field('id'), m2o('articles', 'author', [field('name')])]))).toEqual([]);
+		expect(queries('authors')).toEqual([]);
 	});
 
 	test('runs the items through the payload transforms', async () => {

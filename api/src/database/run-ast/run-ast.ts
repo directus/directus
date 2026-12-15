@@ -36,17 +36,16 @@ export interface RunAstContext {
 }
 
 /**
- * Final step of reading data: executes an AST that went through `validateAst` using Knex.
- * Queries each level of the tree (versioned nodes read from the combined live and shadow rows),
- * applies the permission `cases`, merges nested relational results into their parent items and
- * runs the items through the payload transforms. Returns the item(s), or a map per collection for a2o nodes.
+ * Executes an AST from `validateAst` against the database and returns the items of its root collection.
+ *
+ * Every level is one query. Nested relations are read with their own queries, restricted to the keys of their parent
+ * items (o2m in batches of `RELATIONAL_BATCH_SIZE`), and merged into them. The permission `cases` filter the items and
+ * null out the fields a case doesn't allow, and the results go through the `read` payload transforms. A versioned AST
+ * reads the live and shadow rows of each collection together.
  */
-export async function runAst(
-	ast: ValidatedAST,
-	options: RunAstOptions,
-	context: RunAstContext,
-): Promise<null | Item | Item[]> {
-	return runNode(ast, { ...options, nested: false }, context);
+export async function runAst(ast: ValidatedAST, options: RunAstOptions, context: RunAstContext): Promise<Item[]> {
+	// The root is never an a2o node, so this will always be an array
+	return runNode(ast, { ...options, nested: false }, context) as Promise<Item[]>;
 }
 
 type RunNodeOptions = RunAstOptions & {
@@ -55,13 +54,13 @@ type RunNodeOptions = RunAstOptions & {
 };
 
 /**
- * `runAst` for the root or one of its nested nodes, which it recurses into
+ * `runAst` for the root or one of its nested nodes, which it recurses into. a2o nodes return their items per collection
  */
 async function runNode(
 	originalAST: AST | NestedCollectionNode,
 	options: RunNodeOptions,
 	context: RunAstContext,
-): Promise<null | Item | Item[]> {
+): Promise<Item[] | Record<string, Item[]>> {
 	const ast = cloneDeep(originalAST);
 	const { knex, accountability, access } = context;
 
@@ -69,7 +68,7 @@ async function runNode(
 	const schema = ast.versioned ? getUnionSchema(context.schema) : context.schema;
 
 	if (ast.type === 'a2o') {
-		const results: { [collection: string]: null | Item | Item[] } = {};
+		const results: Record<string, Item[]> = {};
 
 		for (const collection of ast.names) {
 			results[collection] = await run({
@@ -83,7 +82,7 @@ async function runNode(
 		return results;
 	}
 
-	return await run({
+	return run({
 		collection: ast.name,
 		children: ast.children,
 		query: ast.query,
@@ -102,9 +101,9 @@ async function runNode(
 	 *    the parent items.
 	 * 6. For the root call, strips fields that were only added for nesting.
 	 *
-	 * @returns The item(s) of this level with their nested relations, or `null` if nothing was found
+	 * @returns The items of this level with their nested relations
 	 */
-	async function run(level: ReadLevel) {
+	async function run(level: ReadLevel): Promise<Item[]> {
 		const env = useEnv();
 
 		const collectionVersioning = ast.versioned
@@ -138,9 +137,7 @@ async function runNode(
 			{ schema, knex },
 		);
 
-		const rawItems: Item | Item[] = await dbQuery;
-
-		if (!rawItems) return null;
+		const rawItems: Item[] = await dbQuery;
 
 		// Run the items through the special transforms
 		const payloadService = new PayloadService(collection, { accountability, knex, schema });
@@ -156,14 +153,9 @@ async function runNode(
 			}
 		}
 
-		let items: null | Item | Item[] = await payloadService.processValues(
-			'read',
-			rawItems,
-			aliasMap,
-			query.aggregate ?? {},
-		);
+		let items: Item[] = await payloadService.processValues('read', rawItems, aliasMap, query.aggregate ?? {});
 
-		if (!items || (Array.isArray(items) && items.length === 0)) return items;
+		if (items.length === 0) return items;
 
 		// Formatted before the nested nodes are read, so merging sees the same rows as the parent of a nested read
 		if (collectionVersioning) items = formatVersionedLevel(items, level, collectionVersioning, knex);
@@ -172,31 +164,22 @@ async function runNode(
 		const nestedNodes = applyParentFilters(schema, nestedCollectionNodes, items);
 
 		for (const nestedNode of nestedNodes) {
-			let nestedItems: Item[] | null;
-
 			if (nestedNode.type === 'o2m') {
 				let hasMore = true;
 
 				let batchCount = 0;
 
-				// If a nested node has a whenCase it indicates that the user might not be able to access the field for all items.
-				// In that case the queried item includes a flag under the fieldKey that is populated in the db and indicates
-				// if the user has access to that field for that specific item.
+				// With a `whenCase` the field isn't allowed on every item, so the query selects a per-item access flag under its key
 				const hasWhenCase = nestedNode.whenCase && nestedNode.whenCase.length > 0;
 				let fieldAllowed: boolean | boolean[] = true;
 
 				if (hasWhenCase) {
 					// Extract flag and remove field from item, so it can be populated with the actual items
-					if (Array.isArray(items)) {
-						fieldAllowed = [];
+					fieldAllowed = [];
 
-						for (const item of items) {
-							fieldAllowed.push(!!item[nestedNode.fieldKey]);
-							delete item[nestedNode.fieldKey];
-						}
-					} else {
-						fieldAllowed = !!items[nestedNode.fieldKey];
-						delete items[nestedNode.fieldKey];
+					for (const item of items) {
+						fieldAllowed.push(!!item[nestedNode.fieldKey]);
+						delete item[nestedNode.fieldKey];
 					}
 				}
 
@@ -209,13 +192,11 @@ async function runNode(
 						},
 					});
 
-					nestedItems = (await runNode(node, { nested: true }, { ...context, schema })) as Item[] | null;
+					const nestedItems = (await runNode(node, { nested: true }, { ...context, schema })) as Item[];
 
-					if (nestedItems) {
-						items = mergeWithParentItems(schema, nestedItems, items!, nestedNode, fieldAllowed)!;
-					}
+					items = mergeWithParentItems(schema, nestedItems, items, nestedNode, fieldAllowed) as Item[];
 
-					if (!nestedItems || nestedItems.length < env.RELATIONAL_BATCH_SIZE) {
+					if (nestedItems.length < env.RELATIONAL_BATCH_SIZE) {
 						hasMore = false;
 					}
 
@@ -226,23 +207,16 @@ async function runNode(
 					query: { limit: -1 },
 				});
 
-				nestedItems = (await runNode(node, { nested: true }, { ...context, schema })) as Item[] | null;
+				const nestedItems = await runNode(node, { nested: true }, { ...context, schema });
 
-				if (nestedItems) {
-					// Merge all fetched nested records with the parent items
-					items = mergeWithParentItems(schema, nestedItems, items!, nestedNode, true)!;
-				}
+				// Merge all fetched nested records with the parent items
+				items = mergeWithParentItems(schema, nestedItems, items, nestedNode, true) as Item[];
 			}
 		}
 
-		// During the fetching of data, we have to inject a couple of required fields for the child nesting
-		// to work (primary / foreign keys) even if they're not explicitly requested. After all fetching
-		// and nesting is done, we parse through the output structure, and filter out all non-requested
-		// fields
-		// The field allowed flags injected in `getDBQuery` are already removed while processing the nested nodes in
-		// the previous step.
+		// Keys only selected for nesting are removed once the whole tree is merged; the o2m access flags were removed above
 		if (!options.nested && options.stripNonRequested !== false) {
-			items = removeTemporaryFields(schema, items, originalAST, primaryKeyField);
+			items = removeTemporaryFields(schema, items, originalAST, primaryKeyField) as Item[];
 		}
 
 		return items;

@@ -548,11 +548,6 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			{ schema: this.schema, knex: this.knex, access, accountability: this.accountability },
 		);
 
-		// TODO when would this happen?
-		if (records === null) {
-			throw new ForbiddenError();
-		}
-
 		const recordsAfterHooks =
 			opts?.emitEvents !== false
 				? await emitter.emitFilter(
