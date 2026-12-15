@@ -3,8 +3,7 @@ import type { FieldKey, Rule } from '../types.js';
 import { dedupeAccess } from './dedupe-access.js';
 
 /**
- * Cases of the rules of one collection, the indexes of the cases that grant each field, and the fields granted on
- * every row
+ * Cases of the rules, and the indexes of the cases that grant each field
  */
 export function getCases(rules: Rule[], requestedKeys: string[]) {
 	const cases: Filter[] = [];
@@ -38,15 +37,8 @@ export function getCases(rules: Rule[], requestedKeys: string[]) {
 		index++;
 	}
 
-	// Field that are allowed no matter what conditions exist for the item. These come from
-	// rules where the item read access is "everything"
-	const allowedFields = new Set(
-		rules.filter(({ permissions }) => Object.keys(permissions ?? {}).length === 0).flatMap(({ fields }) => [...fields]),
-	);
-
 	return {
 		cases,
 		caseMap,
-		allowedFields,
 	};
 }

@@ -123,17 +123,20 @@ Version system fields aren't fields of the collection and only require access to
 published version, apart from `type`, which `getUnionSource` should only return where the shadow cases allow reading the
 published version (not implemented yet, see the TODO-CEW there).
 
-`injectCases` builds the cases of a versioned level from both permission sets, each limited to its kind of row:
+`injectCases` limits the rules of both sides to their kind of row, then builds the cases of the level from them like for
+any other level:
 
 ```ts
-cases = [
-	...liveCases.map((rule) => ({ _and: [rule, { version_type: { _eq: 'published' } }] })),
-	...shadowCases.map((rule) => ({ _and: [rule, { version_type: { _neq: 'published' } }] })),
-];
+// PUBLISHED = { version_type: { _eq: 'published' } }, UNPUBLISHED = { version_type: { _neq: 'published' } }
+getCases([
+	...liveRules.map((rule) => ({ ...rule, permissions: mergeFilters(rule.permissions, PUBLISHED) })),
+	...shadowRules.map((rule) => ({ ...rule, permissions: mergeFilters(rule.permissions, UNPUBLISHED) })),
+]);
 ```
 
-A field one side can't read is returned as `null` on those rows, through the usual `CASE WHEN`. Search does the same per
-scope (`applySearch` searches live rows with the live field permissions and version rows with the shadow ones).
+A field one side can't read is returned as `null` on those rows, through the usual `CASE WHEN`. It's only skipped when
+both sides grant the field without a filter. Search does the same per scope (`applySearch` searches live rows with the
+live field permissions and version rows with the shadow ones).
 
 ## 4. `runAst`: reading a level
 

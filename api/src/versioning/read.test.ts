@@ -2451,7 +2451,7 @@ describe('permissions', () => {
 			  (
 			    CASE
 			      WHEN (
-			        ("directus_union_articles"."version_type" = ?)
+			        "directus_union_articles"."version_type" = ?
 			        or (
 			          "directus_union_articles"."version_user_created" = ?
 			          and not "directus_union_articles"."version_type" = ?
@@ -2461,7 +2461,7 @@ describe('permissions', () => {
 			  ) AS "id",
 			  (
 			    CASE
-			      WHEN (("directus_union_articles"."version_type" = ?)) THEN "directus_union_articles"."title"
+			      WHEN ("directus_union_articles"."version_type" = ?) THEN "directus_union_articles"."title"
 			    END
 			  ) AS "title",
 			  "directus_union_articles"."version_id",
@@ -2476,7 +2476,7 @@ describe('permissions', () => {
 			  "directus_union_articles"
 			where
 			  (
-			    ("directus_union_articles"."version_type" = ?)
+			    "directus_union_articles"."version_type" = ?
 			    or (
 			      "directus_union_articles"."version_user_created" = ?
 			      and not "directus_union_articles"."version_type" = ?
@@ -2642,9 +2642,7 @@ describe('permissions', () => {
 			  "directus_union_articles"."id",
 			  (
 			    CASE
-			      WHEN (
-			        (not "directus_union_articles"."version_type" = ?)
-			      ) THEN "directus_union_articles"."title"
+			      WHEN (not "directus_union_articles"."version_type" = ?) THEN "directus_union_articles"."title"
 			    END
 			  ) AS "title",
 			  "directus_union_articles"."version_id",
@@ -2659,8 +2657,8 @@ describe('permissions', () => {
 			  "directus_union_articles"
 			where
 			  (
-			    ("directus_union_articles"."version_type" = ?)
-			    or (not "directus_union_articles"."version_type" = ?)
+			    "directus_union_articles"."version_type" = ?
+			    or not "directus_union_articles"."version_type" = ?
 			  )
 			order by
 			  "directus_union_articles"."id" asc,
@@ -2724,7 +2722,7 @@ describe('permissions', () => {
 			{ permissions: [{ collection: 'articles', fields: ['*'] }] },
 		);
 
-		expect(sql).toContain('where\n  (("directus_union_articles"."version_type" = ?))');
+		expect(sql).toContain('where\n  ("directus_union_articles"."version_type" = ?)');
 	});
 });
 

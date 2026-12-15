@@ -122,6 +122,31 @@ test('Ignores cases for fields that are allowed by "all" permissions', () => {
 	]);
 });
 
+test('Ignores cases for fields that are allowed by a "*" permission without a filter', () => {
+	const ast: DeepPartial<AST> = {
+		name: 'test-collection-a',
+		cases: [],
+		children: [
+			{ fieldKey: 'test-field-a', whenCase: [] },
+			{ fieldKey: 'test-field-b', whenCase: [] },
+		],
+	};
+
+	const rules = toAccess([
+		{ collection: 'test-collection-a', fields: ['*'] },
+		{ collection: 'test-collection-a', permissions: { status: { _eq: 'draft' } }, fields: ['test-field-b'] },
+	]).read;
+
+	injectCases(ast as AST, rules, schema);
+
+	expect(ast.cases).toEqual([{}, { status: { _eq: 'draft' } }]);
+
+	expect(ast.children).toEqual([
+		{ fieldKey: 'test-field-a', whenCase: [] },
+		{ fieldKey: 'test-field-b', whenCase: [] },
+	]);
+});
+
 // In real life usage, the inject function is called after the AST has already been validated for
 // access, so this error should never be thrown in production use
 test('Errors out when there are no permissions for the requested fields', () => {
@@ -394,6 +419,44 @@ test('Limits the rows of a versioned node to the live and shadow permissions', (
 		{ fieldKey: 'title', whenCase: [0, 1] },
 		{ fieldKey: 'body', whenCase: [0] },
 		{ type: 'version', fieldKey: 'directus_version.id' },
+	]);
+});
+
+test('Limits fields the live permissions allow on every row, but the shadow permissions do not', () => {
+	const ast: DeepPartial<AST> = {
+		name: 'articles',
+		cases: [],
+		children: [
+			{ fieldKey: 'id', whenCase: [] },
+			{ fieldKey: 'title', whenCase: [] },
+			{ fieldKey: 'body', whenCase: [] },
+		],
+		versioned: true,
+	};
+
+	const rules = toAccess([
+		{ collection: 'articles', fields: ['*'] },
+		{ collection: 'articles', permissions: { author: { _eq: 'user' } }, fields: ['body'] },
+		{
+			collection: 'directus_shadow_articles',
+			permissions: { version_user_created: { _eq: 'user' } },
+			fields: ['id'],
+		},
+	]).read;
+
+	injectCases(ast as AST, rules, schema);
+
+	expect(ast.cases).toEqual([
+		{ version_type: { _eq: 'published' } },
+		{ _and: [{ author: { _eq: 'user' } }, { version_type: { _eq: 'published' } }] },
+		{ _and: [{ version_user_created: { _eq: 'user' } }, { version_type: { _neq: 'published' } }] },
+	]);
+
+	// Full access on the live rows doesn't skip the case/when, it would return the fields on the version rows
+	expect(ast.children).toEqual([
+		{ fieldKey: 'id', whenCase: [0, 2] },
+		{ fieldKey: 'title', whenCase: [0] },
+		{ fieldKey: 'body', whenCase: [0, 1] },
 	]);
 });
 

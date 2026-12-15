@@ -185,7 +185,7 @@ describe('MetaService', () => {
 				schema: mockSchema,
 			});
 
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			vi.mocked(applyQuery).mockReturnValue({
 				query: createMockQueryBuilder() as any,
@@ -208,7 +208,7 @@ describe('MetaService', () => {
 				schema: mockSchema,
 			});
 
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			vi.mocked(applyQuery).mockReturnValue({
 				query: createMockQueryBuilder() as any,
@@ -232,7 +232,7 @@ describe('MetaService', () => {
 
 				vi.mocked(fetchPolicies).mockResolvedValue([]);
 				vi.mocked(fetchRawPermissions).mockResolvedValue([]);
-				vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+				vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 				vi.mocked(applyQuery).mockReturnValue({
 					query: createMockQueryBuilder() as any,
@@ -298,7 +298,7 @@ describe('MetaService', () => {
 			vi.mocked(fetchPolicies).mockResolvedValue(mockPolicies);
 			vi.mocked(fetchRawPermissions).mockResolvedValue(mockPermissions);
 
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			vi.mocked(applyQuery).mockReturnValue({
 				query: createMockQueryBuilder() as any,
@@ -346,7 +346,7 @@ describe('MetaService', () => {
 		});
 
 		test('should use countDistinct when query has joins', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			const mockQueryBuilder = createMockQueryBuilder();
 
@@ -372,7 +372,7 @@ describe('MetaService', () => {
 		});
 
 		test('should use regular count when query has no joins', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			const mockQueryBuilder = createMockQueryBuilder();
 
@@ -395,7 +395,7 @@ describe('MetaService', () => {
 		});
 
 		test('should handle array result from database', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			const mockQueryBuilder = createMockQueryBuilder([{ count: 15 }]);
 
@@ -415,7 +415,7 @@ describe('MetaService', () => {
 		});
 
 		test('should handle non-array result from database', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			const mockQueryBuilder = createMockQueryBuilder({ count: 30 });
 
@@ -436,7 +436,7 @@ describe('MetaService', () => {
 
 		describe('should return 0 when count is null or undefined', () => {
 			test.each([0, null])('%s', async (count) => {
-				vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+				vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 				const mockQueryBuilder = createMockQueryBuilder({ count });
 
@@ -457,7 +457,7 @@ describe('MetaService', () => {
 		});
 
 		test('should handle empty array result', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			const mockQueryBuilder = createMockQueryBuilder([]);
 
@@ -479,7 +479,7 @@ describe('MetaService', () => {
 		test('should pass correct parameters to applyQuery', async () => {
 			const mockCases = [{}];
 
-			vi.mocked(getCases).mockReturnValue({ cases: mockCases, caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: mockCases, caseMap: {} });
 
 			const mockQueryBuilder = createMockQueryBuilder();
 
@@ -513,7 +513,7 @@ describe('MetaService', () => {
 		});
 
 		test('should handle query with null filter and search', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {} });
 
 			const mockQueryBuilder = createMockQueryBuilder();
 
