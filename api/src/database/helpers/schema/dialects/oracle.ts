@@ -4,7 +4,7 @@ import type { Column } from '@directus/schema';
 import type { Field, RawField, Relation, Type } from '@directus/types';
 import type { Knex } from 'knex';
 import { getDefaultIndexName } from '../../../../utils/get-default-index-name.js';
-import type { CreateIndexOptions, Options, SortRecord, Sql } from '../types.js';
+import type { CreateIndexOptions, DatabaseVersion, Options, SortRecord, Sql } from '../types.js';
 import { SchemaHelper } from '../types.js';
 import { prepQueryParams } from '../utils/prep-query-params.js';
 
@@ -64,21 +64,30 @@ export class SchemaHelperOracle extends SchemaHelper {
 		return field.type;
 	}
 
-	// https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/V-INSTANCE.html
-	override async getVersion(): Promise<string | null> {
+	// https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/PRODUCT_COMPONENT_VERSION.html
+	// Unlike v$instance this view is readable without extra grants, version_full requires Oracle 18 or later
+	override async getVersion(): Promise<DatabaseVersion | null> {
 		try {
-			const [row] = await this.knex.select('version').from('v$instance');
-			return row?.version ?? null;
+			const [row] = await this.knex.raw(
+				`select version_full as "version" from product_component_version where product like 'Oracle%'`,
+			);
+
+			// "23.5.0.24.07", where the plain version column would only hold "23.0.0.0.0"
+			const version = this.toMajorMinor(row?.version);
+
+			return version ? { version, vendor: null } : null;
 		} catch {
 			return null;
 		}
 	}
 
+	// The Directus database is the schema of the connected user, dba_segments would include every schema and
+	// can't be read without extra grants
 	override async getDatabaseSize(): Promise<number | null> {
 		try {
-			const result = await this.knex.raw('select SUM(bytes) from dba_segments');
+			const [row] = await this.knex.raw('select sum(bytes) as "size" from user_segments');
 
-			return result[0]?.['SUM(BYTES)'] ? Number(result[0]?.['SUM(BYTES)']) : null;
+			return row?.size ? Number(row.size) : null;
 		} catch {
 			return null;
 		}

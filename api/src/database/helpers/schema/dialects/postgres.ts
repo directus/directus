@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { getDefaultIndexName } from '../../../../utils/get-default-index-name.js';
-import { type CreateIndexOptions, SchemaHelper, type SortRecord } from '../types.js';
+import { type CreateIndexOptions, type DatabaseVersion, SchemaHelper, type SortRecord } from '../types.js';
 
 export class SchemaHelperPostgres extends SchemaHelper {
 	override generateIndexName(
@@ -12,10 +12,13 @@ export class SchemaHelperPostgres extends SchemaHelper {
 	}
 
 	// https://www.postgresql.org/docs/current/runtime-config-preset.html#GUC-SERVER-VERSION
-	override async getVersion(): Promise<string | null> {
+	override async getVersion(): Promise<DatabaseVersion | null> {
 		try {
 			const [row] = await this.knex.select(this.knex.raw("current_setting('server_version') as version"));
-			return row?.version ?? null;
+			// "16.4", or with the distribution appended like "16.4 (Debian 16.4-1.pgdg120+1)"
+			const version = this.toMajorMinor(row?.version);
+
+			return version ? { version, vendor: null } : null;
 		} catch {
 			return null;
 		}

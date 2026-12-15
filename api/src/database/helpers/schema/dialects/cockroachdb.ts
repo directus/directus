@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import type { KNEX_TYPES } from '@directus/constants';
 import { toArray } from '@directus/utils';
 import { type Knex } from 'knex';
-import type { CreateIndexOptions, Options, SortRecord } from '../types.js';
+import type { CreateIndexOptions, DatabaseVersion, Options, SortRecord } from '../types.js';
 import { SchemaHelper } from '../types.js';
 
 export class SchemaHelperCockroachDb extends SchemaHelper {
@@ -52,15 +52,15 @@ export class SchemaHelperCockroachDb extends SchemaHelper {
 		]);
 	}
 
-	// https://www.cockroachlabs.com/docs/stable/crdb-internal#node_build_info
-	override async getVersion(): Promise<string | null> {
+	// https://www.cockroachlabs.com/docs/stable/functions-and-operators#system-info-functions
+	// version() rather than crdb_internal, which newer versions restrict behind allow_unsafe_internals
+	override async getVersion(): Promise<DatabaseVersion | null> {
 		try {
-			const [row] = await this.knex
-				.select('value as version')
-				.from('crdb_internal.node_build_info')
-				.where('field', 'Version');
+			const [row] = await this.knex.select(this.knex.raw('version() as version'));
+			// "CockroachDB CCL v25.3.7 (aarch64-unknown-linux-gnu, built 2026/01/07 18:33:03, go1.23.12)"
+			const version = this.toMajorMinor(row?.version, /v(\d+)\.(\d+)/);
 
-			return row?.version?.replace(/^v/, '') ?? null;
+			return version ? { version, vendor: null } : null;
 		} catch {
 			return null;
 		}
@@ -72,7 +72,8 @@ export class SchemaHelperCockroachDb extends SchemaHelper {
 
 			const result = await this.knex
 				.select(this.knex.raw('round(SUM(range_size_mb) * 1024 * 1024, 0) AS size'))
-				.from(this.knex.raw('[SHOW RANGES FROM database ??]', [dbName]));
+				// Since v23.1 the range sizes are only listed WITH DETAILS
+				.from(this.knex.raw('[SHOW RANGES FROM database ?? WITH DETAILS]', [dbName]));
 
 			return result[0]?.['size'] ? Number(result[0]?.['size']) : null;
 		} catch {

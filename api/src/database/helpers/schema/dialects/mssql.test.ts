@@ -15,38 +15,41 @@ describe('SchemaHelperMSSQL', () => {
 	}
 
 	describe('getVersion', () => {
-		test('returns product version string', async () => {
+		function helperReturning(version: unknown) {
+			const mockKnex = { raw: vi.fn(), select: vi.fn().mockResolvedValue([{ version }]) } as unknown as Knex;
+			return new SchemaHelperMSSQL(mockKnex);
+		}
+
+		test('reads the product version as a string', async () => {
 			const rawResult = Symbol('raw');
 			const mockRaw = vi.fn().mockReturnValue(rawResult);
-			const mockSelect = vi.fn().mockResolvedValue([{ version: '16.0.1000.6' }]);
-			const mockKnex = { raw: mockRaw, select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperMSSQL(mockKnex);
+			const mockSelect = vi.fn().mockResolvedValue([]);
+			const helper = new SchemaHelperMSSQL({ raw: mockRaw, select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
+			await helper.getVersion();
 
-			expect(result).toBe('16.0.1000.6');
-			expect(mockRaw).toHaveBeenCalledWith("SERVERPROPERTY('productversion') as version");
+			expect(mockRaw).toHaveBeenCalledWith("CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128)) as version");
 			expect(mockSelect).toHaveBeenCalledWith(rawResult);
 		});
 
-		test('returns null when query returns no rows', async () => {
-			const mockSelect = vi.fn().mockResolvedValue([]);
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperMSSQL(mockKnex);
+		// Version strings as the server returns them
+		test.each([
+			['16.0.4135.4', { version: '16.0', vendor: null }],
+			['15.0.4322.2', { version: '15.0', vendor: null }],
+		])('reduces %s to its major and minor version', async (raw, expected) => {
+			await expect(helperReturning(raw).getVersion()).resolves.toStrictEqual(expected);
+		});
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+		test('returns null when the version can not be read', async () => {
+			await expect(helperReturning(undefined).getVersion()).resolves.toBeNull();
+			await expect(helperReturning('').getVersion()).resolves.toBeNull();
 		});
 
 		test('returns null on query error', async () => {
 			const mockSelect = vi.fn().mockRejectedValue(new Error('Connection failed'));
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperMSSQL(mockKnex);
+			const helper = new SchemaHelperMSSQL({ raw: vi.fn(), select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+			await expect(helper.getVersion()).resolves.toBeNull();
 		});
 	});
 

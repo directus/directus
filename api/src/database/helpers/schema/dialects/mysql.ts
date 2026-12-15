@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import { toArray } from '@directus/utils';
 import type { Knex } from 'knex';
 import { getDefaultIndexName } from '../../../../utils/get-default-index-name.js';
-import { type CreateIndexOptions, SchemaHelper, type SortRecord } from '../types.js';
+import { type CreateIndexOptions, type DatabaseVersion, SchemaHelper, type SortRecord } from '../types.js';
 
 let lowerCaseTableNames: number | undefined;
 
@@ -31,10 +31,23 @@ export class SchemaHelperMySQL extends SchemaHelper {
 
 	// https://dev.mysql.com/doc/refman/8.4/en/information-functions.html#function_version
 	// https://mariadb.com/kb/en/version/
-	override async getVersion(): Promise<string | null> {
+	override async getVersion(): Promise<DatabaseVersion | null> {
 		try {
 			const [row] = await this.knex.select(this.knex.raw('version() as version'));
-			return row?.version ?? null;
+			const raw = row?.version;
+
+			if (typeof raw !== 'string') return null;
+
+			if (/mariadb/i.test(raw)) {
+				// "11.8.3-MariaDB-ubu2404", older versions prefix it with "5.5.5-" for old MySQL clients
+				const version = this.toMajorMinor(raw, /(\d+)\.(\d+)\.\d+-MariaDB/i);
+				return version ? { version, vendor: 'mariadb' } : null;
+			}
+
+			// "8.4.7", or "8.0.mysql_aurora.3.04.0" where 8.0 is the MySQL version Aurora is compatible with
+			const version = this.toMajorMinor(raw);
+
+			return version ? { version, vendor: raw.includes('mysql_aurora') ? 'aurora' : 'mysql' } : null;
 		} catch {
 			return null;
 		}

@@ -14,38 +14,42 @@ describe('SchemaHelperPostgres', () => {
 	}
 
 	describe('getVersion', () => {
-		test('returns version string from current_setting', async () => {
+		function helperReturning(version: unknown) {
+			const mockKnex = { raw: vi.fn(), select: vi.fn().mockResolvedValue([{ version }]) } as unknown as Knex;
+			return new SchemaHelperPostgres(mockKnex);
+		}
+
+		test('reads the server_version setting', async () => {
 			const rawResult = Symbol('raw');
 			const mockRaw = vi.fn().mockReturnValue(rawResult);
-			const mockSelect = vi.fn().mockResolvedValue([{ version: '16.4' }]);
-			const mockKnex = { raw: mockRaw, select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperPostgres(mockKnex);
+			const mockSelect = vi.fn().mockResolvedValue([]);
+			const helper = new SchemaHelperPostgres({ raw: mockRaw, select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
+			await helper.getVersion();
 
-			expect(result).toBe('16.4');
 			expect(mockRaw).toHaveBeenCalledWith("current_setting('server_version') as version");
 			expect(mockSelect).toHaveBeenCalledWith(rawResult);
 		});
 
-		test('returns null when query returns no rows', async () => {
-			const mockSelect = vi.fn().mockResolvedValue([]);
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperPostgres(mockKnex);
+		// Version strings as the server returns them
+		test.each([
+			['18.1', { version: '18.1', vendor: null }],
+			['16.4 (Debian 16.4-1.pgdg120+1)', { version: '16.4', vendor: null }],
+			['13.16 (Ubuntu 13.16-1.pgdg22.04+1)', { version: '13.16', vendor: null }],
+		])('reduces %s to its major and minor version', async (raw, expected) => {
+			await expect(helperReturning(raw).getVersion()).resolves.toStrictEqual(expected);
+		});
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+		test('returns null when the version can not be read', async () => {
+			await expect(helperReturning(undefined).getVersion()).resolves.toBeNull();
+			await expect(helperReturning('devel').getVersion()).resolves.toBeNull();
 		});
 
 		test('returns null on query error', async () => {
 			const mockSelect = vi.fn().mockRejectedValue(new Error('Connection failed'));
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperPostgres(mockKnex);
+			const helper = new SchemaHelperPostgres({ raw: vi.fn(), select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+			await expect(helper.getVersion()).resolves.toBeNull();
 		});
 	});
 

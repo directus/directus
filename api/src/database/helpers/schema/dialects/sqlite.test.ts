@@ -14,38 +14,41 @@ describe('SchemaHelperSQLite', () => {
 	}
 
 	describe('getVersion', () => {
-		test('returns version string', async () => {
+		function helperReturning(version: unknown) {
+			const mockKnex = { raw: vi.fn(), select: vi.fn().mockResolvedValue([{ version }]) } as unknown as Knex;
+			return new SchemaHelperSQLite(mockKnex);
+		}
+
+		test('reads the version with sqlite_version() as version', async () => {
 			const rawResult = Symbol('raw');
 			const mockRaw = vi.fn().mockReturnValue(rawResult);
-			const mockSelect = vi.fn().mockResolvedValue([{ version: '3.42.0' }]);
-			const mockKnex = { raw: mockRaw, select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperSQLite(mockKnex);
+			const mockSelect = vi.fn().mockResolvedValue([]);
+			const helper = new SchemaHelperSQLite({ raw: mockRaw, select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
+			await helper.getVersion();
 
-			expect(result).toBe('3.42.0');
 			expect(mockRaw).toHaveBeenCalledWith('sqlite_version() as version');
 			expect(mockSelect).toHaveBeenCalledWith(rawResult);
 		});
 
-		test('returns null when query returns no rows', async () => {
-			const mockSelect = vi.fn().mockResolvedValue([]);
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperSQLite(mockKnex);
+		// Version strings as the server returns them
+		test.each([
+			['3.45.1', { version: '3.45', vendor: null }],
+			['3.50.4', { version: '3.50', vendor: null }],
+		])('reduces %s to its major and minor version', async (raw, expected) => {
+			await expect(helperReturning(raw).getVersion()).resolves.toStrictEqual(expected);
+		});
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+		test('returns null when the version can not be read', async () => {
+			await expect(helperReturning(undefined).getVersion()).resolves.toBeNull();
+			await expect(helperReturning('').getVersion()).resolves.toBeNull();
 		});
 
 		test('returns null on query error', async () => {
-			const mockSelect = vi.fn().mockRejectedValue(new Error('Failed'));
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperSQLite(mockKnex);
+			const mockSelect = vi.fn().mockRejectedValue(new Error('Connection failed'));
+			const helper = new SchemaHelperSQLite({ raw: vi.fn(), select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+			await expect(helper.getVersion()).resolves.toBeNull();
 		});
 	});
 

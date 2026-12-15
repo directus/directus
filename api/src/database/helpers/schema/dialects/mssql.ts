@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { getDefaultIndexName } from '../../../../utils/get-default-index-name.js';
-import { type CreateIndexOptions, SchemaHelper, type SortRecord, type Sql } from '../types.js';
+import { type CreateIndexOptions, type DatabaseVersion, SchemaHelper, type SortRecord, type Sql } from '../types.js';
 import { prepQueryParams } from '../utils/prep-query-params.js';
 
 export class SchemaHelperMSSQL extends SchemaHelper {
@@ -32,10 +32,16 @@ export class SchemaHelperMSSQL extends SchemaHelper {
 	}
 
 	// https://learn.microsoft.com/en-us/sql/t-sql/functions/serverproperty-transact-sql
-	override async getVersion(): Promise<string | null> {
+	override async getVersion(): Promise<DatabaseVersion | null> {
 		try {
-			const [row] = await this.knex.select(this.knex.raw("SERVERPROPERTY('productversion') as version"));
-			return row?.version ?? null;
+			// SERVERPROPERTY returns a sql_variant, cast so the driver reads it as a plain string like "16.0.4135.4"
+			const [row] = await this.knex.select(
+				this.knex.raw("CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128)) as version"),
+			);
+
+			const version = this.toMajorMinor(row?.version);
+
+			return version ? { version, vendor: null } : null;
 		} catch {
 			return null;
 		}

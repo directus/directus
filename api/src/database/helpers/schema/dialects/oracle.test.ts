@@ -14,72 +14,66 @@ describe('SchemaHelperOracle', () => {
 	}
 
 	describe('getVersion', () => {
-		test('returns version string from v$instance', async () => {
-			const mockFrom = vi.fn().mockResolvedValue([{ version: '19.0.0.0.0' }]);
-			const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperOracle(mockKnex);
+		function helperReturning(version: unknown) {
+			const mockKnex = { raw: vi.fn().mockResolvedValue([{ version }]) } as unknown as Knex;
+			return new SchemaHelperOracle(mockKnex);
+		}
 
-			const result = await helper.getVersion();
+		test('reads the full version from product_component_version', async () => {
+			const mockRaw = vi.fn().mockResolvedValue([]);
+			const helper = new SchemaHelperOracle({ raw: mockRaw } as unknown as Knex);
 
-			expect(result).toBe('19.0.0.0.0');
-			expect(mockSelect).toHaveBeenCalledWith('version');
-			expect(mockFrom).toHaveBeenCalledWith('v$instance');
+			await helper.getVersion();
+
+			expect(mockRaw).toHaveBeenCalledWith(
+				`select version_full as "version" from product_component_version where product like 'Oracle%'`,
+			);
 		});
 
-		test('returns null when query returns no rows', async () => {
-			const mockFrom = vi.fn().mockResolvedValue([]);
-			const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperOracle(mockKnex);
+		// Version strings as the server returns them
+		test.each([
+			['23.26.4.0.0', { version: '23.26', vendor: null }],
+			['23.5.0.24.07', { version: '23.5', vendor: null }],
+			['19.21.0.0.0', { version: '19.21', vendor: null }],
+		])('reduces %s to its major and minor version', async (raw, expected) => {
+			await expect(helperReturning(raw).getVersion()).resolves.toStrictEqual(expected);
+		});
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+		test('returns null when the version can not be read', async () => {
+			await expect(helperReturning(undefined).getVersion()).resolves.toBeNull();
 		});
 
 		test('returns null on query error', async () => {
-			const mockFrom = vi.fn().mockRejectedValue(new Error('insufficient privileges'));
-			const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperOracle(mockKnex);
+			const mockRaw = vi.fn().mockRejectedValue(new Error('ORA-00904: "VERSION_FULL": invalid identifier'));
+			const helper = new SchemaHelperOracle({ raw: mockRaw } as unknown as Knex);
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+			await expect(helper.getVersion()).resolves.toBeNull();
 		});
 	});
 
 	describe('getDatabaseSize', () => {
-		test('returns database size in bytes', async () => {
-			const mockRaw = vi.fn().mockResolvedValue([{ 'SUM(BYTES)': 536870912 }]);
-			const mockKnex = { raw: mockRaw } as unknown as Knex;
-			const helper = new SchemaHelperOracle(mockKnex);
+		test('returns the size of the connected user schema in bytes', async () => {
+			const mockRaw = vi.fn().mockResolvedValue([{ size: 536870912 }]);
+			const helper = new SchemaHelperOracle({ raw: mockRaw } as unknown as Knex);
 
 			const result = await helper.getDatabaseSize();
 
 			expect(result).toBe(536870912);
-			expect(mockRaw).toHaveBeenCalledWith('select SUM(bytes) from dba_segments');
+			expect(mockRaw).toHaveBeenCalledWith('select sum(bytes) as "size" from user_segments');
 		});
 
-		test('returns null when result is falsy', async () => {
-			const mockRaw = vi.fn().mockResolvedValue([{ 'SUM(BYTES)': null }]);
-			const mockKnex = { raw: mockRaw } as unknown as Knex;
-			const helper = new SchemaHelperOracle(mockKnex);
+		test('returns null when the schema has no segments', async () => {
+			const mockRaw = vi.fn().mockResolvedValue([{ size: null }]);
+			const helper = new SchemaHelperOracle({ raw: mockRaw } as unknown as Knex);
 
-			const result = await helper.getDatabaseSize();
-
-			expect(result).toBeNull();
+			await expect(helper.getDatabaseSize()).resolves.toBeNull();
 		});
 
 		test('returns null on query error', async () => {
-			const mockRaw = vi.fn().mockRejectedValue(new Error('insufficient privileges'));
-			const mockKnex = { raw: mockRaw } as unknown as Knex;
-			const helper = new SchemaHelperOracle(mockKnex);
+			const mockRaw = vi.fn().mockRejectedValue(new Error('Connection failed'));
+			const helper = new SchemaHelperOracle({ raw: mockRaw } as unknown as Knex);
 
-			const result = await helper.getDatabaseSize();
-
-			expect(result).toBeNull();
+			await expect(helper.getDatabaseSize()).resolves.toBeNull();
 		});
 	});
 

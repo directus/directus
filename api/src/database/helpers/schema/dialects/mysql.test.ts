@@ -18,48 +18,44 @@ describe('SchemaHelperMySQL', () => {
 	}
 
 	describe('getVersion', () => {
-		test('returns version string for MySQL', async () => {
+		function helperReturning(version: unknown) {
+			const mockKnex = { raw: vi.fn(), select: vi.fn().mockResolvedValue([{ version }]) } as unknown as Knex;
+			return new SchemaHelperMySQL(mockKnex);
+		}
+
+		test('reads the version with version() as version', async () => {
 			const rawResult = Symbol('raw');
 			const mockRaw = vi.fn().mockReturnValue(rawResult);
-			const mockSelect = vi.fn().mockResolvedValue([{ version: '8.0.33' }]);
-			const mockKnex = { raw: mockRaw, select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperMySQL(mockKnex);
+			const mockSelect = vi.fn().mockResolvedValue([]);
+			const helper = new SchemaHelperMySQL({ raw: mockRaw, select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
+			await helper.getVersion();
 
-			expect(result).toBe('8.0.33');
 			expect(mockRaw).toHaveBeenCalledWith('version() as version');
 			expect(mockSelect).toHaveBeenCalledWith(rawResult);
 		});
 
-		test('does not strip MariaDB suffix from version', async () => {
-			const mockSelect = vi.fn().mockResolvedValue([{ version: '10.11.6-MariaDB' }]);
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperMySQL(mockKnex);
-
-			const result = await helper.getVersion();
-
-			expect(result).toBe('10.11.6-MariaDB');
+		// Version strings as the server returns them
+		test.each([
+			['8.4.7', { version: '8.4', vendor: 'mysql' }],
+			['8.0.35-0ubuntu0.22.04.1', { version: '8.0', vendor: 'mysql' }],
+			['11.8.3-MariaDB-ubu2404', { version: '11.8', vendor: 'mariadb' }],
+			['5.5.5-10.11.6-MariaDB-1:10.11.6+maria~ubu2204', { version: '10.11', vendor: 'mariadb' }],
+			['8.0.mysql_aurora.3.04.0', { version: '8.0', vendor: 'aurora' }],
+		])('reduces %s to its major and minor version', async (raw, expected) => {
+			await expect(helperReturning(raw).getVersion()).resolves.toStrictEqual(expected);
 		});
 
-		test('returns null when query returns no rows', async () => {
-			const mockSelect = vi.fn().mockResolvedValue([]);
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperMySQL(mockKnex);
-
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+		test('returns null when the version can not be read', async () => {
+			await expect(helperReturning(undefined).getVersion()).resolves.toBeNull();
+			await expect(helperReturning('MariaDB').getVersion()).resolves.toBeNull();
 		});
 
 		test('returns null on query error', async () => {
 			const mockSelect = vi.fn().mockRejectedValue(new Error('Connection failed'));
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperMySQL(mockKnex);
+			const helper = new SchemaHelperMySQL({ raw: vi.fn(), select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+			await expect(helper.getVersion()).resolves.toBeNull();
 		});
 	});
 

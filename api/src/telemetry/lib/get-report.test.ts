@@ -46,7 +46,7 @@ const mockConfig: TelemetryConfig = {
 	ai: { enabled: false },
 	mcp: { enabled: false },
 	cache: { enabled: false, store: 'redis' },
-	database: { driver: 'postgres', version: '16.0' },
+	database: { driver: 'postgres', vendor: null, version: '16.0' },
 	email: { transport: 'smtp' },
 	marketplace: { trust: 'sandbox' as const, registry: 'default' as const },
 	extensions: { must_load: false, auto_reload: false, cache_ttl: null, limit: null, rolldown: false },

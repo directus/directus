@@ -15,7 +15,7 @@ vi.mock('./config/cache.js', () => ({
 }));
 
 vi.mock('./config/database.js', () => ({
-	collectDatabase: vi.fn().mockResolvedValue({ driver: 'postgres', version: '16.0' }),
+	collectDatabase: vi.fn().mockResolvedValue({ driver: 'postgres', vendor: null, version: '16.0' }),
 }));
 
 vi.mock('./config/email.js', () => ({

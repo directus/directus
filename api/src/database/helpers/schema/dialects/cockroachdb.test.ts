@@ -14,55 +14,47 @@ describe('SchemaHelperCockroachDb', () => {
 	}
 
 	describe('getVersion', () => {
-		test('returns version with v prefix stripped', async () => {
-			const mockWhere = vi.fn().mockResolvedValue([{ version: 'v23.1.0' }]);
-			const mockFrom = vi.fn().mockReturnValue({ where: mockWhere });
-			const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperCockroachDb(mockKnex);
+		function helperReturning(version: unknown) {
+			const mockKnex = { raw: vi.fn(), select: vi.fn().mockResolvedValue([{ version }]) } as unknown as Knex;
+			return new SchemaHelperCockroachDb(mockKnex);
+		}
 
-			const result = await helper.getVersion();
+		test('reads the version with version() as version', async () => {
+			const rawResult = Symbol('raw');
+			const mockRaw = vi.fn().mockReturnValue(rawResult);
+			const mockSelect = vi.fn().mockResolvedValue([]);
+			const helper = new SchemaHelperCockroachDb({ raw: mockRaw, select: mockSelect } as unknown as Knex);
 
-			expect(result).toBe('23.1.0');
-			expect(mockSelect).toHaveBeenCalledWith('value as version');
-			expect(mockFrom).toHaveBeenCalledWith('crdb_internal.node_build_info');
-			expect(mockWhere).toHaveBeenCalledWith('field', 'Version');
+			await helper.getVersion();
+
+			expect(mockRaw).toHaveBeenCalledWith('version() as version');
+			expect(mockSelect).toHaveBeenCalledWith(rawResult);
 		});
 
-		test('returns version as-is when no v prefix', async () => {
-			const mockWhere = vi.fn().mockResolvedValue([{ version: '23.1.0' }]);
-			const mockFrom = vi.fn().mockReturnValue({ where: mockWhere });
-			const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperCockroachDb(mockKnex);
-
-			const result = await helper.getVersion();
-
-			expect(result).toBe('23.1.0');
+		// Version strings as the server returns them
+		test.each([
+			[
+				'CockroachDB CCL v25.3.7 (aarch64-unknown-linux-gnu, built 2026/01/07 18:33:03, go1.23.12 X:nocoverageredesign)',
+				{ version: '25.3', vendor: null },
+			],
+			[
+				'CockroachDB CCL v23.1.11 (x86_64-pc-linux-gnu, built 2023/09/27 01:53:43, go1.19.10)',
+				{ version: '23.1', vendor: null },
+			],
+		])('reduces %s to its major and minor version', async (raw, expected) => {
+			await expect(helperReturning(raw).getVersion()).resolves.toStrictEqual(expected);
 		});
 
-		test('returns null when query returns no rows', async () => {
-			const mockWhere = vi.fn().mockResolvedValue([]);
-			const mockFrom = vi.fn().mockReturnValue({ where: mockWhere });
-			const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperCockroachDb(mockKnex);
-
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+		test('returns null when the version can not be read', async () => {
+			await expect(helperReturning(undefined).getVersion()).resolves.toBeNull();
+			await expect(helperReturning('CockroachDB CCL').getVersion()).resolves.toBeNull();
 		});
 
 		test('returns null on query error', async () => {
-			const mockWhere = vi.fn().mockRejectedValue(new Error('Connection failed'));
-			const mockFrom = vi.fn().mockReturnValue({ where: mockWhere });
-			const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
-			const mockKnex = { raw: vi.fn(), select: mockSelect } as unknown as Knex;
-			const helper = new SchemaHelperCockroachDb(mockKnex);
+			const mockSelect = vi.fn().mockRejectedValue(new Error('Connection failed'));
+			const helper = new SchemaHelperCockroachDb({ raw: vi.fn(), select: mockSelect } as unknown as Knex);
 
-			const result = await helper.getVersion();
-
-			expect(result).toBeNull();
+			await expect(helper.getVersion()).resolves.toBeNull();
 		});
 	});
 
@@ -95,7 +87,7 @@ describe('SchemaHelperCockroachDb', () => {
 			expect(mockSelect).toHaveBeenNthCalledWith(1, rawCurrentDb);
 			expect(mockRaw).toHaveBeenNthCalledWith(2, 'round(SUM(range_size_mb) * 1024 * 1024, 0) AS size');
 			expect(mockSelect).toHaveBeenNthCalledWith(2, rawSizeExpr);
-			expect(mockRaw).toHaveBeenNthCalledWith(3, '[SHOW RANGES FROM database ??]', ['testdb']);
+			expect(mockRaw).toHaveBeenNthCalledWith(3, '[SHOW RANGES FROM database ?? WITH DETAILS]', ['testdb']);
 			expect(mockFrom).toHaveBeenCalledWith(rawShowRanges);
 		});
 
