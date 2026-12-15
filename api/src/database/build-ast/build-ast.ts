@@ -5,7 +5,7 @@ import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
 import { getSort } from './utils/get-sort.js';
 
-export interface GetAstFromQueryOptions {
+export interface BuildAstOptions {
 	collection: string;
 	query: Query;
 	/**
@@ -14,7 +14,7 @@ export interface GetAstFromQueryOptions {
 	versioned?: boolean | undefined;
 }
 
-export interface GetAstFromQueryContext {
+export interface BuildAstContext {
 	schema: SchemaOverview;
 	access: Access | null;
 }
@@ -27,7 +27,7 @@ export interface GetAstFromQueryContext {
  * Performs no permission checks: wildcards expand to every field and relations are included regardless of access.
  * The result has to go through `validateAst` before `runAst`, which drops what the user can't read.
  */
-export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAstFromQueryContext): AST {
+export function buildAst(options: BuildAstOptions, context: BuildAstContext): AST {
 	options.query = cloneDeep(options.query);
 
 	let fields = options.query.fields ?? ['*'];

@@ -93,7 +93,7 @@ export function mergeWithParentItems(
 			}
 
 			parentItem[nestedNode.fieldKey] = parentItem[nestedNode.fieldKey].sort((a: Item, b: Item) => {
-				// This is pre-filled in get-ast-from-query
+				// This is pre-filled in build-ast
 				const sortField = nestedNode.query.sort![0]!;
 				let column = sortField;
 				let order: 'asc' | 'desc' = 'asc';

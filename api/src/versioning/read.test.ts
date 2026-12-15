@@ -4,7 +4,7 @@ import type { Accountability, Filter, Item, Permission, Query } from '@directus/
 import knex from 'knex';
 import { createTracker, MockClient } from 'knex-mock-client';
 import { describe, expect, test, vi } from 'vitest';
-import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
+import { buildAst } from '../database/build-ast/build-ast.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { getFieldAccess } from '../permissions/modules/process-ast/lib/field-access.js';
@@ -172,10 +172,7 @@ function setup(options: Options = {}) {
 function getAst(collection: string, query: Query) {
 	const db = knex.default({ client: CLIENTS.postgres });
 
-	return getAstFromQuery(
-		{ collection, query, versioned: true },
-		{ schema: withVersioning(db, builtSchema), access: null },
-	);
+	return buildAst({ collection, query, versioned: true }, { schema: withVersioning(db, builtSchema), access: null });
 }
 
 /** Access of the read as `readByQuery` builds it from the read permissions, `null` for admins */
@@ -206,7 +203,7 @@ async function read(collection: string, query: Query, options: Options = {}) {
 			.map((permission) => ({ action: 'read', permissions: {}, fields: ['*'], ...permission }) as Permission),
 	);
 
-	let ast = getAstFromQuery({ collection, query, versioned: true }, context);
+	let ast = buildAst({ collection, query, versioned: true }, context);
 
 	ast = await validateAst({ ast, action: 'read', accountability }, context);
 

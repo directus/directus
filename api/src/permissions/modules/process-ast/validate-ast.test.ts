@@ -2,7 +2,7 @@ import { CollectionInactiveError, ForbiddenError } from '@directus/errors';
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { Accountability, Permission, PermissionsAction, SchemaOverview } from '@directus/types';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { getAstFromQuery } from '../../../database/get-ast-from-query/get-ast-from-query.js';
+import { buildAst } from '../../../database/build-ast/build-ast.js';
 import type { AST } from '../../../types/ast.js';
 import { fetchPermissions } from '../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../lib/fetch-policies.js';
@@ -728,7 +728,7 @@ describe('requirements', () => {
 	});
 });
 
-describe('ASTs from getAstFromQuery', () => {
+describe('ASTs from buildAst', () => {
 	const schema = new SchemaBuilder()
 		.collection('articles', (c) => {
 			c.field('id').id();
@@ -768,7 +768,7 @@ describe('ASTs from getAstFromQuery', () => {
 	}
 
 	function validate(collection: string, query: Record<string, unknown>, context: Context = { schema } as Context) {
-		const ast = getAstFromQuery({ collection, query }, context);
+		const ast = buildAst({ collection, query }, context);
 		return validateAst({ ast, action: 'read', accountability }, context);
 	}
 

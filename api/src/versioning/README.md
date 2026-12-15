@@ -30,7 +30,7 @@ shadow row is never returned as a row of its own. Its system fields are attached
 From there, a read goes through the usual three steps. Each step has a versioning part:
 
 ```
-getAstFromQuery ──► validateAst ──► runAst
+buildAst ──► validateAst ──► runAst
   split query         validate        read from the union collection,
   annotate nodes      shadow access   link + merge nested rows,
                       inject cases    format directus_version
@@ -71,16 +71,16 @@ swaps to this schema on versioned levels, so the existing query builder (`applyQ
 join and filter through all of them without knowing about versioning. The relations of the project come first in the
 list, so a lookup that matches both a live and a union relation finds the live one.
 
-## 2. `getAstFromQuery`: annotating the nodes
+## 2. `buildAst`: annotating the nodes
 
 With `versioning: true`, every node keeps the query as requested, `directus_version.<key>` included. `validateAst` skips
 the `directus_version` part of the paths of versioned levels, and `runAst` rewrites the query when it reads the level
 (`rewriteVersionedQuery` in [query.ts](./query.ts)): `directus_version.<key>` maps to the `version_<key>` columns, and
 relational filters are rewritten to also follow version references (see [filter.ts](./filter.ts) and "Filters" below).
 
-Each level splits its own version system fields off its fields (`splitVersionFields`): `getAstFromQuery` for the root
-and `parseFields` for the nodes it creates, before parsing their fields. They are remembered in `VersionedNode.fields`.
-A relation that only requests version fields (`author.directus_version.id`) still gets its node, with no children.
+Each level splits its own version system fields off its fields (`splitVersionFields`): `buildAst` for the root and
+`parseFields` for the nodes it creates, before parsing their fields. They are remembered in `VersionedNode.fields`. A
+relation that only requests version fields (`author.directus_version.id`) still gets its node, with no children.
 
 `directus_version` is returned like an m2o relation to the version. As the split runs before wildcards are expanded,
 each level sees the wildcard it was requested with: `directus_version` and `*` request the `id` key,

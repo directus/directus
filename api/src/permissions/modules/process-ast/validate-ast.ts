@@ -19,7 +19,7 @@ export interface ValidateAstOptions {
 }
 
 /**
- * Second step of reading data: validates an AST from `getAstFromQuery` against the schema and the
+ * Second step of reading data: validates an AST from `buildAst` against the schema and the
  * accountability's permissions, before it is executed with `runAst`.
  * Throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing
  * (including read access to the shadow tables of versioned nodes and the fields their filters read from them). Versioned

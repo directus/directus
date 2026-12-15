@@ -1,6 +1,6 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import { describe, expect, test } from 'vitest';
-import { getAstFromQuery } from './get-ast-from-query.js';
+import { buildAst } from './build-ast.js';
 
 const schema = new SchemaBuilder()
 	.collection('articles', (c) => {
@@ -9,24 +9,21 @@ const schema = new SchemaBuilder()
 	})
 	.build();
 
-describe('getAstFromQuery', () => {
+describe('buildAst', () => {
 	test('should use the default sort when none is requested', () => {
-		const ast = getAstFromQuery({ collection: 'articles', query: { fields: ['id'] } }, { schema, access: null });
+		const ast = buildAst({ collection: 'articles', query: { fields: ['id'] } }, { schema, access: null });
 
 		expect(ast.query.sort).toEqual(['id']);
 	});
 
 	test('should sort grouped queries by their first group field', () => {
-		const ast = getAstFromQuery(
-			{ collection: 'articles', query: { group: ['title', 'id'] } },
-			{ schema, access: null },
-		);
+		const ast = buildAst({ collection: 'articles', query: { group: ['title', 'id'] } }, { schema, access: null });
 
 		expect(ast.query.sort).toEqual(['title']);
 	});
 
 	test('should keep a requested sort', () => {
-		const ast = getAstFromQuery(
+		const ast = buildAst(
 			{ collection: 'articles', query: { fields: ['id'], sort: ['-title'] } },
 			{ schema, access: null },
 		);

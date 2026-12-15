@@ -15,7 +15,7 @@ import { dump as toYAML } from 'js-yaml';
 import { parse as toXML } from 'js2xmlparser';
 import { Parser as CSVParser, transforms as CSVTransforms } from 'json2csv';
 import type { Knex } from 'knex';
-import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
+import { buildAst } from '../database/build-ast/build-ast.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
 import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
@@ -126,7 +126,7 @@ export class ExportService {
 
 							// to ensure the all headings are included in the CSV file, all possible fields need to be determined.
 
-							const ast = getAstFromQuery({ collection, query }, { schema: this.schema });
+							const ast = buildAst({ collection, query }, { schema: this.schema });
 
 							await validateAst(
 								{ ast, action: 'read', accountability: this.accountability },

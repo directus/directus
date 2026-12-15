@@ -2,7 +2,7 @@ import type { Query, Relation } from '@directus/types';
 import { isEmpty } from 'lodash-es';
 import { getCollectionFromSchema } from '../../../utils/schema/get-collection-from-schema.js';
 import { withShadowCollection } from '../../../versioning/schema.js';
-import type { GetAstFromQueryContext } from '../get-ast-from-query.js';
+import type { BuildAstContext } from '../build-ast.js';
 
 export type GetSortOptions = {
 	collection?: string | undefined;
@@ -26,7 +26,7 @@ export type GetSortOptions = {
  *
  * @returns The resolved sort fields, or `null` if no readable field is available.
  */
-export function getSort(options: GetSortOptions, context: GetAstFromQueryContext): string[] | null {
+export function getSort(options: GetSortOptions, context: BuildAstContext): string[] | null {
 	const { sort, group } = options.query ?? {};
 
 	if (sort) return sort;

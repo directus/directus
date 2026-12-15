@@ -22,8 +22,8 @@ import type Keyv from 'keyv';
 import type { Knex } from 'knex';
 import { clone, cloneDeep, difference, omit, pick, without } from 'lodash-es';
 import { getCache } from '../cache.js';
+import { buildAst } from '../database/build-ast/build-ast.js';
 import { translateDatabaseError } from '../database/errors/translate.js';
-import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
 import { getHelpers } from '../database/helpers/index.js';
 import getDatabase, { getDatabaseClient } from '../database/index.js';
 import { runAst } from '../database/run-ast/run-ast.js';
@@ -585,7 +585,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			access = collectionRules;
 		}
 
-		let ast = getAstFromQuery(
+		let ast = buildAst(
 			{ collection: this.collection, query: updatedQuery, versioned: query.version ?? false },
 			{ schema: this.schema, access },
 		);

@@ -42,7 +42,7 @@ vi.mock('../database/index.js', () => ({
 
 test('Get the headings for CSV export from the field node tree', () => {
 	/**
-	 * this is an example of the children of an AST from getAstFromQuery
+	 * this is an example of the children of an AST from buildAst
 	 * It includes the following:
 	 * - a field node
 	 * - a m2o node with a nested m2o node
