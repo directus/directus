@@ -7,7 +7,7 @@ import { collectCollectionMetrics } from './collections.js';
 import { collectDashboardMetrics } from './dashboards.js';
 import { collectDatabaseMetrics } from './database.js';
 import { collectDeploymentMetrics } from './deployments.js';
-import { collectExtensionMetrics } from './extensions.js';
+import { collectExtensionMetrics, type ReadExtensions } from './extensions.js';
 import { collectFileMetrics } from './files.js';
 import { collectFlowMetrics } from './flows.js';
 import { collectOAuthClientMetrics } from './oauth-clients.js';
@@ -19,7 +19,11 @@ import { collectUserMetrics } from './users.js';
 
 type Metrics = Omit<TelemetryReport['metrics'], 'api_requests'>;
 
-export async function collectMetrics(db: Knex, schema: SchemaOverview): Promise<Metrics> {
+export async function collectMetrics(
+	db: Knex,
+	schema: SchemaOverview,
+	readExtensions: ReadExtensions,
+): Promise<Metrics> {
 	const [
 		collectionMetrics,
 		fileMetrics,
@@ -38,9 +42,6 @@ export async function collectMetrics(db: Knex, schema: SchemaOverview): Promise<
 		folders,
 		comments,
 		versions,
-		shares,
-		fields,
-		panels,
 		policies,
 		databaseMetrics,
 	] = await Promise.all([
@@ -51,7 +52,7 @@ export async function collectMetrics(db: Knex, schema: SchemaOverview): Promise<
 		safeCollect('metrics.translations', () => collectTranslationMetrics(db, schema)),
 		safeCollect('metrics.users', () => collectUserMetrics(db)),
 		safeCollect('metrics.dashboards', () => collectDashboardMetrics(db, schema)),
-		safeCollect('metrics.extensions', () => collectExtensionMetrics(db, schema)),
+		safeCollect('metrics.extensions', () => collectExtensionMetrics(readExtensions)),
 		safeCollect('metrics.operations', () => collectOperationMetrics(db, schema)),
 		safeCollect('metrics.presets', () => collectPresetMetrics(db, schema)),
 		safeCollect('metrics.deployments', () => collectDeploymentMetrics(db, schema)),
@@ -61,31 +62,19 @@ export async function collectMetrics(db: Knex, schema: SchemaOverview): Promise<
 		safeCollect('metrics.folders', async () => ({ count: await serviceCount(db, schema, 'directus_folders') })),
 		safeCollect('metrics.comments', async () => ({ count: await serviceCount(db, schema, 'directus_comments') })),
 		safeCollect('metrics.versions', async () => ({ count: await serviceCount(db, schema, 'directus_versions') })),
-		safeCollect('metrics.shares', async () => ({ count: await serviceCount(db, schema, 'directus_shares') })),
-		safeCollect('metrics.fields', async () => ({ count: await serviceCount(db, schema, 'directus_fields') })),
-		safeCollect('metrics.panels', async () => ({ count: await serviceCount(db, schema, 'directus_panels') })),
 		safeCollect('metrics.policies', async () => ({ count: await serviceCount(db, schema, 'directus_policies') })),
 		safeCollect('metrics.database', () => collectDatabaseMetrics(db)),
 	]);
 
-	let collections: Metrics['collections'] = null;
-	let items: Metrics['items'] = null;
-
-	if (collectionMetrics) {
-		const { _totalItems, _totalFields, ...rest } = collectionMetrics;
-		collections = rest;
-		items = { count: _totalItems };
-	}
-
 	return {
-		collections,
-		shares,
-		items,
+		collections: collectionMetrics?.collections ?? null,
+		shares: collectionMetrics ? { count: collectionMetrics.totals.shares } : null,
+		items: collectionMetrics ? { count: collectionMetrics.totals.items } : null,
 		files: fileMetrics,
 		users: userMetrics,
 		roles: roleMetrics,
 		policies,
-		fields,
+		fields: collectionMetrics ? { count: collectionMetrics.totals.fields } : null,
 		flows: flowMetrics,
 		operations: operationMetrics,
 		relations,
@@ -97,8 +86,8 @@ export async function collectMetrics(db: Knex, schema: SchemaOverview): Promise<
 		deployments: deploymentMetrics,
 		oauth_clients: oauthClientMetrics,
 		translations: translationMetrics,
-		dashboards: dashboardMetrics,
-		panels,
+		dashboards: dashboardMetrics?.dashboards ?? null,
+		panels: dashboardMetrics ? { count: dashboardMetrics.totals.panels } : null,
 		extensions: extensionMetrics,
 		database: databaseMetrics,
 	};

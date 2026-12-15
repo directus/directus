@@ -52,4 +52,16 @@ describe('serviceCount', () => {
 		const result = await serviceCount(mockDb, mockSchema, 'directus_shares');
 		expect(result).toBe(0);
 	});
+
+	test('reads without emitting events', async () => {
+		const readByQuery = vi.fn().mockResolvedValue([]);
+
+		vi.mocked(ItemsService).mockImplementationOnce(function () {
+			return { readByQuery } as any;
+		});
+
+		await serviceCount(mockDb, mockSchema, 'directus_relations');
+
+		expect(readByQuery).toHaveBeenCalledWith(expect.anything(), { emitEvents: false });
+	});
 });

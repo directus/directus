@@ -12,10 +12,6 @@ vi.mock('../../../services/files.js', () => ({
 	}),
 }));
 
-vi.mock('../../utils/stats.js', () => ({
-	emptyDistribution: vi.fn().mockReturnValue({ min: 0, max: 0, median: 0, mean: 0 }),
-}));
-
 afterEach(() => {
 	vi.clearAllMocks();
 });
@@ -27,7 +23,7 @@ describe('collectFileMetrics', () => {
 	test('returns zero totals when no files exist', async () => {
 		const result = await collectFileMetrics(mockDb, mockSchema);
 		expect(result.count).toBe(0);
-		expect(result.size).toBeDefined();
+		expect(result.size).toStrictEqual({ sum: 0, min: 0, max: 0, mean: 0 });
 	});
 
 	test('initialises all MIME groups', async () => {
@@ -93,5 +89,19 @@ describe('collectFileMetrics', () => {
 		expect(result.size.mean).toBe(220);
 		expect(result.types['image']!.size.sum).toBe(900);
 		expect(result.types['text']!.size.sum).toBe(200);
+		expect(result.size).not.toHaveProperty('median');
+		expect(result.types['image']!.size).not.toHaveProperty('median');
+	});
+
+	test('reads without emitting events', async () => {
+		const readByQuery = vi.fn().mockResolvedValue([]);
+
+		vi.mocked(FilesService).mockImplementation(function () {
+			return { readByQuery } as any;
+		});
+
+		await collectFileMetrics(mockDb, mockSchema);
+
+		expect(readByQuery).toHaveBeenCalledWith(expect.anything(), { emitEvents: false });
 	});
 });

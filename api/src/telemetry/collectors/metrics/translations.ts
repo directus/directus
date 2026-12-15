@@ -8,10 +8,13 @@ export async function collectTranslationMetrics(db: Knex, schema: SchemaOverview
 	try {
 		const translationsService = new TranslationsService({ knex: db, schema });
 
-		const grouped = (await translationsService.readByQuery({
-			aggregate: { count: ['*'] },
-			group: ['language'],
-		})) as Array<{ language: string; count: string }>;
+		const grouped = (await translationsService.readByQuery(
+			{
+				aggregate: { count: ['*'] },
+				group: ['language'],
+			},
+			{ emitEvents: false },
+		)) as Array<{ language: string; count: string }>;
 
 		const counts = grouped.map((row) => Number(row.count ?? 0));
 		const totalTranslations = counts.reduce((sum, value) => sum + value, 0);

@@ -1,6 +1,6 @@
 import { useEnv } from '@directus/env';
 import type { Knex } from 'knex';
-import type { TelemetryReport } from '../types/report.js';
+import type { TelemetryConfig } from '../types/report.js';
 import { collectAi } from './config/ai.js';
 import { collectAssets } from './config/assets.js';
 import { collectAuthProviders } from './config/auth.js';
@@ -27,7 +27,7 @@ import { collectSyncStore } from './config/sync.js';
 import { collectTelemetryConfig } from './config/telemetry.js';
 import { collectWebsocket } from './config/websocket.js';
 
-export async function collectConfig(db: Knex): Promise<TelemetryReport['config']> {
+export async function collectConfig(db: Knex): Promise<TelemetryConfig> {
 	const env = useEnv();
 
 	return {

@@ -1,4 +1,5 @@
 import type { AppEntitlements, InvalidLicenseStatus, LicenseSource, LicenseStatus } from '@directus/license';
+import type { ExtensionType } from '@directus/types';
 
 export interface DistributionSummary {
 	min: number;
@@ -11,8 +12,18 @@ export interface CountMetric {
 	count: number;
 }
 
+/**
+ * File sizes are aggregated in the database, which can't produce a median without reading every size
+ */
+export interface FileSizeSummary {
+	sum: number;
+	min: number;
+	max: number;
+	mean: number;
+}
+
 export interface FileSizeByType extends CountMetric {
-	size: { sum: number } & DistributionSummary;
+	size: FileSizeSummary;
 }
 
 export interface ExtensionCountBySource extends CountMetric {
@@ -26,18 +37,7 @@ export interface ExtensionCountBySource extends CountMetric {
 export interface ExtensionBreakdown {
 	bundles: ExtensionCountBySource;
 	individual: ExtensionCountBySource;
-	type: {
-		display: ExtensionCountBySource;
-		interface: ExtensionCountBySource;
-		module: ExtensionCountBySource;
-		layout: ExtensionCountBySource;
-		panel: ExtensionCountBySource;
-		theme: ExtensionCountBySource;
-		endpoint: ExtensionCountBySource;
-		hook: ExtensionCountBySource;
-		operation: ExtensionCountBySource;
-		bundle: ExtensionCountBySource;
-	};
+	type: Record<ExtensionType, ExtensionCountBySource>;
 }
 
 export interface TelemetryReport {
@@ -47,7 +47,7 @@ export interface TelemetryReport {
 	trigger: 'startup' | 'scheduled';
 	project: TelemetryProject;
 	license: TelemetryLicense | null;
-	config: TelemetryConfig;
+	config: TelemetryConfig | null;
 	features: TelemetryFeatures | null;
 	metrics: TelemetryMetrics;
 }
@@ -303,7 +303,7 @@ export interface TelemetryFeatures {
 	};
 	extensions: {
 		installed: {
-			registry: Array<{ id: string; version: string }>;
+			registry: Array<{ id: string; version: string; enabled: boolean }>;
 		};
 	};
 	editing: {
@@ -380,13 +380,7 @@ export interface CollectionMetrics {
 
 export interface FileMetrics {
 	count: number;
-	size: {
-		sum: number;
-		min: number;
-		max: number;
-		median: number;
-		mean: number;
-	};
+	size: FileSizeSummary;
 	types: Record<string, FileSizeByType>;
 }
 

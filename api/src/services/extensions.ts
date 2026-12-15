@@ -2,7 +2,13 @@ import { useEnv } from '@directus/env';
 import { ForbiddenError, InvalidPayloadError, LimitExceededError, UnprocessableContentError } from '@directus/errors';
 import { describe, type DescribeOptions } from '@directus/extensions-registry';
 import type { ApiOutput, BundleExtension, ExtensionManager, ExtensionSettings } from '@directus/types';
-import type { AbstractServiceOptions, Accountability, DeepPartial, SchemaOverview } from '@directus/types';
+import type {
+	AbstractServiceOptions,
+	Accountability,
+	DeepPartial,
+	QueryOptions,
+	SchemaOverview,
+} from '@directus/types';
 import { isObject } from '@directus/utils';
 import type { Knex } from 'knex';
 import getDatabase from '../database/index.js';
@@ -142,11 +148,11 @@ export class ExtensionsService {
 		await this.extensionsManager.install(versionId);
 	}
 
-	async readAll() {
+	async readAll(opts?: QueryOptions) {
 		// wait for extensions to be reloaded
 		await this.extensionsManager.isReloading();
 
-		const settings = await this.extensionsItemService.readByQuery({ limit: -1 });
+		const settings = await this.extensionsItemService.readByQuery({ limit: -1 }, opts);
 
 		const regular = settings.filter(({ bundle }) => bundle === null);
 		const bundled = settings.filter(({ bundle }) => bundle !== null);

@@ -57,4 +57,16 @@ describe('collectTranslationMetrics', () => {
 		expect(result.count).toBe(0);
 		expect(result.language.count).toBe(0);
 	});
+
+	test('reads without emitting events', async () => {
+		const readByQuery = vi.fn().mockResolvedValue([]);
+
+		vi.mocked(TranslationsService).mockImplementationOnce(function () {
+			return { readByQuery } as any;
+		});
+
+		await collectTranslationMetrics(mockDb, mockSchema);
+
+		expect(readByQuery).toHaveBeenCalledWith(expect.anything(), { emitEvents: false });
+	});
 });

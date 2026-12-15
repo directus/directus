@@ -1,7 +1,6 @@
 import type { SchemaOverview } from '@directus/types';
 import { type Knex } from 'knex';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { getSystemCache, setSystemCache } from '../../cache.js';
 import { getDatabase } from '../../database/index.js';
 import { useLogger } from '../../logger/index.js';
 import { getSchema } from '../../utils/get-schema.js';
@@ -9,6 +8,7 @@ import { collectConfig } from '../collectors/config.js';
 import { collectFeatures } from '../collectors/features.js';
 import { collectLicense } from '../collectors/license.js';
 import { collectApiRequestMetrics } from '../collectors/metrics/api-requests.js';
+import { createExtensionsReader } from '../collectors/metrics/extensions.js';
 import { collectMetrics } from '../collectors/metrics/index.js';
 import { collectProject } from '../collectors/project.js';
 import type {
@@ -22,11 +22,6 @@ import type {
 } from '../types/report.js';
 import { getReport } from './get-report.js';
 
-vi.mock('../../cache.js', () => ({
-	getSystemCache: vi.fn().mockResolvedValue(undefined),
-	setSystemCache: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('../../database/index.js');
 vi.mock('../../logger/index.js');
 vi.mock('../../utils/get-schema.js');
@@ -35,6 +30,7 @@ vi.mock('../collectors/config.js');
 vi.mock('../collectors/features.js');
 vi.mock('../collectors/license.js');
 vi.mock('../collectors/metrics/api-requests.js');
+vi.mock('../collectors/metrics/extensions.js');
 vi.mock('../collectors/metrics/index.js');
 
 // This is required because logger uses global env which is imported before the tests run. Can be
@@ -230,6 +226,7 @@ const extensionBreakdown = (): ExtensionBreakdown => {
 			hook: { ...bySource },
 			operation: { ...bySource },
 			bundle: { ...bySource },
+			richtext: { ...bySource },
 		},
 	};
 };
@@ -251,7 +248,7 @@ const mockMetrics: Omit<TelemetryMetrics, 'api_requests'> = {
 	},
 	shares: { count: 0 },
 	items: { count: 0 },
-	files: { count: 0, size: { sum: 0, ...distribution }, types: {} },
+	files: { count: 0, size: { sum: 0, min: 0, max: 0, mean: 0 }, types: {} },
 	users: { admin: { count: 0 }, app: { count: 0 }, api: { count: 0 } },
 	database: { size: null },
 	roles: {
@@ -291,20 +288,14 @@ const mockApiRequests: ApiRequestMetrics = {
 	},
 };
 
-const cachedSections = {
-	project: mockProject,
-	license: mockLicense,
-	config: mockConfig,
-	features: mockFeatures,
-	metrics: mockMetrics,
-};
+const readExtensions = vi.fn();
 
 describe('getReport', () => {
 	beforeEach(() => {
 		mockDb = {} as unknown as Knex;
 		mockSchema = {} as unknown as SchemaOverview;
 		vi.mocked(useLogger).mockReturnValue({ warn: vi.fn() } as any);
-		vi.mocked(getSystemCache).mockResolvedValue(undefined as any);
+		vi.mocked(createExtensionsReader).mockReturnValue(readExtensions);
 		vi.mocked(getDatabase).mockReturnValue(mockDb);
 		vi.mocked(getSchema).mockResolvedValue(mockSchema);
 		vi.mocked(collectProject).mockResolvedValue(mockProject);
@@ -338,8 +329,24 @@ describe('getReport', () => {
 		expect(getSchema).toHaveBeenCalledWith({ database: mockDb });
 		expect(collectProject).toHaveBeenCalledWith(mockDb, mockSchema);
 		expect(collectConfig).toHaveBeenCalledWith(mockDb);
-		expect(collectFeatures).toHaveBeenCalledWith(mockDb, mockSchema);
-		expect(collectMetrics).toHaveBeenCalledWith(mockDb, mockSchema);
+		expect(collectFeatures).toHaveBeenCalledWith(mockDb, mockSchema, readExtensions);
+		expect(collectMetrics).toHaveBeenCalledWith(mockDb, mockSchema, readExtensions);
+	});
+
+	test('Shares a single extensions reader between the features and the metrics', async () => {
+		await getReport();
+
+		expect(createExtensionsReader).toHaveBeenCalledOnce();
+		expect(createExtensionsReader).toHaveBeenCalledWith(mockDb, mockSchema);
+	});
+
+	test('Collects every section on each report rather than reusing an earlier one', async () => {
+		await getReport();
+		await getReport();
+
+		expect(collectProject).toHaveBeenCalledTimes(2);
+		expect(collectConfig).toHaveBeenCalledTimes(2);
+		expect(collectMetrics).toHaveBeenCalledTimes(2);
 	});
 
 	test('Defaults trigger to scheduled', async () => {
@@ -384,6 +391,21 @@ describe('getReport', () => {
 		expect(report.config).toEqual(mockConfig);
 	});
 
+	test('Nulls the config section instead of failing the report when collectConfig throws', async () => {
+		vi.mocked(collectConfig).mockRejectedValue(new Error('no connection'));
+
+		const report = await getReport();
+
+		expect(report.config).toBeNull();
+		expect(report.project).toEqual(mockProject);
+	});
+
+	test('Fails the report when collectProject throws, since the report is keyed on the project', async () => {
+		vi.mocked(collectProject).mockRejectedValue(new Error('no connection'));
+
+		await expect(getReport()).rejects.toThrow('no connection');
+	});
+
 	test('Returns features section from collectFeatures', async () => {
 		const report = await getReport();
 		expect(report.features).toEqual(mockFeatures);
@@ -409,49 +431,5 @@ describe('getReport', () => {
 		const report = await getReport();
 
 		expect(report.metrics.api_requests).toBeNull();
-	});
-
-	test('Returns cached sections when the system cache has a report', async () => {
-		vi.mocked(getSystemCache).mockResolvedValue(cachedSections as any);
-
-		const report = await getReport('scheduled');
-
-		expect(collectProject).not.toHaveBeenCalled();
-		expect(collectConfig).not.toHaveBeenCalled();
-		expect(collectFeatures).not.toHaveBeenCalled();
-		expect(collectLicense).not.toHaveBeenCalled();
-		expect(collectMetrics).not.toHaveBeenCalled();
-		expect(report.trigger).toBe('scheduled');
-		expect(report.project).toEqual(mockProject);
-	});
-
-	test('Stamps a fresh timestamp on cached reports', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date('2025-06-01T12:00:00.000Z'));
-
-		try {
-			vi.mocked(getSystemCache).mockResolvedValue(cachedSections as any);
-
-			const report = await getReport();
-
-			expect(report.timestamp).toBe('2025-06-01T12:00:00.000Z');
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	test('Collects API request counts on cached reports so the counters still drain', async () => {
-		vi.mocked(getSystemCache).mockResolvedValue(cachedSections as any);
-
-		const report = await getReport();
-
-		expect(collectApiRequestMetrics).toHaveBeenCalledOnce();
-		expect(report.metrics.api_requests).toEqual(mockApiRequests);
-	});
-
-	test('Stores the collected sections in the system cache, without the drained counters', async () => {
-		await getReport();
-
-		expect(setSystemCache).toHaveBeenCalledWith('telemetry-report', cachedSections, 15 * 60 * 1000);
 	});
 });

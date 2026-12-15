@@ -12,11 +12,6 @@ vi.mock('../../../services/roles.js', () => ({
 	}),
 }));
 
-vi.mock('../../utils/stats.js', () => ({
-	distributionFromCounts: vi.fn().mockReturnValue({ min: 1, max: 5, median: 3, mean: 3 }),
-	emptyDistribution: vi.fn().mockReturnValue({ min: 0, max: 0, median: 0, mean: 0 }),
-}));
-
 afterEach(() => {
 	vi.clearAllMocks();
 });
@@ -46,12 +41,13 @@ describe('collectRoleMetrics', () => {
 
 		const result = await collectRoleMetrics(mockDb, mockSchema);
 		expect(result.count).toBe(2);
-		expect(result.users).toEqual({ min: 1, max: 5, median: 3, mean: 3 });
-		expect(result.children).toEqual({ min: 1, max: 5, median: 3, mean: 3 });
-		expect(result.depth).toEqual({ min: 1, max: 5, median: 3, mean: 3 });
+		expect(result.users).toEqual({ min: 3, max: 5, median: 4, mean: 4 });
+		expect(result.policies).toEqual({ min: 1, max: 2, median: 2, mean: 2 });
+		expect(result.children).toEqual({ min: 0, max: 1, median: 1, mean: 1 });
+		expect(result.depth).toEqual({ min: 1, max: 1, median: 1, mean: 1 });
 	});
 
-	test('queries with id, parent, and count fields', async () => {
+	test('queries with id, parent, and count fields without emitting events', async () => {
 		const mockReadByQuery = vi.fn().mockResolvedValue([]);
 
 		vi.mocked(RolesService).mockImplementation(function () {
@@ -62,9 +58,12 @@ describe('collectRoleMetrics', () => {
 
 		await collectRoleMetrics(mockDb, mockSchema);
 
-		expect(mockReadByQuery).toHaveBeenCalledWith({
-			fields: ['id', 'parent', 'count(users)', 'count(children)', 'count(policies)'],
-			limit: -1,
-		});
+		expect(mockReadByQuery).toHaveBeenCalledWith(
+			{
+				fields: ['id', 'parent', 'count(users)', 'count(children)', 'count(policies)'],
+				limit: -1,
+			},
+			{ emitEvents: false },
+		);
 	});
 });

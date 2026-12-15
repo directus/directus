@@ -3,8 +3,6 @@ import type { Knex } from 'knex';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { useLogger } from '../../../logger/index.js';
 import type {
-	CollectionMetrics,
-	DashboardMetrics,
 	DatabaseMetrics,
 	DeploymentMetrics,
 	ExtensionBreakdown,
@@ -19,9 +17,11 @@ import type {
 	UserMetrics,
 } from '../../types/report.js';
 import { serviceCount } from '../../utils/service-count.js';
-import { collectCollectionMetrics } from './collections.js';
+import { collectCollectionMetrics, type CollectionMetricsResult } from './collections.js';
+import { collectDashboardMetrics, type DashboardMetricsResult } from './dashboards.js';
+import { collectExtensionMetrics, type ReadExtensions } from './extensions.js';
 import { collectRoleMetrics } from './roles.js';
-import { collectMetrics } from './index.js';
+import { collectMetrics as collect } from './index.js';
 
 const distribution = { min: 0, max: 0, median: 0, mean: 0 };
 
@@ -41,6 +41,7 @@ const extensionBreakdown = (): ExtensionBreakdown => ({
 		hook: { ...extensionsBySource },
 		operation: { ...extensionsBySource },
 		bundle: { ...extensionsBySource },
+		richtext: { ...extensionsBySource },
 	},
 });
 
@@ -48,20 +49,21 @@ vi.mock('../../../logger/index.js');
 
 vi.mock('./collections.js', () => ({
 	collectCollectionMetrics: vi.fn(
-		async (): Promise<CollectionMetrics & { _totalItems: number; _totalFields: number }> => ({
-			count: 0,
-			shares: { ...distribution },
-			fields: { ...distribution },
-			items: { ...distribution },
-			versioned: { count: 0, items: { ...distribution } },
-			archive_app_filter: { count: 0, items: { ...distribution } },
-			activity: {
-				all: { count: 0, items: { ...distribution } },
-				activity: { count: 0, items: { ...distribution } },
-				none: { count: 0, items: { ...distribution } },
+		async (): Promise<CollectionMetricsResult> => ({
+			collections: {
+				count: 0,
+				shares: { ...distribution },
+				fields: { ...distribution },
+				items: { ...distribution },
+				versioned: { count: 0, items: { ...distribution } },
+				archive_app_filter: { count: 0, items: { ...distribution } },
+				activity: {
+					all: { count: 0, items: { ...distribution } },
+					activity: { count: 0, items: { ...distribution } },
+					none: { count: 0, items: { ...distribution } },
+				},
 			},
-			_totalItems: 42,
-			_totalFields: 7,
+			totals: { items: 42, fields: 7, shares: 3 },
 		}),
 	),
 }));
@@ -70,7 +72,7 @@ vi.mock('./files.js', () => ({
 	collectFileMetrics: vi.fn(
 		async (): Promise<FileMetrics> => ({
 			count: 0,
-			size: { sum: 0, ...distribution },
+			size: { sum: 0, min: 0, max: 0, mean: 0 },
 			types: {},
 		}),
 	),
@@ -118,9 +120,9 @@ vi.mock('./users.js', () => ({
 
 vi.mock('./dashboards.js', () => ({
 	collectDashboardMetrics: vi.fn(
-		async (): Promise<DashboardMetrics> => ({
-			count: 0,
-			panels: { ...distribution },
+		async (): Promise<DashboardMetricsResult> => ({
+			dashboards: { count: 2, panels: { ...distribution } },
+			totals: { panels: 5 },
 		}),
 	),
 }));
@@ -172,6 +174,8 @@ vi.mock('../../utils/service-count.js', () => ({
 describe('collectMetrics', () => {
 	const mockDb = {} as Knex;
 	const mockSchema = {} as SchemaOverview;
+	const readExtensions: ReadExtensions = vi.fn();
+	const collectMetrics = (db: Knex, schema: SchemaOverview) => collect(db, schema, readExtensions);
 
 	beforeEach(() => {
 		vi.mocked(useLogger).mockReturnValue({ warn: vi.fn() } as any);
@@ -214,15 +218,37 @@ describe('collectMetrics', () => {
 		expect(result).not.toHaveProperty('api_requests');
 	});
 
-	test('strips internal properties from collections', async () => {
+	test('takes the item, field and share totals from the collections collector', async () => {
 		const result = await collectMetrics(mockDb, mockSchema);
-		expect(result.collections).not.toHaveProperty('_totalItems');
-		expect(result.collections).not.toHaveProperty('_totalFields');
+
+		expect(result.collections).toHaveProperty('count', 0);
+		expect(result.collections).not.toHaveProperty('totals');
+		expect(result.items).toStrictEqual({ count: 42 });
+		expect(result.fields).toStrictEqual({ count: 7 });
+		expect(result.shares).toStrictEqual({ count: 3 });
 	});
 
-	test('maps _totalItems to items.count', async () => {
+	test('takes the panel total from the dashboards collector', async () => {
 		const result = await collectMetrics(mockDb, mockSchema);
-		expect(result.items).toStrictEqual({ count: 42 });
+
+		expect(result.dashboards).toStrictEqual({ count: 2, panels: distribution });
+		expect(result.panels).toStrictEqual({ count: 5 });
+	});
+
+	test('counts extensions from the shared extensions read', async () => {
+		await collectMetrics(mockDb, mockSchema);
+
+		expect(collectExtensionMetrics).toHaveBeenCalledWith(readExtensions);
+	});
+
+	test('no longer counts fields, shares or panels separately', async () => {
+		await collectMetrics(mockDb, mockSchema);
+
+		const counted = vi.mocked(serviceCount).mock.calls.map(([, , collection]) => collection);
+
+		expect(counted).not.toContain('directus_fields');
+		expect(counted).not.toContain('directus_shares');
+		expect(counted).not.toContain('directus_panels');
 	});
 
 	test('nulls only the failing section when a collector throws', async () => {
@@ -235,13 +261,24 @@ describe('collectMetrics', () => {
 		expect(result.files).not.toBeNull();
 	});
 
-	test('nulls collections and items together when the collections collector throws', async () => {
+	test('nulls collections and its totals together when the collections collector throws', async () => {
 		vi.mocked(collectCollectionMetrics).mockRejectedValueOnce(new Error('no connection'));
 
 		const result = await collectMetrics(mockDb, mockSchema);
 
 		expect(result.collections).toBeNull();
 		expect(result.items).toBeNull();
+		expect(result.fields).toBeNull();
+		expect(result.shares).toBeNull();
+	});
+
+	test('nulls dashboards and panels together when the dashboards collector throws', async () => {
+		vi.mocked(collectDashboardMetrics).mockRejectedValueOnce(new Error('no connection'));
+
+		const result = await collectMetrics(mockDb, mockSchema);
+
+		expect(result.dashboards).toBeNull();
+		expect(result.panels).toBeNull();
 	});
 
 	test('nulls a service count when it throws', async () => {
@@ -251,9 +288,7 @@ describe('collectMetrics', () => {
 		const result = await collectMetrics(mockDb, mockSchema);
 
 		expect(result.relations).toBeNull();
-		expect(result.shares).toStrictEqual({ count: 0 });
-		expect(result.fields).toStrictEqual({ count: 0 });
-		expect(result.panels).toStrictEqual({ count: 0 });
+		expect(result.permissions).toStrictEqual({ count: 0 });
 		expect(result.policies).toStrictEqual({ count: 0 });
 	});
 });

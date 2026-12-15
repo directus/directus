@@ -1,8 +1,9 @@
 import { DEFAULT_REGISTRY } from '@directus/extensions-registry';
-import type { TelemetryReport } from '../../types/report.js';
+import type { TelemetryConfig } from '../../types/report.js';
 
-export function collectMarketplace(env: Record<string, unknown>): TelemetryReport['config']['marketplace'] {
-	const trust = env['MARKETPLACE_TRUST'] === 'all' ? 'all' : 'sandbox';
+export function collectMarketplace(env: Record<string, unknown>): TelemetryConfig['marketplace'] {
+	// Extensions are only installed sandboxed when the trust is exactly 'sandbox', anything else installs them all
+	const trust = env['MARKETPLACE_TRUST'] === 'sandbox' ? 'sandbox' : 'all';
 
 	const registry =
 		env['MARKETPLACE_REGISTRY'] &&

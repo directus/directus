@@ -17,7 +17,9 @@ export async function collectProject(db: Knex, schema: SchemaOverview): Promise<
 		schema,
 	});
 
-	const settings = (await settingsService.readSingleton({ fields: ['project_id'] })) as { project_id: string };
+	const settings = (await settingsService.readSingleton({ fields: ['project_id'] }, { emitEvents: false })) as {
+		project_id: string;
+	};
 
 	return {
 		id: settings.project_id,

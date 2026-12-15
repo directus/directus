@@ -40,4 +40,16 @@ describe('collectFlowMetrics', () => {
 		expect(result.active.count).toBe(5);
 		expect(result.inactive.count).toBe(3);
 	});
+
+	test('reads without emitting events', async () => {
+		const readByQuery = vi.fn().mockResolvedValue([]);
+
+		vi.mocked(FlowsService).mockImplementationOnce(function () {
+			return { readByQuery } as any;
+		});
+
+		await collectFlowMetrics(mockDb, mockSchema);
+
+		expect(readByQuery).toHaveBeenCalledWith(expect.anything(), { emitEvents: false });
+	});
 });

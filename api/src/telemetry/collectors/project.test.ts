@@ -1,6 +1,7 @@
 import type { SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { SettingsService } from '../../services/settings.js';
 import { collectProject } from './project.js';
 
 vi.mock('@directus/env', () => ({
@@ -46,5 +47,17 @@ describe('collectProject', () => {
 	test('returns empty templates_applied', async () => {
 		const result = await collectProject(mockDb, mockSchema);
 		expect(result.templates_applied).toEqual([]);
+	});
+
+	test('reads the project id without emitting events', async () => {
+		const readSingleton = vi.fn().mockResolvedValue({ project_id: '018cc701-e800-7000-8000-000000000000' });
+
+		vi.mocked(SettingsService).mockImplementationOnce(function () {
+			return { readSingleton } as any;
+		});
+
+		await collectProject(mockDb, mockSchema);
+
+		expect(readSingleton).toHaveBeenCalledWith({ fields: ['project_id'] }, { emitEvents: false });
 	});
 });
