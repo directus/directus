@@ -2,6 +2,7 @@ import { useEnv } from '@directus/env';
 import type { Accountability } from '@directus/types';
 import type { Request } from 'express';
 import { describe, expect, test, vi } from 'vitest';
+import { createDefaultAccountability } from '../permissions/utils/create-default-accountability.js';
 import { mockEnv } from '../test-utils/env.js';
 import { getCacheControlHeader } from './get-cache-headers.js';
 
@@ -130,6 +131,18 @@ const scenarios: Scenario[] = [
 
 	// Test personalized
 	{
+		name: 'when personalized is true and the request is unauthenticated',
+		input: {
+			env: {},
+			headers: {},
+			accountability: createDefaultAccountability(),
+			ttl: 5678910,
+			globalCacheSettings: false,
+			personalized: true,
+		},
+		output: 'public, max-age=5679',
+	},
+	{
 		name: 'when personalized is true and accountability is null',
 		input: {
 			env: {},
@@ -139,7 +152,7 @@ const scenarios: Scenario[] = [
 			globalCacheSettings: false,
 			personalized: true,
 		},
-		output: 'public, max-age=5679',
+		output: 'private, max-age=5679',
 	},
 	{
 		name: 'when personalized is true and accountability is provided',
@@ -165,7 +178,36 @@ const scenarios: Scenario[] = [
 			globalCacheSettings: false,
 			personalized: true,
 		},
-		output: 'public, max-age=5679',
+		output: 'private, max-age=5679',
+	},
+	{
+		// A user can hold policies attached directly through `directus_access`, so an authenticated
+		// request is not public just because it carries no role
+		name: 'when personalized is true and a role-less user is authenticated',
+		input: {
+			env: {},
+			headers: {},
+			accountability: createDefaultAccountability({ user: '8a1e1e35-3a0e-4d18-9f0c-2f0f5a6f7b21' }),
+			ttl: 5678910,
+			globalCacheSettings: false,
+			personalized: true,
+		},
+		output: 'private, max-age=5679',
+	},
+	{
+		name: 'when personalized is true and a role-less user is authenticated through assets',
+		input: {
+			env: {},
+			headers: {},
+			accountability: createDefaultAccountability({
+				user: '8a1e1e35-3a0e-4d18-9f0c-2f0f5a6f7b21',
+				app: true,
+			}),
+			ttl: 5678910,
+			globalCacheSettings: false,
+			personalized: true,
+		},
+		output: 'private, max-age=5679',
 	},
 
 	// Test CACHE_CONTROL_S_MAXAGE env for s-maxage flag
