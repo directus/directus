@@ -92,22 +92,32 @@ export class Url {
  */
 export function getPublicUrlProblem(value: unknown): string | null {
 	const url = String(value);
+	const authority = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1];
 
-	if (!/^https?:\/\/[^/]/i.test(url) || !URL.canParse(url)) {
-		return 'must start with http:// or https:// and a host, like https://cms.example.com';
-	}
+	if (!authority) return 'must start with http:// or https:// and a host, like https://cms.example.com';
+
+	if (/[^\x21-\x7e]/.test(url))
+		return "can't have spaces or non-ASCII characters. Use punycode for international domains";
+
+	if (!URL.canParse(url) || authority.endsWith(':')) return 'has a host or port that is not valid';
 
 	if (/[?#]/.test(url)) return "can't have a query string (?) or fragment (#)";
 
-	const { origin, pathname, username, password } = new URL(url);
+	const { protocol, host, port, pathname, username, password } = new URL(url);
 
-	if (username || password || /^https?:\/\/[^/]*@/i.test(url)) return "can't include a username or password";
+	if (username || password || authority.includes('@')) return "can't include a username or password";
 
-	const canonical = (origin + pathname).toLowerCase();
-	const given = url.toLowerCase();
+	if (!port && /:\d+$/.test(authority)) return "can't include the default port (:80 or :443)";
+
+	if (pathname.includes('//')) return "can't have empty path segments (//)";
+
+	// Scheme and host are case-insensitive, the path is not
+	const prefixLength = url.length - url.slice(protocol.length + 2 + authority.length).length;
+	const given = url.slice(0, prefixLength).toLowerCase() + url.slice(prefixLength);
+	const canonical = `${protocol}//${host}${pathname}`;
 
 	if (given !== canonical && !(pathname === '/' && `${given}/` === canonical)) {
-		return "can't have spaces, backslashes, ../ segments, or other characters that get rewritten. Use the URL as a browser shows it";
+		return "can't have backslashes, ../ segments, or other characters that get rewritten. Use the URL as a browser shows it";
 	}
 
 	return null;

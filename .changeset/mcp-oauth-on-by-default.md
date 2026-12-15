@@ -1,6 +1,6 @@
 ---
-'@directus/api': minor
-'@directus/env': minor
+'@directus/api': major
+'@directus/env': major
 '@directus/app': patch
 ---
 

@@ -201,6 +201,8 @@ describe('getPublicUrlProblem', () => {
 		'https://cms.example.com',
 		'https://cms.example.com/',
 		'https://CMS.Example.com:8443/cms/',
+		'https://[::1]:8055',
+		'https://xn--r8jz45g.test',
 	])('accepts %j', (url) => {
 		expect(getPublicUrlProblem(url)).toBeNull();
 	});
@@ -217,9 +219,15 @@ describe('getPublicUrlProblem', () => {
 		['https://user:secret@cms.example.com', 'username or password'],
 		['https://@cms.example.com', 'username or password'],
 		['https://\\cms.example.com', 'rewritten'],
-		['https://cms.example.com ', 'rewritten'],
 		['https://cms.example.com/a/../b', 'rewritten'],
-		['https://例え.test', 'rewritten'],
+		['https://cms.example.com ', 'non-ASCII'],
+		['https://例え.test', 'non-ASCII'],
+		['https://\u212A.example.com', 'non-ASCII'],
+		['https://cms.example.com/team//cms', 'empty path segments'],
+		['https://cms.example.com:443', 'default port'],
+		['http://localhost:80', 'default port'],
+		['https://cms.example.com:65536', 'not valid'],
+		['https://cms.example.com:', 'not valid'],
 	])('names the problem with %j', (url, problem) => {
 		expect(getPublicUrlProblem(url)).toContain(problem);
 	});
