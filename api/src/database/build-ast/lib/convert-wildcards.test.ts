@@ -1,7 +1,7 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import { getRelation } from '@directus/utils';
 import { describe, expect, test } from 'vitest';
-import type { Access } from '../../../services/items.js';
+import type { Access } from '../../../permissions/types.js';
 import { convertWildcards } from './convert-wildcards.js';
 
 /** Access with a single read rule on the collection, allowing the given fields */

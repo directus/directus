@@ -10,7 +10,7 @@ import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { getFieldAccess } from '../permissions/modules/validate-ast/lib/field-access.js';
 import { validateAst } from '../permissions/modules/validate-ast/validate-ast.js';
 import type { Context } from '../permissions/types.js';
-import type { Access } from '../services/items.js';
+import type { Access } from '../permissions/types.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
 import { withVersioning } from '../test-utils/versioning.js';
@@ -176,7 +176,7 @@ function getAst(collection: string, query: Query) {
 }
 
 /** Access of the read as `readByQuery` builds it from the read permissions, `null` for admins */
-function toAccess(permissions: Options['permissions']): Access {
+function toAccess(permissions: Options['permissions']): Access | null {
 	if (!permissions) return null;
 
 	const access = new Map<string, { read: { filter: Filter; fields: Set<string> }[] }>();

@@ -7,7 +7,6 @@ import type {
 	Accountability,
 	ActionEventParams,
 	Item as AnyItem,
-	Filter,
 	MutationOptions,
 	MutationTracker,
 	PermissionsAction,
@@ -33,8 +32,8 @@ import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
 import { assertCollectionActive } from '../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { processPayload } from '../permissions/modules/process-payload/process-payload.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
-import type { CollectionKey, FieldKey } from '../permissions/modules/validate-ast/types.js';
 import { validateAst } from '../permissions/modules/validate-ast/validate-ast.js';
+import type { Access, CollectionKey, CollectionRules, Rule } from '../permissions/types.js';
 import { createMutationTracker } from '../utils/create-mutation-tracker.js';
 import { isAdmin } from '../utils/is-admin.js';
 import { getCollectionFromSchema } from '../utils/schema/get-collection-from-schema.js';
@@ -45,14 +44,6 @@ import { captureSeatCount, validateUserCountIntegrity } from '../utils/validate-
 import { PayloadService } from './payload.js';
 import { VERSION_FIELD } from './version-tables/constants.js';
 
-// TODO: `*` resolved and unknown fields dropped isn't true yet, see where the access is built in `readByQuery`
-/** A distinct raw permission rule and the fields it grants (`*` resolved, unknown fields dropped) */
-type Rule = { filter: Filter; fields: ReadonlySet<FieldKey> };
-
-/** Rules of a collection per action. `read` is always present, empty without read access; other actions are left out without access */
-type CollectionRules = { read: Rule[] } & Partial<Record<Exclude<PermissionsAction, 'read'>, Rule[]>>;
-
-export type Access = ReadonlyMap<CollectionKey, CollectionRules> | null;
 export class ItemsService<Item extends AnyItem = AnyItem, Collection extends string = string>
 	implements AbstractService<Item>
 {
@@ -550,7 +541,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 				: query;
 
 		// TODO: cache the access per policies + app, invalidated with a generation token stored in the permission cache
-		let access: Access = null;
+		let access: Access | null = null;
 
 		if (!isAdmin(this.accountability)) {
 			const policies = await fetchPolicies(this.accountability, { knex: this.knex, schema: this.schema });

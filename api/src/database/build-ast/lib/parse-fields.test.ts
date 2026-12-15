@@ -2,7 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import type { SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Access } from '../../../services/items.js';
+import type { Access } from '../../../permissions/types.js';
 import type { O2MNode } from '../../../types/index.js';
 import { getSort } from '../utils/get-sort.js';
 import { convertWildcards } from './convert-wildcards.js';

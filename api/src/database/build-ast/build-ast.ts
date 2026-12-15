@@ -1,6 +1,6 @@
 import type { Query, SchemaOverview } from '@directus/types';
 import { cloneDeep, isEmpty, uniq } from 'lodash-es';
-import type { Access } from '../../services/items.js';
+import type { Access } from '../../permissions/types.js';
 import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
 import { getSort } from './utils/get-sort.js';
