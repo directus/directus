@@ -1,11 +1,11 @@
 import { REGEX_BETWEEN_PARENS } from '@directus/constants';
 import { ForbiddenError } from '@directus/errors';
-import type { Query, Relation, SchemaOverview } from '@directus/types';
+import type { NestedDeepQuery, Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isCollectionActive, isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
-import { isEmpty } from 'lodash-es';
 import type { Access } from '../../../services/items.js';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
+import { getCollectionFromSchema } from '../../../utils/schema/get-collection-from-schema.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import { withShadowCollection } from '../../../versioning/schema.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
@@ -17,19 +17,15 @@ interface CollectionScope {
 }
 
 export interface ParseFieldsOptions {
-	parentCollection: string;
-	fields: string[] | null;
+	collection: string;
 	query: Query;
-	deep?: Record<string, any>;
-	/**
-	 * Split the version system fields off the fields of every level into a version node, and link the relations to
-	 * versions by their reference column
-	 */
+	// Return version system fields as version nodes
 	versioned: boolean;
 }
 
 export interface ParseFieldsContext {
 	schema: SchemaOverview;
+	// Relation this level was reached through
 	parentRelation?: Relation;
 	access: Access;
 }
@@ -54,42 +50,22 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			(grantedBy) => (access?.get(grantedBy)?.read.length ?? 0) > 0,
 		);
 
-	const fields = options.fields
-		? convertWildcards(
-				{
-					fields: options.fields,
-					collection: options.parentCollection,
-					alias: options.query.alias,
-					backlink: options.query.backlink,
-					versioned: options.versioned,
-				},
-				context,
-			)
-		: [];
+	const fields = convertWildcards(
+		{ collection: options.collection, query: options.query, versioned: options.versioned },
+		context,
+	);
 
-	const children: ChildNode[] = [];
+	// In request order, relations hold their slot as null until they are built
+	const nodes = new Map<string, ChildNode | null>();
 
 	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
-
-	const rootFieldIndex = new Map<string, number>();
-
-	const trackRootFieldOrder = (key: string): number => {
-		let index = rootFieldIndex.get(key);
-
-		if (index === undefined) {
-			index = rootFieldIndex.size;
-			rootFieldIndex.set(key, index);
-		}
-
-		return index;
-	};
 
 	for (const fieldKey of fields) {
 		// Version system fields are returned under `directus_version` instead of being selected, `directus_version`
 		// itself requests its id. Keys that don't exist are rejected when the AST is validated.
 		if (options.versioned && (fieldKey === VERSION_FIELD || fieldKey.startsWith(`${VERSION_FIELD}.`))) {
 			const versionField = fieldKey === VERSION_FIELD ? `${VERSION_FIELD}.id` : fieldKey;
-			children[trackRootFieldOrder(versionField)] = { type: 'version', fieldKey: versionField };
+			nodes.set(versionField, { type: 'version', fieldKey: versionField });
 			continue;
 		}
 
@@ -116,17 +92,16 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			const functionName = name.split('(')[0]!;
 			const columnName = name.match(REGEX_BETWEEN_PARENS)![1]!;
 
-			const foundField = context.schema.collections[options.parentCollection]!.fields[columnName];
+			const foundField = context.schema.collections[options.collection]!.fields[columnName];
 
 			// Create a FunctionFieldNode for relational count functions (count(related_items))
 			if (functionName === 'count' && foundField && foundField.type === 'alias') {
 				const foundRelation = context.schema.relations.find(
-					(relation) =>
-						relation.related_collection === options.parentCollection && relation.meta?.one_field === columnName,
+					(relation) => relation.related_collection === options.collection && relation.meta?.one_field === columnName,
 				);
 
 				if (foundRelation) {
-					children[trackRootFieldOrder(fieldKey)] = {
+					nodes.set(fieldKey, {
 						type: 'functionField',
 						name,
 						fieldKey,
@@ -134,7 +109,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 						relatedCollection: foundRelation.collection,
 						whenCase: [],
 						cases: [],
-					};
+					});
 
 					continue;
 				}
@@ -142,15 +117,15 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 
 			// Create a FunctionFieldNode for direct (non-relational) json function calls
 			if (functionName === 'json') {
-				children[trackRootFieldOrder(fieldKey)] = {
+				nodes.set(fieldKey, {
 					type: 'functionField',
 					name,
 					fieldKey,
 					query: {},
-					relatedCollection: options.parentCollection,
+					relatedCollection: options.collection,
 					whenCase: [],
 					cases: [],
-				};
+				});
 
 				continue;
 			}
@@ -164,7 +139,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				// We'll always treat top level o2m fields as a related item. This is an alias field, otherwise it won't return
 				// anything
 				!!context.schema.relations.find(
-					(relation) => relation.related_collection === options.parentCollection && relation.meta?.one_field === name,
+					(relation) => relation.related_collection === options.collection && relation.meta?.one_field === name,
 				));
 
 		if (isRelational) {
@@ -184,7 +159,8 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				collectionScope = scope!;
 			}
 
-			trackRootFieldOrder(rootField);
+			// Don't overwrite a regular field of the same key, it's returned if the relation is skipped
+			if (!nodes.has(rootField)) nodes.set(rootField, null);
 
 			if (rootField in relationalStructure === false) {
 				if (collectionScope) {
@@ -211,7 +187,8 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			if (name.includes(':')) {
 				const [key, scope] = name.split(':') as [string, string];
 
-				trackRootFieldOrder(key);
+				// Don't overwrite a regular field of the same key, it's returned if the relation is skipped
+				if (!nodes.has(key)) nodes.set(key, null);
 
 				if (key in relationalStructure === false) {
 					relationalStructure[key] = { [scope]: [] };
@@ -222,7 +199,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				continue;
 			}
 
-			children[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, whenCase: [], alias };
+			nodes.set(fieldKey, { type: 'field', name, fieldKey, whenCase: [], alias });
 		}
 	}
 
@@ -240,13 +217,13 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			relation,
 			relationType,
 			oppositeCollection: relatedCollection,
-		} = getRelationInfo(context.schema.relations, options.parentCollection, fieldName);
+		} = getRelationInfo(context.schema.relations, options.collection, fieldName);
 
 		// Scoped fields `field:collection` are only valid on a2o fields
 		if (!Array.isArray(nestedFields) && relationType !== 'a2o') {
 			// TODO-CEW: This should use createCollectionForbiddenError
 			throw new ForbiddenError({
-				reason: `You don't have permission to access a2o field "${fieldName}" in collection "${options.parentCollection}" or it does not exist.`,
+				reason: `You don't have permission to access a2o field "${fieldName}" in collection "${options.collection}" or it does not exist.`,
 			});
 		}
 
@@ -271,7 +248,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				children: {},
 				query: {},
 				relatedKey: {},
-				parentKey: context.schema.collections[options.parentCollection]!.primary,
+				parentKey: getCollectionFromSchema(context.schema, options.collection).primary,
 				fieldKey: fieldKey,
 				relation: relation,
 				cases: {},
@@ -280,56 +257,52 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			};
 
 			for (const relatedCollection of collections) {
-				const collectionDeep = options.deep?.[`${fieldKey}:${relatedCollection}`];
-
-				const childQuery = { ...options.query };
-
-				// resolve nested aliases against the related collection, same as the m2o/o2m branch below
-				const deepAlias = getDeepQuery(collectionDeep || {})?.['alias'];
-
-				// reset alias to empty if none are present
-				childQuery.alias = isEmpty(deepAlias) ? {} : deepAlias;
+				const childDeep = (options.query.deep?.[`${fieldKey}:${relatedCollection}`] ?? {}) as NestedDeepQuery;
+				const childQuery = getDeepQuery(childDeep);
 
 				child.children[relatedCollection] = parseFields(
 					{
-						parentCollection: relatedCollection,
-						fields: Array.isArray(nestedFields) ? nestedFields : nestedFields[relatedCollection] || [],
-						query: childQuery,
-						deep: collectionDeep,
+						collection: relatedCollection,
+						query: {
+							...options.query,
+							fields: Array.isArray(nestedFields) ? nestedFields : (nestedFields[relatedCollection] ?? []),
+							deep: childDeep,
+							// Aliases of the parent level don't apply here, only those of the related level's deep query
+							alias: childQuery['alias'] ?? {},
+						},
 						versioned: options.versioned,
 					},
 					{ ...context, parentRelation: relation },
 				);
 
-				child.query[relatedCollection] = getDeepQuery(collectionDeep || {});
+				child.query[relatedCollection] = childQuery;
 
-				child.relatedKey[relatedCollection] = context.schema.collections[relatedCollection]!.primary;
+				child.relatedKey[relatedCollection] = getCollectionFromSchema(context.schema, relatedCollection).primary;
 			}
 		} else if (relatedCollection) {
 			if (!canRead(relatedCollection)) continue;
 
-			const childQuery = { ...options.query };
-
-			// update query alias for children parseFields
-			const deepAlias = getDeepQuery(options.deep?.[fieldKey] || {})?.['alias'];
-
-			// reset alias to empty if none are present
-			childQuery.alias = isEmpty(deepAlias) ? {} : deepAlias;
+			const childDeep = (options.query.deep?.[fieldKey] ?? {}) as NestedDeepQuery;
+			const childQuery = getDeepQuery(childDeep);
 
 			child = {
 				type: relationType,
 				name: relatedCollection,
 				fieldKey: fieldKey,
-				parentKey: context.schema.collections[options.parentCollection]!.primary,
-				relatedKey: context.schema.collections[relatedCollection]!.primary,
+				parentKey: getCollectionFromSchema(context.schema, options.collection).primary,
+				relatedKey: getCollectionFromSchema(context.schema, relatedCollection).primary,
 				relation: relation,
-				query: getDeepQuery(options.deep?.[fieldKey] || {}),
+				query: childQuery,
 				children: parseFields(
 					{
-						parentCollection: relatedCollection,
-						fields: nestedFields as string[],
-						query: childQuery,
-						deep: options.deep?.[fieldKey] || {},
+						collection: relatedCollection,
+						query: {
+							...options.query,
+							fields: nestedFields as string[],
+							deep: childDeep,
+							// Aliases of the parent level don't apply here, only those of the related level's deep query
+							alias: childQuery['alias'] ?? {},
+						},
 						versioned: options.versioned,
 					},
 					{ ...context, parentRelation: relation },
@@ -359,25 +332,12 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 		}
 
 		if (child) {
-			children[trackRootFieldOrder(fieldKey)] = child;
+			nodes.set(fieldKey, child);
 		}
 	}
 
-	// Deduplicate any children fields that are included both as a regular field, and as a nested m2o field
-	// Version nodes are keyed by their system key, which may equal a regular field's key
-	const nestedCollectionNodes = children.filter(
-		(childNode) => childNode.type !== 'field' && childNode.type !== 'version',
-	);
-
-	return children.filter((childNode) => {
-		const existsAsNestedRelational = !!nestedCollectionNodes.find(
-			(nestedCollectionNode) => childNode.fieldKey === nestedCollectionNode.fieldKey,
-		);
-
-		if (childNode.type === 'field' && existsAsNestedRelational) return false;
-
-		return true;
-	});
+	// Relations skipped above (no read access, not a relation, $FOLLOW or o2a) never filled their reserved slot
+	return [...nodes.values()].filter((node) => node !== null);
 }
 
 export function isO2MNode(node: NestedCollectionNode | null): node is O2MNode {

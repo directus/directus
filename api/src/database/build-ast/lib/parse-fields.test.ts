@@ -1,9 +1,19 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Access } from '../../../services/items.js';
+import type { O2MNode } from '../../../types/index.js';
+import { getSort } from '../utils/get-sort.js';
+import { convertWildcards } from './convert-wildcards.js';
 import { parseFields } from './parse-fields.js';
+
+vi.mock('./convert-wildcards.js', () => ({ convertWildcards: vi.fn(({ query }) => query.fields ?? []) }));
+vi.mock('../utils/get-sort.js', () => ({ getSort: vi.fn(() => ['sort']) }));
+
+beforeEach(() => {
+	vi.clearAllMocks();
+});
 
 /** Access with a single read rule on the collection, allowing the given fields */
 function accessTo(collection: string, fields: string[]): Access {
@@ -71,16 +81,7 @@ describe('parseFields', () => {
 	describe('fields', () => {
 		test('should return no children without any fields', () => {
 			const result = parseFields(
-				{ fields: [], parentCollection: 'articles', versioned: false, query: {} },
-				{ schema, access: null },
-			);
-
-			expect(result).toEqual([]);
-		});
-
-		test('should return no children when the fields are null', () => {
-			const result = parseFields(
-				{ fields: null, parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: [] } },
 				{ schema, access: null },
 			);
 
@@ -89,7 +90,7 @@ describe('parseFields', () => {
 
 		test('should parse regular fields', () => {
 			const result = parseFields(
-				{ fields: ['id', 'title'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'title'] } },
 				{ schema, access: null },
 			);
 
@@ -113,7 +114,7 @@ describe('parseFields', () => {
 
 		test('should resolve the alias of a field', () => {
 			const result = parseFields(
-				{ fields: ['heading'], parentCollection: 'articles', versioned: false, query: { alias: { heading: 'title' } } },
+				{ collection: 'articles', versioned: false, query: { fields: ['heading'], alias: { heading: 'title' } } },
 				{ schema, access: null },
 			);
 
@@ -122,7 +123,7 @@ describe('parseFields', () => {
 
 		test('should preserve the requested field order when a relational field is placed between direct fields (#25521)', () => {
 			const result = parseFields(
-				{ fields: ['id', 'author.name', 'title'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'author.name', 'title'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -131,7 +132,7 @@ describe('parseFields', () => {
 
 		test('should drop nested fields of fields that are not relations or do not exist', () => {
 			const result = parseFields(
-				{ fields: ['id', 'title.length', 'nope.id'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'title.length', 'nope.id'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -142,7 +143,7 @@ describe('parseFields', () => {
 	describe('functions', () => {
 		test('should parse the year function', () => {
 			const result = parseFields(
-				{ fields: ['id', 'year(date)'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'year(date)'] } },
 				{ schema, access: null },
 			);
 
@@ -166,7 +167,7 @@ describe('parseFields', () => {
 
 		test('should parse a direct json function', () => {
 			const result = parseFields(
-				{ fields: ['id', 'json(metadata, color)'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'json(metadata, color)'] } },
 				{ schema: schemaWithJson, access: null },
 			);
 
@@ -192,12 +193,7 @@ describe('parseFields', () => {
 
 		test('should parse a json function with a nested path', () => {
 			const result = parseFields(
-				{
-					fields: ['id', 'json(metadata, user.name)', 'title'],
-					parentCollection: 'articles',
-					versioned: false,
-					query: {},
-				},
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'json(metadata, user.name)', 'title'] } },
 				{ schema: schemaWithJson, access: null },
 			);
 
@@ -244,12 +240,7 @@ describe('parseFields', () => {
 				.build();
 
 			const result = parseFields(
-				{
-					fields: ['id', 'author.name', 'json(metadata, color)'],
-					parentCollection: 'articles',
-					versioned: false,
-					query: {},
-				},
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'author.name', 'json(metadata, color)'] } },
 				{ schema: schemaWithBoth, access: null },
 			);
 
@@ -282,7 +273,7 @@ describe('parseFields', () => {
 
 		test('should parse the count function on an o2m field', () => {
 			const result = parseFields(
-				{ fields: ['count(links)'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['count(links)'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -301,7 +292,7 @@ describe('parseFields', () => {
 
 		test('should parse the count function on a regular field', () => {
 			const result = parseFields(
-				{ fields: ['count(id)'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['count(id)'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -310,321 +301,46 @@ describe('parseFields', () => {
 	});
 
 	describe('wildcards', () => {
-		test('should expand *.*.*', () => {
+		test('should parse the fields convertWildcards expands the requested fields to', () => {
+			vi.mocked(convertWildcards).mockReturnValueOnce(['id', 'title']);
+
 			const result = parseFields(
-				{ fields: ['*.*.*'], parentCollection: 'articles', versioned: false, query: {} },
-				{ schema: schemaRelational, access: null },
+				{ collection: 'articles', versioned: false, query: { fields: ['*'] } },
+				{ schema, access: null },
 			);
 
-			expect(result).toEqual([
-				{
-					cases: [],
-					children: [
-						{
-							alias: false,
-							fieldKey: 'id',
-							name: 'id',
-							type: 'field',
-							whenCase: [],
-						},
-						{
-							alias: false,
-							fieldKey: 'name',
-							name: 'name',
-							type: 'field',
-							whenCase: [],
-						},
-					],
-					fieldKey: 'author',
-					name: 'users',
-					parentKey: 'id',
-					query: {},
-					relatedKey: 'id',
-					relation: getRelation(schemaRelational.relations, 'articles', 'author'),
-					type: 'm2o',
-					versioned: false,
-					whenCase: [],
-				},
-				{
-					cases: [],
-					children: [
-						{
-							cases: [],
-							children: [
-								{
-									alias: false,
-									fieldKey: 'id',
-									name: 'id',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									alias: false,
-									fieldKey: 'title',
-									name: 'title',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									alias: false,
-									fieldKey: 'date',
-									name: 'date',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									alias: false,
-									fieldKey: 'author',
-									name: 'author',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									cases: [],
-									children: [],
-									fieldKey: 'links',
-									name: 'links',
-									parentKey: 'id',
-									query: {
-										sort: ['id'],
-									},
-									relatedKey: 'id',
-									relation: getRelation(schemaRelational.relations, 'links', 'article_id'),
-									type: 'o2m',
-									versioned: false,
-									whenCase: [],
-								},
-								{
-									cases: [],
-									children: [],
-									fieldKey: 'tags',
-									name: 'articles_tags_junction',
-									parentKey: 'id',
-									query: {
-										sort: ['id'],
-									},
-									relatedKey: 'id',
-									relation: getRelation(schemaRelational.relations, 'articles_tags_junction', 'articles_id'),
-									type: 'o2m',
-									versioned: false,
-									whenCase: [],
-								},
-							],
-							fieldKey: 'article_id',
-							name: 'articles',
-							parentKey: 'id',
-							query: {},
-							relatedKey: 'id',
-							relation: getRelation(schemaRelational.relations, 'links', 'article_id'),
-							type: 'm2o',
-							versioned: false,
-							whenCase: [],
-						},
-						{
-							alias: false,
-							fieldKey: 'id',
-							name: 'id',
-							type: 'field',
-							whenCase: [],
-						},
-					],
-					fieldKey: 'links',
-					name: 'links',
-					parentKey: 'id',
-					query: {
-						sort: ['id'],
-					},
-					relatedKey: 'id',
-					relation: getRelation(schemaRelational.relations, 'links', 'article_id'),
-					type: 'o2m',
-					versioned: false,
-					whenCase: [],
-				},
-				{
-					cases: [],
-					children: [
-						{
-							cases: [],
-							children: [
-								{
-									alias: false,
-									fieldKey: 'id',
-									name: 'id',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									alias: false,
-									fieldKey: 'title',
-									name: 'title',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									alias: false,
-									fieldKey: 'date',
-									name: 'date',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									alias: false,
-									fieldKey: 'author',
-									name: 'author',
-									type: 'field',
-									whenCase: [],
-								},
-								{
-									cases: [],
-									children: [],
-									fieldKey: 'links',
-									name: 'links',
-									parentKey: 'id',
-									query: {
-										sort: ['id'],
-									},
-									relatedKey: 'id',
-									relation: getRelation(schemaRelational.relations, 'links', 'article_id'),
-									type: 'o2m',
-									versioned: false,
-									whenCase: [],
-								},
-								{
-									cases: [],
-									children: [],
-									fieldKey: 'tags',
-									name: 'articles_tags_junction',
-									parentKey: 'id',
-									query: {
-										sort: ['id'],
-									},
-									relatedKey: 'id',
-									relation: getRelation(schemaRelational.relations, 'articles_tags_junction', 'articles_id'),
-									type: 'o2m',
-									versioned: false,
-									whenCase: [],
-								},
-							],
-							fieldKey: 'articles_id',
-							name: 'articles',
-							parentKey: 'id',
-							query: {},
-							relatedKey: 'id',
-							relation: getRelation(schemaRelational.relations, 'articles_tags_junction', 'articles_id'),
-							type: 'm2o',
-							versioned: false,
-							whenCase: [],
-						},
-						{
-							cases: [],
-							children: [
-								{
-									alias: false,
-									fieldKey: 'id',
-									name: 'id',
-									type: 'field',
-									whenCase: [],
-								},
-							],
-							fieldKey: 'tags_id',
-							name: 'tags',
-							parentKey: 'id',
-							query: {},
-							relatedKey: 'id',
-							relation: getRelation(schemaRelational.relations, 'articles_tags_junction', 'tags_id'),
-							type: 'm2o',
-							versioned: false,
-							whenCase: [],
-						},
-						{
-							alias: false,
-							fieldKey: 'id',
-							name: 'id',
-							type: 'field',
-							whenCase: [],
-						},
-					],
-					fieldKey: 'tags',
-					name: 'articles_tags_junction',
-					parentKey: 'id',
-					query: {
-						sort: ['id'],
-					},
-					relatedKey: 'id',
-					relation: getRelation(schemaRelational.relations, 'articles_tags_junction', 'articles_id'),
-					type: 'o2m',
-					versioned: false,
-					whenCase: [],
-				},
-				{
-					alias: false,
-					fieldKey: 'id',
-					name: 'id',
-					type: 'field',
-					whenCase: [],
-				},
-				{
-					alias: false,
-					fieldKey: 'title',
-					name: 'title',
-					type: 'field',
-					whenCase: [],
-				},
-				{
-					alias: false,
-					fieldKey: 'date',
-					name: 'date',
-					type: 'field',
-					whenCase: [],
-				},
-			]);
+			expect(convertWildcards).toHaveBeenCalledWith(
+				{ collection: 'articles', query: { fields: ['*'] }, versioned: false },
+				{ schema, access: null },
+			);
+
+			expect(result.map((node) => node.fieldKey)).toEqual(['id', 'title']);
 		});
 
-		test('should expand links.*.* with backlinks disabled', () => {
-			const result = parseFields(
-				{ fields: ['links.*.*'], parentCollection: 'articles', versioned: false, query: { backlink: false } },
-				{ schema: schemaRelational, access: null },
+		test('should expand the fields of a related level with the relation it was reached through', () => {
+			const context = { schema: schemaRelational, access: null };
+
+			parseFields(
+				{ collection: 'articles', versioned: true, query: { fields: ['author.*'], backlink: false } },
+				context,
 			);
 
-			expect(result).toEqual([
-				{
-					cases: [],
-					children: [
-						{
-							alias: false,
-							fieldKey: 'id',
-							name: 'id',
-							type: 'field',
-							whenCase: [],
-						},
-						{
-							alias: false,
-							fieldKey: 'article_id',
-							name: 'article_id',
-							type: 'field',
-							whenCase: [],
-						},
-					],
-					fieldKey: 'links',
-					name: 'links',
-					parentKey: 'id',
-					query: {
-						sort: ['id'],
-					},
-					relatedKey: 'id',
-					relation: getRelation(schemaRelational.relations, 'links', 'article_id'),
-					type: 'o2m',
-					versioned: false,
-					whenCase: [],
-				},
-			]);
+			expect(convertWildcards).toHaveBeenLastCalledWith(
+				{ collection: 'users', query: expect.objectContaining({ fields: ['*'], backlink: false }), versioned: true },
+				{ ...context, parentRelation: getRelation(schemaRelational.relations, 'articles', 'author') },
+			);
+
+			// convertWildcards detects the backlink by reference, so it needs the schema's own relation
+			expect(vi.mocked(convertWildcards).mock.lastCall![1].parentRelation).toBe(
+				getRelation(schemaRelational.relations, 'articles', 'author'),
+			);
 		});
 	});
 
 	describe('m2o', () => {
 		test('should parse an m2o relation', () => {
 			const result = parseFields(
-				{ fields: ['id', 'author.name'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'author.name'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -660,18 +376,30 @@ describe('parseFields', () => {
 			]);
 		});
 
+		test('should not sort m2o relations', () => {
+			parseFields(
+				{ collection: 'articles', versioned: false, query: { fields: ['author.name'] } },
+				{ schema: schemaRelational, access: null },
+			);
+
+			expect(getSort).not.toHaveBeenCalled();
+		});
+
 		test('should parse an m2o field without nested fields as a regular field', () => {
 			const result = parseFields(
-				{ fields: ['author'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['author'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
 			expect(result).toEqual([{ type: 'field', name: 'author', fieldKey: 'author', alias: false, whenCase: [] }]);
 		});
 
-		test('should replace the regular field of an m2o that is requested with nested fields as well', () => {
+		test.each([
+			['before', ['id', 'author', 'author.name']],
+			['after', ['id', 'author.name', 'author']],
+		])('should replace the regular field of an m2o requested %s its nested fields', (_, fields) => {
 			const result = parseFields(
-				{ fields: ['id', 'author', 'author.name'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -683,12 +411,7 @@ describe('parseFields', () => {
 
 		test('should resolve the alias of a relation', () => {
 			const result = parseFields(
-				{
-					fields: ['writer.name'],
-					parentCollection: 'articles',
-					versioned: false,
-					query: { alias: { writer: 'author' } },
-				},
+				{ collection: 'articles', versioned: false, query: { fields: ['writer.name'], alias: { writer: 'author' } } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -706,11 +429,9 @@ describe('parseFields', () => {
 		test('should apply the deep query of an m2o relation', () => {
 			const [node] = parseFields(
 				{
-					fields: ['author.name'],
-					parentCollection: 'articles',
+					collection: 'articles',
 					versioned: false,
-					query: {},
-					deep: { author: { _filter: { name: { _eq: 'a' } } } },
+					query: { fields: ['author.name'], deep: { author: { _filter: { name: { _eq: 'a' } } } } },
 				},
 				{ schema: schemaRelational, access: null },
 			);
@@ -721,11 +442,9 @@ describe('parseFields', () => {
 		test('should resolve the aliases of nested fields from the deep query', () => {
 			const [node] = parseFields(
 				{
-					fields: ['author.n'],
-					parentCollection: 'articles',
+					collection: 'articles',
 					versioned: false,
-					query: {},
-					deep: { author: { _alias: { n: 'name' } } },
+					query: { fields: ['author.n'], deep: { author: { _alias: { n: 'name' } } } },
 				},
 				{ schema: schemaRelational, access: null },
 			);
@@ -735,12 +454,32 @@ describe('parseFields', () => {
 				children: [{ type: 'field', name: 'name', fieldKey: 'n', alias: true, whenCase: [] }],
 			});
 		});
+
+		test.each([
+			['without a deep query', undefined],
+			['with a deep query without aliases', { author: { _limit: 1 } }],
+			['with null aliases in the deep query', { author: { _alias: null } }],
+		])('should not apply the aliases of the parent level to nested fields %s', (_, deep) => {
+			const [node] = parseFields(
+				{
+					collection: 'articles',
+					versioned: false,
+					query: { fields: ['author.name'], alias: { name: 'title' }, ...(deep && { deep }) },
+				},
+				{ schema: schemaRelational, access: null },
+			);
+
+			expect(node).toMatchObject({
+				type: 'm2o',
+				children: [{ type: 'field', name: 'name', fieldKey: 'name', alias: false }],
+			});
+		});
 	});
 
 	describe('o2m', () => {
 		test('should parse an o2m relation', () => {
 			const result = parseFields(
-				{ fields: ['id', 'links.id'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'links.id'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -767,7 +506,7 @@ describe('parseFields', () => {
 					name: 'links',
 					parentKey: 'id',
 					query: {
-						sort: ['id'],
+						sort: ['sort'],
 					},
 					relatedKey: 'id',
 					relation: getRelation(schemaRelational.relations, 'articles', 'links'),
@@ -780,7 +519,7 @@ describe('parseFields', () => {
 
 		test('should parse an o2m field without nested fields', () => {
 			const result = parseFields(
-				{ fields: ['links'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['links'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -792,57 +531,79 @@ describe('parseFields', () => {
 		test('should apply the deep query of an o2m relation', () => {
 			const [node] = parseFields(
 				{
-					fields: ['links.id'],
-					parentCollection: 'articles',
+					collection: 'articles',
 					versioned: false,
-					query: {},
-					deep: { links: { _filter: { id: { _gt: 1 } }, _limit: 5, _sort: ['-id'] } },
+					query: { fields: ['links.id'], deep: { links: { _filter: { id: { _gt: 1 } }, _limit: 5 } } },
 				},
 				{ schema: schemaRelational, access: null },
 			);
 
-			expect(node).toMatchObject({ type: 'o2m', query: { filter: { id: { _gt: 1 } }, limit: 5, sort: ['-id'] } });
+			expect(node).toMatchObject({ type: 'o2m', query: { filter: { id: { _gt: 1 } }, limit: 5 } });
 		});
 
 		test('should pass the deep query of nested relations on to their level', () => {
 			const [node] = parseFields(
 				{
-					fields: ['links.article_id.title'],
-					parentCollection: 'articles',
+					collection: 'articles',
 					versioned: false,
-					query: {},
-					deep: { links: { article_id: { _filter: { title: { _eq: 'a' } } } } },
+					query: {
+						fields: ['links.article_id.title'],
+						deep: { links: { article_id: { _filter: { title: { _eq: 'a' } } } } },
+					},
 				},
 				{ schema: schemaRelational, access: null },
 			);
 
 			expect(node).toMatchObject({
 				type: 'o2m',
-				query: { sort: ['id'] },
 				children: [{ type: 'm2o', fieldKey: 'article_id', query: { filter: { title: { _eq: 'a' } } } }],
 			});
 		});
 
-		test('should prefix the group with the foreign key, after the sort is picked', () => {
+		test('should sort o2m relations with getSort', () => {
+			const context = { schema: schemaRelational, access: null };
+
+			const [node] = parseFields({ collection: 'articles', versioned: true, query: { fields: ['links.id'] } }, context);
+
+			expect(getSort).toHaveBeenCalledWith(
+				{
+					collection: 'links',
+					query: (node as O2MNode).query,
+					relation: getRelation(schemaRelational.relations, 'articles', 'links'),
+					versioned: true,
+				},
+				context,
+			);
+
+			expect(node).toMatchObject({ type: 'o2m', query: { sort: ['sort'] } });
+		});
+
+		test('should prefix the group with the foreign key after getSort picked the sort', () => {
+			let groupAtSort: string[] | undefined;
+
+			vi.mocked(getSort).mockImplementationOnce(({ query }) => {
+				groupAtSort = [...(query?.group ?? [])];
+				return ['sort'];
+			});
+
 			const [node] = parseFields(
 				{
-					fields: ['links.id'],
-					parentCollection: 'articles',
+					collection: 'articles',
 					versioned: false,
-					query: {},
-					deep: { links: { _group: ['url'] } },
+					query: { fields: ['links.id'], deep: { links: { _group: ['url'] } } },
 				},
 				{ schema: schemaRelational, access: null },
 			);
 
-			expect(node).toMatchObject({ type: 'o2m', query: { sort: ['url'], group: ['article_id', 'url'] } });
+			expect(groupAtSort).toEqual(['url']);
+			expect(node).toMatchObject({ type: 'o2m', query: { group: ['article_id', 'url'] } });
 		});
 	});
 
 	describe('m2m', () => {
 		test('should parse an m2m relation', () => {
 			const result = parseFields(
-				{ fields: ['id', 'tags.tags_id.id'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'tags.tags_id.id'] } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -883,7 +644,7 @@ describe('parseFields', () => {
 					name: 'articles_tags_junction',
 					parentKey: 'id',
 					query: {
-						sort: ['id'],
+						sort: ['sort'],
 					},
 					relatedKey: 'id',
 					relation: getRelation(schemaRelational.relations, 'articles', 'tags'),
@@ -899,11 +660,9 @@ describe('parseFields', () => {
 		test('should parse an aliased m2o nested inside an m2a block (#27772)', () => {
 			const result = parseFields(
 				{
-					parentCollection: 'blog_blocks',
+					collection: 'blog_blocks',
 					versioned: false,
-					fields: ['item:text.a.name'],
-					query: { alias: {} },
-					deep: { 'item:text': { _alias: { a: 'author' } } },
+					query: { fields: ['item:text.a.name'], alias: {}, deep: { 'item:text': { _alias: { a: 'author' } } } },
 				},
 				{ schema: schemaM2A, access: null },
 			);
@@ -952,11 +711,9 @@ describe('parseFields', () => {
 		test('should parse a non-aliased m2o nested inside an m2a block', () => {
 			const result = parseFields(
 				{
-					parentCollection: 'blog_blocks',
+					collection: 'blog_blocks',
 					versioned: false,
-					fields: ['item:text.author.name'],
-					query: { alias: {} },
-					deep: {},
+					query: { fields: ['item:text.author.name'], alias: {}, deep: {} },
 				},
 				{ schema: schemaM2A, access: null },
 			);
@@ -1002,14 +759,32 @@ describe('parseFields', () => {
 			]);
 		});
 
+		test.each([
+			['without a deep query', undefined],
+			['with a deep query without aliases', { 'item:text': { _limit: 1 } }],
+			['with null aliases in the deep query', { 'item:text': { _alias: null } }],
+		])('should not apply the aliases of the parent level to nested fields %s', (_, deep) => {
+			const [node] = parseFields(
+				{
+					collection: 'blog_blocks',
+					versioned: false,
+					query: { fields: ['item.author'], alias: { author: 'id' }, ...(deep && { deep }) },
+				},
+				{ schema: schemaM2A, access: null },
+			);
+
+			expect(node).toMatchObject({
+				type: 'a2o',
+				children: { text: [{ type: 'field', name: 'author', fieldKey: 'author', alias: false }] },
+			});
+		});
+
 		test('should apply the deep query of every related collection', () => {
 			const [node] = parseFields(
 				{
-					parentCollection: 'blog_blocks',
+					collection: 'blog_blocks',
 					versioned: false,
-					fields: ['item:text.id'],
-					query: { alias: {} },
-					deep: { 'item:text': { _limit: 2 } },
+					query: { fields: ['item:text.id'], alias: {}, deep: { 'item:text': { _limit: 2 } } },
 				},
 				{ schema: schemaM2A, access: null },
 			);
@@ -1021,12 +796,7 @@ describe('parseFields', () => {
 			const schema = withInactiveCollection('text');
 
 			const result = parseFields(
-				{
-					parentCollection: 'blog_blocks',
-					versioned: false,
-					fields: ['item:text.id'],
-					query: { alias: {} },
-				},
+				{ collection: 'blog_blocks', versioned: false, query: { fields: ['item:text.id'], alias: {} } },
 				{ schema, access: null },
 			);
 
@@ -1037,10 +807,9 @@ describe('parseFields', () => {
 		test('should silently ignore a scope naming a collection that does not exist', () => {
 			const result = parseFields(
 				{
-					parentCollection: 'blog_blocks',
+					collection: 'blog_blocks',
 					versioned: false,
-					fields: ['item:nonexistent_collection.id'],
-					query: { alias: {} },
+					query: { fields: ['item:nonexistent_collection.id'], alias: {} },
 				},
 				{ schema: schemaM2A, access: null },
 			);
@@ -1054,10 +823,10 @@ describe('parseFields', () => {
 			['an m2o field', 'text', 'author:users.name'],
 			['an o2m field', 'blog', 'blocks:text.id'],
 			['a regular field', 'users', 'name:text.id'],
-		])('should reject the scope syntax on %s', (_, parentCollection, field) => {
+		])('should reject the scope syntax on %s', (_, collection, field) => {
 			expect(() =>
 				parseFields(
-					{ parentCollection, versioned: false, fields: [field], query: { alias: {} } },
+					{ collection, versioned: false, query: { fields: [field], alias: {} } },
 					{ schema: schemaM2A, access: null },
 				),
 			).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));
@@ -1067,12 +836,7 @@ describe('parseFields', () => {
 			const schema = withInactiveCollection('text');
 
 			const result = parseFields(
-				{
-					parentCollection: 'blog_blocks',
-					versioned: false,
-					fields: ['item.*'],
-					query: { alias: {} },
-				},
+				{ collection: 'blog_blocks', versioned: false, query: { fields: ['item.*'], alias: {} } },
 				{ schema, access: null },
 			);
 
@@ -1088,12 +852,7 @@ describe('parseFields', () => {
 			['oversized', `$FOLLOW(${'a'.repeat(500)})`],
 		])('should ignore an alias pointing to an implicit %s $FOLLOW relation', (_, follow) => {
 			const result = parseFields(
-				{
-					parentCollection: 'articles',
-					versioned: false,
-					fields: ['id', 'x.*'],
-					query: { alias: { x: follow } },
-				},
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'x.*'], alias: { x: follow } } },
 				{ schema: schemaRelational, access: null },
 			);
 
@@ -1102,18 +861,9 @@ describe('parseFields', () => {
 	});
 
 	describe('read access', () => {
-		test('should expand * to the readable fields', () => {
-			const result = parseFields(
-				{ fields: ['*'], parentCollection: 'articles', versioned: false, query: {} },
-				{ schema, access: accessTo('articles', ['id', 'title']) },
-			);
-
-			expect(result.map((node) => node.fieldKey)).toEqual(['id', 'title']);
-		});
-
 		test('should skip m2o and o2m relations to collections without read access', () => {
 			const result = parseFields(
-				{ fields: ['id', 'author.name', 'links.id'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['id', 'author.name', 'links.id'] } },
 				{
 					schema: schemaRelational,
 					access: new Map([
@@ -1131,7 +881,7 @@ describe('parseFields', () => {
 
 		test('should keep the foreign key of an m2o to a collection without read access', () => {
 			const result = parseFields(
-				{ fields: ['author', 'author.name'], parentCollection: 'articles', versioned: false, query: {} },
+				{ collection: 'articles', versioned: false, query: { fields: ['author', 'author.name'] } },
 				{ schema: schemaRelational, access: accessTo('articles', ['*']) },
 			);
 
@@ -1146,7 +896,7 @@ describe('parseFields', () => {
 
 			const parse = (versioned: boolean) =>
 				parseFields(
-					{ fields: ['author.name'], parentCollection: 'articles', versioned, query: {} },
+					{ collection: 'articles', versioned: versioned, query: { fields: ['author.name'] } },
 					{
 						schema,
 						access: new Map([
@@ -1162,7 +912,7 @@ describe('parseFields', () => {
 
 		test('should drop the related collections of an a2o relation without read access', () => {
 			const result = parseFields(
-				{ parentCollection: 'blog_blocks', versioned: false, fields: ['item.id'], query: { alias: {} } },
+				{ collection: 'blog_blocks', versioned: false, query: { fields: ['item.id'], alias: {} } },
 				{ schema: schemaM2A, access: accessTo('blog_blocks', ['*']) },
 			);
 
@@ -1171,7 +921,7 @@ describe('parseFields', () => {
 
 		test('should keep an inactive collection named through the scope syntax without read access, for validateAst to reject', () => {
 			const result = parseFields(
-				{ parentCollection: 'blog_blocks', versioned: false, fields: ['item:text.id'], query: { alias: {} } },
+				{ collection: 'blog_blocks', versioned: false, query: { fields: ['item:text.id'], alias: {} } },
 				{ schema: withInactiveCollection('text'), access: accessTo('blog_blocks', ['*']) },
 			);
 

@@ -20,71 +20,53 @@ export interface BuildAstContext {
 }
 
 /**
- * First step of reading data: turns a collection + query into an AST.
- * Resolves the requested fields (wildcards, aliases, functions, nested relations) into a tree of nodes,
- * each holding the query for its level. With `versioned`, each level splits off its version system fields into a
- * version node, and relations get the column that links them to versions.
- * Performs no permission checks: wildcards expand to every field and relations are included regardless of access.
- * The result has to go through `validateAst` before `runAst`, which drops what the user can't read.
+ * Turns a query into an AST, the first step of reading data. The requested fields
+ * are resolved into a tree of nodes, each holding the query of its level.
+ *
+ * Wildcards only expand to readable fields and relations to collections without read access are skipped, all other
+ * permissions are checked by `validateAst`, which must run before `runAst`.
+ *
+ * @returns The root node, without `fields` and `deep` in its query as they're resolved into its children
  */
 export function buildAst(options: BuildAstOptions, context: BuildAstContext): AST {
-	options.query = cloneDeep(options.query);
+	const { fields: requestedFields, deep, ...query } = cloneDeep(options.query);
 
-	let fields = options.query.fields ?? ['*'];
+	let fields = requestedFields ?? ['*'];
 
-	/**
-	 * When using aggregate functions, you can't have any other regular fields
-	 * selected. This makes sure you never end up in a non-aggregate fields selection error
-	 */
-	if (!isEmpty(options.query.aggregate)) {
+	// Aggregates can't be selected alongside regular fields
+	if (!isEmpty(query.aggregate)) {
 		fields = [];
 	}
 
-	/**
-	 * Similarly, when grouping on a specific field, you can't have other non-aggregated fields.
-	 * The group query will override the fields query
-	 */
-	if (options.query.group) {
-		fields = options.query.group;
+	// Grouped queries can only select the grouped fields
+	if (query.group) {
+		fields = query.group;
 	}
 
 	fields = uniq(fields);
 
 	const versioned = options.versioned ?? false;
 
-	if (versioned) delete options.query.version;
+	if (versioned) delete query.version;
 
 	const ast: AST = {
 		type: 'root',
 		name: options.collection,
-		query: options.query,
+		query,
 		children: [],
 		cases: [],
 		versioned,
 	};
 
-	const deep = options.query.deep || {};
-
-	// Prevent fields/deep from showing up in the query object in further use
-	delete options.query.fields;
-	delete options.query.deep;
-
-	// When no group by is supplied, but an aggregate function is used, only a single row will be
-	// returned. In those cases, we'll ignore the sort field altogether
-	if (!isEmpty(options.query.aggregate) && isEmpty(options.query.group)) {
-		delete options.query.sort;
+	// Ungrouped aggregates return a single row, so there's nothing to sort
+	if (!isEmpty(query.aggregate) && isEmpty(query.group)) {
+		delete query.sort;
 	} else {
-		options.query.sort = getSort({ collection: options.collection, query: options.query, versioned }, context);
+		query.sort = getSort({ collection: options.collection, query, versioned }, context);
 	}
 
 	ast.children = parseFields(
-		{
-			parentCollection: options.collection,
-			fields,
-			query: options.query,
-			deep,
-			versioned,
-		},
+		{ collection: options.collection, query: { ...query, fields, deep: deep ?? {} }, versioned },
 		context,
 	);
 

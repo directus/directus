@@ -9,9 +9,7 @@ import { isRelationTraversable } from '../utils/is-relation-traversable.js';
 
 export interface ConvertWildcardsOptions {
 	collection: string;
-	fields: string[];
-	alias: Query['alias'];
-	backlink: boolean | undefined;
+	query: Pick<Query, 'fields' | 'alias' | 'backlink'>;
 	/**
 	 * Expand wildcards to version system fields as well: `*` to `directus_version` (its id), `*.*` and
 	 * `directus_version.*` to all of its keys
@@ -32,12 +30,14 @@ const VERSION_FIELDS = Object.keys(VERSION_SYSTEM_FIELDS).map((key) => `${VERSIO
  * into a relation are passed on as nested wildcards (e.g. `*.*` becomes `author.*`). Explicitly requested fields are
  * kept as-is, without permission checks (handled by `validateAst`).
  *
- * @param options The collection, requested fields and query options (`alias`, `backlink` and `versioned`)
+ * @param options The collection, its query (`fields`, `alias` and `backlink`) and `versioned`
  * @param context The schema, read permissions and relation through which the collection was reached
  * @returns The fields of this level, with wildcards expanded.
  */
 export function convertWildcards(options: ConvertWildcardsOptions, context: ConvertWildCardsContext): string[] {
-	const { collection, backlink, versioned } = options;
+	const { collection, versioned } = options;
+	const { alias, backlink } = options.query;
+	const fields = options.query.fields ?? [];
 	const { schema } = context;
 
 	const fieldsInCollection = Object.keys(schema.collections[collection]!.fields);
@@ -49,7 +49,7 @@ export function convertWildcards(options: ConvertWildcardsOptions, context: Conv
 		? fieldsInCollection
 		: fieldsInCollection.filter((field) => rules.some((rule) => rule.fields.has(field)));
 
-	if (options.fields.some((field) => field.includes('*')) === false) return [...options.fields];
+	if (fields.some((field) => field.includes('*')) === false) return [...fields];
 
 	// Fields `*` expands to, and the relations among them `*.*` nests into
 	const wildcardFields: string[] = [];
@@ -80,7 +80,7 @@ export function convertWildcards(options: ConvertWildcardsOptions, context: Conv
 	}
 
 	// Aliases of fields that can't be read or don't exist, or of json paths that can't be parsed, are left out
-	const aliases = Object.entries(options.alias ?? {}).filter(([, value]) => {
+	const aliases = Object.entries(alias ?? {}).filter(([, value]) => {
 		const field = extractFieldName(value);
 		return field !== null && wildcardFields.includes(field);
 	});
@@ -94,7 +94,7 @@ export function convertWildcards(options: ConvertWildcardsOptions, context: Conv
 		...(versioned ? VERSION_FIELDS : []),
 	];
 
-	return options.fields.flatMap((field) => {
+	return fields.flatMap((field) => {
 		if (field === '*') return expandLevel();
 
 		// `*.<rest>` passes `<rest>` on to every relation, e.g. `*.*.*` becomes `author.*.*`
