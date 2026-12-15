@@ -199,7 +199,6 @@ describe('o2m', () => {
 
 	const nestedNode: NestedCollectionNode = {
 		type: 'o2m',
-		defaultSort: false,
 		versioned: false,
 		name: 'o2m',
 		children: [],

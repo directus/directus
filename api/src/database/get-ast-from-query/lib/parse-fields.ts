@@ -32,9 +32,14 @@ export interface ParseFieldsContext {
 }
 
 /**
- * Turn the requested fields of a collection into the children of its AST node. Doesn't check permissions, see
- * `validateAst`. Fields can be listed both as a regular field and as a nested relation, which `validateAst` deduplicates
- * once it knows whether the relation can be read.
+ * Builds the children of a collection's AST node from the requested fields. The wildcards of each level are expanded by
+ * `convertWildcards` as it is reached.
+ *
+ * Permissions are checked by `validateAst`.
+ *
+ * @returns The child nodes, in the order their root fields were first requested. Fields that are also requested as a
+ * nested relation are only returned as the relation.
+ * @throws ForbiddenError if a `field:collection` scope is used on a field that isn't an a2o
  */
 export function parseFields(options: ParseFieldsOptions, context: ParseFieldsContext): ChildNode[] {
 	const fields = options.fields
@@ -51,12 +56,6 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 		: [];
 
 	const children: ChildNode[] = [];
-
-	// Regular fields the nested relation of the same key took the place of, f.e. `author` of `*,author.name`
-	const replacedFields = new Map<number, ChildNode>();
-
-	// Relational fields with at least one nested field requested by name, the others only come from wildcards
-	const explicitRelationalFields = new Set<string>();
 
 	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
 
@@ -139,7 +138,6 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 					relatedCollection: options.parentCollection,
 					whenCase: [],
 					cases: [],
-					...(implicit.has(fieldKey) && { implicit: true }),
 				};
 
 				continue;
@@ -175,8 +173,6 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			}
 
 			trackRootFieldOrder(rootField);
-
-			if (!implicit.has(fieldKey)) explicitRelationalFields.add(rootField);
 
 			if (rootField in relationalStructure === false) {
 				if (collectionScope) {
@@ -214,14 +210,7 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				continue;
 			}
 
-			children[trackRootFieldOrder(fieldKey)] = {
-				type: 'field',
-				name,
-				fieldKey,
-				whenCase: [],
-				alias,
-				...(implicit.has(fieldKey) && { implicit: true }),
-			};
+			children[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, whenCase: [], alias };
 		}
 	}
 
@@ -275,7 +264,6 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				cases: {},
 				whenCase: [],
 				versioned: options.versioned,
-				defaultSort: false,
 			};
 
 			for (const relatedCollection of collections) {
@@ -334,17 +322,13 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				cases: [],
 				whenCase: [],
 				versioned: options.versioned,
-				defaultSort: false,
 			};
 
 			if (isO2MNode(child)) {
-				const { sort, defaultSort } = getSort(
+				child.query.sort = getSort(
 					{ collection: relation.collection, sort: child.query.sort, group: child.query.group, relation },
 					context,
 				);
-
-				child.query.sort = sort;
-				child.defaultSort = defaultSort;
 			}
 
 			if (isO2MNode(child) && child.query.group && child.query.group[0] !== relation.field) {
@@ -354,23 +338,25 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 			}
 		}
 
-		if (child && !explicitRelationalFields.has(fieldKey)) child.implicit = true;
-
 		if (child) {
-			const index = trackRootFieldOrder(fieldKey);
-			const replaced = children[index];
-
-			if (replaced?.type === 'field') replacedFields.set(index, replaced);
-
-			children[index] = child;
+			children[trackRootFieldOrder(fieldKey)] = child;
 		}
 	}
 
-	// Keeps the replaced fields, as the relation may be dropped by `validateAst` if it can't be read. Skips the indexes of
-	// relations that weren't added.
-	return children.flatMap((child, index) => {
-		const replaced = replacedFields.get(index);
-		return replaced ? [replaced, child] : [child];
+	// Deduplicate any children fields that are included both as a regular field, and as a nested m2o field
+	// Version nodes are keyed by their system key, which may equal a regular field's key
+	const nestedCollectionNodes = children.filter(
+		(childNode) => childNode.type !== 'field' && childNode.type !== 'version',
+	);
+
+	return children.filter((childNode) => {
+		const existsAsNestedRelational = !!nestedCollectionNodes.find(
+			(nestedCollectionNode) => childNode.fieldKey === nestedCollectionNode.fieldKey,
+		);
+
+		if (childNode.type === 'field' && existsAsNestedRelational) return false;
+
+		return true;
 	});
 }
 

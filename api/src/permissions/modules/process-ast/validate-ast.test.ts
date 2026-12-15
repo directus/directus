@@ -433,8 +433,7 @@ describe('requirements', () => {
 	};
 
 	function validate({ action, requirements, permissions = [] }: ValidateOptions) {
-		// Called before pruning, to know which permissions to fetch, and after
-		vi.mocked(getFieldAccess).mockReturnValueOnce(requirements).mockReturnValueOnce(requirements);
+		vi.mocked(getFieldAccess).mockReturnValueOnce(requirements);
 
 		vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
 
@@ -729,7 +728,7 @@ describe('requirements', () => {
 	});
 });
 
-describe('pruning', () => {
+describe('ASTs from getAstFromQuery', () => {
 	const schema = new SchemaBuilder()
 		.collection('articles', (c) => {
 			c.field('id').id();
@@ -773,15 +772,6 @@ describe('pruning', () => {
 		return validateAst({ ast, action: 'read', accountability }, context);
 	}
 
-	test('drops what a wildcard expands to that is not readable before validating', async () => {
-		grantRead({ articles: ['id'] });
-
-		const ast = await validate('articles', { fields: ['*.*'] });
-
-		expect(ast.children.map((child) => child.fieldKey)).toEqual(['id']);
-		expect(ast.query.sort).toEqual(['id']);
-	});
-
 	test('rejects a field that is not readable when requested by name', async () => {
 		grantRead({ articles: ['id'] });
 
@@ -794,51 +784,6 @@ describe('pruning', () => {
 		grantRead({ articles: ['id'] });
 
 		await expect(validate('articles', { fields: ['id'], sort: ['title'] })).rejects.toThrow(ForbiddenError);
-	});
-
-	test('fetches the permissions of collections that are pruned', async () => {
-		grantRead({ articles: ['*'] });
-
-		const ast = await validate('articles', { fields: ['id', 'author.id'] });
-
-		expect(ast.children.map((child) => child.fieldKey)).toEqual(['id']);
-
-		expect(fetchPermissions).toHaveBeenCalledOnce();
-		expect(vi.mocked(fetchPermissions).mock.calls[0]![0].collections).toEqual(['articles', 'users']);
-	});
-
-	test('prunes with the permissions of the action, not the read permissions', async () => {
-		vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
-
-		vi.mocked(fetchPermissions).mockImplementation(async (options) =>
-			options.action === 'update'
-				? [
-						{
-							policy: 'test-policy-1',
-							collection: 'articles',
-							action: 'update',
-							fields: ['*'],
-							permissions: {},
-							validation: null,
-							presets: null,
-						},
-					]
-				: [],
-		);
-
-		const ast: AST = {
-			type: 'root',
-			name: 'articles',
-			query: {},
-			children: [{ type: 'field', name: 'title', fieldKey: 'title', whenCase: [], alias: false }],
-			cases: [],
-			versioned: false,
-			defaultSort: false,
-		};
-
-		await validateAst({ ast, action: 'update', accountability }, { schema } as Context);
-
-		expect(ast.children.map((child) => child.fieldKey)).toEqual(['title']);
 	});
 
 	test('rejects an inactive collection named through the a2o scope syntax', async () => {

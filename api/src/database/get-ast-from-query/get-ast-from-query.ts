@@ -61,7 +61,6 @@ export function getAstFromQuery(options: GetAstFromQueryOptions, context: GetAst
 		children: [],
 		cases: [],
 		versioned,
-		defaultSort: false,
 	};
 
 	const deep = options.query.deep || {};

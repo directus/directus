@@ -9,7 +9,6 @@ import type { Context } from '../../types.js';
 import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
 import { getFieldAccess } from './lib/field-access.js';
 import { injectCases } from './lib/inject-cases.js';
-import { pruneAst } from './lib/prune-ast.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
 
@@ -22,7 +21,7 @@ export interface ValidateAstOptions {
 /**
  * Second step of reading data: validates an AST from `getAstFromQuery` against the schema and the
  * accountability's permissions, before it is executed with `runAst`.
- * First drops what the user can't access but didn't request by name, see `pruneAst`. Then throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing
+ * Throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing
  * (including read access to the shadow tables of versioned nodes and the fields their filters read from them). Versioned
  * nodes can be read with access to only the live collection's fields or only the shadow table's, see `getFieldAccess`.
  * For non-admins, also injects the permission rules as `cases` into the AST, which `runAst` uses to
@@ -31,12 +30,13 @@ export interface ValidateAstOptions {
 export async function validateAst(options: ValidateAstOptions, context: Context) {
 	const { ast, action, accountability } = options;
 
+	const requirements = getFieldAccess(ast, context);
+
 	let permissions: Permission[] | null = null;
 	let readPermissions: Permission[] | null = null;
 
 	if (!isAdmin(accountability)) {
-		// Pruning only removes from the AST, so its collections cover the ones of the pruned AST
-		const collections = uniq(getFieldAccess(ast, context).flatMap(({ grantedBy }) => grantedBy));
+		const collections = uniq(requirements.flatMap(({ grantedBy }) => grantedBy));
 		const policies = await fetchPolicies(accountability, context);
 
 		const fetchFor = (action: PermissionsAction) =>
@@ -45,10 +45,6 @@ export async function validateAst(options: ValidateAstOptions, context: Context)
 		permissions = await fetchFor(action);
 		readPermissions = action === 'read' ? permissions : await fetchFor('read');
 	}
-
-	pruneAst(ast, permissions, context);
-
-	const requirements = getFieldAccess(ast, context);
 
 	// Every collection the query traverses into has to be active, not just the one it is addressed at
 	for (const collection of uniq(requirements.map(({ collection }) => collection))) {

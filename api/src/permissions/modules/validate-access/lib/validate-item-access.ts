@@ -76,7 +76,6 @@ export async function validateItemAccess(
 			[],
 		cases: [],
 		versioned: false,
-		defaultSort: false,
 	};
 
 	await validateAst({ ast, ...options }, context);

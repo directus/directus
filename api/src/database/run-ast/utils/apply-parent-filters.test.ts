@@ -63,7 +63,6 @@ function m2oNode(overrides: Partial<M2ONode> = {}): M2ONode {
 function o2mNode(overrides: Partial<O2MNode> = {}): O2MNode {
 	return {
 		type: 'o2m',
-		defaultSort: false,
 		versioned: false,
 		name: 'articles',
 		fieldKey: 'articles',

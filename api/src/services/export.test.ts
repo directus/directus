@@ -189,7 +189,6 @@ test('Get the headings for CSV export from the field node tree', () => {
 		},
 		{
 			type: 'o2m',
-			defaultSort: false,
 			versioned: false,
 			name: 'headlines',
 			fieldKey: 'headings',
@@ -246,7 +245,6 @@ test('Get the headings for CSV export from the field node tree', () => {
 		},
 		{
 			type: 'o2m',
-			defaultSort: false,
 			versioned: false,
 			name: 'articles_m2a',
 			fieldKey: 'some-m2a',

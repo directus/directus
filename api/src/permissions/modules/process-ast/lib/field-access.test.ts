@@ -47,7 +47,6 @@ describe('getFieldAccess', () => {
 	test('Extracts fields from children and query', () => {
 		const ast: DeepPartial<AST> = {
 			type: 'root',
-			defaultSort: false,
 			versioned: false,
 			name: 'articles',
 			query: {
@@ -159,12 +158,9 @@ describe('getFieldAccess', () => {
 		children: (NestedCollectionNode | FieldNode | FunctionFieldNode)[],
 		schema: SchemaOverview,
 	) {
-		return getFieldsByPath(
-			{ type: 'root', name: collection, children, query: {}, cases: [], versioned: false, defaultSort: false },
-			{
-				schema,
-			} as Context,
-		);
+		return getFieldsByPath({ type: 'root', name: collection, children, query: {}, cases: [], versioned: false }, {
+			schema,
+		} as Context);
 	}
 
 	function createFieldMap({ read, action }: { read?: PathFields; action?: PathFields } = {}) {
@@ -388,7 +384,6 @@ describe('getFieldAccess', () => {
 			const children: DeepPartial<NestedCollectionNode>[] = [
 				{
 					type: 'o2m',
-					defaultSort: false,
 					versioned: false,
 					fieldKey: 'test-o2m-a',
 					relation: {
@@ -405,7 +400,6 @@ describe('getFieldAccess', () => {
 				},
 				{
 					type: 'o2m',
-					defaultSort: false,
 					versioned: false,
 					fieldKey: 'test-o2m-b',
 					relation: {
@@ -445,7 +439,6 @@ describe('getFieldAccess', () => {
 			const children: DeepPartial<NestedCollectionNode>[] = [
 				{
 					type: 'o2m',
-					defaultSort: false,
 					versioned: false,
 					fieldKey: 'test-o2m-a',
 					relation: {
@@ -579,7 +572,6 @@ describe('getFieldAccess', () => {
 			const fieldMap = getFieldsByPath(
 				{
 					type: 'root',
-					defaultSort: false,
 					versioned: false,
 					name: 'articles',
 					children,
@@ -613,7 +605,6 @@ describe('getFieldAccess', () => {
 			const fieldMap = getFieldsByPath(
 				{
 					type: 'root',
-					defaultSort: false,
 					versioned: false,
 					name: 'articles',
 					children,
@@ -641,7 +632,6 @@ describe('getFieldAccess', () => {
 		test('adds version system fields to the requirements of versioned levels', () => {
 			const ast = {
 				type: 'root',
-				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: {
@@ -674,7 +664,6 @@ describe('getFieldAccess', () => {
 		test('requires read access to related collections whose version system fields are filtered on', () => {
 			const ast = {
 				type: 'root',
-				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: { filter: { author: { directus_version: { name: { _eq: 'Draft' } } } } },
@@ -695,7 +684,6 @@ describe('getFieldAccess', () => {
 		test('keeps version system fields that do not exist for validatePathExistence to reject', () => {
 			const ast = {
 				type: 'root',
-				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: { filter: { author: { directus_version: { nope: { _eq: 1 } } } } },
@@ -722,7 +710,6 @@ describe('getFieldAccess', () => {
 
 			const ast = {
 				type: 'root',
-				defaultSort: false,
 				name: 'articles',
 				versioned: true,
 				query: { filter: { author: { name: { _eq: 'Jane' } } }, sort: ['title'] },
@@ -789,7 +776,6 @@ describe('getFieldAccess', () => {
 		test('treats directus_version as a field on levels that are not versioned', () => {
 			const ast = {
 				type: 'root',
-				defaultSort: false,
 				versioned: false,
 				name: 'articles',
 				query: { filter: { directus_version: { name: { _eq: 'Draft' } } } },
@@ -819,7 +805,7 @@ describe('getFieldAccess', () => {
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
 			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false },
 				{
 					schema,
 				} as Context,
@@ -853,7 +839,7 @@ describe('getFieldAccess', () => {
 			};
 
 			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false },
 				{
 					schema,
 				} as Context,
@@ -895,7 +881,7 @@ describe('getFieldAccess', () => {
 			};
 
 			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false },
 				{
 					schema,
 				} as Context,
@@ -925,7 +911,7 @@ describe('getFieldAccess', () => {
 			};
 
 			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false },
 				{
 					schema,
 				} as Context,
@@ -986,7 +972,7 @@ describe('getFieldAccess', () => {
 			};
 
 			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{ type: 'root', name: 'test-collection', query, children: [], cases: [], versioned: false },
 				{
 					schema,
 				} as Context,
@@ -1021,7 +1007,7 @@ describe('getFieldAccess', () => {
 			const schema: DeepPartial<SchemaOverview> = { relations: [] };
 
 			const fieldMap = getFieldsByPath(
-				{ type: 'root', name: 'articles', query, children: [], cases: [], versioned: false, defaultSort: false },
+				{ type: 'root', name: 'articles', query, children: [], cases: [], versioned: false },
 				{
 					schema,
 				} as Context,
