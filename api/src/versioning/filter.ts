@@ -12,7 +12,7 @@ import { getA2ORelatedCollection } from './schema.js';
 export type FilterContext = {
 	schema: SchemaOverview;
 	versioning: VersioningHelper;
-	/** Read rules the conditions on fields are limited by, see `restrictToGrantedRows`. Full access when missing */
+	/** Read rules the conditions on fields are limited by, see `rewriteField`. Full access when missing */
 	rules?: ActionRules | null;
 };
 
@@ -54,7 +54,7 @@ export function rewriteFilter(filter: Filter, options: FilterOptions, context: F
 				conditions.push(...rewriteLiveSystemFilter(value as Record<string, Record<string, unknown>>, options, context));
 			}
 		} else {
-			const rewritten = restrictToGrantedRows(key, rewriteField(key, value, options, context), options, context);
+			const rewritten = rewriteField(key, value, options, context);
 
 			if ('_and' in rewritten || '_or' in rewritten) conditions.push(rewritten);
 			else Object.assign(result, rewritten);
@@ -65,37 +65,6 @@ export function rewriteFilter(filter: Filter, options: FilterOptions, context: F
 	if (Object.keys(result).length > 0) conditions.unshift(result as Filter);
 
 	return { _and: conditions } as Filter;
-}
-
-/**
- * Limit the condition on a field to the rows whose rules grant reading the field. `validateAst` allows filtering on a
- * field that either the live collection or its shadow table grants, but filters use the columns as they are, so the
- * condition only matches the rows of the side that grants it: live items and `published` versions with the rules of
- * the live collection, other versions with the ones of the shadow table.
- */
-function restrictToGrantedRows(key: string, filter: Filter, options: FilterOptions, context: FilterContext): Filter {
-	const { rules, schema } = context;
-
-	// `$FOLLOW` isn't a field, it only requires access to the related collection
-	if (!rules || isImplicitRelation(key)) return filter;
-
-	const { fieldName } = parseFilterKey(key.split(':')[0]!);
-	const { live, shadow } = getRowCollections(schema, options.collection);
-
-	const grants = (collection: string | null) =>
-		collection !== null &&
-		(rules.get(collection) ?? []).some((rule) => rule.fields.has('*') || rule.fields.has(fieldName));
-
-	const liveGranted = grants(live);
-	const versionsGranted = options.hasSystemFields && grants(shadow);
-
-	if (liveGranted && (versionsGranted || !options.hasSystemFields)) return filter;
-
-	if (!liveGranted && !versionsGranted) return never(schema, options.collection);
-
-	return {
-		_and: [filter, { [VERSION_SYSTEM_FIELDS.type]: { [liveGranted ? '_eq' : '_neq']: 'published' } }],
-	} as Filter;
 }
 
 /**
@@ -157,21 +126,43 @@ function rewriteLiveSystemFilter(
  * Rewrite the filter on a single field. Filters on m2o and a2o relations match either the linked live item or the
  * referenced version. An a2o filter is scoped to a related collection, `item:articles`, and so is its version reference,
  * `version_ref_item:articles`.
+ *
+ * `validateAst` allows filtering on a field that either the live collection or its shadow table grants, but filters use
+ * the columns as they are, so the condition only matches the rows of the sides whose read rules grant the field: live
+ * items and `published` versions with the rules of the live collection, other versions with the ones of the shadow
+ * table.
  */
 function rewriteField(key: string, value: unknown, options: FilterOptions, context: FilterContext): Filter {
-	const unchanged = { [key]: value } as Filter;
+	const { schema, rules } = context;
+	const [field, collection] = key.split(':') as [string, string | undefined];
+	let typeCondition: Filter | null = null;
+
+	// `$FOLLOW` isn't a field, it only requires access to the related collection
+	if (rules && !key.startsWith('_') && !isImplicitRelation(key)) {
+		const { fieldName } = parseFilterKey(field);
+		const { live, shadow } = getRowCollections(schema, options.collection);
+
+		const grants = (grantor: string | null) =>
+			grantor !== null && (rules.get(grantor) ?? []).some((rule) => rule.fields.has('*') || rule.fields.has(fieldName));
+
+		const liveGranted = grants(live);
+		const versionsGranted = options.hasSystemFields && grants(shadow);
+
+		if (!liveGranted && !versionsGranted) return never(schema, options.collection);
+
+		if (options.hasSystemFields && liveGranted !== versionsGranted) {
+			typeCondition = { [VERSION_SYSTEM_FIELDS.type]: { [liveGranted ? '_eq' : '_neq']: 'published' } } as Filter;
+		}
+	}
+
+	const restrict = (filter: Filter) => (typeCondition ? ({ _and: [filter, typeCondition] } as Filter) : filter);
+	const unchanged = restrict({ [key]: value } as Filter);
 
 	if (!isPlainObject(value) || key.startsWith('_') || isFieldCondition(value as Record<string, unknown>)) {
 		return unchanged;
 	}
 
-	const [field, collection] = key.split(':') as [string, string | undefined];
-
-	const { relation, relationType, oppositeCollection } = getRelationInfo(
-		context.schema.relations,
-		options.collection,
-		field,
-	);
+	const { relation, relationType, oppositeCollection } = getRelationInfo(schema.relations, options.collection, field);
 
 	const rewriteAt = (target: string, versioned: boolean) =>
 		rewriteFilter(value as Filter, { collection: target, hasSystemFields: versioned, references: versioned }, context);
@@ -179,10 +170,7 @@ function rewriteField(key: string, value: unknown, options: FilterOptions, conte
 	let live: Filter;
 	let version: Filter | null = null;
 	const referenceField = context.versioning.getVersionReferenceField(field);
-
-	const reference = options.references
-		? getRelationInfo(context.schema.relations, options.collection, referenceField)
-		: null;
+	const reference = options.references ? getRelationInfo(schema.relations, options.collection, referenceField) : null;
 
 	if (collection) {
 		if (relationType !== 'a2o' || !relation?.meta?.one_allowed_collections?.includes(collection)) return unchanged;
@@ -193,13 +181,13 @@ function rewriteField(key: string, value: unknown, options: FilterOptions, conte
 
 		// The version reference is scoped by the same collection field, see `getA2ORelatedCollection`
 		if (reference?.relationType === 'a2o' && reference.relation!.meta?.one_allowed_collections?.includes(collection)) {
-			const shadow = getA2ORelatedCollection(context.schema, reference.relation!, collection);
+			const shadow = getA2ORelatedCollection(schema, reference.relation!, collection);
 			version = nestA2O(referenceField, collectionField, collection, rewriteAt(shadow, true));
 		}
 	} else if (oppositeCollection && relationType === 'o2m') {
 		const nested = rewriteAt(oppositeCollection, false);
 
-		return Object.keys(nested).length > 0 ? nestFilter(key, nested) : ({ [key]: nested } as Filter);
+		return restrict(Object.keys(nested).length > 0 ? nestFilter(key, nested) : ({ [key]: nested } as Filter));
 	} else if (oppositeCollection && relationType === 'm2o') {
 		live = nestOrExists(key, rewriteAt(oppositeCollection, false));
 
@@ -210,9 +198,9 @@ function rewriteField(key: string, value: unknown, options: FilterOptions, conte
 		return unchanged;
 	}
 
-	if (!version) return live;
+	if (!version) return restrict(live);
 
-	return { _or: [live, { _and: [{ [field]: { _null: true } }, version] }] } as Filter;
+	return restrict({ _or: [live, { _and: [{ [field]: { _null: true } }, version] }] } as Filter);
 }
 
 /**

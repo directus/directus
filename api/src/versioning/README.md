@@ -113,8 +113,8 @@ the versions their filters reach through version references (`versioning.referen
 and either the collection or its shadow table (`withShadowCollection`) may grant their fields.
 
 Filters use the columns as they are, without the cases of the fields, so `rewriteFilter` limits the condition on each
-field to the rows of the sides that grant it (`restrictToGrantedRows`): live items and `published` versions with the
-rules of the collection, other versions with the ones of its shadow table. A field only the collection grants matches
+field to the rows of the sides that grant it (`rewriteField`): live items and `published` versions with the rules of the
+collection, other versions with the ones of its shadow table. A field only the collection grants matches
 `version_type = 'published'`, one only the shadow table grants `version_type <> 'published'`, on the rows of the level
 and on the referenced rows of the shadow tables alike. Live related items never match a field only the shadow table
 grants. Sorts and aggregates still use the columns of both sides.
