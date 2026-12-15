@@ -10,17 +10,17 @@ import { injectCases } from './lib/inject-cases.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
 
-export interface ValidateAstOptions {
+export interface ValidateAstOptions<A extends PermissionsAction = PermissionsAction> {
 	/**
 	 * Action of the request, required for the fields it returns: the selected fields and the fields of `aggregate` and
 	 * `group`. Fields only used to find the items, in `filter` and `sort`, require `read`
 	 */
-	action: PermissionsAction;
+	action: A;
 }
 
-export interface ValidateAstContext {
+export interface ValidateAstContext<A extends PermissionsAction = PermissionsAction> {
 	schema: SchemaOverview;
-	access: Access | null;
+	access: Access<A> | null;
 }
 
 /**
@@ -35,7 +35,11 @@ export interface ValidateAstContext {
  * @throws {CollectionInactiveError} For inactive collections otherwise
  * @returns The AST, with the cases injected in place
  */
-export function validateAst(ast: AST, options: ValidateAstOptions, context: ValidateAstContext): ValidatedAST {
+export function validateAst<A extends PermissionsAction>(
+	ast: AST,
+	options: ValidateAstOptions<A>,
+	context: ValidateAstContext<A>,
+): ValidatedAST {
 	const { action } = options;
 	const { schema, access } = context;
 
@@ -47,24 +51,24 @@ export function validateAst(ast: AST, options: ValidateAstOptions, context: Vali
 		if (isCollectionActive(schema.collections[collection]!)) continue;
 
 		// Treat inactive collections as nonexistent when access is denied
-		if (access && !access[action]?.get(collection)?.length) {
+		if (access && !access[action].get(collection)?.length) {
 			throw createCollectionForbiddenError(path, collection);
 		}
 
 		throw new CollectionInactiveError({ collection });
 	}
 
-	if (!access) return ast as ValidatedAST;
+	if (access === null) return ast as ValidatedAST;
 
 	for (const { path, collection, action, fields, versioned } of requirements) {
 		// Either the live collection or its shadow collection may grant access for versioned queries
 		const grantors = versioned ? withShadowCollection(schema, collection) : [collection];
-		const rules = grantors.flatMap((grantor) => access[action]?.get(grantor) ?? []);
+		const rules = grantors.flatMap((grantor) => access[action].get(grantor) ?? []);
 
 		validatePathPermissions(path, collection, fields, rules);
 	}
 
-	injectCases(ast, access[action] ?? new Map(), schema);
+	injectCases(ast, access[action], schema);
 
 	return ast as ValidatedAST;
 }

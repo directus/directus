@@ -2,6 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import type { Filter, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { describe, expect, test } from 'vitest';
+import { toRule } from '../__utils__/access.js';
 import type { SchemaHelper } from '../database/helpers/schema/types.js';
 import { VersioningHelper } from '../database/helpers/versioning/types.js';
 import {
@@ -239,7 +240,7 @@ describe('rewriteFilter with read rules', () => {
 		},
 	} as unknown as SchemaOverview;
 
-	const rule = (...fields: string[]) => ({ filter: {}, fields: new Set(fields) });
+	const rule = (...fields: string[]) => toRule({ fields });
 
 	function rewriteWithRules(filter: Filter, rules: Record<string, string[]>) {
 		return rewrite(

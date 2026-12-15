@@ -1,6 +1,6 @@
 import type { Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
-import type { Access } from '../../../permissions/types.js';
+import type { RawAccess } from '../../../permissions/types.js';
 import { VERSION_FIELD, VERSION_SYSTEM_FIELDS } from '../../../services/version-tables/constants.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
@@ -20,7 +20,7 @@ export interface ConvertWildcardsOptions {
 export interface ConvertWildCardsContext {
 	schema: SchemaOverview;
 	parentRelation?: Relation;
-	access: Access | null;
+	access: RawAccess | null;
 }
 
 const VERSION_FIELDS = Object.keys(VERSION_SYSTEM_FIELDS).map((key) => `${VERSION_FIELD}.${key}`);

@@ -5,17 +5,21 @@ import { knex } from 'knex';
 import { MockClient } from 'knex-mock-client';
 import { beforeEach, describe, expect, type MockedFunction, test, vi } from 'vitest';
 import applyQuery from '../database/run-ast/lib/apply-query/index.js';
-import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { createDefaultAccountability } from '../permissions/utils/create-default-accountability.js';
+import { fetchRawPermissions } from '../permissions/utils/fetch-raw-permissions.js';
 import { getCases } from '../permissions/utils/get-cases.js';
 import { MetaService } from './meta.js';
 
 vi.mock('../database/run-ast/lib/apply-query/index.js', () => ({ default: vi.fn() }));
 
-vi.mock('../permissions/lib/fetch-permissions.js', () => ({
-	fetchPermissions: vi.fn(),
+vi.mock('../permissions/utils/fetch-raw-permissions.js', () => ({
+	fetchRawPermissions: vi.fn(),
+}));
+
+vi.mock('../permissions/utils/fetch-dynamic-variable-data.js', () => ({
+	fetchDynamicVariableData: vi.fn(async () => ({})),
 }));
 
 vi.mock('../permissions/lib/fetch-policies.js', () => ({
@@ -193,7 +197,7 @@ describe('MetaService', () => {
 
 			expect(validateAccess).not.toHaveBeenCalled();
 			expect(fetchPolicies).not.toHaveBeenCalled();
-			expect(fetchPermissions).not.toHaveBeenCalled();
+			expect(fetchRawPermissions).not.toHaveBeenCalled();
 			expect(result).toBe(10);
 		});
 
@@ -216,7 +220,7 @@ describe('MetaService', () => {
 
 			expect(validateAccess).not.toHaveBeenCalled();
 			expect(fetchPolicies).not.toHaveBeenCalled();
-			expect(fetchPermissions).not.toHaveBeenCalled();
+			expect(fetchRawPermissions).not.toHaveBeenCalled();
 			expect(result).toBe(10);
 		});
 
@@ -227,7 +231,7 @@ describe('MetaService', () => {
 				const service = new MetaService({ knex: db, accountability, schema: mockSchema });
 
 				vi.mocked(fetchPolicies).mockResolvedValue([]);
-				vi.mocked(fetchPermissions).mockResolvedValue([]);
+				vi.mocked(fetchRawPermissions).mockResolvedValue([]);
 				vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
 
 				vi.mocked(applyQuery).mockReturnValue({
@@ -292,7 +296,7 @@ describe('MetaService', () => {
 
 			vi.mocked(validateAccess).mockResolvedValue(undefined);
 			vi.mocked(fetchPolicies).mockResolvedValue(mockPolicies);
-			vi.mocked(fetchPermissions).mockResolvedValue(mockPermissions);
+			vi.mocked(fetchRawPermissions).mockResolvedValue(mockPermissions);
 
 			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
 
@@ -315,7 +319,7 @@ describe('MetaService', () => {
 
 			expect(fetchPolicies).toHaveBeenCalledWith(mockAccountability, { knex: db, schema: mockSchema });
 
-			expect(fetchPermissions).toHaveBeenCalledWith(
+			expect(fetchRawPermissions).toHaveBeenCalledWith(
 				{ action: 'read', accountability: mockAccountability, policies: mockPolicies },
 				{ knex: db, schema: mockSchema },
 			);

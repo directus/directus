@@ -22,7 +22,9 @@ const schema = new SchemaBuilder()
 	})
 	.build();
 
-const access = toAccess([{ collection: 'test', fields: ['text', 'float', 'integer', 'id'], filter: { text: {} } }]);
+const access = toAccess([
+	{ collection: 'test', fields: ['text', 'float', 'integer', 'id'], permissions: { text: {} } },
+]);
 
 for (const number of ['0x56071c902718e681e274DB0AaC9B4Ed2d027924d', '0b11111', '0.42e3', 'Infinity', '42.000']) {
 	test(`Prevent ${number} from being cast to number`, async () => {
@@ -107,7 +109,7 @@ test(`Remove forbidden field(s) from search`, async () => {
 		'directus',
 		'test',
 		{},
-		toAccess([{ collection: 'test', fields: ['string'], filter: { text: {} } }]).read,
+		toAccess([{ collection: 'test', fields: ['string'], permissions: { text: {} } }]).read,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -127,7 +129,7 @@ test(`Remove "conceal" field(s) from search irrespective of permissions`, async 
 		'directus',
 		'test',
 		{},
-		toAccess([{ collection: 'test', fields: ['text', 'string', 'secret'], filter: { text: {} } }]).read,
+		toAccess([{ collection: 'test', fields: ['text', 'string', 'secret'], permissions: { text: {} } }]).read,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -162,7 +164,7 @@ test(`Add all fields when * is present in field rule with permission rule presen
 		'1',
 		'test',
 		{},
-		toAccess([{ collection: 'test', fields: ['*', 'text'], filter: { text: {} } }]).read,
+		toAccess([{ collection: 'test', fields: ['*', 'text'], permissions: { text: {} } }]).read,
 	);
 
 	const rawQuery = queryBuilder.toSQL();

@@ -1,6 +1,6 @@
 import type { Query, SchemaOverview } from '@directus/types';
 import { cloneDeep, isEmpty, uniq } from 'lodash-es';
-import type { Access } from '../../permissions/types.js';
+import type { RawAccess } from '../../permissions/types.js';
 import { createCollectionForbiddenError } from '../../permissions/utils/create-error.js';
 import type { AST } from '../../types/index.js';
 import { parseFields } from './lib/parse-fields.js';
@@ -13,7 +13,7 @@ export interface BuildAstOptions {
 
 export interface BuildAstContext {
 	schema: SchemaOverview;
-	access: Access | null;
+	access: RawAccess | null;
 }
 
 /**

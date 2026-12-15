@@ -2,7 +2,7 @@ import { REGEX_BETWEEN_PARENS } from '@directus/constants';
 import { ForbiddenError } from '@directus/errors';
 import type { NestedDeepQuery, Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isCollectionActive, isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
-import type { Access } from '../../../permissions/types.js';
+import type { RawAccess } from '../../../permissions/types.js';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { getCollectionFromSchema } from '../../../utils/schema/get-collection-from-schema.js';
@@ -27,7 +27,7 @@ export interface ParseFieldsContext {
 	schema: SchemaOverview;
 	// Relation this level was reached through
 	parentRelation?: Relation;
-	access: Access | null;
+	access: RawAccess | null;
 }
 
 /**

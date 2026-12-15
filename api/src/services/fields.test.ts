@@ -314,7 +314,7 @@ describe('Integration Tests', () => {
 						fields: ['id'],
 						permissions: null,
 						validation: null,
-						presets: undefined,
+						presets: null,
 						policy: null,
 						action: 'read',
 					},

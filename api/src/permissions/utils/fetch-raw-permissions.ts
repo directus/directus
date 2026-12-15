@@ -19,7 +19,7 @@ export const fetchRawPermissions = withCache(
 export interface FetchRawPermissionsOptions {
 	action?: PermissionsAction;
 	policies: string[];
-	collections?: string[];
+	collections?: string[] | undefined;
 	accountability?: Pick<Accountability, 'app'>;
 	bypassMinimalAppPermissions?: boolean;
 }

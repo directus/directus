@@ -30,7 +30,7 @@ test('Injects cases related to ast', () => {
 	};
 
 	const rules = toAccess([
-		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
+		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
 		{ collection: 'test-collection-b', fields: [] },
 	]).read;
 
@@ -47,7 +47,7 @@ test('Ignores cases for fields that are not requested', () => {
 	};
 
 	const rules = toAccess([
-		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
+		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
 		{ collection: 'test-collection-a', fields: ['not-requested-field'] },
 	]).read;
 
@@ -70,12 +70,12 @@ test('Adds cases that apply to fields in ast children', () => {
 	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			filter: { status: { _eq: 'published' } },
+			permissions: { status: { _eq: 'published' } },
 			fields: ['test-field-a', 'test-field-b'],
 		},
 		{
 			collection: 'test-collection-a',
-			filter: { status: { _eq: 'draft' } },
+			permissions: { status: { _eq: 'draft' } },
 			fields: ['test-field-b', 'test-field-c'],
 		},
 	]).read;
@@ -106,10 +106,10 @@ test('Ignores cases for fields that are allowed by "all" permissions', () => {
 	};
 
 	const rules = toAccess([
-		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
+		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
 
 		// This permission says you can always get field-a no matter what, so the permission above should be ignored
-		{ collection: 'test-collection-a', filter: {}, fields: ['test-field-a'] },
+		{ collection: 'test-collection-a', permissions: {}, fields: ['test-field-a'] },
 	]).read;
 
 	injectCases(ast as AST, rules, schema);
@@ -132,7 +132,7 @@ test('Errors out when there are no permissions for the requested fields', () => 
 	};
 
 	const rules = toAccess([
-		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-b'] },
+		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-b'] },
 	]).read;
 
 	expect(() => injectCases(ast as AST, rules, schema)).toThrow();
@@ -152,12 +152,12 @@ test('Adds the cases to each field if affected fields is *', () => {
 	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			filter: { status: { _eq: 'published' } },
+			permissions: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-a',
-			filter: { status: { _eq: 'draft' } },
+			permissions: { status: { _eq: 'draft' } },
 			fields: ['test-field-b', 'test-field-c'],
 		},
 	]).read;
@@ -201,17 +201,17 @@ test('Processes m2o children recursively', () => {
 	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			filter: { status: { _eq: 'published' } },
+			permissions: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-b',
-			filter: { status: { _eq: 'draft' } },
+			permissions: { status: { _eq: 'draft' } },
 			fields: ['test-field-related-a'],
 		},
 		{
 			collection: 'test-collection-b',
-			filter: { status: { _eq: 'under-review' } },
+			permissions: { status: { _eq: 'under-review' } },
 			fields: ['test-field-related-b'],
 		},
 	]).read;
@@ -255,17 +255,17 @@ test('Processes o2m children recursively', () => {
 	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			filter: { status: { _eq: 'published' } },
+			permissions: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-b',
-			filter: { status: { _eq: 'draft' } },
+			permissions: { status: { _eq: 'draft' } },
 			fields: ['test-field-related-a'],
 		},
 		{
 			collection: 'test-collection-b',
-			filter: { status: { _eq: 'under-review' } },
+			permissions: { status: { _eq: 'under-review' } },
 			fields: ['test-field-related-b'],
 		},
 	]).read;
@@ -315,22 +315,22 @@ test('Processes a2o children recursively', () => {
 	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			filter: { status: { _eq: 'published' } },
+			permissions: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-b',
-			filter: { status: { _eq: 'draft' } },
+			permissions: { status: { _eq: 'draft' } },
 			fields: ['test-field-related-a'],
 		},
 		{
 			collection: 'test-collection-b',
-			filter: { status: { _eq: 'under-review' } },
+			permissions: { status: { _eq: 'under-review' } },
 			fields: ['test-field-related-b'],
 		},
 		{
 			collection: 'test-collection-c',
-			filter: {},
+			permissions: {},
 			fields: ['*'],
 		},
 	]).read;
@@ -374,10 +374,10 @@ test('Limits the rows of a versioned node to the live and shadow permissions', (
 	};
 
 	const rules = toAccess([
-		{ collection: 'articles', filter: {}, fields: ['*'] },
+		{ collection: 'articles', permissions: {}, fields: ['*'] },
 		{
 			collection: 'directus_shadow_articles',
-			filter: { version_user_created: { _eq: 'user' } },
+			permissions: { version_user_created: { _eq: 'user' } },
 			fields: ['title'],
 		},
 	]).read;
@@ -406,7 +406,7 @@ test('Excludes the version rows of a versioned node without shadow permissions',
 	};
 
 	const rules = toAccess([
-		{ collection: 'articles', filter: { status: { _eq: 'published' } }, fields: ['title'] },
+		{ collection: 'articles', permissions: { status: { _eq: 'published' } }, fields: ['title'] },
 	]).read;
 
 	injectCases(ast as AST, rules, schema);
@@ -434,9 +434,9 @@ test('Uses the shadow permissions of versioned nested nodes', () => {
 	};
 
 	const rules = toAccess([
-		{ collection: 'articles', filter: {}, fields: ['*'] },
-		{ collection: 'authors', filter: {}, fields: ['*'] },
-		{ collection: 'directus_shadow_authors', filter: {}, fields: ['*'] },
+		{ collection: 'articles', permissions: {}, fields: ['*'] },
+		{ collection: 'authors', permissions: {}, fields: ['*'] },
+		{ collection: 'directus_shadow_authors', permissions: {}, fields: ['*'] },
 	]).read;
 
 	injectCases(ast as AST, rules, schema);

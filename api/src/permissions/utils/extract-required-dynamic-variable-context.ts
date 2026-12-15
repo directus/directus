@@ -33,7 +33,9 @@ export function collectDynamicVariableContext(value: unknown, context: DynamicVa
 	}
 }
 
-export function extractRequiredDynamicVariableContextForPermissions(permissions: Permission[]) {
+export function extractRequiredDynamicVariableContextForPermissions(
+	permissions: Pick<Permission, 'permissions' | 'validation' | 'presets'>[],
+) {
 	let permissionContext = createDynamicVariableContext();
 
 	for (const permission of permissions) {

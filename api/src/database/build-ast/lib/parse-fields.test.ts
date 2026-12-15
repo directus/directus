@@ -2,6 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import type { SchemaOverview } from '@directus/types';
 import { getRelation } from '@directus/utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { toRule } from '../../../__utils__/access.js';
 import type { Access } from '../../../permissions/types.js';
 import type { O2MNode } from '../../../types/index.js';
 import { getSort } from '../utils/get-sort.js';
@@ -17,7 +18,7 @@ beforeEach(() => {
 
 /** Access with a single read rule on the collection, allowing the given fields */
 function accessTo(collection: string, fields: string[]): Access {
-	return { read: new Map([[collection, [{ filter: {}, fields: new Set(fields) }]]]) };
+	return { read: new Map([[collection, [toRule({ fields })]]]) };
 }
 
 const schema = new SchemaBuilder()
@@ -868,8 +869,8 @@ describe('parseFields', () => {
 					schema: schemaRelational,
 					access: {
 						read: new Map([
-							['articles', [{ filter: {}, fields: new Set(['*']) }]],
-							['links', [{ filter: {}, fields: new Set(['*']) }]],
+							['articles', [toRule({ fields: ['*'] })]],
+							['links', [toRule({ fields: ['*'] })]],
 						]),
 					},
 				},
@@ -903,8 +904,8 @@ describe('parseFields', () => {
 						schema,
 						access: {
 							read: new Map([
-								['articles', [{ filter: {}, fields: new Set(['*']) }]],
-								['directus_shadow_users', [{ filter: {}, fields: new Set(['*']) }]],
+								['articles', [toRule({ fields: ['*'] })]],
+								['directus_shadow_users', [toRule({ fields: ['*'] })]],
 							]),
 						},
 					},

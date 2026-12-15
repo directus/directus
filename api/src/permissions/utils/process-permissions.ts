@@ -1,13 +1,17 @@
 import type { Accountability, Permission } from '@directus/types';
 import { parseFilter, parsePreset } from '@directus/utils';
 
-export interface ProcessPermissionsOptions {
-	permissions: Permission[];
+export interface ProcessPermissionsOptions<P extends Pick<Permission, 'permissions' | 'validation' | 'presets'>> {
+	permissions: P[];
 	accountability: Pick<Accountability, 'user' | 'role' | 'roles'>;
 	permissionsContext: Record<string, any>;
 }
 
-export function processPermissions({ permissions, accountability, permissionsContext }: ProcessPermissionsOptions) {
+export function processPermissions<P extends Pick<Permission, 'permissions' | 'validation' | 'presets'>>({
+	permissions,
+	accountability,
+	permissionsContext,
+}: ProcessPermissionsOptions<P>): P[] {
 	return permissions.map((permission) => {
 		return {
 			...permission,

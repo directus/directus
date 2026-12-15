@@ -1,12 +1,13 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { SchemaOverview } from '@directus/types';
 import { describe, expect, test } from 'vitest';
+import { toRule } from '../../../__utils__/access.js';
 import type { Access } from '../../../permissions/types.js';
 import { getSort } from './get-sort.js';
 
 /** Access with a single read rule on the collection, allowing the given fields */
 function accessTo(collection: string, fields: string[]): Access {
-	return { read: new Map([[collection, [{ filter: {}, fields: new Set(fields) }]]]) };
+	return { read: new Map([[collection, [toRule({ fields })]]]) };
 }
 
 const schemaWithPrimary = new SchemaBuilder()
@@ -167,15 +168,7 @@ describe('getSort', () => {
 
 		test('should combine the fields granted by every rule of the collection', () => {
 			const access: Access = {
-				read: new Map([
-					[
-						'collection',
-						[
-							{ filter: {}, fields: new Set(['title']) },
-							{ filter: {}, fields: new Set(['primary']) },
-						],
-					],
-				]),
+				read: new Map([['collection', [toRule({ fields: ['title'] }), toRule({ fields: ['primary'] })]]]),
 			};
 
 			const result = getSort({ collection: 'collection' }, { schema: schemaWithTitle, access });

@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { knex } from 'knex';
 import { pick } from 'lodash-es';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { toRule } from '../../__utils__/access.js';
 import type { Access } from '../../permissions/types.js';
 import type { A2MNode, AST, FieldNode, FunctionFieldNode, M2ONode, O2MNode, ValidatedAST } from '../../types/ast.js';
 import { getDBQuery } from './lib/get-db-query.js';
@@ -238,8 +239,8 @@ describe('runAst', () => {
 	});
 
 	test('reads every level with the read permissions of the user', async () => {
-		const access: Access = {
-			read: new Map([['articles', [{ filter: { title: { _eq: 'Hello' } }, fields: new Set(['*']) }]]]),
+		const access: Access<'update'> = {
+			read: new Map([['articles', [toRule({ permissions: { title: { _eq: 'Hello' } }, fields: ['*'] })]]]),
 			update: new Map(),
 		};
 

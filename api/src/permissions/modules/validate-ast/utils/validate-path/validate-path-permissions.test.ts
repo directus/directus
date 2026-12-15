@@ -1,8 +1,9 @@
 import { ForbiddenError } from '@directus/errors';
 import { expect, test } from 'vitest';
+import { toRule } from '../../../../../__utils__/access.js';
 import { validatePathPermissions } from './validate-path-permissions.js';
 
-const rule = (fields: string[]) => ({ filter: {}, fields: new Set(fields) });
+const rule = (fields: string[]) => toRule({ fields });
 
 test('Throws without rules', () => {
 	expect(() => validatePathPermissions('test.path', 'test-collection', new Set(), [])).toThrowError(ForbiddenError);

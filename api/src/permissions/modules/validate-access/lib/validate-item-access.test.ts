@@ -2,6 +2,7 @@ import { SchemaBuilder } from '@directus/schema-builder';
 import type { Accountability } from '@directus/types';
 import type { Permission } from '@directus/types';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { toRule } from '../../../../__utils__/access.js';
 import { fetchPermittedAstRootFields } from '../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js';
 import { fetchRules } from '../../../lib/fetch-rules.js';
 import type { Access, Context } from '../../../types.js';
@@ -17,10 +18,7 @@ vi.mock('../../validate-ast/lib/inject-cases.js');
 
 /** Access with the read rules of the permissions on the collection */
 function toAccess(collection: string, permissions: Pick<Permission, 'fields' | 'permissions'>[]): Access {
-	const rules = permissions.map(({ fields, permissions: filter }) => ({
-		filter: filter ?? {},
-		fields: new Set(fields),
-	}));
+	const rules = permissions.map(({ fields, permissions }) => toRule({ collection, permissions, fields: fields ?? [] }));
 
 	return { read: new Map([[collection, rules]]) };
 }
@@ -130,7 +128,10 @@ test('Queries the database', async () => {
 		} as Context),
 	).resolves.toEqual({ accessAllowed: false });
 
-	expect(fetchRules).toHaveBeenCalledWith({ accountability: acc, action: 'read' }, { schema });
+	expect(fetchRules).toHaveBeenCalledWith(
+		{ accountability: acc, action: 'read', resolveDynamicVariables: true },
+		{ schema },
+	);
 
 	expect(validateAst).toHaveBeenCalledWith(
 		{
@@ -172,11 +173,21 @@ test('Runs the AST with the rules of every collection for the action', async () 
 		})
 		.build();
 
-	const access: Access = {
+	const access: Access<'update'> = {
 		read: new Map(),
 		update: new Map([
-			['collection-a', [{ filter: { tags: { _some: { id: { _eq: 1 } } } }, fields: new Set(['*']) }]],
-			['tags', [{ filter: { id: { _eq: 1 } }, fields: new Set(['id']) }]],
+			[
+				'collection-a',
+				[
+					toRule({
+						collection: 'collection-a',
+						action: 'update',
+						permissions: { tags: { _some: { id: { _eq: 1 } } } },
+						fields: ['*'],
+					}),
+				],
+			],
+			['tags', [toRule({ collection: 'tags', action: 'update', permissions: { id: { _eq: 1 } }, fields: ['id'] })]],
 		]),
 	};
 

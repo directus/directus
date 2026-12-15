@@ -8,9 +8,9 @@ import { getAllowedFields } from '../../fetch-allowed-fields/fetch-allowed-field
 import { injectCases } from '../../validate-ast/lib/inject-cases.js';
 import { validateAst } from '../../validate-ast/validate-ast.js';
 
-export interface ValidateItemAccessOptions {
+export interface ValidateItemAccessOptions<A extends PermissionsAction = PermissionsAction> {
 	accountability: Accountability;
-	action: PermissionsAction;
+	action: A;
 	collection: string;
 	primaryKeys?: PrimaryKey[]; // Optional for singletons
 	fields?: string[];
@@ -40,8 +40,8 @@ export async function validateItemAccess(
 	context: Context,
 ): Promise<ValidateItemAccessResult>;
 
-export async function validateItemAccess(
-	options: ValidateItemAccessOptions | ValidateItemAccessOptionsWithRootFields,
+export async function validateItemAccess<A extends PermissionsAction>(
+	options: ValidateItemAccessOptions<A>,
 	context: Context,
 ): Promise<ValidateItemAccessResult | ValidateItemAccessResultWithRootFields> {
 	const collectionInfo = context.schema.collections[options.collection];
@@ -77,7 +77,10 @@ export async function validateItemAccess(
 		versioned: false,
 	};
 
-	const access = await fetchRules({ accountability: options.accountability, action: options.action }, context);
+	const access = await fetchRules(
+		{ accountability: options.accountability, action: options.action, resolveDynamicVariables: true },
+		context,
+	);
 
 	validateAst(ast, { action: options.action }, { schema: context.schema, access });
 
@@ -92,7 +95,7 @@ export async function validateItemAccess(
 	}
 
 	// Rules of related collections apply to `_some` and `_none` conditions of the cases
-	const rules: ActionRules | null = access ? (access[options.action] ?? new Map()) : null;
+	const rules: ActionRules | null = access ? access[options.action] : null;
 
 	let hasItemRules;
 	let permissionedFields;
@@ -108,7 +111,7 @@ export async function validateItemAccess(
 		permissionedFields = hasWildcard ? schemaFields : allowedFields;
 
 		// Only inject cases if there are item-level permission rules
-		hasItemRules = collectionRules.some(({ filter }) => Object.keys(filter).length > 0);
+		hasItemRules = collectionRules.some(({ permissions }) => Object.keys(permissions ?? {}).length > 0);
 
 		if (rules && hasItemRules) {
 			// Create children only for fields that exist in schema and are allowed by permissions

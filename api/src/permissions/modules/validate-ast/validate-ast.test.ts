@@ -73,7 +73,7 @@ test('Injects permission cases for the provided AST', () => {
 		.build();
 
 	const access = toAccess([
-		{ collection: 'test-collection', fields: ['*'], filter: { status: { _eq: 'published' } } as Filter },
+		{ collection: 'test-collection', fields: ['*'], permissions: { status: { _eq: 'published' } } as Filter },
 	]);
 
 	validateAst(ast, { action: 'read' }, { schema, access });
@@ -377,7 +377,7 @@ describe('requirements', () => {
 
 		const ast = { type: 'root', name: 'articles', query: {}, children: [] } as unknown as AST;
 
-		return validateAst(ast, { action }, { schema, access: toAccess(grants) });
+		return validateAst<PermissionsAction>(ast, { action }, { schema, access: toAccess(grants, action) });
 	}
 
 	describe('existence before permissions', () => {

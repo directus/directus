@@ -18,7 +18,7 @@ export function getCases(rules: Rule[], requestedKeys: string[]) {
 
 	let index = 0;
 
-	for (const { filter, fields } of dedupeAccess(rules)) {
+	for (const { permissions, fields } of dedupeAccess(rules)) {
 		// If none of the fields in the current rule overlap with the actually requested
 		// fields in the AST, we can ignore this case altogether
 		if (
@@ -29,7 +29,7 @@ export function getCases(rules: Rule[], requestedKeys: string[]) {
 			continue;
 		}
 
-		cases.push(filter);
+		cases.push(permissions ?? {});
 
 		for (const field of fields) {
 			caseMap[field] = [...(caseMap[field] ?? []), index];
@@ -41,7 +41,7 @@ export function getCases(rules: Rule[], requestedKeys: string[]) {
 	// Field that are allowed no matter what conditions exist for the item. These come from
 	// rules where the item read access is "everything"
 	const allowedFields = new Set(
-		rules.filter(({ filter }) => Object.keys(filter).length === 0).flatMap(({ fields }) => [...fields]),
+		rules.filter(({ permissions }) => Object.keys(permissions ?? {}).length === 0).flatMap(({ fields }) => [...fields]),
 	);
 
 	return {

@@ -4,6 +4,7 @@ import type { Accountability, Item, Permission, Query } from '@directus/types';
 import knex from 'knex';
 import { createTracker, MockClient } from 'knex-mock-client';
 import { describe, expect, test } from 'vitest';
+import { toRule } from '../__utils__/access.js';
 import { buildAst } from '../database/build-ast/build-ast.js';
 import { runAst } from '../database/run-ast/run-ast.js';
 import { getAccessRequirements } from '../permissions/modules/validate-ast/lib/access-requirements.js';
@@ -191,11 +192,9 @@ function toAccess(permissions: Options['permissions']): Access | null {
 
 	const read = new Map<string, Rule[]>();
 
-	for (const { collection, fields, permissions: filter } of permissions) {
-		read.set(collection!, [
-			...(read.get(collection!) ?? []),
-			{ filter: filter ?? {}, fields: new Set(fields ?? ['*']) },
-		]);
+	for (const { fields, ...permission } of permissions) {
+		const rule = toRule({ ...permission, fields: fields ?? ['*'] });
+		read.set(rule.collection, [...(read.get(rule.collection) ?? []), rule]);
 	}
 
 	return { read };

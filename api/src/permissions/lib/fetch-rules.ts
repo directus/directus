@@ -1,45 +1,88 @@
 import type { Accountability, PermissionsAction } from '@directus/types';
 import { isAdmin } from '../../utils/is-admin.js';
-import type { Access, ActionRules, CollectionKey, Context, Rule } from '../types.js';
-import { fetchPermissions } from './fetch-permissions.js';
+import type { Access, CollectionKey, Context, RawAccess, RawRule, Rule } from '../types.js';
+import { extractRequiredDynamicVariableContextForPermissions } from '../utils/extract-required-dynamic-variable-context.js';
+import { fetchDynamicVariableData } from '../utils/fetch-dynamic-variable-data.js';
+import { fetchRawPermissions } from '../utils/fetch-raw-permissions.js';
+import { processPermissions } from '../utils/process-permissions.js';
 import { fetchPolicies } from './fetch-policies.js';
 
-export interface FetchRulesOptions {
+export interface FetchRulesOptions<A extends PermissionsAction = 'read'> {
 	accountability: Accountability | null;
-	/** Action to fetch the rules of besides `read`, which is always fetched */
-	action?: PermissionsAction;
+	/** Fetched besides `read` */
+	action?: A;
+	/** Leaves out the rules of related collections, which `_some` and `_none` conditions are run with */
+	collections?: CollectionKey[];
+	/** Required wherever the filters are applied */
+	resolveDynamicVariables?: boolean;
 }
 
 /**
- * Rules of the accountability per collection and action, with the dynamic variables of their filters replaced and the
- * minimal app and share permissions applied. `null` for admins and the system, which have access to everything.
+ * Rules of the accountability per action and collection, including the minimal app permissions, with their dynamic
+ * variables resolved. `null` for admins and the system, which have full access
  */
-// TODO-CEW:
-// - cache the access. Its filters are processed for the accountability, so either cache it per user, or cache the raw
-//   rules per policies + app and process the dynamic variables on top
-// - expand `*` to the fields of the collection (of the live collection for shadow tables) to drop the `*` checks
-// - merge the fields of rules with identical filters here, once per request, instead of `dedupeAccess` in `getCases`
-export async function fetchRules(options: FetchRulesOptions, context: Context): Promise<Access | null> {
-	const { accountability, action = 'read' } = options;
+export async function fetchRules<A extends PermissionsAction = 'read'>(
+	options: FetchRulesOptions<A> & { resolveDynamicVariables: true },
+	context: Context,
+): Promise<Access<A> | null>;
+/**
+ * Rules of the accountability per action and collection, including the minimal app permissions. Their dynamic variables
+ * are left as is, so only their fields can be relied on. `null` for admins and the system, which have full access
+ */
+export async function fetchRules<A extends PermissionsAction = 'read'>(
+	options: FetchRulesOptions<A>,
+	context: Context,
+): Promise<RawAccess<A> | null>;
+export async function fetchRules<A extends PermissionsAction = 'read'>(
+	options: FetchRulesOptions<A>,
+	context: Context,
+): Promise<Access<A> | RawAccess<A> | null> {
+	const {
+		accountability,
+		action = 'read',
+		collections,
+		resolveDynamicVariables,
+	}: FetchRulesOptions<PermissionsAction> = options;
 
 	if (isAdmin(accountability)) return null;
 
 	const policies = await fetchPolicies(accountability, context);
 
-	const fetchActionRules = async (action: PermissionsAction): Promise<ActionRules> => {
-		const permissions = await fetchPermissions({ action, policies, accountability }, context);
-		const rules = new Map<CollectionKey, Rule[]>();
+	// read is always needed as a pre-req for any action
+	let permissions = await fetchRawPermissions({ action: 'read', policies, accountability, collections }, context);
 
-		for (const { collection, fields, permissions: filter } of permissions) {
-			rules.set(collection, [...(rules.get(collection) ?? []), { filter: filter ?? {}, fields: new Set(fields) }]);
+	if (action !== 'read') {
+		permissions = [
+			...permissions,
+			...(await fetchRawPermissions({ action, policies, accountability, collections }, context)),
+		];
+	}
+
+	if (resolveDynamicVariables) {
+		const dynamicVariableContext = extractRequiredDynamicVariableContextForPermissions(permissions);
+
+		const permissionsContext = await fetchDynamicVariableData(
+			{ accountability, policies, dynamicVariableContext },
+			context,
+		);
+
+		permissions = processPermissions({ permissions, accountability, permissionsContext });
+	}
+
+	const access: Record<string, Map<CollectionKey, Rule[]>> = { read: new Map(), [action]: new Map() };
+
+	for (const permission of permissions) {
+		// Typed as resolved either way: without `resolveDynamicVariables`, the overload returns `RawAccess` instead
+		const rule = { ...permission, fields: new Set(permission.fields) } as RawRule as Rule;
+		const actionRules = access[rule.action]!;
+		const collectionRules = actionRules.get(rule.collection);
+
+		if (collectionRules) {
+			collectionRules.push(rule);
+		} else {
+			actionRules.set(rule.collection, [rule]);
 		}
+	}
 
-		return rules;
-	};
-
-	const access: Access = { read: await fetchActionRules('read') };
-
-	if (action !== 'read') access[action] = await fetchActionRules(action);
-
-	return access;
+	return access as Access<A>;
 }

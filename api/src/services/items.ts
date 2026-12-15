@@ -532,7 +532,10 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 					)
 				: query;
 
-		const access = await fetchRules({ accountability: this.accountability }, { knex: this.knex, schema: this.schema });
+		const access = await fetchRules(
+			{ accountability: this.accountability, resolveDynamicVariables: true },
+			{ knex: this.knex, schema: this.schema },
+		);
 
 		const builtAst = buildAst({ collection: this.collection, query: queryAfterHooks }, { schema: this.schema, access });
 

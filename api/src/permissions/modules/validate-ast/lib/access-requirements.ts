@@ -15,7 +15,7 @@ import { walkAst } from '../utils/walk-ast.js';
  * An empty set requires access to the collection without any of its fields, like relational counts or `$FOLLOW`
  * relations.
  */
-export type AccessRequirement = {
+export type AccessRequirement<A extends PermissionsAction = PermissionsAction> = {
 	/** Dot-notation query path the fields are read at, f.e. `author.avatar`, named in errors */
 	path: string;
 	/** Collection the fields belong to, named in errors */
@@ -24,7 +24,7 @@ export type AccessRequirement = {
 	 * The action of the request for selected fields and fields of `aggregate`/`group`, which are returned by the request;
 	 * `read` for fields only used to find the items, in `filter`/`sort`
 	 */
-	action: PermissionsAction;
+	action: 'read' | A;
 	/** Fields of `collection`; version system fields `directus_version.<key>` only require access to the collection */
 	fields: FieldKey[];
 	/**
@@ -34,9 +34,9 @@ export type AccessRequirement = {
 	versioned: boolean;
 };
 
-export interface GetAccessRequirementsOptions {
+export interface GetAccessRequirementsOptions<A extends PermissionsAction = PermissionsAction> {
 	/** Action of the request */
-	action: PermissionsAction;
+	action: A;
 }
 
 /**
@@ -60,13 +60,13 @@ export interface GetAccessRequirementsOptions {
  * when used without a key, which `validatePathExistence` rejects. They aren't fields of the collection and require no
  * field permissions.
  */
-export function getAccessRequirements(
+export function getAccessRequirements<A extends PermissionsAction>(
 	ast: AST,
-	options: GetAccessRequirementsOptions,
+	options: GetAccessRequirementsOptions<A>,
 	context: { schema: SchemaOverview },
-): AccessRequirement[] {
+): AccessRequirement<A>[] {
 	const { schema } = context;
-	const requirements: AccessRequirement[] = [];
+	const requirements: AccessRequirement<A>[] = [];
 
 	for (const { path, collection, children, query, versioned } of walkAst(ast)) {
 		requirements.push({
@@ -154,14 +154,14 @@ export function getAccessRequirements(
  * Paths of the query with the action they're checked against: `read` for the ones that only find the items, filters
  * apart from the other read paths as only they match referenced versions
  */
-function getQueryPaths(query: Query, action: PermissionsAction) {
+function getQueryPaths<A extends PermissionsAction>(query: Query, action: A) {
 	const { filter, ...rest } = query;
 	const { actionPaths, readPaths } = extractPathsFromQuery(rest);
 	const filterPaths = filter ? extractPathsFromQuery({ filter }).readPaths : [];
 
 	return [
-		...filterPaths.map((queryPath) => ({ action: 'read' as PermissionsAction, queryPath, isFilter: true })),
-		...readPaths.map((queryPath) => ({ action: 'read' as PermissionsAction, queryPath, isFilter: false })),
+		...filterPaths.map((queryPath) => ({ action: 'read' as const, queryPath, isFilter: true })),
+		...readPaths.map((queryPath) => ({ action: 'read' as const, queryPath, isFilter: false })),
 		...actionPaths.map((queryPath) => ({ action, queryPath, isFilter: false })),
 	];
 }

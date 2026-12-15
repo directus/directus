@@ -92,7 +92,7 @@ export class MetaService {
 			}
 		}
 
-		const access = await fetchRules({ accountability: this.accountability }, context);
+		const access = await fetchRules({ accountability: this.accountability, resolveDynamicVariables: true }, context);
 		const rules = access?.read ?? null;
 		const { cases } = getCases(rules?.get(collection) ?? [], []);
 

@@ -1,12 +1,14 @@
 import type { Accountability, Permission } from '@directus/types';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Context } from '../types.js';
-import { fetchPermissions } from './fetch-permissions.js';
+import { fetchDynamicVariableData } from '../utils/fetch-dynamic-variable-data.js';
+import { fetchRawPermissions } from '../utils/fetch-raw-permissions.js';
 import { fetchPolicies } from './fetch-policies.js';
 import { fetchRules } from './fetch-rules.js';
 
 vi.mock('./fetch-policies.js');
-vi.mock('./fetch-permissions.js');
+vi.mock('../utils/fetch-raw-permissions.js');
+vi.mock('../utils/fetch-dynamic-variable-data.js');
 
 const context = {} as Context;
 const accountability = { user: 'user', roles: [], admin: false } as unknown as Accountability;
@@ -28,7 +30,8 @@ beforeEach(() => {
 	vi.clearAllMocks();
 
 	vi.mocked(fetchPolicies).mockResolvedValue(['policy']);
-	vi.mocked(fetchPermissions).mockResolvedValue([]);
+	vi.mocked(fetchRawPermissions).mockResolvedValue([]);
+	vi.mocked(fetchDynamicVariableData).mockResolvedValue({});
 });
 
 describe('fetchRules', () => {
@@ -39,9 +42,9 @@ describe('fetchRules', () => {
 		expect(fetchPolicies).not.toHaveBeenCalled();
 	});
 
-	test('groups the read rules by collection', async () => {
-		vi.mocked(fetchPermissions).mockResolvedValue([
-			permission({ fields: ['id', 'title'], permissions: { status: { _eq: 'published' } } }),
+	test('groups the read rules by collection, leaving their dynamic variables', async () => {
+		vi.mocked(fetchRawPermissions).mockResolvedValue([
+			permission({ fields: ['id', 'title'], permissions: { user_created: { _eq: '$CURRENT_USER' } } }),
 			permission({ fields: ['id'] }),
 			permission({ collection: 'authors', fields: null }),
 		]);
@@ -53,36 +56,86 @@ describe('fetchRules', () => {
 				[
 					'articles',
 					[
-						{ filter: { status: { _eq: 'published' } }, fields: new Set(['id', 'title']) },
-						{ filter: {}, fields: new Set(['id']) },
+						{
+							...permission({ permissions: { user_created: { _eq: '$CURRENT_USER' } } }),
+							fields: new Set(['id', 'title']),
+						},
+						{ ...permission(), fields: new Set(['id']) },
 					],
 				],
-				['authors', [{ filter: {}, fields: new Set() }]],
+				['authors', [{ ...permission({ collection: 'authors' }), fields: new Set() }]],
 			]),
 		});
+
+		expect(fetchDynamicVariableData).not.toHaveBeenCalled();
 	});
 
-	// With the accountability and without `bypassDynamicVariableProcessing`, the dynamic variables of the filters are
-	// replaced and the minimal app and share permissions apply
-	test('fetches the permissions processed for the accountability', async () => {
+	// The accountability adds the minimal app permissions
+	test('fetches the raw permissions of the policies for the accountability', async () => {
 		await fetchRules({ accountability }, context);
 
-		expect(fetchPermissions).toHaveBeenCalledOnce();
-		expect(fetchPermissions).toHaveBeenCalledWith({ action: 'read', policies: ['policy'], accountability }, context);
+		expect(fetchRawPermissions).toHaveBeenCalledOnce();
+		expect(fetchRawPermissions).toHaveBeenCalledWith({ action: 'read', policies: ['policy'], accountability }, context);
 	});
 
 	test('fetches the rules of the given action besides read', async () => {
-		vi.mocked(fetchPermissions).mockImplementation(async ({ action }) => [permission({ action: action! })]);
+		vi.mocked(fetchRawPermissions).mockImplementation(async ({ action }) => [permission({ action: action! })]);
 
 		const access = await fetchRules({ accountability, action: 'update' }, context);
 
-		expect(fetchPermissions).toHaveBeenCalledTimes(2);
+		expect(fetchRawPermissions).toHaveBeenCalledTimes(2);
 
 		for (const action of ['read', 'update']) {
-			expect(fetchPermissions).toHaveBeenCalledWith({ action, policies: ['policy'], accountability }, context);
+			expect(fetchRawPermissions).toHaveBeenCalledWith({ action, policies: ['policy'], accountability }, context);
 		}
 
-		expect(access?.read.get('articles')).toEqual([{ filter: {}, fields: new Set(['*']) }]);
-		expect(access?.update?.get('articles')).toEqual([{ filter: {}, fields: new Set(['*']) }]);
+		expect(access?.read.get('articles')).toEqual([{ ...permission(), fields: new Set(['*']) }]);
+		expect(access?.update.get('articles')).toEqual([{ ...permission({ action: 'update' }), fields: new Set(['*']) }]);
+	});
+
+	test('fetches only the rules of the given collection', async () => {
+		await fetchRules({ accountability, action: 'update', collections: ['articles'] }, context);
+
+		for (const action of ['read', 'update']) {
+			expect(fetchRawPermissions).toHaveBeenCalledWith(
+				{ action, policies: ['policy'], accountability, collections: ['articles'] },
+				context,
+			);
+		}
+	});
+});
+
+describe('fetchRules with resolveDynamicVariables', () => {
+	test('replaces the dynamic variables of every action, fetching their data once', async () => {
+		vi.mocked(fetchRawPermissions).mockImplementation(async ({ action }) =>
+			action === 'read'
+				? [permission({ permissions: { author: { _eq: '$CURRENT_USER.name' } }, presets: { owner: '$CURRENT_USER' } })]
+				: [permission({ action: 'update', validation: { email: { _eq: '$CURRENT_USER.email' } } })],
+		);
+
+		vi.mocked(fetchDynamicVariableData).mockResolvedValue({
+			$CURRENT_USER: { name: 'Jane', email: 'jane@example.com' },
+		});
+
+		const access = await fetchRules({ accountability, action: 'update', resolveDynamicVariables: true }, context);
+
+		expect(fetchPolicies).toHaveBeenCalledOnce();
+		expect(fetchDynamicVariableData).toHaveBeenCalledOnce();
+
+		expect(fetchDynamicVariableData).toHaveBeenCalledWith(
+			expect.objectContaining({
+				policies: ['policy'],
+				dynamicVariableContext: expect.objectContaining({ $CURRENT_USER: new Set(['name', 'email']) }),
+			}),
+			context,
+		);
+
+		expect(access?.read.get('articles')).toEqual([
+			expect.objectContaining({ permissions: { author: { _eq: 'Jane' } }, presets: { owner: 'user' } }),
+		]);
+
+		expect(access?.update.get('articles')).toEqual([
+			expect.objectContaining({ validation: { email: { _eq: 'jane@example.com' } } }),
+		]);
 	});
 });

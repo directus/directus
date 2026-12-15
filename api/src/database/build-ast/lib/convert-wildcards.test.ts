@@ -1,12 +1,13 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import { getRelation } from '@directus/utils';
 import { describe, expect, test } from 'vitest';
+import { toRule } from '../../../__utils__/access.js';
 import type { Access } from '../../../permissions/types.js';
 import { convertWildcards } from './convert-wildcards.js';
 
 /** Access with a single read rule on the collection, allowing the given fields */
 function accessTo(collection: string, fields: string[]): Access {
-	return { read: new Map([[collection, [{ filter: {}, fields: new Set(fields) }]]]) };
+	return { read: new Map([[collection, [toRule({ fields })]]]) };
 }
 
 const schema = new SchemaBuilder()

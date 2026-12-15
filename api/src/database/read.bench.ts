@@ -398,7 +398,9 @@ describe.each([...queries, ...versionedQueries])('read: $name', ({ name, collect
 
 				const context = { knex: db, schema };
 
-				const access = await phase('fetch', () => fetchRules({ accountability }, context));
+				const access = await phase('fetch', () =>
+					fetchRules({ accountability, resolveDynamicVariables: true }, context),
+				);
 
 				const ast = await phase('build', () => buildAst({ collection, query }, { schema, access }));
 				const validated = await phase('validate', () => validateAst(ast, { action: 'read' }, { schema, access }));
