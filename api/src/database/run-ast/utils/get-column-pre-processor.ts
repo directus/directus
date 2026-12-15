@@ -1,5 +1,6 @@
-import type { Filter, Permission, SchemaOverview } from '@directus/types';
+import type { Filter, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
+import type { ActionRules } from '../../../permissions/types.js';
 import type { FieldNode, FunctionFieldNode, M2ONode } from '../../../types/ast.js';
 import type { AliasMap } from '../../../utils/get-column-path.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
@@ -19,7 +20,7 @@ export function getColumnPreprocessor(
 	schema: SchemaOverview,
 	table: string,
 	cases: Filter[],
-	permissions: Permission[],
+	rules: ActionRules | null,
 	aliasMap: AliasMap,
 	permissionsOnly?: boolean,
 ) {
@@ -63,7 +64,7 @@ export function getColumnPreprocessor(
 					...fieldNode.query,
 					filter: joinFilterWithCases(fieldNode.query.filter, fieldNode.cases),
 				},
-				permissions,
+				rules,
 				cases: fieldNode.cases,
 			});
 		} else {
@@ -85,7 +86,7 @@ export function getColumnPreprocessor(
 					cases,
 					table,
 					alias,
-					permissions,
+					rules,
 				},
 				{ knex, schema },
 			);

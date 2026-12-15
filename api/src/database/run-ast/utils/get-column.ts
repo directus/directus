@@ -1,8 +1,9 @@
 import { REGEX_BETWEEN_PARENS } from '@directus/constants';
 import { InvalidQueryError } from '@directus/errors';
-import type { FieldFunction, Filter, Permission, Query, SchemaOverview } from '@directus/types';
+import type { FieldFunction, Filter, Query, SchemaOverview } from '@directus/types';
 import { getFunctionsForType } from '@directus/utils';
 import type { Knex } from 'knex';
+import type { ActionRules } from '../../../permissions/types.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import { getFunctions } from '../../helpers/index.js';
 import { applyFunctionToColumnName } from './apply-function-to-column-name.js';
@@ -10,7 +11,7 @@ import { applyFunctionToColumnName } from './apply-function-to-column-name.js';
 type FunctionColumnOptions = {
 	query: Query;
 	cases: Filter[];
-	permissions: Permission[];
+	rules: ActionRules | null;
 };
 
 type OriginalCollectionName = {
@@ -74,7 +75,7 @@ export function getColumn(
 					? {
 							query: options.query,
 							cases: options.cases,
-							permissions: options.permissions,
+							rules: options.rules,
 						}
 					: undefined,
 				originalCollectionName: options?.originalCollectionName,

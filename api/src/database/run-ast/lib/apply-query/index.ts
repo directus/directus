@@ -1,5 +1,6 @@
-import type { Filter, Permission, Query, SchemaOverview } from '@directus/types';
+import type { Filter, Query, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
+import type { ActionRules } from '../../../../permissions/types.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
 import { getHelpers } from '../../../helpers/index.js';
 import { applyCaseWhen } from '../../utils/apply-case-when.js';
@@ -29,7 +30,7 @@ export default function applyQuery(
 	query: Query,
 	schema: SchemaOverview,
 	cases: Filter[],
-	permissions: Permission[],
+	rules: ActionRules | null,
 	options?: ApplyQueryOptions,
 ) {
 	const aliasMap: AliasMap = options?.aliasMap ?? Object.create(null);
@@ -69,7 +70,7 @@ export default function applyQuery(
 	const filter: Filter | null = joinFilterWithCases(query.filter, cases);
 
 	if (filter) {
-		const filterResult = applyFilter(knex, schema, dbQuery, filter, collection, aliasMap, cases, permissions);
+		const filterResult = applyFilter(knex, schema, dbQuery, filter, collection, aliasMap, cases, rules);
 
 		if (!hasJoins) {
 			hasJoins = filterResult.hasJoins;
@@ -99,7 +100,7 @@ export default function applyQuery(
 							aliasMap,
 							cases,
 							table: collection,
-							permissions,
+							rules,
 						},
 						{
 							knex,
@@ -131,7 +132,7 @@ export default function applyQuery(
 	}
 
 	if (query.search) {
-		applySearch(knex, schema, dbQuery, query.search, collection, aliasMap, permissions);
+		applySearch(knex, schema, dbQuery, query.search, collection, aliasMap, rules);
 	}
 
 	if (query.aggregate) {

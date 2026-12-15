@@ -1,5 +1,6 @@
-import type { Filter, Permission, SchemaOverview } from '@directus/types';
+import type { Filter, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
+import type { ActionRules } from '../../../permissions/types.js';
 import type { FieldNode, FunctionFieldNode, M2ONode, O2MNode } from '../../../types/index.js';
 import type { AliasMap } from '../../../utils/get-column-path.js';
 import { applyCaseWhen } from './apply-case-when.js';
@@ -10,7 +11,7 @@ export function getInnerQueryColumnPreProcessor(
 	schema: SchemaOverview,
 	table: string,
 	cases: Filter[],
-	permissions: Permission[],
+	rules: ActionRules | null,
 	aliasMap: AliasMap,
 	aliasPrefix: string,
 ) {
@@ -32,7 +33,7 @@ export function getInnerQueryColumnPreProcessor(
 					aliasMap,
 					cases,
 					table,
-					permissions,
+					rules,
 				},
 				{ knex, schema },
 			);

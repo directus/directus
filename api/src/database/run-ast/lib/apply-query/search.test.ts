@@ -1,7 +1,8 @@
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Permission, SchemaOverview } from '@directus/types';
+import type { SchemaOverview } from '@directus/types';
 import knex from 'knex';
 import { describe, expect, test, vi } from 'vitest';
+import { toAccess } from '../../../../__utils__/access.js';
 import { Client_SQLite3 } from './mock.js';
 import { applySearch } from './search.js';
 
@@ -21,23 +22,14 @@ const schema = new SchemaBuilder()
 	})
 	.build();
 
-const permissions = [
-	{
-		collection: 'test',
-		action: 'read',
-		fields: ['text', 'float', 'integer', 'id'],
-		permissions: {
-			text: {},
-		},
-	},
-] as unknown as Permission[];
+const access = toAccess([{ collection: 'test', fields: ['text', 'float', 'integer', 'id'], filter: { text: {} } }]);
 
 for (const number of ['0x56071c902718e681e274DB0AaC9B4Ed2d027924d', '0b11111', '0.42e3', 'Infinity', '42.000']) {
 	test(`Prevent ${number} from being cast to number`, async () => {
 		const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 		const queryBuilder = db.queryBuilder();
 
-		applySearch(db as any, schema, queryBuilder, number, 'test', {}, permissions);
+		applySearch(db as any, schema, queryBuilder, number, 'test', {}, access.read);
 
 		const rawQuery = queryBuilder.toSQL();
 
@@ -51,7 +43,7 @@ for (const number of ['1234', '-128', '12.34']) {
 		const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 		const queryBuilder = db.queryBuilder();
 
-		applySearch(db as any, schema, queryBuilder, number, 'test', {}, permissions);
+		applySearch(db as any, schema, queryBuilder, number, 'test', {}, access.read);
 
 		const rawQuery = queryBuilder.toSQL();
 
@@ -76,7 +68,7 @@ test(`Query is falsy if no other clause is added`, async () => {
 		})
 		.build();
 
-	applySearch(db as any, schema, queryBuilder, 'searchstring', 'test', {}, permissions);
+	applySearch(db as any, schema, queryBuilder, 'searchstring', 'test', {}, access.read);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -88,14 +80,15 @@ test(`Exclude non uuid searchable field(s) when searchQuery has valid uuid value
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applySearch(db as any, schema, queryBuilder, '4b9adc65-4ad8-4242-9144-fbfc58400d74', 'test', {}, [
-		{
-			collection: 'test',
-			action: 'read',
-			fields: ['id', 'text'],
-			permissions: null,
-		} as unknown as Permission,
-	]);
+	applySearch(
+		db as any,
+		schema,
+		queryBuilder,
+		'4b9adc65-4ad8-4242-9144-fbfc58400d74',
+		'test',
+		{},
+		toAccess([{ collection: 'test', fields: ['id', 'text'] }]).read,
+	);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -107,16 +100,15 @@ test(`Remove forbidden field(s) from search`, async () => {
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applySearch(db as any, schema, queryBuilder, 'directus', 'test', {}, [
-		{
-			collection: 'test',
-			action: 'read',
-			fields: ['string'],
-			permissions: {
-				text: {},
-			},
-		} as unknown as Permission,
-	]);
+	applySearch(
+		db as any,
+		schema,
+		queryBuilder,
+		'directus',
+		'test',
+		{},
+		toAccess([{ collection: 'test', fields: ['string'], filter: { text: {} } }]).read,
+	);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -128,16 +120,15 @@ test(`Remove "conceal" field(s) from search irrespective of permissions`, async 
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applySearch(db as any, schema, queryBuilder, 'directus', 'test', {}, [
-		{
-			collection: 'test',
-			action: 'read',
-			fields: ['text', 'string', 'secret'],
-			permissions: {
-				text: {},
-			},
-		} as unknown as Permission,
-	]);
+	applySearch(
+		db as any,
+		schema,
+		queryBuilder,
+		'directus',
+		'test',
+		{},
+		toAccess([{ collection: 'test', fields: ['text', 'string', 'secret'], filter: { text: {} } }]).read,
+	);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -149,14 +140,7 @@ test(`Add all fields for * field rule`, async () => {
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applySearch(db as any, schema, queryBuilder, '1', 'test', {}, [
-		{
-			collection: 'test',
-			action: 'read',
-			fields: ['*'],
-			permissions: null,
-		} as unknown as Permission,
-	]);
+	applySearch(db as any, schema, queryBuilder, '1', 'test', {}, toAccess([{ collection: 'test', fields: ['*'] }]).read);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -171,16 +155,15 @@ test(`Add all fields when * is present in field rule with permission rule presen
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applySearch(db as any, schema, queryBuilder, '1', 'test', {}, [
-		{
-			collection: 'test',
-			action: 'read',
-			fields: ['*', 'text'],
-			permissions: {
-				text: {},
-			},
-		} as unknown as Permission,
-	]);
+	applySearch(
+		db as any,
+		schema,
+		queryBuilder,
+		'1',
+		'test',
+		{},
+		toAccess([{ collection: 'test', fields: ['*', 'text'], filter: { text: {} } }]).read,
+	);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -195,7 +178,7 @@ test(`All field(s) are searched for admin`, async () => {
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 	const queryBuilder = db.queryBuilder();
 
-	applySearch(db as any, schema, queryBuilder, '1', 'test', {}, []);
+	applySearch(db as any, schema, queryBuilder, '1', 'test', {}, null);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -220,14 +203,15 @@ test(`Exclude fields marked as non-searchable`, async () => {
 		})
 		.build();
 
-	applySearch(db as any, schemaWithNonSearchable, queryBuilder, '1', 'test', {}, [
-		{
-			collection: 'test',
-			action: 'read',
-			fields: ['*'],
-			permissions: null,
-		} as unknown as Permission,
-	]);
+	applySearch(
+		db as any,
+		schemaWithNonSearchable,
+		queryBuilder,
+		'1',
+		'test',
+		{},
+		toAccess([{ collection: 'test', fields: ['*'] }]).read,
+	);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -248,7 +232,7 @@ test(`Return falsy query when all searchable fields are excluded`, async () => {
 		})
 		.build();
 
-	applySearch(db as any, schemaAllNonSearchable, queryBuilder, 'test', 'test', {}, []);
+	applySearch(db as any, schemaAllNonSearchable, queryBuilder, 'test', 'test', {}, null);
 
 	const rawQuery = queryBuilder.toSQL();
 
@@ -289,10 +273,18 @@ describe('union collection', () => {
 		const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 		const queryBuilder = db.queryBuilder();
 
-		applySearch(db as any, versionedSchema, queryBuilder, 'directus', 'directus_union_test', {}, [
-			{ collection: 'test', action: 'read', fields: ['text'], permissions: null },
-			{ collection: 'directus_shadow_test', action: 'read', fields: ['string'], permissions: null },
-		] as unknown as Permission[]);
+		applySearch(
+			db as any,
+			versionedSchema,
+			queryBuilder,
+			'directus',
+			'directus_union_test',
+			{},
+			toAccess([
+				{ collection: 'test', fields: ['text'] },
+				{ collection: 'directus_shadow_test', fields: ['string'] },
+			]).read,
+		);
 
 		const rawQuery = queryBuilder.toSQL();
 
@@ -307,7 +299,7 @@ describe('union collection', () => {
 		const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 		const queryBuilder = db.queryBuilder();
 
-		applySearch(db as any, versionedSchema, queryBuilder, 'draft', 'directus_union_test', {}, []);
+		applySearch(db as any, versionedSchema, queryBuilder, 'draft', 'directus_union_test', {}, null);
 
 		const rawQuery = queryBuilder.toSQL();
 

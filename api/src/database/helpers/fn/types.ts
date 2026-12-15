@@ -1,6 +1,7 @@
-import type { Filter, Permission, Query, SchemaOverview } from '@directus/types';
+import type { Filter, Query, SchemaOverview } from '@directus/types';
 import { parseJSON } from '@directus/utils';
 import type { Knex } from 'knex';
+import type { ActionRules } from '../../../permissions/types.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../services/version-tables/constants.js';
 import { isUnionCollection } from '../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../utils/get-column-path.js';
@@ -15,7 +16,7 @@ export type FnHelperOptions = {
 		| {
 				query: Query;
 				cases: Filter[];
-				permissions: Permission[];
+				rules: ActionRules | null;
 		  }
 		| undefined;
 	jsonPath: string | undefined;
@@ -104,7 +105,7 @@ export abstract class FnHelper extends DatabaseHelper {
 				relation.collection,
 				aliasMap,
 				options.relationalCountOptions.cases,
-				options.relationalCountOptions.permissions,
+				options.relationalCountOptions.rules,
 			).query;
 		}
 

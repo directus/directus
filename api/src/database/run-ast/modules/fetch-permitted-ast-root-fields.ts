@@ -1,17 +1,16 @@
-import type { Accountability, Permission, PermissionsAction, SchemaOverview } from '@directus/types';
+import type { SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { cloneDeep } from 'lodash-es';
-import { fetchPermissions } from '../../../permissions/lib/fetch-permissions.js';
-import { fetchPolicies } from '../../../permissions/lib/fetch-policies.js';
+import type { ActionRules } from '../../../permissions/types.js';
 import type { AST } from '../../../types/ast.js';
 import { getDBQuery } from '../lib/get-db-query.js';
 import { parseCurrentLevel } from '../lib/parse-current-level.js';
 
 type FetchPermittedAstRootFieldsOptions = {
 	schema: SchemaOverview;
-	accountability: Accountability;
 	knex: Knex;
-	action: PermissionsAction;
+	/** Rules of the action the cases were injected for */
+	rules: ActionRules | null;
 };
 
 /**
@@ -20,7 +19,7 @@ type FetchPermittedAstRootFieldsOptions = {
  */
 export async function fetchPermittedAstRootFields(
 	originalAST: AST,
-	{ schema, accountability, knex, action }: FetchPermittedAstRootFieldsOptions,
+	{ schema, knex, rules }: FetchPermittedAstRootFieldsOptions,
 ) {
 	const ast = cloneDeep(originalAST);
 
@@ -29,13 +28,6 @@ export async function fetchPermittedAstRootFields(
 	// Retrieve the database columns to select in the current AST
 	const { fieldNodes } = await parseCurrentLevel(schema, collection, children, query);
 
-	let permissions: Permission[] = [];
-
-	if (accountability && !accountability.admin) {
-		const policies = await fetchPolicies(accountability, { schema, knex });
-		permissions = await fetchPermissions({ action, accountability, policies }, { schema, knex });
-	}
-
 	return getDBQuery(
 		{
 			table: collection,
@@ -43,7 +35,7 @@ export async function fetchPermittedAstRootFields(
 			o2mNodes: [],
 			query,
 			cases,
-			permissions,
+			rules,
 			permissionsOnly: true,
 		},
 		{ schema, knex },

@@ -1,7 +1,8 @@
 import { NUMERIC_TYPES } from '@directus/constants';
-import type { FieldOverview, NumericType, Permission, SchemaOverview } from '@directus/types';
+import type { FieldOverview, NumericType, SchemaOverview } from '@directus/types';
 import { isIn, isValidUuid, parseNumericString } from '@directus/utils';
 import type { Knex } from 'knex';
+import type { ActionRules } from '../../../../permissions/types.js';
 import { getCases } from '../../../../permissions/utils/get-cases.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
@@ -22,7 +23,7 @@ export function applySearch(
 	searchQuery: string,
 	collection: string,
 	aliasMap: AliasMap,
-	permissions: Permission[],
+	rules: ActionRules | null,
 ) {
 	const { number: numberHelper } = getHelpers(knex);
 
@@ -48,11 +49,9 @@ export function applySearch(
 		let needsFallbackCondition = true;
 
 		for (const scope of scopes) {
-			const { cases, caseMap } = getCases(scope.permissionsCollection, permissions, []);
-
-			const allowedFields = new Set(
-				permissions.filter((p) => p.collection === scope.permissionsCollection).flatMap((p) => p.fields ?? []),
-			);
+			const scopeRules = rules?.get(scope.permissionsCollection) ?? [];
+			const { cases, caseMap } = getCases(scopeRules, []);
+			const allowedFields = new Set(scopeRules.flatMap(({ fields }) => [...fields]));
 
 			// Add field restrictions if non-admin and "everything" is not allowed
 			const fields = searchableFields
@@ -73,7 +72,7 @@ export function applySearch(
 						builder.orWhere((subQuery) => {
 							addSearchCondition(subQuery, name, fieldType, 'and');
 
-							applyFilter(knex, schema, subQuery, { _or: whenCases }, collection, aliasMap, cases, permissions);
+							applyFilter(knex, schema, subQuery, { _or: whenCases }, collection, aliasMap, cases, rules);
 						});
 					} else {
 						addSearchCondition(builder, name, fieldType, 'or');

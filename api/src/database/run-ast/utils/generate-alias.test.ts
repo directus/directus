@@ -103,7 +103,7 @@ test('generateRelationalQueryAlias creates deterministic alias', () => {
 				filter: { status: { _eq: 'published' } },
 			},
 			cases: [],
-			permissions: [],
+			rules: null,
 		},
 		type: undefined,
 		originalCollectionName: undefined,
@@ -125,7 +125,7 @@ test('generateRelationalQueryAlias with different options produces different ali
 		relationalCountOptions: {
 			query: { filter: { status: { _eq: 'published' } } },
 			cases: [],
-			permissions: [],
+			rules: null,
 		},
 		type: undefined,
 		originalCollectionName: undefined,
@@ -135,7 +135,7 @@ test('generateRelationalQueryAlias with different options produces different ali
 		relationalCountOptions: {
 			query: { filter: { status: { _eq: 'draft' } } },
 			cases: [],
-			permissions: [],
+			rules: null,
 		},
 		type: undefined,
 		originalCollectionName: undefined,

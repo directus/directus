@@ -1,9 +1,9 @@
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Filter, Permission } from '@directus/types';
+import type { Filter } from '@directus/types';
 import { parseFilter } from '@directus/utils';
 import knex from 'knex';
 import { describe, expect, test, vi } from 'vitest';
-import { DEFUAULT_PERMISSION } from '../../../../../permissions/utils/default-permission.js';
+import { toAccess } from '../../../../../__utils__/access.js';
 import { Client_SQLite3 } from '../mock.js';
 
 const { applyFilter } = await import('./index.js');
@@ -59,7 +59,7 @@ describe('boolean filter operators', () => {
 					_and: [{ text: { [`_${filterOperator}`]: filterValue } }],
 				};
 
-				applyFilter(db, schema, queryBuilder, rootFilter, 'test', {}, [], []);
+				applyFilter(db, schema, queryBuilder, rootFilter, 'test', {}, [], null);
 
 				const rawQuery = queryBuilder.toSQL();
 
@@ -100,7 +100,7 @@ test(`filter values on bigint fields are correctly passed as such to db query`, 
 		'test',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -136,7 +136,7 @@ for (const { operator, replacement, sql } of [
 			'test',
 			{},
 			[],
-			[],
+			null,
 		);
 
 		const rawQuery = queryBuilder.toSQL();
@@ -175,7 +175,7 @@ test(`filtering m2o relation`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -216,7 +216,7 @@ test(`filtering o2m relation`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -249,7 +249,7 @@ for (const quantifier of ['_some', '_none']) {
 			'article',
 			{},
 			[],
-			[],
+			null,
 		);
 
 		const rawQuery = queryBuilder.toSQL();
@@ -286,7 +286,7 @@ for (const quantifier of ['_some', '_none']) {
 				'article',
 				{},
 				[],
-				[],
+				null,
 			);
 
 			const rawQuery = queryBuilder.toSQL();
@@ -305,7 +305,7 @@ for (const quantifier of ['_some', '_none']) {
 		const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 		const queryBuilder = db.queryBuilder();
 
-		applyFilter(db, o2m_schema, queryBuilder, { links: { [quantifier]: {} } }, 'article', {}, [], []);
+		applyFilter(db, o2m_schema, queryBuilder, { links: { [quantifier]: {} } }, 'article', {}, [], null);
 
 		const rawQuery = queryBuilder.toSQL();
 
@@ -342,7 +342,7 @@ for (const quantifier of ['_some', '_none']) {
 
 			const db = vi.mocked(knex.default({ client: Client_SQLite3 }));
 
-			expect(() => applyFilter(db, schema, db.queryBuilder(), filter, 'article', {}, [], [])).toThrow(
+			expect(() => applyFilter(db, schema, db.queryBuilder(), filter, 'article', {}, [], null)).toThrow(
 				`"${quantifier}" can only be used with top level relational alias field`,
 			);
 		});
@@ -365,7 +365,7 @@ describe('_some and _none sub-filters are applied rather than dropped', () => {
 				const queryBuilder = db.queryBuilder();
 				const filter = parseFilter({ links: { [relationalOperator]: subFilter } }, null)!;
 
-				applyFilter(db, o2m_schema, queryBuilder, filter, 'article', {}, [], []);
+				applyFilter(db, o2m_schema, queryBuilder, filter, 'article', {}, [], null);
 
 				const rawQuery = queryBuilder.toSQL();
 				const operator = relationalOperator === '_none' ? 'not in' : 'in';
@@ -407,7 +407,7 @@ test(`filtering a2o relation`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -442,7 +442,7 @@ test(`filtering _between`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -474,7 +474,7 @@ test(`filtering _in`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -506,7 +506,7 @@ test(`filtering _contains`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -548,7 +548,7 @@ test(`filtering _and`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -582,7 +582,7 @@ test(`filtering _or`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -616,7 +616,7 @@ test(`filtering $FOLLOW against reverse o2m`, async () => {
 		'users',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -651,7 +651,7 @@ test(`filtering on count(links)`, async () => {
 		'article',
 		{},
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -690,7 +690,7 @@ test(`filtering on links with existing alias map`, async () => {
 		'article',
 		aliasMap,
 		[],
-		[],
+		null,
 	);
 
 	applyFilter(
@@ -707,7 +707,7 @@ test(`filtering on links with existing alias map`, async () => {
 		'article',
 		aliasMap,
 		[],
-		[],
+		null,
 	);
 
 	const rawQuery = queryBuilder.toSQL();
@@ -722,12 +722,7 @@ test(`filtering on links with existing alias map`, async () => {
 });
 
 test(`filter with partial field permissions`, async () => {
-	const permission: Permission = {
-		...DEFUAULT_PERMISSION,
-		action: 'read',
-		collection: 'article',
-		fields: ['id', 'title'],
-	};
+	const rules = toAccess([{ collection: 'article', fields: ['id', 'title'] }]).read;
 
 	const schema = new SchemaBuilder()
 		.collection('article', (c) => {
@@ -755,7 +750,7 @@ test(`filter with partial field permissions`, async () => {
 		'article',
 		aliasMap,
 		[],
-		[permission],
+		rules,
 	);
 
 	const rawQuery = queryBuilder.toSQL();

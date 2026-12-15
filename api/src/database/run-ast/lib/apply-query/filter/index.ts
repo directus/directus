@@ -1,8 +1,9 @@
 import { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@directus/constants';
 import { InvalidQueryError } from '@directus/errors';
-import type { Filter, Permission, Relation, SchemaOverview } from '@directus/types';
+import type { Filter, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isIn, isObject } from '@directus/utils';
 import type { Knex } from 'knex';
+import type { ActionRules } from '../../../../../permissions/types.js';
 import { getCases } from '../../../../../permissions/utils/get-cases.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../../../services/version-tables/constants.js';
 import { isUnionCollection } from '../../../../../services/version-tables/utils.js';
@@ -26,7 +27,7 @@ export function applyFilter(
 	collection: string,
 	aliasMap: AliasMap,
 	cases: Filter[],
-	permissions: Permission[],
+	rules: ActionRules | null,
 ) {
 	const relations: Relation[] = schema.relations;
 	let hasJoins = false;
@@ -143,7 +144,7 @@ export function applyFilter(
 				}
 
 				const foreignKeyColumn = `${relation.collection}.${relation.field}`;
-				const { cases: subCases } = getCases(relation.collection, permissions, []);
+				const { cases: subCases } = getCases(rules?.get(relation.collection) ?? [], []);
 
 				const relatedKeysQuery = (subQueryKnex: Knex.QueryBuilder) => {
 					subQueryKnex
@@ -151,7 +152,7 @@ export function applyFilter(
 						.from(relation.collection)
 						.whereNotNull(foreignKeyColumn);
 
-					applyQuery(knex, relation.collection, subQueryKnex, { filter: subFilter }, schema, subCases, permissions);
+					applyQuery(knex, relation.collection, subQueryKnex, { filter: subFilter }, schema, subCases, rules);
 				};
 
 				// Versions share the key of their live item, but only the live item is related

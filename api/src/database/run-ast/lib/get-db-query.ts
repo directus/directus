@@ -1,8 +1,8 @@
 import { useEnv } from '@directus/env';
-import type { Filter, Permission, Query } from '@directus/types';
+import type { Filter, Query } from '@directus/types';
 import type { Knex } from 'knex';
 import { cloneDeep } from 'lodash-es';
-import type { Context } from '../../../permissions/types.js';
+import type { ActionRules, Context } from '../../../permissions/types.js';
 import type { FieldNode, FunctionFieldNode, O2MNode } from '../../../types/ast.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { getCollectionFromAlias } from '../../../utils/get-collection-from-alias.js';
@@ -28,19 +28,20 @@ export type DBQueryOptions = {
 	o2mNodes: O2MNode[];
 	query: Query;
 	cases: Filter[];
-	permissions: Permission[];
+	/** Rules of the cases, which also restrict the related items of relational filters and search. `null` for full access */
+	rules: ActionRules | null;
 	permissionsOnly?: boolean;
 	/** Rows to read from instead of the table, exposed under the table name */
 	source?: Knex.QueryBuilder | undefined;
 };
 
 export function getDBQuery(
-	{ table, fieldNodes, o2mNodes, query, cases, permissions, permissionsOnly, source }: DBQueryOptions,
+	{ table, fieldNodes, o2mNodes, query, cases, rules, permissionsOnly, source }: DBQueryOptions,
 	{ knex, schema }: Context,
 ): Knex.QueryBuilder {
 	const aliasMap: AliasMap = Object.create(null);
 	const { QUERY_LIMIT_DEFAULT } = useEnv();
-	const preProcess = getColumnPreprocessor(knex, schema, table, cases, permissions, aliasMap, permissionsOnly);
+	const preProcess = getColumnPreprocessor(knex, schema, table, cases, rules, aliasMap, permissionsOnly);
 	const queryCopy = cloneDeep(query);
 	const helpers = getHelpers(knex);
 	const from = () => (source ? knex.from(source.clone().as(table)) : knex.from(table));
@@ -77,7 +78,7 @@ export function getDBQuery(
 		// The positions need to be offset by the number of aggregate terms, since the aggregate terms are selected first
 		const groupColumnPositions = queryCopy.group?.map((field) => fieldNodeMap[field]![1] + 1 + aggregateCount) ?? [];
 
-		const dbQuery = applyQuery(knex, table, flatQuery, queryCopy, schema, cases, permissions, {
+		const dbQuery = applyQuery(knex, table, flatQuery, queryCopy, schema, cases, rules, {
 			aliasMap,
 			groupWhenCases,
 			groupColumnPositions,
@@ -122,7 +123,7 @@ export function getDBQuery(
 		}
 	}
 
-	const { hasMultiRelationalFilter } = applyQuery(knex, table, dbQuery, queryCopy, schema, cases, permissions, {
+	const { hasMultiRelationalFilter } = applyQuery(knex, table, dbQuery, queryCopy, schema, cases, rules, {
 		aliasMap,
 		isInnerQuery: true,
 		hasMultiRelationalSort,
@@ -152,7 +153,7 @@ export function getDBQuery(
 							cases,
 							table,
 							alias: node.fieldKey,
-							permissions,
+							rules,
 						},
 						{ knex, schema },
 					);
@@ -288,7 +289,7 @@ export function getDBQuery(
 			schema,
 			table,
 			cases,
-			permissions,
+			rules,
 			aliasMap,
 			innerCaseWhenAliasPrefix,
 		);
