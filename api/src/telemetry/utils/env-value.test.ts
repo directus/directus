@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { numberOrNull, stringOrNull } from './env-value.js';
 
 describe('numberOrNull', () => {
-	test.each([undefined, null, '', 'abc', {}])('returns null for %s', (value) => {
+	// false is how the env disables a duration such as a retention period
+	test.each([undefined, null, '', 'abc', {}, false, true])('returns null for %s', (value) => {
 		expect(numberOrNull(value)).toBeNull();
 	});
 

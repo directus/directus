@@ -36,9 +36,9 @@ describe('collectExtensionsConfig', () => {
 		expect(result.rolldown).toBe(true);
 	});
 
-	test('returns cache_ttl as string when set', () => {
-		const result = collectExtensionsConfig({ ...defaults, EXTENSIONS_CACHE_TTL: '10m' });
-		expect(result.cache_ttl).toBe('10m');
+	test('returns cache_ttl in milliseconds when set', () => {
+		const result = collectExtensionsConfig({ ...defaults, EXTENSIONS_CACHE_TTL: 600_000 });
+		expect(result.cache_ttl).toBe(600_000);
 	});
 
 	test('returns limit as number when set', () => {

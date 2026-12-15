@@ -7,9 +7,9 @@ describe('collectFlowsConfig', () => {
 	});
 
 	test('reads configured limits', () => {
-		expect(collectFlowsConfig({ FLOWS_RUN_SCRIPT_TIMEOUT: 10000, FLOWS_RUN_SCRIPT_MAX_MEMORY: '32' })).toStrictEqual({
+		expect(collectFlowsConfig({ FLOWS_RUN_SCRIPT_TIMEOUT: 10000, FLOWS_RUN_SCRIPT_MAX_MEMORY: 32 })).toStrictEqual({
 			run_script_timeout: 10000,
-			run_script_max_memory: '32',
+			run_script_max_memory: 32,
 		});
 	});
 });
