@@ -1,17 +1,14 @@
 import { useEnv } from '@directus/env';
-import type { Accountability, Item, Permission, SchemaOverview } from '@directus/types';
+import type { Item } from '@directus/types';
 import { cloneDeep, merge } from 'lodash-es';
-import { fetchPermissions } from '../../permissions/lib/fetch-permissions.js';
-import { fetchPolicies } from '../../permissions/lib/fetch-policies.js';
 import { PayloadService } from '../../services/payload.js';
-import type { AST, NestedCollectionNode, O2MNode, ReadLevel } from '../../types/ast.js';
+import type { AST, NestedCollectionNode, O2MNode, ReadLevel, ValidatedAST } from '../../types/ast.js';
 import { extractFunctionName } from '../../utils/extract-function-name.js';
 import { applyVersionedRead, formatVersionedLevel } from '../../versioning/run.js';
 import { getUnionSchema } from '../../versioning/schema.js';
-import getDatabase from '../index.js';
 import { getDBQuery } from './lib/get-db-query.js';
 import { parseCurrentLevel } from './lib/parse-current-level.js';
-import type { RunASTOptions } from './types.js';
+import type { RunAstContext, RunAstOptions } from './types.js';
 import { applyFunctionToColumnName } from './utils/apply-function-to-column-name.js';
 import { applyParentFilters } from './utils/apply-parent-filters.js';
 import { mergeWithParentItems } from './utils/merge-with-parent-items.js';
@@ -24,17 +21,31 @@ import { removeTemporaryFields } from './utils/remove-temporary-fields.js';
  * runs the items through the payload transforms. Returns the item(s), or a map per collection for a2o nodes.
  */
 export async function runAst(
+	ast: ValidatedAST,
+	options: RunAstOptions,
+	context: RunAstContext,
+): Promise<null | Item | Item[]> {
+	return runNode(ast, { ...options, nested: false }, context);
+}
+
+type RunNodeOptions = RunAstOptions & {
+	/** The node is nested in another one, whose items its items are merged into */
+	nested: boolean;
+};
+
+/**
+ * `runAst` for the root or one of its nested nodes, which it recurses into
+ */
+async function runNode(
 	originalAST: AST | NestedCollectionNode,
-	schema: SchemaOverview,
-	accountability: Accountability | null,
-	options?: RunASTOptions,
+	options: RunNodeOptions,
+	context: RunAstContext,
 ): Promise<null | Item | Item[]> {
 	const ast = cloneDeep(originalAST);
-
-	const knex = options?.knex || getDatabase();
+	const { knex, accountability, access } = context;
 
 	// Every level of a versioned read reads from a union collection, which the union schema adds
-	if (ast.versioned) schema = getUnionSchema(schema);
+	const schema = ast.versioned ? getUnionSchema(context.schema) : context.schema;
 
 	if (ast.type === 'a2o') {
 		const results: { [collection: string]: null | Item | Item[] } = {};
@@ -54,7 +65,7 @@ export async function runAst(
 	return await run({
 		collection: ast.name,
 		children: ast.children,
-		query: options?.query || ast.query,
+		query: ast.query,
 		cases: ast.cases,
 	});
 
@@ -65,7 +76,7 @@ export async function runAst(
 	 * 2. Determines the columns to select and the nested relational nodes of this level.
 	 * 3. Queries the items of this level, applying the permission `cases`.
 	 * 4. Runs the raw rows through the payload transforms, and formats versioned rows (`formatVersionedLevel`).
-	 * 5. Limits every nested node to the fetched items (`applyParentFilters`), fetches it with a nested `runAst` call
+	 * 5. Limits every nested node to the fetched items (`applyParentFilters`), fetches it with a nested `runNode` call
 	 *    (o2m in batches of `RELATIONAL_BATCH_SIZE`, honoring per-item field access flags) and merges the results into
 	 *    the parent items.
 	 * 6. For the root call, strips fields that were only added for nesting.
@@ -88,13 +99,6 @@ export async function runAst(
 
 		const o2mNodes = nestedCollectionNodes.filter((node): node is O2MNode => node.type === 'o2m');
 
-		let permissions: Permission[] = [];
-
-		if (accountability && !accountability.admin) {
-			const policies = await fetchPolicies(accountability, { schema, knex });
-			permissions = await fetchPermissions({ action: 'read', accountability, policies }, { schema, knex });
-		}
-
 		// The actual knex query builder instance. This is a promise that resolves with the raw items from the db
 		const dbQuery = getDBQuery(
 			{
@@ -103,7 +107,8 @@ export async function runAst(
 				o2mNodes,
 				query,
 				cases,
-				permissions,
+				// Relational filters and search restrict related items with the read rules
+				rules: access?.read ?? null,
 				source,
 			},
 			{ schema, knex },
@@ -180,7 +185,7 @@ export async function runAst(
 						},
 					});
 
-					nestedItems = (await runAst(node, schema, accountability, { knex, nested: true })) as Item[] | null;
+					nestedItems = (await runNode(node, { nested: true }, { ...context, schema })) as Item[] | null;
 
 					if (nestedItems) {
 						items = mergeWithParentItems(schema, nestedItems, items!, nestedNode, fieldAllowed)!;
@@ -197,7 +202,7 @@ export async function runAst(
 					query: { limit: -1 },
 				});
 
-				nestedItems = (await runAst(node, schema, accountability, { knex, nested: true })) as Item[] | null;
+				nestedItems = (await runNode(node, { nested: true }, { ...context, schema })) as Item[] | null;
 
 				if (nestedItems) {
 					// Merge all fetched nested records with the parent items
@@ -212,7 +217,7 @@ export async function runAst(
 		// fields
 		// The field allowed flags injected in `getDBQuery` are already removed while processing the nested nodes in
 		// the previous step.
-		if (options?.nested !== true && options?.stripNonRequested !== false) {
+		if (!options.nested && options.stripNonRequested !== false) {
 			items = removeTemporaryFields(schema, items, originalAST, primaryKeyField);
 		}
 

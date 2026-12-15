@@ -18,8 +18,8 @@ Describes a primitive field and is also a leaf node of the AST.
 
 ### Relational Fields
 
-The M2ONode, O2MNode and A2MNode all will recursively call the `runAst()` function and the resulting data will then be
-injected into the data of the level above.
+The M2ONode, O2MNode and A2MNode are all read by a recursive `runNode()` call and the resulting data is then injected
+into the data of the level above.
 
 ### FunctionFieldNode
 

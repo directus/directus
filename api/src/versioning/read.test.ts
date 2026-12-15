@@ -1,23 +1,19 @@
 import type { CollectionBuilder } from '@directus/schema-builder';
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Accountability, Filter, Item, Permission, Query } from '@directus/types';
+import type { Accountability, Item, Permission, Query } from '@directus/types';
 import knex from 'knex';
 import { createTracker, MockClient } from 'knex-mock-client';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { buildAst } from '../database/build-ast/build-ast.js';
 import { runAst } from '../database/run-ast/run-ast.js';
-import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { getFieldAccess } from '../permissions/modules/validate-ast/lib/field-access.js';
+import { getAccessRequirements } from '../permissions/modules/validate-ast/lib/access-requirements.js';
 import { validateAst } from '../permissions/modules/validate-ast/validate-ast.js';
 import type { Context } from '../permissions/types.js';
-import type { Access } from '../permissions/types.js';
+import type { Access, Rule } from '../permissions/types.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
 import { withVersioning } from '../test-utils/versioning.js';
 import type { AST, ChildNode } from '../types/ast.js';
-
-vi.mock('../permissions/lib/fetch-policies.js', () => ({ fetchPolicies: vi.fn().mockResolvedValue(['policy']) }));
-vi.mock('../permissions/lib/fetch-permissions.js', () => ({ fetchPermissions: vi.fn().mockResolvedValue([]) }));
 
 // The database helpers derive the dialect from the class name of the client
 const CLIENTS = {
@@ -28,16 +24,27 @@ const CLIENTS = {
 };
 
 /**
- * Shadow tables a versioned read of the collection requires read access to, with the fields it reads from them
+ * Requirements of the AST that the shadow table of their collection may grant as well
  */
-function shadowFields(collection: string, query: Query, context: Context) {
+function versionedRequirements(ast: AST, context: Context) {
+	return getAccessRequirements(ast, { action: 'read' }, context)
+		.filter(({ versioned }) => versioned)
+		.map(({ path, collection, fields }) => ({ path, collection, fields }));
+}
+
+/**
+ * Fields of a versioned read of the collection that the shadow tables may grant as well, by collection
+ */
+function versionedFields(collection: string, query: Query, context: Context) {
 	const ast = { type: 'root', name: collection, versioned: true, query, children: [], cases: [] } as unknown as AST;
 
-	return Object.fromEntries(
-		getFieldAccess(ast, context)
-			.filter(({ collection }) => collection.startsWith('directus_shadow_'))
-			.map(({ collection, fields }) => [collection, [...fields]]),
-	);
+	const fields: Record<string, string[]> = {};
+
+	for (const requirement of versionedRequirements(ast, context)) {
+		fields[requirement.collection] = [...new Set([...(fields[requirement.collection] ?? []), ...requirement.fields])];
+	}
+
+	return fields;
 }
 
 function getVersionFields(children: ChildNode[]): string[] {
@@ -179,15 +186,16 @@ function getAst(collection: string, query: Query) {
 function toAccess(permissions: Options['permissions']): Access | null {
 	if (!permissions) return null;
 
-	const access = new Map<string, { read: { filter: Filter; fields: Set<string> }[] }>();
+	const read = new Map<string, Rule[]>();
 
 	for (const { collection, fields, permissions: filter } of permissions) {
-		const rules = access.get(collection!) ?? { read: [] };
-		rules.read.push({ filter: filter ?? {}, fields: new Set(fields ?? ['*']) });
-		access.set(collection!, rules);
+		read.set(collection!, [
+			...(read.get(collection!) ?? []),
+			{ filter: filter ?? {}, fields: new Set(fields ?? ['*']) },
+		]);
 	}
 
-	return access;
+	return { read };
 }
 
 async function read(collection: string, query: Query, options: Options = {}) {
@@ -197,17 +205,11 @@ async function read(collection: string, query: Query, options: Options = {}) {
 
 	const accountability = options.permissions ? ({ user: 'user', role: null, admin: false } as Accountability) : null;
 
-	vi.mocked(fetchPermissions).mockImplementation(async ({ collections }) =>
-		(options.permissions ?? [])
-			.filter((permission) => !collections || collections.includes(permission.collection!))
-			.map((permission) => ({ action: 'read', permissions: {}, fields: ['*'], ...permission }) as Permission),
-	);
+	const builtAst = buildAst({ collection, query, versioned: true }, context);
 
-	let ast = buildAst({ collection, query, versioned: true }, context);
+	const validatedAst = validateAst(builtAst, { action: 'read' }, context);
 
-	ast = await validateAst({ ast, action: 'read', accountability }, context);
-
-	const items = (await runAst(ast, context.schema, accountability, { knex: db })) as Item[];
+	const items = (await runAst(validatedAst, {}, { ...context, accountability })) as Item[];
 
 	return { items, ...queries() };
 }
@@ -1431,17 +1433,17 @@ describe('filter', () => {
 		`);
 	});
 
-	test('requires read access to the shadow tables of live related items filtered on version system fields', async () => {
+	test('lets the shadow tables grant version system fields of the versions filters reference', async () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 		const context = { knex: db, schema: withVersioning(db, builtSchema) };
 
-		const shadows = shadowFields(
+		const fields = versionedFields(
 			'articles',
 			{ filter: { author: { directus_version: { date_updated: { _nnull: true } } } } },
 			context,
 		);
 
-		expect(shadows).toEqual({ directus_shadow_articles: ['author'], directus_shadow_authors: [] });
+		expect(fields).toEqual({ articles: ['author'], authors: ['directus_version.date_updated'] });
 	});
 });
 
@@ -2415,13 +2417,13 @@ describe('a2o filter', () => {
 		`);
 	});
 
-	test('requires read access to the shadow tables of referenced versions', async () => {
+	test('lets the shadow tables of referenced versions grant the fields filters read', async () => {
 		const db = knex.default({ client: CLIENTS.postgres });
 		const context = { knex: db, schema: withVersioning(db, builtSchema) };
 
-		const shadows = shadowFields('posts', { filter: { 'item:authors': { name: { _eq: 'Jane' } } } }, context);
+		const fields = versionedFields('posts', { filter: { 'item:authors': { name: { _eq: 'Jane' } } } }, context);
 
-		expect(shadows).toEqual({ directus_shadow_posts: ['item'], directus_shadow_authors: ['name'] });
+		expect(fields).toEqual({ posts: ['item'], authors: ['name'] });
 	});
 });
 
@@ -2503,10 +2505,10 @@ describe('permissions', () => {
 		`);
 	});
 
-	test('rejects filters on fields of versions of related items without access to them', async () => {
+	test('lets the collection or the shadow table of related items grant fields filters read through references', async () => {
 		const permissions = (fields: string[]) => [
 			{ collection: 'articles', fields: ['*'] },
-			{ collection: 'authors', fields: ['*'] },
+			{ collection: 'authors', fields: ['id'] },
 			{ collection: 'directus_shadow_articles', fields: ['*'] },
 			{ collection: 'directus_shadow_authors', fields },
 		];
@@ -2514,27 +2516,36 @@ describe('permissions', () => {
 		const query = { fields: ['id'], filter: { author: { name: { _eq: 'Jane' } } } };
 
 		await expect(read('articles', query, { permissions: permissions(['id']) })).rejects.toThrow(
-			'You don\'t have permission to access field "name" in collection "directus_shadow_authors" or it does not exist. Queried in root.',
+			'You don\'t have permission to access field "name" in collection "authors" or it does not exist. Queried in "author".',
 		);
 
 		await expect(read('articles', query, { permissions: permissions(['name']) })).resolves.toBeDefined();
 	});
 
-	test('rejects filtering and sorting version rows on fields of the shadow table without access to them', async () => {
-		const permissions = (fields: string[]) => [
-			{ collection: 'articles', fields: ['*'] },
-			{ collection: 'directus_shadow_articles', fields },
+	test('lets the collection or the shadow table grant fields filtered and sorted on', async () => {
+		const permissions = (live: string[], shadow: string[]) => [
+			{ collection: 'articles', fields: live },
+			{ collection: 'directus_shadow_articles', fields: shadow },
 		];
 
 		for (const query of [
 			{ fields: ['id'], filter: { title: { _eq: 'secret' } } },
 			{ fields: ['id'], sort: ['-title'] },
 		]) {
-			await expect(read('articles', query, { permissions: permissions(['id']) })).rejects.toThrow(
-				'You don\'t have permission to access field "title" in collection "directus_shadow_articles" or it does not exist. Queried in root.',
+			await expect(read('articles', query, { permissions: permissions(['id'], ['id']) })).rejects.toThrow(
+				'You don\'t have permission to access field "title" in collection "articles" or it does not exist. Queried in root.',
 			);
 
-			await expect(read('articles', query, { permissions: permissions(['id', 'title']) })).resolves.toBeDefined();
+			for (const [live, shadow] of [
+				[['id'], ['id', 'title']],
+				[['id', 'title'], ['id']],
+			]) {
+				await expect(read('articles', query, { permissions: permissions(live!, shadow!) })).resolves.toBeDefined();
+			}
+
+			await expect(
+				read('articles', query, { permissions: [{ collection: 'directus_shadow_articles', fields: ['id', 'title'] }] }),
+			).resolves.toBeDefined();
 		}
 	});
 
@@ -2680,23 +2691,6 @@ describe('permissions', () => {
 		).rejects.toThrow('You don\'t have permission to access collection "articles"');
 	});
 
-	test('requires access to fields filtered and sorted on for live items only with access to them', async () => {
-		const shadow = { collection: 'directus_shadow_articles', fields: ['id', 'title'] };
-
-		for (const query of [
-			{ fields: ['id'], filter: { title: { _eq: 'secret' } } },
-			{ fields: ['id'], sort: ['-title'] },
-		]) {
-			await expect(
-				read('articles', query, { permissions: [{ collection: 'articles', fields: ['id'] }, shadow] }),
-			).rejects.toThrow(
-				'You don\'t have permission to access field "title" in collection "articles" or it does not exist. Queried in root.',
-			);
-
-			await expect(read('articles', query, { permissions: [shadow] })).resolves.toBeDefined();
-		}
-	});
-
 	test('reads related versions with access to only their shadow table', async () => {
 		const { items, sql } = await read(
 			'articles',
@@ -2721,20 +2715,24 @@ describe('permissions', () => {
 		expect(items).toEqual([{ id: 1, author: { name: 'Jane' } }]);
 	});
 
-	test('rejects reading versions without access to the shadow table', async () => {
-		await expect(
-			read('articles', { fields: ['id', 'title'] }, { permissions: [{ collection: 'articles', fields: ['*'] }] }),
-		).rejects.toThrow('You don\'t have permission to access collection "directus_shadow_articles"');
+	test('reads only live items without access to the shadow table', async () => {
+		const { sql } = await read(
+			'articles',
+			{ fields: ['id', 'title'] },
+			{ permissions: [{ collection: 'articles', fields: ['*'] }] },
+		);
+
+		expect(sql).toContain('where\n  (("directus_union_articles"."version_type" = ?))');
 	});
 });
 
-describe('shadow tables', () => {
+describe('versioned requirements', () => {
 	const db = knex.default({ client: CLIENTS.postgres });
 	const context = { knex: db, schema: withVersioning(db, builtSchema) };
 
-	const shadows = (collection: string, query: Query) => shadowFields(collection, query, context);
+	const fields = (collection: string, query: Query) => versionedFields(collection, query, context);
 
-	test('requires the shadow tables of the versioned levels of the AST, named in errors with the path of the level', () => {
+	test('marks the requirements of the versioned levels of the AST', () => {
 		const ast = {
 			type: 'root',
 			name: 'articles',
@@ -2760,73 +2758,48 @@ describe('shadow tables', () => {
 			cases: [],
 		} as unknown as AST;
 
-		expect(getFieldAccess(ast, context).filter(({ collection }) => collection.startsWith('directus_shadow_'))).toEqual([
-			{
-				path: '',
-				collection: 'directus_shadow_articles',
-				checkedAs: 'read',
-				fields: new Set(['title']),
-				grantedBy: ['directus_shadow_articles'],
-				optional: false,
-			},
-			{
-				path: 'author',
-				collection: 'directus_shadow_authors',
-				checkedAs: 'read',
-				fields: new Set(),
-				grantedBy: ['directus_shadow_authors'],
-				optional: false,
-			},
+		expect(versionedRequirements(ast, context)).toEqual([
+			{ path: '', collection: 'articles', fields: ['author', 'category'] },
+			{ path: '', collection: 'articles', fields: ['title'] },
+			{ path: 'author', collection: 'authors', fields: [] },
 		]);
 	});
 
-	test("doesn't require referenced versions for conditions on the relational field itself", () => {
-		expect(shadows('articles', { filter: { author: { _null: true } } })).toEqual({
-			directus_shadow_articles: ['author'],
-		});
-	});
-
-	test("doesn't require referenced versions for sorting on related fields, which only sorts on live items", () => {
-		expect(shadows('articles', { sort: ['author.name'] })).toEqual({ directus_shadow_articles: ['author'] });
-	});
-
-	test('requires the published versions of live related items filtered on version system fields other than type', () => {
+	test('marks the fields sorted, grouped and filtered on of the own query', () => {
 		expect(
-			shadows('articles', { filter: { tags: { _some: { directus_version: { type: { _eq: 'draft' } } } } } }),
-		).toEqual({ directus_shadow_articles: ['tags'] });
-
-		expect(
-			shadows('articles', { filter: { tags: { _some: { directus_version: { date_created: { _nnull: true } } } } } }),
-		).toEqual({ directus_shadow_articles: ['tags'], directus_shadow_tags: [] });
-	});
-
-	test('requires the own shadow table without fields', () => {
-		expect(shadows('articles', {})).toEqual({ directus_shadow_articles: [] });
-	});
-
-	test('requires the fields sorted, grouped and filtered on from the own shadow table, without system fields', () => {
-		expect(
-			shadows('articles', {
+			fields('articles', {
 				sort: ['-directus_version.date_created', 'title'],
 				group: ['category'],
 				filter: { _and: [{ id: { _gt: 1 } }, { directus_version: { type: { _eq: 'draft' } } }] },
 			}),
-		).toEqual({ directus_shadow_articles: ['id', 'title', 'category'] });
+		).toEqual({
+			articles: ['id', 'directus_version.type', 'directus_version.date_created', 'title', 'category'],
+		});
 	});
 
-	test('requires the fields of referenced versions filters read', () => {
+	test('marks the fields of referenced versions filters read', () => {
 		expect(
-			shadows('articles', {
+			fields('articles', {
 				filter: {
 					_or: [{ author: { name: { _eq: 'Jane' } } }, { author: { directus_version: { type: { _eq: 'draft' } } } }],
 				},
 			}),
-		).toEqual({ directus_shadow_articles: ['author'], directus_shadow_authors: ['name'] });
+		).toEqual({ articles: ['author'], authors: ['name', 'directus_version.type'] });
 	});
 
-	test("doesn't require shadow tables of o2m relations, which are filtered on their live items", () => {
-		expect(shadows('articles', { filter: { tags: { label: { _eq: 'a' } } } })).toEqual({
-			directus_shadow_articles: ['tags'],
-		});
+	test("doesn't mark related items for conditions on the relational field itself", () => {
+		expect(fields('articles', { filter: { author: { _null: true } } })).toEqual({ articles: ['author'] });
+	});
+
+	test("doesn't mark related items for sorting on related fields, which only sorts on live items", () => {
+		expect(fields('articles', { sort: ['author.name'] })).toEqual({ articles: ['author'] });
+	});
+
+	test("doesn't mark o2m relations, which are filtered on their live items", () => {
+		expect(fields('articles', { filter: { tags: { label: { _eq: 'a' } } } })).toEqual({ articles: ['tags'] });
+
+		expect(
+			fields('articles', { filter: { tags: { _some: { directus_version: { date_created: { _nnull: true } } } } } }),
+		).toEqual({ articles: ['tags'] });
 	});
 });
