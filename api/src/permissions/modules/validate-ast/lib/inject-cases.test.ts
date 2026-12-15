@@ -1,5 +1,6 @@
-import type { CollectionVersioning, DeepPartial, Permission, SchemaOverview } from '@directus/types';
+import type { CollectionVersioning, DeepPartial, SchemaOverview } from '@directus/types';
 import { beforeAll, expect, test, vi } from 'vitest';
+import { toAccess } from '../../../../__utils__/access.js';
 import type { AST } from '../../../../types/ast.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import { injectCases } from './inject-cases.js';
@@ -28,12 +29,12 @@ test('Injects cases related to ast', () => {
 		children: [{ fieldKey: 'test-field-a' }],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
-		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
-		{ collection: 'test-collection-b', permissions: null, fields: [] },
-	];
+	const rules = toAccess([
+		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
+		{ collection: 'test-collection-b', fields: [] },
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.cases).toEqual([{ status: { _eq: 'published' } }]);
 });
@@ -45,12 +46,12 @@ test('Ignores cases for fields that are not requested', () => {
 		children: [{ fieldKey: 'test-field-a' }],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
-		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
-		{ collection: 'test-collection-a', permissions: null, fields: ['not-requested-field'] },
-	];
+	const rules = toAccess([
+		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
+		{ collection: 'test-collection-a', fields: ['not-requested-field'] },
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.cases).toEqual([{ status: { _eq: 'published' } }]);
 });
@@ -66,20 +67,20 @@ test('Adds cases that apply to fields in ast children', () => {
 		],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
+	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			permissions: { status: { _eq: 'published' } },
+			filter: { status: { _eq: 'published' } },
 			fields: ['test-field-a', 'test-field-b'],
 		},
 		{
 			collection: 'test-collection-a',
-			permissions: { status: { _eq: 'draft' } },
+			filter: { status: { _eq: 'draft' } },
 			fields: ['test-field-b', 'test-field-c'],
 		},
-	];
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.children).toEqual([
 		{
@@ -104,14 +105,14 @@ test('Ignores cases for fields that are allowed by "all" permissions', () => {
 		children: [{ fieldKey: 'test-field-a', whenCase: [] }],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
-		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
+	const rules = toAccess([
+		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-a'] },
 
 		// This permission says you can always get field-a no matter what, so the permission above should be ignored
-		{ collection: 'test-collection-a', permissions: {}, fields: ['test-field-a'] },
-	];
+		{ collection: 'test-collection-a', filter: {}, fields: ['test-field-a'] },
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.children).toEqual([
 		{
@@ -130,11 +131,11 @@ test('Errors out when there are no permissions for the requested fields', () => 
 		children: [{ fieldKey: 'test-field-a', whenCase: [] }],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
-		{ collection: 'test-collection-a', permissions: { status: { _eq: 'published' } }, fields: ['test-field-b'] },
-	];
+	const rules = toAccess([
+		{ collection: 'test-collection-a', filter: { status: { _eq: 'published' } }, fields: ['test-field-b'] },
+	]).read;
 
-	expect(() => injectCases(ast as AST, permissions as Permission[], schema)).toThrow();
+	expect(() => injectCases(ast as AST, rules, schema)).toThrow();
 });
 
 test('Adds the cases to each field if affected fields is *', () => {
@@ -148,20 +149,20 @@ test('Adds the cases to each field if affected fields is *', () => {
 		],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
+	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			permissions: { status: { _eq: 'published' } },
+			filter: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-a',
-			permissions: { status: { _eq: 'draft' } },
+			filter: { status: { _eq: 'draft' } },
 			fields: ['test-field-b', 'test-field-c'],
 		},
-	];
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.children).toEqual([
 		{
@@ -197,25 +198,25 @@ test('Processes m2o children recursively', () => {
 		],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
+	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			permissions: { status: { _eq: 'published' } },
+			filter: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-b',
-			permissions: { status: { _eq: 'draft' } },
+			filter: { status: { _eq: 'draft' } },
 			fields: ['test-field-related-a'],
 		},
 		{
 			collection: 'test-collection-b',
-			permissions: { status: { _eq: 'under-review' } },
+			filter: { status: { _eq: 'under-review' } },
 			fields: ['test-field-related-b'],
 		},
-	];
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.children).toEqual([
 		{ fieldKey: 'test-field-a', whenCase: [0] },
@@ -251,25 +252,25 @@ test('Processes o2m children recursively', () => {
 		],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
+	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			permissions: { status: { _eq: 'published' } },
+			filter: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-b',
-			permissions: { status: { _eq: 'draft' } },
+			filter: { status: { _eq: 'draft' } },
 			fields: ['test-field-related-a'],
 		},
 		{
 			collection: 'test-collection-b',
-			permissions: { status: { _eq: 'under-review' } },
+			filter: { status: { _eq: 'under-review' } },
 			fields: ['test-field-related-b'],
 		},
-	];
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.children).toEqual([
 		{ fieldKey: 'test-field-a', whenCase: [0] },
@@ -311,30 +312,30 @@ test('Processes a2o children recursively', () => {
 		],
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
+	const rules = toAccess([
 		{
 			collection: 'test-collection-a',
-			permissions: { status: { _eq: 'published' } },
+			filter: { status: { _eq: 'published' } },
 			fields: ['*'],
 		},
 		{
 			collection: 'test-collection-b',
-			permissions: { status: { _eq: 'draft' } },
+			filter: { status: { _eq: 'draft' } },
 			fields: ['test-field-related-a'],
 		},
 		{
 			collection: 'test-collection-b',
-			permissions: { status: { _eq: 'under-review' } },
+			filter: { status: { _eq: 'under-review' } },
 			fields: ['test-field-related-b'],
 		},
 		{
 			collection: 'test-collection-c',
-			permissions: {},
+			filter: {},
 			fields: ['*'],
 		},
-	];
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.children).toEqual([
 		{ fieldKey: 'test-field-a', whenCase: [0] },
@@ -372,16 +373,16 @@ test('Limits the rows of a versioned node to the live and shadow permissions', (
 		versioned: true,
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
-		{ collection: 'articles', permissions: {}, fields: ['*'] },
+	const rules = toAccess([
+		{ collection: 'articles', filter: {}, fields: ['*'] },
 		{
 			collection: 'directus_shadow_articles',
-			permissions: { version_user_created: { _eq: 'user' } },
+			filter: { version_user_created: { _eq: 'user' } },
 			fields: ['title'],
 		},
-	];
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.cases).toEqual([
 		{ _and: [{}, { version_type: { _eq: 'published' } }] },
@@ -404,11 +405,11 @@ test('Excludes the version rows of a versioned node without shadow permissions',
 		versioned: true,
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
-		{ collection: 'articles', permissions: { status: { _eq: 'published' } }, fields: ['title'] },
-	];
+	const rules = toAccess([
+		{ collection: 'articles', filter: { status: { _eq: 'published' } }, fields: ['title'] },
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect(ast.cases).toEqual([{ _and: [{ status: { _eq: 'published' } }, { version_type: { _eq: 'published' } }] }]);
 
@@ -432,13 +433,13 @@ test('Uses the shadow permissions of versioned nested nodes', () => {
 		versioned: true,
 	};
 
-	const permissions: DeepPartial<Permission>[] = [
-		{ collection: 'articles', permissions: {}, fields: ['*'] },
-		{ collection: 'authors', permissions: {}, fields: ['*'] },
-		{ collection: 'directus_shadow_authors', permissions: {}, fields: ['*'] },
-	];
+	const rules = toAccess([
+		{ collection: 'articles', filter: {}, fields: ['*'] },
+		{ collection: 'authors', filter: {}, fields: ['*'] },
+		{ collection: 'directus_shadow_authors', filter: {}, fields: ['*'] },
+	]).read;
 
-	injectCases(ast as AST, permissions as Permission[], schema);
+	injectCases(ast as AST, rules, schema);
 
 	expect((ast.children![0] as any).cases).toEqual([
 		{ _and: [{}, { version_type: { _eq: 'published' } }] },

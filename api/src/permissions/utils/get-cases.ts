@@ -1,12 +1,12 @@
-import type { Filter, Permission } from '@directus/types';
-import type { FieldKey } from '../types.js';
+import type { Filter } from '@directus/types';
+import type { FieldKey, Rule } from '../types.js';
 import { dedupeAccess } from './dedupe-access.js';
-import { hasItemPermissions } from './has-item-permissions.js';
 
-export function getCases(collection: string, permissions: Permission[], requestedKeys: string[]) {
-	const permissionsForCollection = permissions.filter((permission) => permission.collection === collection);
-
-	const rules = dedupeAccess(permissionsForCollection);
+/**
+ * Cases of the rules of one collection, the indexes of the cases that grant each field, and the fields granted on
+ * every row
+ */
+export function getCases(rules: Rule[], requestedKeys: string[]) {
 	const cases: Filter[] = [];
 	const caseMap: Record<FieldKey, number[]> = {};
 
@@ -18,8 +18,8 @@ export function getCases(collection: string, permissions: Permission[], requeste
 
 	let index = 0;
 
-	for (const { rule, fields } of rules) {
-		// If none of the fields in the current permissions rule overlap with the actually requested
+	for (const { filter, fields } of dedupeAccess(rules)) {
+		// If none of the fields in the current rule overlap with the actually requested
 		// fields in the AST, we can ignore this case altogether
 		if (
 			requestedKeys.length > 0 &&
@@ -29,9 +29,7 @@ export function getCases(collection: string, permissions: Permission[], requeste
 			continue;
 		}
 
-		if (rule === null) continue;
-
-		cases.push(rule);
+		cases.push(filter);
 
 		for (const field of fields) {
 			caseMap[field] = [...(caseMap[field] ?? []), index];
@@ -41,12 +39,9 @@ export function getCases(collection: string, permissions: Permission[], requeste
 	}
 
 	// Field that are allowed no matter what conditions exist for the item. These come from
-	// permissions where the item read access is "everything"
+	// rules where the item read access is "everything"
 	const allowedFields = new Set(
-		permissionsForCollection
-			.filter((permission) => hasItemPermissions(permission) === false)
-			.map((permission) => permission.fields ?? [])
-			.flat(),
+		rules.filter(({ filter }) => Object.keys(filter).length === 0).flatMap(({ fields }) => [...fields]),
 	);
 
 	return {

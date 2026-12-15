@@ -1,7 +1,8 @@
-import type { Filter, Permission, SchemaOverview } from '@directus/types';
+import type { Filter, SchemaOverview } from '@directus/types';
 import { range, uniq } from 'lodash-es';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AST } from '../../../../types/ast.js';
+import type { ActionRules } from '../../../types.js';
 import { getCases } from '../../../utils/get-cases.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import { type CollectionNode, walkAst } from '../utils/walk-ast.js';
@@ -12,11 +13,11 @@ type Access = ReturnType<typeof getCases>;
  * Mutates passed AST
  *
  * @param ast - Read query AST
- * @param permissions - Expected to be filtered down for the policies and action already
+ * @param rules - Rules of the action per collection
  */
-export function injectCases(ast: AST, permissions: Permission[], schema: SchemaOverview) {
+export function injectCases(ast: AST, rules: ActionRules, schema: SchemaOverview) {
 	for (const level of walkAst(ast)) {
-		level.cases = getLevelCases(level, permissions, schema);
+		level.cases = getLevelCases(level, rules, schema);
 	}
 }
 
@@ -26,16 +27,16 @@ export function injectCases(ast: AST, permissions: Permission[], schema: SchemaO
  */
 function getLevelCases(
 	{ collection, children: allChildren, versioned }: CollectionNode,
-	permissions: Permission[],
+	rules: ActionRules,
 	schema: SchemaOverview,
 ) {
 	// Version system fields aren't fields of the collection, permissions don't apply to them
 	const children = allChildren.filter((child) => child.type !== 'version');
 	// Use uniq here, since there might be multiple duplications due to aliases or functions
 	const requestedKeys = uniq(children.map(getUnaliasedFieldKey));
-	const live = getCases(collection, permissions, requestedKeys);
+	const live = getCases(rules.get(collection) ?? [], requestedKeys);
 	const shadow = versioned ? schema.versioning?.[collection]?.shadow?.collection : null;
-	const versions = shadow ? getCases(shadow, permissions, requestedKeys) : null;
+	const versions = shadow ? getCases(rules.get(shadow) ?? [], requestedKeys) : null;
 
 	const cases = versions
 		? [...live.cases.map((rule) => withType(rule, '_eq')), ...versions.cases.map((rule) => withType(rule, '_neq'))]
@@ -47,7 +48,7 @@ function getLevelCases(
 		// Validation should catch any fields that are attempted to be read that don't have any access control configured.
 		// When there are no access rules for this field, and no rules for "all" fields `*`, we missed something in the validation
 		// and should abort.
-		// Versioned levels may only have access to it on the versions, see `getFieldAccess`
+		// Versioned levels may only have access to it on the versions, see `validateAst`
 		const hasCases = (access: Access) => Boolean(access.caseMap['*'] || access.caseMap[fieldKey]);
 
 		if (!hasCases(live) && !(versions && hasCases(versions))) {
@@ -57,7 +58,7 @@ function getLevelCases(
 		child.whenCase = versions ? getVersionedFieldCases(live, versions, fieldKey) : getFieldCases(live, fieldKey);
 
 		if (child.type === 'functionField') {
-			child.cases = getCases(child.relatedCollection, permissions, []).cases;
+			child.cases = getCases(rules.get(child.relatedCollection) ?? [], []).cases;
 		}
 	}
 
