@@ -8,6 +8,7 @@ import SettingsNavigation from '../../components/navigation.vue';
 import LicenseAddonItem from './components/license-addon-item.vue';
 import LicenseEntitlementItem from './components/license-entitlement-item.vue';
 import LicenseResolutionDialog from './components/license-resolution-dialog.vue';
+import LicenseRestoreDialog from './components/license-restore-dialog.vue';
 import LicenseSection from './components/license-section.vue';
 import VButton from '@/components/v-button.vue';
 import VCardActions from '@/components/v-card-actions.vue';
@@ -38,7 +39,9 @@ const { t } = useI18n();
 const licenseStore = useLicenseStore();
 const serverStore = useServerStore();
 
-const { info: license, addons, loading, boundary, isLicensed } = storeToRefs(licenseStore);
+const { info: license, addons, loading, boundary, isLicensed, isCoreGrace, resolvedCount } = storeToRefs(licenseStore);
+
+const restoreDialogOpen = ref(false);
 
 const isLicenseSourceEnv = computed(() => license.value?.source === 'env');
 const isLicenseEditable = computed(() => license.value?.editable);
@@ -51,6 +54,7 @@ const boundaryDate = computed(() => {
 
 onMounted(async () => {
 	await licenseStore.hydrate();
+	licenseStore.hydrateResolvedItems().catch(unexpectedError);
 
 	// Core tier has no addons (source === null), skip the request.
 	if (licenseStore.info?.source != null) {
@@ -110,8 +114,24 @@ async function handleActivate() {
 		resetAddLicenseForm();
 	} catch (err) {
 		unexpectedError(err);
+		return;
 	} finally {
 		activateLoading.value = false;
+	}
+
+	await offerRestore();
+}
+
+async function offerRestore() {
+	try {
+		await licenseStore.hydrateResolvedItems();
+	} catch (err) {
+		unexpectedError(err);
+		return;
+	}
+
+	if (licenseStore.info?.source != null && licenseStore.resolvedCount > 0) {
+		restoreDialogOpen.value = true;
 	}
 }
 
@@ -230,6 +250,28 @@ async function handleDeactivateClick() {
 	}
 }
 
+const resolveViolationsLoading = ref(false);
+
+async function handleResolveViolationsClick() {
+	if (resolveViolationsLoading.value) return;
+
+	resolveViolationsLoading.value = true;
+
+	try {
+		await licenseStore.hydratePendingResolution({ license_key: null });
+
+		if ((licenseStore.pendingResolution?.length ?? 0) === 0) {
+			await licenseStore.hydrate();
+		} else {
+			resolutionDialogOpen.value = true;
+		}
+	} catch (err) {
+		unexpectedError(err);
+	} finally {
+		resolveViolationsLoading.value = false;
+	}
+}
+
 function handleResolutionConfirm() {
 	resolutionDialogOpen.value = false;
 	deactivateConfirmOpen.value = true;
@@ -299,6 +341,15 @@ async function handleDeactivateConfirm() {
 
 				<StatusNotice class="status-notice" />
 
+				<LicenseSection v-if="isCoreGrace" icon="rule" :title="t('licensing.resolve_entry')">
+					<div class="section-content">
+						<p>{{ t('licensing.resolve_entry_description') }}</p>
+						<VButton secondary :loading="resolveViolationsLoading" @click="handleResolveViolationsClick">
+							{{ t('licensing.resolve_entry_action') }}
+						</VButton>
+					</div>
+				</LicenseSection>
+
 				<div class="entitlements">
 					<span class="entitlements-title">{{ t('licensing.plan_usage') }}</span>
 					<template v-for="item in entitlementItems" :key="item.key">
@@ -326,6 +377,13 @@ async function handleDeactivateConfirm() {
 					</VList>
 				</LicenseSection>
 
+				<LicenseSection v-if="resolvedCount > 0" icon="restore" :title="t('licensing.restore_entry')">
+					<div class="section-content">
+						<VNotice type="info" class="restore-notice">{{ t('licensing.restore_entry_description') }}</VNotice>
+						<VButton secondary @click="restoreDialogOpen = true">{{ t('licensing.restore_title') }}</VButton>
+					</div>
+				</LicenseSection>
+
 				<LicenseSection v-if="license.source !== null" icon="emergency_home" :title="t('danger_zone')" kind="danger">
 					<div class="danger-zone-content">
 						<VNotice v-if="isLicenseEditable === false" type="info" class="danger-zone-notice">
@@ -346,6 +404,7 @@ async function handleDeactivateConfirm() {
 	</PrivateView>
 
 	<LicenseResolutionDialog v-model="resolutionDialogOpen" @confirm="handleResolutionConfirm" />
+	<LicenseRestoreDialog v-model="restoreDialogOpen" />
 
 	<VDialog v-model="deactivateConfirmOpen" @esc="deactivateConfirmOpen = false">
 		<VCard>
@@ -500,6 +559,18 @@ async function handleDeactivateConfirm() {
 .limit {
 	color: var(--theme--foreground-subdued);
 	margin-inline-start: 0.25rem;
+}
+
+.section-content {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 1rem;
+	margin-block-end: 2rem;
+
+	.restore-notice.v-notice {
+		inline-size: 100%;
+	}
 }
 
 .danger-zone-content {

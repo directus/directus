@@ -1,8 +1,8 @@
 import { defineOperationApi } from '@directus/extensions';
 import type { Accountability, Item, PrimaryKey } from '@directus/types';
 import { optionToObject, toArray } from '@directus/utils';
-import { ItemsService } from '../../services/items.js';
 import { getAccountabilityForRole } from '../../utils/get-accountability-for-role.js';
+import { getService } from '../../utils/get-service.js';
 
 type Options = {
 	collection: string;
@@ -28,11 +28,15 @@ export default defineOperationApi<Options>({
 			customAccountability = await getAccountabilityForRole(permissions, { database, schema, accountability });
 		}
 
-		const itemsService = new ItemsService(collection, {
-			schema: await getSchema({ database }),
-			accountability: customAccountability,
-			knex: database,
-		});
+		const itemsService = getService(
+			collection,
+			{
+				schema: await getSchema({ database }),
+				accountability: customAccountability,
+				knex: database,
+			},
+			{ allowGenericSystemCollections: true },
+		);
 
 		const payloadObject: Partial<Item> | Partial<Item>[] | null = optionToObject(payload) ?? null;
 

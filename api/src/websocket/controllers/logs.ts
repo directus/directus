@@ -1,4 +1,4 @@
-import type { Server as httpServer } from 'http';
+import type { Server as httpServer } from 'node:http';
 import { useEnv } from '@directus/env';
 import type { WebSocketMessage } from '@directus/types';
 import type { Accountability } from '@directus/types';
@@ -22,7 +22,7 @@ export class LogsController extends SocketController {
 			this.bindEvents(this.createClient(ws, auth));
 		});
 
-		logger.info(`Logs WebSocket Server started at ws://${env['HOST']}:${env['PORT']}${this.endpoint}`);
+		logger.info(`Logs WebSocket Server started at ws://${env.HOST}:${env.PORT}${this.endpoint}`);
 	}
 
 	override getEnvironmentConfig(configPrefix: string) {

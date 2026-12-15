@@ -1,4 +1,4 @@
-import type { Type } from './fields.js';
+import type { Special, Type } from './fields.js';
 import type { Filter } from './filter.js';
 import type { Relation } from './relations.js';
 
@@ -11,7 +11,7 @@ export type FieldOverview = {
 	dbType: string | null;
 	precision: number | null;
 	scale: number | null;
-	special: string[];
+	special: Special[];
 	note: string | null;
 	validation: Filter | null;
 	alias: boolean;

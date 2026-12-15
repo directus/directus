@@ -82,19 +82,15 @@ vi.mock('../utils/get-secret.js', () => ({
 	getSecret: vi.fn().mockReturnValue('test-secret'),
 }));
 
-vi.mock('../utils/get-milliseconds.js', () => ({
-	getMilliseconds: vi.fn().mockReturnValue(900000),
-}));
-
-vi.mock('@directus/env', () => ({
-	useEnv: vi.fn().mockReturnValue({
-		EMAIL_TEMPLATES_PATH: './templates',
+vi.mock('@directus/env', async () => {
+	const { mockUseEnv } = await import('../test-utils/env.js');
+	return mockUseEnv({
 		LOGIN_STALL_TIME: 0,
-		ACCESS_TOKEN_TTL: '15m',
-		REFRESH_TOKEN_TTL: '7d',
-		SESSION_COOKIE_TTL: '1d',
-	}),
-}));
+		ACCESS_TOKEN_TTL: 900_000,
+		REFRESH_TOKEN_TTL: 604_800_000,
+		SESSION_COOKIE_TTL: 86_400_000,
+	});
+});
 
 vi.mock('jsonwebtoken', () => ({
 	default: {
@@ -458,6 +454,31 @@ describe('Integration Tests', () => {
 					refreshToken: expect.any(String),
 					id: mockUser.id,
 				});
+			});
+
+			it('should return the existing next token when a concurrent refresh already rotated the session', async () => {
+				tracker.on.select('directus_sessions').responseOnce([{ ...mockSessionRecord, oauth_client: null }]);
+				tracker.on.update('directus_sessions').responseOnce(0);
+				tracker.on.select('directus_sessions').responseOnce([{ next_token: 'existing-next-token' }]);
+				tracker.on.update('directus_users').responseOnce([1]);
+				tracker.on.delete('directus_sessions').responseOnce(1);
+
+				const result = await service.refresh('regular-token', { session: true });
+
+				expect(result.refreshToken).toBe('existing-next-token');
+				expect(tracker.history.insert).toHaveLength(0);
+			});
+
+			it('should reject the refresh when the session was deleted by a concurrent logout', async () => {
+				tracker.on.select('directus_sessions').responseOnce([{ ...mockSessionRecord, oauth_client: null }]);
+				tracker.on.update('directus_sessions').responseOnce(0);
+				tracker.on.select('directus_sessions').responseOnce([]);
+
+				await expect(service.refresh('regular-token', { session: true })).rejects.toBeInstanceOf(
+					InvalidCredentialsError,
+				);
+
+				expect(tracker.history.insert).toHaveLength(0);
 			});
 
 			it('should reject refresh tokens from OAuth sessions', async () => {
