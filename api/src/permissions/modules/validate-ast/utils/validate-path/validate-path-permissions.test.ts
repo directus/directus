@@ -1,58 +1,52 @@
 import { ForbiddenError } from '@directus/errors';
-import type { Permission } from '@directus/types';
 import { expect, test } from 'vitest';
 import { validatePathPermissions } from './validate-path-permissions.js';
 
-test('Throws if no permissions given for given collection', () => {
-	expect(() => validatePathPermissions('test.path', [], 'test-collection', new Set())).toThrowError(ForbiddenError);
+const rule = (fields: string[]) => ({ filter: {}, fields: new Set(fields) });
+
+test('Throws without rules', () => {
+	expect(() => validatePathPermissions('test.path', 'test-collection', new Set(), [])).toThrowError(ForbiddenError);
 });
 
-test('Returns without throwing if permission fields contains*', () => {
+test('Returns without throwing if a rule grants *', () => {
 	expect(() =>
-		validatePathPermissions(
-			'test.path',
-			[{ collection: 'test-collection', fields: ['*'] } as Permission],
-			'test-collection',
-			new Set(['test-field-b']),
-		),
+		validatePathPermissions('test.path', 'test-collection', new Set(['test-field-b']), [rule(['*'])]),
 	).not.toThrow();
 });
 
-test('Throws if field is requested but not allowed in permissions', () => {
+test('Throws if field is requested but not granted', () => {
 	expect(() =>
-		validatePathPermissions(
-			'test.path',
-			[{ collection: 'test-collection', fields: ['test-field-a'] } as Permission],
-			'test-collection',
-			new Set(['test-field-b']),
-		),
+		validatePathPermissions('test.path', 'test-collection', new Set(['test-field-b']), [rule(['test-field-a'])]),
 	).toThrowError(ForbiddenError);
 });
 
-test('Throws if fields are requested but not allowed in permissions', () => {
+test('Throws if fields are requested but not granted', () => {
 	expect(() =>
-		validatePathPermissions(
-			'test.path',
-			[{ collection: 'test-collection', fields: ['test-field-a'] } as Permission],
-			'test-collection',
-			new Set(['test-field-b', 'test-field-c']),
-		),
+		validatePathPermissions('test.path', 'test-collection', new Set(['test-field-b', 'test-field-c']), [
+			rule(['test-field-a']),
+		]),
 	).toThrowError(ForbiddenError);
 });
 
-test('Returns without throwing for version system fields that are not in the permissions', () => {
+test('Combines the fields of all rules', () => {
 	expect(() =>
-		validatePathPermissions(
-			'test.path',
-			[{ collection: 'test-collection', fields: ['test-field-a'] } as Permission],
-			'test-collection',
-			new Set(['test-field-a', 'directus_version', 'directus_version.name']),
-		),
+		validatePathPermissions('test.path', 'test-collection', new Set(['test-field-a', 'test-field-b']), [
+			rule(['test-field-a']),
+			rule(['test-field-b']),
+		]),
 	).not.toThrow();
 });
 
-test('Throws for version system fields without permissions for the collection', () => {
+test('Returns without throwing for version system fields that are not granted', () => {
 	expect(() =>
-		validatePathPermissions('test.path', [], 'test-collection', new Set(['directus_version.name'])),
+		validatePathPermissions('test.path', 'test-collection', new Set(['test-field-a', 'directus_version.name']), [
+			rule(['test-field-a']),
+		]),
+	).not.toThrow();
+});
+
+test('Throws for version system fields without rules', () => {
+	expect(() =>
+		validatePathPermissions('test.path', 'test-collection', new Set(['directus_version.name']), []),
 	).toThrowError(ForbiddenError);
 });

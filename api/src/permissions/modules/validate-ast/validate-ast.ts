@@ -1,73 +1,70 @@
-import type { Accountability, Permission, PermissionsAction } from '@directus/types';
-import { uniq } from 'lodash-es';
-import type { AST } from '../../../types/ast.js';
-import { isAdmin } from '../../../utils/is-admin.js';
-import { isShadowCollection } from '../../../versioning/schema.js';
-import { fetchPermissions } from '../../lib/fetch-permissions.js';
-import { fetchPolicies } from '../../lib/fetch-policies.js';
-import type { Context } from '../../types.js';
-import { assertCollectionActive } from '../assert-collection-active/assert-collection-active.js';
-import { getFieldAccess } from './lib/field-access.js';
+import { CollectionInactiveError } from '@directus/errors';
+import type { PermissionsAction, SchemaOverview } from '@directus/types';
+import { isCollectionActive } from '@directus/utils';
+import type { AST, ValidatedAST } from '../../../types/ast.js';
+import { withShadowCollection } from '../../../versioning/schema.js';
+import type { Access } from '../../types.js';
+import { createCollectionForbiddenError } from '../../utils/create-error.js';
+import { getAccessRequirements } from './lib/access-requirements.js';
 import { injectCases } from './lib/inject-cases.js';
 import { validatePathExistence } from './utils/validate-path/validate-path-existence.js';
 import { validatePathPermissions } from './utils/validate-path/validate-path-permissions.js';
 
 export interface ValidateAstOptions {
-	ast: AST;
+	/**
+	 * Action of the request, required for the fields it returns: the selected fields and the fields of `aggregate` and
+	 * `group`. Fields only used to find the items, in `filter` and `sort`, require `read`
+	 */
 	action: PermissionsAction;
-	accountability: Accountability | null;
+}
+
+export interface ValidateAstContext {
+	schema: SchemaOverview;
+	access: Access | null;
 }
 
 /**
- * Second step of reading data: validates an AST from `buildAst` against the schema and the
- * accountability's permissions, before it is executed with `runAst`.
- * Throws if a requested field doesn't exist, a traversed collection is inactive, or access is missing
- * (including read access to the shadow tables of versioned nodes and the fields their filters read from them). Versioned
- * nodes can be read with access to only the live collection's fields or only the shadow table's, see `getFieldAccess`.
- * For non-admins, also injects the permission rules as `cases` into the AST, which `runAst` uses to
- * restrict rows and null out fields the user may not see. Mutates and returns the given AST.
+ * Validates an AST against the schema and access rules, the second step of reading data between buildAst and runAst.
+ *
+ * Every collection and field referenced by the AST must exist, belong to an active collection, and be granted by the
+ * applicable access rules. These rules are then injected into the AST as cases to restrict rows and nullify fields
+ * that the user cannot access.
+ *
+ * @throws {ForbiddenError} For collections and fields that don't exist or aren't granted, alike so they can't be told
+ * apart, and for inactive collections without any rules
+ * @throws {CollectionInactiveError} For inactive collections otherwise
+ * @returns The AST, with the cases injected in place
  */
-export async function validateAst(options: ValidateAstOptions, context: Context) {
-	const { ast, action, accountability } = options;
+export function validateAst(ast: AST, options: ValidateAstOptions, context: ValidateAstContext): ValidatedAST {
+	const { action } = options;
+	const { schema, access } = context;
 
-	const requirements = getFieldAccess(ast, context);
-
-	let permissions: Permission[] | null = null;
-	let readPermissions: Permission[] | null = null;
-
-	if (!isAdmin(accountability)) {
-		const collections = uniq(requirements.flatMap(({ grantedBy }) => grantedBy));
-		const policies = await fetchPolicies(accountability, context);
-
-		const fetchFor = (action: PermissionsAction) =>
-			fetchPermissions({ action, policies, collections, accountability }, context);
-
-		permissions = await fetchFor(action);
-		readPermissions = action === 'read' ? permissions : await fetchFor('read');
-	}
-
-	// Every collection the query traverses into has to be active, not just the one it is addressed at
-	for (const collection of uniq(requirements.map(({ collection }) => collection))) {
-		if (isShadowCollection(context.schema, collection)) continue;
-		await assertCollectionActive({ accountability, action, collection }, context);
-	}
+	const requirements = getAccessRequirements(ast, { action }, { schema });
 
 	for (const { path, collection, fields } of requirements) {
-		validatePathExistence(context.schema, collection, fields, path);
+		validatePathExistence(schema, collection, fields, path);
+
+		if (isCollectionActive(schema.collections[collection]!)) continue;
+
+		// Treat inactive collections as nonexistent when access is denied
+		if (access && !access[action]?.get(collection)?.length) {
+			throw createCollectionForbiddenError(path, collection);
+		}
+
+		throw new CollectionInactiveError({ collection });
 	}
 
-	if (!permissions || !readPermissions) return ast;
+	if (!access) return ast as ValidatedAST;
 
-	for (const requirement of requirements) {
-		const { path, collection, fields, grantedBy, checkedAs, optional } = requirement;
-		const checkPermissions = checkedAs === 'action' ? permissions : readPermissions;
+	for (const { path, collection, action, fields, versioned } of requirements) {
+		// Either the live collection or its shadow collection may grant access for versioned queries
+		const grantors = versioned ? withShadowCollection(schema, collection) : [collection];
+		const rules = grantors.flatMap((grantor) => access[action]?.get(grantor) ?? []);
 
-		if (optional && !checkPermissions.some((permission) => grantedBy.includes(permission.collection))) continue;
-
-		validatePathPermissions(path, checkPermissions, collection, fields, grantedBy);
+		validatePathPermissions(path, collection, fields, rules);
 	}
 
-	injectCases(ast, permissions, context.schema);
+	injectCases(ast, access[action] ?? new Map(), schema);
 
-	return ast;
+	return ast as ValidatedAST;
 }

@@ -311,14 +311,10 @@ describe('Integration Tests', () => {
 			} as Accountability;
 
 			// The check itself is covered in the shared utility's own tests, here we only ensure every
-			// operation runs it for the action it performs
+			// mutation runs it for the action it performs
 			const operations: [name: string, action: string, run: (service: ItemsService) => Promise<unknown>][] = [
 				['createOne', 'create', (service) => service.createOne({ name: 'first' })],
 				['createMany', 'create', (service) => service.createMany([{ name: 'first' }])],
-				['readByQuery', 'read', (service) => service.readByQuery({})],
-				['readOne', 'read', (service) => service.readOne(1)],
-				['readMany', 'read', (service) => service.readMany([1])],
-				['readSingleton', 'read', (service) => service.readSingleton({})],
 				['updateOne', 'update', (service) => service.updateOne(1, { name: 'first' })],
 				['updateMany', 'update', (service) => service.updateMany([1], { name: 'first' })],
 				['updateBatch', 'update', (service) => service.updateBatch([{ id: 1, name: 'first' }])],
@@ -352,13 +348,26 @@ describe('Integration Tests', () => {
 				);
 			});
 
-			it('should check the collection without accountability too', async () => {
-				await expect(service.readByQuery({})).rejects.toMatchObject({ code: 'COLLECTION_INACTIVE' });
+			// Reads check every collection they reach in `validateAst`, see its tests
+			const inactiveSchema = new SchemaBuilder()
+				.collection('test', (c) => {
+					c.field('id').id();
+					c.field('name').string();
+				})
+				.options({ status: 'inactive' })
+				.build();
 
-				expect(assertCollectionActive).toHaveBeenCalledWith(
-					expect.objectContaining({ accountability: null }),
-					expect.anything(),
-				);
+			const reads: [name: string, run: (service: ItemsService) => Promise<unknown>][] = [
+				['readByQuery', (service) => service.readByQuery({})],
+				['readOne', (service) => service.readOne(1)],
+				['readMany', (service) => service.readMany([1])],
+				['readSingleton', (service) => service.readSingleton({})],
+			];
+
+			it.each(reads)('should reject the inactive collection on %s', async (_name, run) => {
+				const service = new ItemsService('test', { knex: db, schema: inactiveSchema });
+
+				await expect(run(service)).rejects.toMatchObject({ code: 'COLLECTION_INACTIVE' });
 			});
 		});
 

@@ -1,40 +1,24 @@
 import { CollectionInactiveError, ForbiddenError } from '@directus/errors';
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Accountability, Permission, PermissionsAction, SchemaOverview } from '@directus/types';
+import type { Filter, PermissionsAction, Query, SchemaOverview } from '@directus/types';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { type Grant, toAccess } from '../../../__utils__/access.js';
 import { buildAst } from '../../../database/build-ast/build-ast.js';
 import type { AST } from '../../../types/ast.js';
-import { fetchPermissions } from '../../lib/fetch-permissions.js';
-import { fetchPolicies } from '../../lib/fetch-policies.js';
-import type { Context } from '../../types.js';
-import { getFieldAccess } from './lib/field-access.js';
-import type { AccessRequirement } from './types.js';
+import type { Access } from '../../types.js';
+import { type AccessRequirement, getAccessRequirements } from './lib/access-requirements.js';
 import { validateAst } from './validate-ast.js';
 
-vi.mock('../../lib/fetch-policies.js');
-vi.mock('../../lib/fetch-permissions.js');
-
-vi.mock('./lib/field-access.js', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('./lib/field-access.js')>();
-	return { ...actual, getFieldAccess: vi.fn(actual.getFieldAccess) };
+vi.mock('./lib/access-requirements.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('./lib/access-requirements.js')>();
+	return { ...actual, getAccessRequirements: vi.fn(actual.getAccessRequirements) };
 });
-
-vi.mock('../../../services/permissions.js', () => ({
-	PermissionsService: vi.fn(),
-}));
-
-vi.mock('../../../services/access.js', () => ({
-	AccessService: vi.fn(),
-}));
 
 beforeEach(() => {
 	vi.clearAllMocks();
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-	vi.mocked(fetchPermissions).mockResolvedValue([]);
 });
 
-test('Returns AST unmodified if accountability is null', async () => {
+test('Returns the AST without cases with full access', () => {
 	const schema = new SchemaBuilder()
 		.collection('test-collection', (c) => {
 			c.field('id').id();
@@ -42,14 +26,21 @@ test('Returns AST unmodified if accountability is null', async () => {
 		.build();
 
 	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
-	const accountability = null;
 
-	const output = await validateAst({ action: 'read', accountability, ast }, { schema } as Context);
+	const output = validateAst(ast, { action: 'read' }, { schema, access: null });
 
 	expect(output).toBe(ast);
+	expect(output).not.toHaveProperty('cases');
 });
 
-test('Returns AST unmodified and unverified is current user is admin', async () => {
+test('Validates the existence of all paths with full access', () => {
+	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
+	const schema = new SchemaBuilder().build();
+
+	expect(() => validateAst(ast, { action: 'read' }, { schema, access: null })).toThrow(ForbiddenError);
+});
+
+test('Throws if no rules grant access', () => {
 	const schema = new SchemaBuilder()
 		.collection('test-collection', (c) => {
 			c.field('id').id();
@@ -57,63 +48,11 @@ test('Returns AST unmodified and unverified is current user is admin', async () 
 		.build();
 
 	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
-	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
 
-	const output = await validateAst({ accountability, action: 'read', ast }, { schema } as Context);
-
-	expect(output).toBe(ast);
+	expect(() => validateAst(ast, { action: 'read' }, { schema, access: toAccess([]) })).toThrow(ForbiddenError);
 });
 
-test('Validates all paths existence in AST if accountability is null', async () => {
-	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
-	const schema = new SchemaBuilder().build();
-	const accountability = null;
-
-	await expect(async () => validateAst({ action: 'read', accountability, ast }, { schema } as Context)).rejects.toThrow(
-		ForbiddenError,
-	);
-});
-
-test('Validates all paths existence in AST if current user is admin', async () => {
-	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
-	const schema = new SchemaBuilder().build();
-	const accountability = { admin: true } as unknown as Accountability;
-
-	await expect(async () => validateAst({ action: 'read', accountability, ast }, { schema } as Context)).rejects.toThrow(
-		ForbiddenError,
-	);
-});
-
-test('Validates all paths in AST and throws if no permissions match', async () => {
-	const schema = new SchemaBuilder()
-		.collection('test-collection', (c) => {
-			c.field('id').id();
-		})
-		.build();
-
-	const ast = { type: 'root', name: 'test-collection', query: {}, children: [] } as unknown as AST;
-	const accountability = { user: null, roles: [] } as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
-
-	await expect(
-		async () => await validateAst({ action: 'read', ast, accountability }, { schema } as Context),
-	).rejects.toThrow(ForbiddenError);
-
-	expect(fetchPermissions).toHaveBeenCalledWith(
-		{
-			accountability,
-			action: 'read',
-			policies: ['test-policy-1'],
-			collections: ['test-collection'],
-		},
-		{
-			schema,
-		},
-	);
-});
-
-test('Injects permission cases for the provided AST', async () => {
+test('Injects permission cases for the provided AST', () => {
 	const ast = {
 		type: 'root',
 		name: 'test-collection',
@@ -133,23 +72,11 @@ test('Injects permission cases for the provided AST', async () => {
 		})
 		.build();
 
-	const accountability = { user: null, roles: [] } as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			policy: 'test-policy-1',
-			collection: 'test-collection',
-			action: 'read',
-			fields: ['*'],
-			permissions: { status: { _eq: 'published' } },
-			validation: null,
-			presets: null,
-		},
+	const access = toAccess([
+		{ collection: 'test-collection', fields: ['*'], filter: { status: { _eq: 'published' } } as Filter },
 	]);
 
-	await validateAst({ ast, action: 'read', accountability }, { schema } as Context);
+	validateAst(ast, { action: 'read' }, { schema, access });
 
 	expect(ast).toEqual({
 		type: 'root',
@@ -173,7 +100,7 @@ test('Injects permission cases for the provided AST', async () => {
 	});
 });
 
-test('Rejects a nested collection that is inactive', async () => {
+test('Rejects a nested collection that is inactive', () => {
 	const schema = new SchemaBuilder()
 		.collection('articles', (c) => {
 			c.field('id').id();
@@ -201,15 +128,49 @@ test('Rejects a nested collection that is inactive', async () => {
 		],
 	} as unknown as AST;
 
-	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
+	expect(() => validateAst(ast, { action: 'read' }, { schema, access: null })).toThrow(
+		expect.objectContaining({ code: 'COLLECTION_INACTIVE', extensions: { collection: 'authors' } }),
+	);
 
-	await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toMatchObject({
-		code: 'COLLECTION_INACTIVE',
-		extensions: { collection: 'authors' },
-	});
+	expect(() =>
+		validateAst(ast, { action: 'read' }, { schema, access: toAccess([{ collection: 'authors', fields: ['*'] }]) }),
+	).toThrow(expect.objectContaining({ code: 'COLLECTION_INACTIVE', extensions: { collection: 'authors' } }));
 });
 
-test('Rejects an inactive collection reached through a filter rather than a field', async () => {
+test('Rejects a nested inactive collection without access to it as forbidden', () => {
+	const schema = new SchemaBuilder()
+		.collection('articles', (c) => {
+			c.field('id').id();
+			c.field('author').m2o('authors');
+		})
+		.collection('authors', (c) => {
+			c.field('id').id();
+		})
+		.options({ status: 'inactive' })
+		.build();
+
+	const ast = {
+		type: 'root',
+		name: 'articles',
+		query: {},
+		children: [
+			{
+				type: 'm2o',
+				name: 'authors',
+				fieldKey: 'author',
+				relation: { collection: 'articles', field: 'author', related_collection: 'authors' },
+				query: {},
+				children: [{ type: 'field', fieldKey: 'id', name: 'id' }],
+			},
+		],
+	} as unknown as AST;
+
+	expect(() =>
+		validateAst(ast, { action: 'read' }, { schema, access: toAccess([{ collection: 'articles', fields: ['*'] }]) }),
+	).toThrow('You don\'t have permission to access collection "authors" or it does not exist. Queried in "author".');
+});
+
+test('Rejects an inactive collection reached through a filter rather than a field', () => {
 	const schema = new SchemaBuilder()
 		.collection('articles', (c) => {
 			c.field('id').id();
@@ -228,14 +189,12 @@ test('Rejects an inactive collection reached through a filter rather than a fiel
 		query: { filter: { author: { id: { _eq: 1 } } } },
 	} as unknown as AST;
 
-	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
-
-	await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toMatchObject({
-		code: 'COLLECTION_INACTIVE',
-	});
+	expect(() => validateAst(ast, { action: 'read' }, { schema, access: null })).toThrow(
+		expect.objectContaining({ code: 'COLLECTION_INACTIVE' }),
+	);
 });
 
-test('Leaves an AST alone when every collection it touches is active', async () => {
+test('Leaves an AST alone when every collection it touches is active', () => {
 	const schema = new SchemaBuilder()
 		.collection('articles', (c) => {
 			c.field('id').id();
@@ -266,9 +225,7 @@ test('Leaves an AST alone when every collection it touches is active', async () 
 		],
 	} as unknown as AST;
 
-	const accountability = { user: null, roles: [], admin: true } as unknown as Accountability;
-
-	await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).resolves.toBeDefined();
+	expect(() => validateAst(ast, { action: 'read' }, { schema, access: null })).not.toThrow();
 });
 
 describe('aliases shadowing a filtered relation', () => {
@@ -302,21 +259,7 @@ describe('aliases shadowing a filtered relation', () => {
 	}
 
 	function grantRead(collections: string[]) {
-		vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
-
-		vi.mocked(fetchPermissions).mockImplementation(async (options) =>
-			collections
-				.filter((collection) => options.collections?.includes(collection))
-				.map((collection) => ({
-					policy: 'test-policy-1',
-					collection,
-					action: 'read',
-					fields: ['*'],
-					permissions: {},
-					validation: null,
-					presets: null,
-				})),
-		);
+		return toAccess(collections.map((collection) => ({ collection, fields: ['*'] })));
 	}
 
 	function createM2oAliasAst(schema: SchemaOverview) {
@@ -338,12 +281,9 @@ describe('aliases shadowing a filtered relation', () => {
 		} as unknown as AST;
 	}
 
-	const accountability = { user: null, roles: [] } as unknown as Accountability;
-
-	test('rejects a filter on an unreadable collection through a relational count alias', async () => {
+	test('rejects a filter on an unreadable collection through a relational count alias', () => {
 		const schema = createSchema();
-
-		grantRead(['articles', 'comments', 'writers', 'vault']);
+		const access = grantRead(['articles', 'comments', 'writers', 'vault']);
 
 		const ast = {
 			type: 'root',
@@ -361,32 +301,37 @@ describe('aliases shadowing a filtered relation', () => {
 			],
 		} as unknown as AST;
 
-		await expect(validateAst({ ast, action: 'read', accountability }, { schema } as Context)).rejects.toThrow(
-			ForbiddenError,
-		);
+		expect(() => validateAst(ast, { action: 'read' }, { schema, access })).toThrow(ForbiddenError);
 	});
 
-	test('allows an m2o alias shadowing a filtered m2o when both collections are readable', async () => {
+	test('allows an m2o alias shadowing a filtered m2o when both collections are readable', () => {
 		const schema = createSchema();
+		const access = grantRead(['articles', 'comments', 'writers', 'vault']);
 
-		grantRead(['articles', 'comments', 'writers', 'vault']);
-
-		await expect(
-			validateAst({ ast: createM2oAliasAst(schema), action: 'read', accountability }, { schema } as Context),
-		).resolves.toBeDefined();
-
-		expect(vi.mocked(fetchPermissions).mock.calls[0]![0].collections).toEqual(
-			expect.arrayContaining(['articles', 'writers', 'vault']),
-		);
+		expect(() => validateAst(createM2oAliasAst(schema), { action: 'read' }, { schema, access })).not.toThrow();
 	});
 
-	test('rejects an inactive collection reached through an m2o alias for admins', async () => {
-		const schema = createSchema({ vaultStatus: 'inactive' });
-		const admin = { user: null, roles: [], admin: true } as unknown as Accountability;
+	test.each(['writers', 'vault'])(
+		'rejects an m2o alias shadowing a filtered m2o without access to %s',
+		(collection) => {
+			const schema = createSchema();
 
-		await expect(
-			validateAst({ ast: createM2oAliasAst(schema), action: 'read', accountability: admin }, { schema } as Context),
-		).rejects.toThrow(CollectionInactiveError);
+			const access = grantRead(
+				['articles', 'comments', 'writers', 'vault'].filter((granted) => granted !== collection),
+			);
+
+			expect(() => validateAst(createM2oAliasAst(schema), { action: 'read' }, { schema, access })).toThrow(
+				`access collection "${collection}"`,
+			);
+		},
+	);
+
+	test('rejects an inactive collection reached through an m2o alias with full access', () => {
+		const schema = createSchema({ vaultStatus: 'inactive' });
+
+		expect(() => validateAst(createM2oAliasAst(schema), { action: 'read' }, { schema, access: null })).toThrow(
+			CollectionInactiveError,
+		);
 	});
 });
 
@@ -407,323 +352,229 @@ describe('requirements', () => {
 		versioning: { articles: { shadow: { collection: SHADOW } } },
 	} as unknown as SchemaOverview;
 
-	const accountability = { user: null, roles: [] } as unknown as Accountability;
-
-	type Grant = { action: PermissionsAction; collection: string; fields: string[] };
-
 	function requirement(overrides: Partial<AccessRequirement> = {}): AccessRequirement {
 		return {
 			path: '',
 			collection: 'articles',
-			checkedAs: 'action',
-			fields: new Set(['title']),
-			grantedBy: [overrides.collection ?? 'articles'],
-			optional: false,
+			action: 'read',
+			fields: ['title'],
+			versioned: false,
 			...overrides,
 		};
 	}
 
 	type ValidateOptions = {
 		/** Action of the request */
-		action: PermissionsAction;
-		/** Used instead of the ones `getFieldAccess` collects from the AST */
+		action?: PermissionsAction;
+		/** Used instead of the ones `getAccessRequirements` collects from the AST */
 		requirements: AccessRequirement[];
-		/** Permissions of the role, none by default */
-		permissions?: Grant[];
+		/** Rules of the access, none by default */
+		grants?: Grant[];
 	};
 
-	function validate({ action, requirements, permissions = [] }: ValidateOptions) {
-		vi.mocked(getFieldAccess).mockReturnValueOnce(requirements);
-
-		vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
-
-		vi.mocked(fetchPermissions).mockImplementation(async (options) =>
-			permissions
-				.filter(
-					(permission) => permission.action === options.action && options.collections?.includes(permission.collection),
-				)
-				.map(
-					({ action, collection, fields }): Permission => ({
-						policy: 'test-policy-1',
-						collection,
-						action,
-						fields,
-						permissions: {},
-						validation: null,
-						presets: null,
-					}),
-				),
-		);
+	function validate({ action = 'read', requirements, grants = [] }: ValidateOptions) {
+		vi.mocked(getAccessRequirements).mockReturnValueOnce(requirements);
 
 		const ast = { type: 'root', name: 'articles', query: {}, children: [] } as unknown as AST;
 
-		return validateAst({ ast, action, accountability }, { schema } as Context);
+		return validateAst(ast, { action }, { schema, access: toAccess(grants) });
 	}
 
-	/** Requirement of every versioned level: read access to its shadow table, here without fields of the query */
-	const ownShadow = requirement({ collection: SHADOW, checkedAs: 'read', fields: new Set() });
-
-	describe('checkedAs', () => {
-		// GET /items/articles?fields=title&filter[status][_eq]=published
-		test('checks every requirement against the read permissions on read requests', async () => {
-			const requirements = [
-				requirement({ checkedAs: 'action', fields: new Set(['title']) }),
-				requirement({ checkedAs: 'read', fields: new Set(['status']) }),
-			];
-
-			await expect(
+	describe('existence before permissions', () => {
+		// GET /items/articles?fields=title,nope, from a role without read permission on `articles`
+		test('rejects a field that does not exist before checking the permissions', () => {
+			expect(() =>
 				validate({
-					action: 'read',
-					requirements,
-					permissions: [{ action: 'read', collection: 'articles', fields: ['title', 'status'] }],
+					requirements: [requirement(), requirement({ path: 'missing', collection: 'missing', fields: [] })],
 				}),
-			).resolves.toBeDefined();
-
-			expect(fetchPermissions).toHaveBeenCalledOnce();
+			).toThrow('access collection "missing"');
 		});
 
+		test('checks the existence of versioned requirements', () => {
+			expect(() =>
+				validate({
+					requirements: [requirement({ fields: ['nope'], versioned: true })],
+					grants: [{ collection: 'comments', fields: ['*'] }],
+				}),
+			).toThrow('access field "nope" in collection "articles"');
+		});
+	});
+
+	describe('action', () => {
 		// PATCH /items/articles/1 { "title": "New" }, from a role that may update `title`
-		test('passes an `action` requirement granted by the permissions of the action', async () => {
-			await expect(
+		test('passes a requirement granted by the rules of its action', () => {
+			expect(() =>
 				validate({
 					action: 'update',
-					requirements: [requirement({ checkedAs: 'action' })],
-					permissions: [{ action: 'update', collection: 'articles', fields: ['title'] }],
+					requirements: [requirement({ action: 'update' })],
+					grants: [{ action: 'update', collection: 'articles', fields: ['title'] }],
 				}),
-			).resolves.toBeDefined();
+			).not.toThrow();
 		});
 
 		// PATCH /items/articles/1 { "title": "New" }, from a role that may only read `title`
-		test('rejects an `action` requirement granted by the read permissions only', async () => {
-			await expect(
+		test('rejects a requirement granted by the rules of another action only', () => {
+			expect(() =>
 				validate({
 					action: 'update',
-					requirements: [requirement({ checkedAs: 'action' })],
-					permissions: [{ action: 'read', collection: 'articles', fields: ['title'] }],
+					requirements: [requirement({ action: 'update' })],
+					grants: [{ collection: 'articles', fields: ['title'] }],
 				}),
-			).rejects.toThrow('access collection "articles"');
+			).toThrow('access collection "articles"');
+		});
+
+		test('checks `read` requirements against the read rules on other actions', () => {
+			expect(() =>
+				validate({
+					action: 'update',
+					requirements: [requirement()],
+					grants: [{ collection: 'articles', fields: ['title'] }],
+				}),
+			).not.toThrow();
+
+			expect(() =>
+				validate({
+					action: 'update',
+					requirements: [requirement()],
+					grants: [{ action: 'update', collection: 'articles', fields: ['title'] }],
+				}),
+			).toThrow('access collection "articles"');
 		});
 	});
 
 	describe('fields', () => {
 		// GET /items/articles?fields=title, from a role without read permission on `articles`
-		test('throws when there are no permissions for the collection', async () => {
-			await expect(validate({ action: 'read', requirements: [requirement()] })).rejects.toThrow(
+		test('throws when there are no rules for the collection', () => {
+			expect(() => validate({ requirements: [requirement()] })).toThrow(
 				'You don\'t have permission to access collection "articles" or it does not exist. Queried in root.',
 			);
 		});
 
 		// GET /items/articles?fields=title,status, from a role that may read `title` only
-		test('throws for fields the permissions do not grant', async () => {
-			await expect(
+		test('throws for fields the rules do not grant', () => {
+			expect(() =>
 				validate({
-					action: 'read',
-					requirements: [requirement({ fields: new Set(['title', 'status']) })],
-					permissions: [{ action: 'read', collection: 'articles', fields: ['title'] }],
+					requirements: [requirement({ fields: ['title', 'status'] })],
+					grants: [{ collection: 'articles', fields: ['title'] }],
 				}),
-			).rejects.toThrow('access field "status" in collection "articles"');
+			).toThrow('access field "status" in collection "articles"');
 		});
 
 		// GET /items/articles?fields=count(comments)
-		test('requires only access to the collection for an empty set of fields', async () => {
-			const requirements = [requirement({ path: 'comments', collection: 'comments', fields: new Set() })];
+		test('requires only access to the collection for an empty set of fields', () => {
+			const requirements = [requirement({ path: 'comments', collection: 'comments', fields: [] })];
 
-			await expect(
-				validate({
-					action: 'read',
-					requirements,
-					permissions: [{ action: 'read', collection: 'comments', fields: [] }],
-				}),
-			).resolves.toBeDefined();
+			expect(() => validate({ requirements, grants: [{ collection: 'comments', fields: [] }] })).not.toThrow();
 
-			await expect(validate({ action: 'read', requirements })).rejects.toThrow(
+			expect(() => validate({ requirements })).toThrow(
 				'access collection "comments" or it does not exist. Queried in "comments"',
 			);
 		});
 
 		// GET /items/articles?version=true&fields=title,directus_version.name&filter[directus_version][type][_eq]=draft
-		test('requires only access to the collection for version system fields', async () => {
+		test('requires only access to the collection for version system fields', () => {
 			const requirements = [
-				requirement({ fields: new Set(['title', 'directus_version.name']), grantedBy: ['articles', SHADOW] }),
-				requirement({ checkedAs: 'read', fields: new Set(['directus_version.type']), optional: true }),
-				ownShadow,
+				requirement({ fields: ['title', 'directus_version.name'], versioned: true }),
+				requirement({ fields: ['directus_version.type'], versioned: true }),
 			];
 
-			await expect(
+			expect(() =>
 				validate({
-					action: 'read',
 					requirements,
-					permissions: [
-						{ action: 'read', collection: 'articles', fields: ['title'] },
-						{ action: 'read', collection: SHADOW, fields: ['title'] },
+					grants: [
+						{ collection: 'articles', fields: ['title'] },
+						{ collection: SHADOW, fields: ['title'] },
 					],
 				}),
-			).resolves.toBeDefined();
+			).not.toThrow();
 		});
 	});
 
-	// GET /items/articles?version=true&fields=title,status
-	describe('grantedBy', () => {
-		const requirements = [
-			requirement({ fields: new Set(['title', 'status']), grantedBy: ['articles', SHADOW] }),
-			ownShadow,
-		];
-
-		test('fetches the permissions of every collection of grantedBy', async () => {
-			await validate({
-				action: 'read',
-				requirements,
-				permissions: [{ action: 'read', collection: SHADOW, fields: ['*'] }],
-			});
-
-			expect(vi.mocked(fetchPermissions).mock.calls[0]![0].collections).toEqual(['articles', SHADOW]);
-		});
+	// GET /items/articles?version=true&fields=title,status, or filtering and sorting on them
+	describe('versioned', () => {
+		const requirements = [requirement({ fields: ['title', 'status'], versioned: true })];
 
 		// A role that may read `title` on live items and `status` on versions
-		test('combines the permissions of every collection of grantedBy', async () => {
-			await expect(
+		test('lets the collection or its shadow table grant the fields', () => {
+			expect(() =>
 				validate({
-					action: 'read',
 					requirements,
-					permissions: [
-						{ action: 'read', collection: 'articles', fields: ['title'] },
-						{ action: 'read', collection: SHADOW, fields: ['status'] },
+					grants: [
+						{ collection: 'articles', fields: ['title'] },
+						{ collection: SHADOW, fields: ['status'] },
 					],
 				}),
-			).resolves.toBeDefined();
+			).not.toThrow();
 		});
 
-		// A reviewer that may read all versions, but no live items
-		test('is satisfied by any one collection of grantedBy', async () => {
-			await expect(
-				validate({
-					action: 'read',
-					requirements,
-					permissions: [{ action: 'read', collection: SHADOW, fields: ['*'] }],
-				}),
-			).resolves.toBeDefined();
+		// A reviewer that may read all versions, but no live items, which the cases exclude
+		test('is satisfied by the shadow table alone', () => {
+			expect(() => validate({ requirements, grants: [{ collection: SHADOW, fields: ['*'] }] })).not.toThrow();
 		});
 
-		test('throws for fields none of grantedBy grant', async () => {
-			await expect(
+		// A role that may read live items, but no versions, which the cases exclude
+		test('is satisfied by the collection alone', () => {
+			expect(() => validate({ requirements, grants: [{ collection: 'articles', fields: ['*'] }] })).not.toThrow();
+		});
+
+		test('throws for fields neither grants', () => {
+			expect(() =>
 				validate({
-					action: 'read',
 					requirements,
-					permissions: [
-						{ action: 'read', collection: 'articles', fields: ['title'] },
-						{ action: 'read', collection: SHADOW, fields: ['title'] },
+					grants: [
+						{ collection: 'articles', fields: ['title'] },
+						{ collection: SHADOW, fields: ['title'] },
 					],
 				}),
-			).rejects.toThrow('access field "status" in collection "articles"');
+			).toThrow('access field "status" in collection "articles"');
+		});
+
+		test('throws without access to either', () => {
+			expect(() => validate({ requirements })).toThrow('access collection "articles"');
 		});
 
 		// GET /items/articles?fields=title without `version=true`, from the reviewer
-		test('ignores permissions of collections outside grantedBy', async () => {
-			await expect(
-				validate({
-					action: 'read',
-					requirements: [requirement()],
-					permissions: [{ action: 'read', collection: SHADOW, fields: ['*'] }],
-				}),
-			).rejects.toThrow('access collection "articles"');
+		test('ignores the shadow table for requirements that are not versioned', () => {
+			expect(() =>
+				validate({ requirements: [requirement()], grants: [{ collection: SHADOW, fields: ['*'] }] }),
+			).toThrow('access collection "articles"');
 		});
-	});
 
-	// GET /items/articles?version=true&filter[status][_eq]=draft
-	describe('optional', () => {
-		const requirements = [
-			requirement({ checkedAs: 'read', fields: new Set(['status']), optional: true }),
-			requirement({ collection: SHADOW, checkedAs: 'read', fields: new Set(['status']) }),
-		];
+		test('checks collections without a shadow table like any other', () => {
+			const requirements = [requirement({ collection: 'comments', fields: [], versioned: true })];
 
-		// The reviewer: the cases exclude all live items, so the filter is never applied to them
-		test('is skipped without permissions for any of grantedBy', async () => {
-			await expect(
+			expect(() => validate({ requirements, grants: [{ collection: 'comments', fields: [] }] })).not.toThrow();
+			expect(() => validate({ requirements })).toThrow('access collection "comments"');
+		});
+
+		test('uses the rules of the shadow table for the action of the requirement', () => {
+			const requirements = [requirement({ action: 'update', versioned: true })];
+
+			expect(() =>
+				validate({ action: 'update', requirements, grants: [{ collection: SHADOW, fields: ['*'] }] }),
+			).toThrow('access collection "articles"');
+
+			expect(() =>
 				validate({
-					action: 'read',
+					action: 'update',
 					requirements,
-					permissions: [{ action: 'read', collection: SHADOW, fields: ['*'] }],
+					grants: [{ action: 'update', collection: SHADOW, fields: ['*'] }],
 				}),
-			).resolves.toBeDefined();
+			).not.toThrow();
 		});
 
-		// A role that may read `id` of live items
-		test('is checked when one of grantedBy has permissions', async () => {
-			await expect(
-				validate({
-					action: 'read',
-					requirements,
-					permissions: [
-						{ action: 'read', collection: 'articles', fields: ['id'] },
-						{ action: 'read', collection: SHADOW, fields: ['*'] },
-					],
-				}),
-			).rejects.toThrow('access field "status" in collection "articles"');
+		// GET /items/articles?version=true&fields=directus_version.user_created, where live items get the ones of their
+		// published version only where the shadow cases allow reading it
+		test('requires no access to the shadow table for version system fields', () => {
+			const requirements = [requirement({ fields: ['directus_version.user_created'], versioned: true })];
+
+			expect(() => validate({ requirements, grants: [{ collection: 'articles', fields: ['id'] }] })).not.toThrow();
 		});
 
-		// A role without access to live items or versions
-		test('keeps checking the following requirements after skipping one', async () => {
-			await expect(validate({ action: 'read', requirements })).rejects.toThrow(`access collection "${SHADOW}"`);
-		});
-
-		test('injects the cases and returns the AST after skipping one', async () => {
-			const ast = await validate({
-				action: 'read',
-				requirements,
-				permissions: [{ action: 'read', collection: SHADOW, fields: ['*'] }],
-			});
+		test('injects the cases and returns the AST', () => {
+			const ast = validate({ requirements, grants: [{ collection: SHADOW, fields: ['*'] }] });
 
 			expect(ast).toMatchObject({ name: 'articles', cases: [] });
-		});
-	});
-
-	// Defensive: ASTs of other actions come from `validateItemAccess`, without filter, sort or versions, so they only
-	// have `action` requirements that aren't optional
-	describe('requirements no request produces yet', () => {
-		test('passes a `read` requirement on other actions granted by the read permissions', async () => {
-			await expect(
-				validate({
-					action: 'update',
-					requirements: [requirement({ checkedAs: 'read' })],
-					permissions: [{ action: 'read', collection: 'articles', fields: ['title'] }],
-				}),
-			).resolves.toBeDefined();
-		});
-
-		test('rejects a `read` requirement on other actions granted by the permissions of the action only', async () => {
-			await expect(
-				validate({
-					action: 'update',
-					requirements: [requirement({ checkedAs: 'read' })],
-					permissions: [{ action: 'update', collection: 'articles', fields: ['title'] }],
-				}),
-			).rejects.toThrow('access collection "articles"');
-		});
-
-		test('skips an optional `action` requirement on other actions without permissions of the action', async () => {
-			await expect(
-				validate({
-					action: 'update',
-					requirements: [
-						requirement({ checkedAs: 'action', optional: true }),
-						requirement({ collection: SHADOW, checkedAs: 'action' }),
-					],
-					permissions: [{ action: 'read', collection: 'articles', fields: ['*'] }],
-				}),
-			).rejects.toThrow(`access collection "${SHADOW}"`);
-		});
-
-		test('skips an optional `read` requirement on other actions without read permissions', async () => {
-			await expect(
-				validate({
-					action: 'update',
-					requirements: [
-						requirement({ checkedAs: 'read', optional: true }),
-						requirement({ collection: SHADOW, checkedAs: 'read' }),
-					],
-					permissions: [{ action: 'update', collection: 'articles', fields: ['*'] }],
-				}),
-			).rejects.toThrow(`access collection "${SHADOW}"`);
 		});
 	});
 });
@@ -747,55 +598,37 @@ describe('ASTs from buildAst', () => {
 		})
 		.build();
 
-	const accountability = { user: null, roles: [] } as unknown as Accountability;
-
 	function grantRead(grants: Record<string, string[]>) {
-		vi.mocked(fetchPolicies).mockResolvedValue(['test-policy-1']);
-
-		vi.mocked(fetchPermissions).mockImplementation(async (options) =>
-			Object.entries(grants)
-				.filter(([collection]) => options.action === 'read' && options.collections?.includes(collection))
-				.map(([collection, fields]) => ({
-					policy: 'test-policy-1',
-					collection,
-					action: 'read',
-					fields,
-					permissions: {},
-					validation: null,
-					presets: null,
-				})),
-		);
+		return toAccess(Object.entries(grants).map(([collection, fields]) => ({ collection, fields })));
 	}
 
-	function validate(collection: string, query: Record<string, unknown>, context: Context = { schema } as Context) {
-		const ast = buildAst({ collection, query }, context);
-		return validateAst({ ast, action: 'read', accountability }, context);
+	function validate(collection: string, query: Query, access: Access, context = { schema }) {
+		const ast = buildAst({ collection, query }, { ...context, access });
+		return validateAst(ast, { action: 'read' }, { ...context, access });
 	}
 
-	test('rejects a field that is not readable when requested by name', async () => {
-		grantRead({ articles: ['id'] });
-
-		await expect(validate('articles', { fields: ['*', 'title'] })).rejects.toThrow(
+	test('rejects a field that is not readable when requested by name', () => {
+		expect(() => validate('articles', { fields: ['*', 'title'] }, grantRead({ articles: ['id'] }))).toThrow(
 			'access field "title" in collection "articles"',
 		);
 	});
 
-	test('rejects a requested sort on a field that is not readable', async () => {
-		grantRead({ articles: ['id'] });
-
-		await expect(validate('articles', { fields: ['id'], sort: ['title'] })).rejects.toThrow(ForbiddenError);
+	test('rejects a requested sort on a field that is not readable', () => {
+		expect(() => validate('articles', { fields: ['id'], sort: ['title'] }, grantRead({ articles: ['id'] }))).toThrow(
+			ForbiddenError,
+		);
 	});
 
-	test('rejects an inactive collection named through the a2o scope syntax', async () => {
+	test('rejects an inactive collection named through the a2o scope syntax', () => {
 		const inactive = {
 			...schema,
 			collections: { ...schema.collections, text: { ...schema.collections['text']!, status: 'inactive' } },
 		} as SchemaOverview;
 
-		grantRead({ blocks_content: ['*'], text: ['*'] });
-
-		await expect(
-			validate('blocks_content', { fields: ['item:text.id'] }, { schema: inactive } as Context),
-		).rejects.toMatchObject({ code: 'COLLECTION_INACTIVE', extensions: { collection: 'text' } });
+		expect(() =>
+			validate('blocks_content', { fields: ['item:text.id'] }, grantRead({ blocks_content: ['*'], text: ['*'] }), {
+				schema: inactive,
+			}),
+		).toThrow(expect.objectContaining({ code: 'COLLECTION_INACTIVE', extensions: { collection: 'text' } }));
 	});
 });

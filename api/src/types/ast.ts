@@ -144,6 +144,13 @@ export type AST = {
 	versioned: boolean;
 };
 
+declare const validated: unique symbol;
+
+/**
+ * An AST that went through `validateAst`, the only kind `runAst` executes
+ */
+export type ValidatedAST = AST & { readonly [validated]: true };
+
 /**
  * A collection read of `runAst`: the root, a nested m2o or o2m node, or one related collection of an a2o node
  */

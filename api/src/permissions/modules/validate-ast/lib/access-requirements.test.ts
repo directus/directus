@@ -3,36 +3,38 @@ import type { DeepPartial, Query, SchemaOverview } from '@directus/types';
 import { describe, expect, it, test } from 'vitest';
 import type { AST, FieldNode, FunctionFieldNode, NestedCollectionNode } from '../../../../types/ast.js';
 import type { Context } from '../../../types.js';
-import type { AccessRequirement } from '../types.js';
-import { getFieldAccess } from './field-access.js';
+import { type AccessRequirement, getAccessRequirements } from './access-requirements.js';
 
 type PathRequirements = Map<string, { collection: string; action?: Set<string>; read?: Set<string> }>;
 type PathFields = Map<string, { collection: string; fields: Set<string> }>;
 
+/**
+ * Requirements of the AST for an `update`, which tells the fields checked against the action of the request apart from
+ * the `read` ones
+ */
 function getFieldsByPath(ast: AST, context: Context) {
-	return byPath(getFieldAccess(ast, context));
+	return byPath(getAccessRequirements(ast, { action: 'update' }, context));
 }
 
 /**
- * Fields of the requirements by path and the permissions they are checked against, for requirements that only the collection of the path grants
+ * Fields of the requirements by path and the permissions they are checked against
  */
 function byPath(requirements: AccessRequirement[]): PathRequirements {
 	const paths: PathRequirements = new Map();
 
-	for (const { path, collection, checkedAs, fields, grantedBy } of requirements) {
-		expect(grantedBy).toEqual([collection]);
-
+	for (const { path, collection, action, fields } of requirements) {
+		const key = action === 'read' ? 'read' : 'action';
 		const entry = paths.get(path) ?? paths.set(path, { collection }).get(path)!;
-		entry[checkedAs] = new Set([...(entry[checkedAs] ?? []), ...fields]);
+		entry[key] = new Set([...(entry[key] ?? []), ...fields]);
 	}
 
 	return paths;
 }
 
 /**
- * Split the field map by `checkedAs`, to compare the `action` and `read` paths separately
+ * Split the field map by action, to compare the `action` and `read` paths separately
  */
-function splitByCheckedAs(fieldMap: PathRequirements) {
+function splitByAction(fieldMap: PathRequirements) {
 	const split: { action: PathFields; read: PathFields } = { action: new Map(), read: new Map() };
 
 	for (const [path, { collection, action, read }] of fieldMap) {
@@ -43,7 +45,7 @@ function splitByCheckedAs(fieldMap: PathRequirements) {
 	return split;
 }
 
-describe('getFieldAccess', () => {
+describe('getAccessRequirements', () => {
 	test('Extracts fields from children and query', () => {
 		const ast: DeepPartial<AST> = {
 			type: 'root',
@@ -149,8 +151,8 @@ describe('getFieldAccess', () => {
 			['item:paragraphs', { collection: 'paragraphs', fields: new Set(['body']) }],
 		]);
 
-		expect(splitByCheckedAs(fieldMap).read).toEqual(expectedRead);
-		expect(splitByCheckedAs(fieldMap).action).toEqual(expectedAction);
+		expect(splitByAction(fieldMap).read).toEqual(expectedRead);
+		expect(splitByAction(fieldMap).action).toEqual(expectedAction);
 	});
 
 	function extract(
@@ -171,7 +173,7 @@ describe('getFieldAccess', () => {
 		it('Creates FieldsByPath entry for passed collection', () => {
 			const fieldMap = extract('test-collection', [], {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({ action: new Map([['', { collection: 'test-collection', fields: new Set() }]]) }),
 			);
 		});
@@ -207,7 +209,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], new SchemaBuilder().build());
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-a2o-a']) }],
@@ -264,7 +266,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-a2o-a', 'test-a2o-b']) }],
@@ -325,7 +327,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-m2o-a', 'test-m2o-b']) }],
@@ -365,7 +367,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], new SchemaBuilder().build());
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-m2o-a']) }],
@@ -418,7 +420,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-o2m-a', 'test-o2m-b']) }],
@@ -456,7 +458,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children as NestedCollectionNode[], new SchemaBuilder().build());
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-o2m-a']) }],
@@ -484,7 +486,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-field-name-a']) }],
@@ -507,7 +509,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([['', { collection: 'test-collection', fields: new Set(['metadata']) }]]),
 				}),
@@ -524,7 +526,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([
 						['', { collection: 'test-collection', fields: new Set(['test-field-name-a', 'test-field-name-b']) }],
@@ -540,7 +542,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = extract('test-collection', children, {} as SchemaOverview);
 
-			expect(splitByCheckedAs(fieldMap)).toEqual(
+			expect(splitByAction(fieldMap)).toEqual(
 				createFieldMap({
 					action: new Map([['', { collection: 'test-collection', fields: new Set(['test-field-name-a']) }]]),
 				}),
@@ -673,7 +675,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = getFieldsByPath(ast, { schema } as Context);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'articles', fields: new Set(['author']) }],
 					['author', { collection: 'authors', fields: new Set(['directus_version.name']) }],
@@ -691,28 +693,23 @@ describe('getFieldAccess', () => {
 				cases: [],
 			} as unknown as AST;
 
-			expect(getFieldAccess(ast, { schema } as Context)).toContainEqual(
-				expect.objectContaining({ path: 'author', collection: 'authors', fields: new Set(['directus_version.nope']) }),
+			expect(getAccessRequirements(ast, { action: 'read' }, { schema } as Context)).toContainEqual(
+				expect.objectContaining({ path: 'author', collection: 'authors', fields: ['directus_version.nope'] }),
 			);
 		});
 
-		describe('versioned levels with a shadow table', () => {
-			const versionedSchema = {
-				...schema,
-				versioning: {
-					articles: {
-						union: { collection: 'directus_union_articles' },
-						shadow: { collection: 'directus_shadow_articles' },
-						references: {},
-					},
-				},
-			} as unknown as SchemaOverview;
+		describe('versioned levels', () => {
+			const versionedSchema = (references: Record<string, string> = {}) =>
+				({
+					...schema,
+					versioning: { articles: { shadow: { collection: 'directus_shadow_articles' }, references } },
+				}) as unknown as SchemaOverview;
 
 			const ast = {
 				type: 'root',
 				name: 'articles',
 				versioned: true,
-				query: { filter: { author: { name: { _eq: 'Jane' } } }, sort: ['title'] },
+				query: { filter: { author: { name: { _eq: 'Jane' } } }, sort: ['title', 'author.name'] },
 				children: [
 					{ type: 'field', name: 'title', fieldKey: 'title', whenCase: [] },
 					{ type: 'version', fieldKey: 'directus_version.name' },
@@ -720,56 +717,37 @@ describe('getFieldAccess', () => {
 				cases: [],
 			} as unknown as AST;
 
-			test('lets the live collection or the shadow table grant selected fields', () => {
-				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
+			const requirements = (references?: Record<string, string>) =>
+				getAccessRequirements(ast, { action: 'update' }, { schema: versionedSchema(references) } as Context);
 
-				expect(requirements).toContainEqual({
-					path: '',
-					collection: 'articles',
-					checkedAs: 'action',
-					fields: new Set(['title', 'directus_version.name']),
-					grantedBy: ['articles', 'directus_shadow_articles'],
-					optional: false,
-				});
+			test('marks the selected fields and the fields of the own query', () => {
+				expect(requirements()).toEqual(
+					expect.arrayContaining([
+						{
+							path: '',
+							collection: 'articles',
+							action: 'update',
+							fields: ['title', 'directus_version.name'],
+							versioned: true,
+						},
+						{ path: '', collection: 'articles', action: 'read', fields: ['author'], versioned: true },
+						{ path: '', collection: 'articles', action: 'read', fields: ['title'], versioned: true },
+					]),
+				);
 			});
 
-			test('requires the live side of fields of the own query only when the live collection is readable', () => {
-				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
+			test('marks fields of related items filters reach through version references', () => {
+				const name = { path: 'author', collection: 'authors', action: 'read', fields: ['name'] };
 
-				expect(requirements).toContainEqual({
-					path: '',
-					collection: 'articles',
-					checkedAs: 'read',
-					fields: new Set(['author', 'title']),
-					grantedBy: ['articles'],
-					optional: true,
-				});
-			});
+				expect(requirements({ author: 'version_ref_author' }).filter(({ path }) => path === 'author')).toEqual([
+					{ ...name, versioned: true },
+					{ ...name, versioned: false },
+				]);
 
-			test('requires fields of related collections the query reads like on any other level', () => {
-				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
-
-				expect(requirements).toContainEqual({
-					path: 'author',
-					collection: 'authors',
-					checkedAs: 'read',
-					fields: new Set(['name']),
-					grantedBy: ['authors'],
-					optional: false,
-				});
-			});
-
-			test('requires read access to the shadow table for the fields of the own query', () => {
-				const requirements = getFieldAccess(ast, { schema: versionedSchema } as Context);
-
-				expect(requirements).toContainEqual({
-					path: '',
-					collection: 'directus_shadow_articles',
-					checkedAs: 'read',
-					fields: new Set(['author', 'title']),
-					grantedBy: ['directus_shadow_articles'],
-					optional: false,
-				});
+				expect(requirements().filter(({ path }) => path === 'author')).toEqual([
+					{ ...name, versioned: false },
+					{ ...name, versioned: false },
+				]);
 			});
 		});
 
@@ -785,7 +763,7 @@ describe('getFieldAccess', () => {
 
 			const fieldMap = getFieldsByPath(ast, { schema } as Context);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([['', { collection: 'articles', fields: new Set(['directus_version', 'name']) }]]),
 			);
 		});
@@ -811,7 +789,7 @@ describe('getFieldAccess', () => {
 				} as Context,
 			);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([['', { collection: 'test-collection', fields: new Set(['author', 'id']) }]]),
 			);
 		});
@@ -845,7 +823,7 @@ describe('getFieldAccess', () => {
 				} as Context,
 			);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['author', 'id']) }],
 					['author', { collection: 'test-collection-authors', fields: new Set(['name']) }],
@@ -887,7 +865,7 @@ describe('getFieldAccess', () => {
 				} as Context,
 			);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['categories', 'id']) }],
 					['categories', { collection: 'test-collection-categories', fields: new Set(['name']) }],
@@ -917,7 +895,7 @@ describe('getFieldAccess', () => {
 				} as Context,
 			);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['item']) }],
 					['item:headings', { collection: 'headings', fields: new Set(['title']) }],
@@ -978,7 +956,7 @@ describe('getFieldAccess', () => {
 				} as Context,
 			);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'test-collection', fields: new Set(['item']) }],
 					['item:headings', { collection: 'headings', fields: new Set(['categories', 'status']) }],
@@ -1013,7 +991,7 @@ describe('getFieldAccess', () => {
 				} as Context,
 			);
 
-			expect(splitByCheckedAs(fieldMap).read).toEqual(
+			expect(splitByAction(fieldMap).read).toEqual(
 				new Map([
 					['', { collection: 'articles', fields: new Set() }],
 					[follow, { collection: relatedCollection, fields: new Set(['title']) }],
