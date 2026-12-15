@@ -426,19 +426,13 @@ function selectAuthMethod(preferred: unknown, supported: unknown): string {
 		);
 	}
 
-	if (preferred !== undefined && supported !== undefined && !supported.includes(preferred)) {
-		throw new OAuthError(
-			400,
-			'invalid_client_metadata',
-			'token_endpoint_auth_method must be one of token_endpoint_auth_methods_supported',
-		);
+	// Directus only ever uses `none`, so other methods in the list don't matter. A shared secret is only refused when
+	// it's the client's stated preference, since CIMD documents are public.
+	if (preferred !== undefined && FORBIDDEN_AUTH_METHODS.has(preferred)) {
+		throw new OAuthError(400, 'invalid_client_metadata', 'Shared-secret authentication methods are forbidden for CIMD');
 	}
 
 	const offered: string[] = supported ?? [preferred ?? 'none'];
-
-	if (offered.some((method) => FORBIDDEN_AUTH_METHODS.has(method))) {
-		throw new OAuthError(400, 'invalid_client_metadata', 'Shared-secret authentication methods are forbidden for CIMD');
-	}
 
 	if (!offered.includes('none')) {
 		throw new OAuthError(400, 'invalid_client', `Unsupported token_endpoint_auth_method: ${offered.join(', ')}`);

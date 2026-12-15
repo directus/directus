@@ -498,11 +498,55 @@ describe('fetchCimdMetadata', () => {
 	});
 
 	it.each([
-		['a preference missing from the supported list', { token_endpoint_auth_methods_supported: ['private_key_jwt'] }],
-		[
-			'a shared-secret method in the supported list',
-			{ token_endpoint_auth_methods_supported: ['none', 'client_secret_post'] },
-		],
+		['a shared-secret method next to none in the supported list', 'none', ['none', 'client_secret_post']],
+		['a preference missing from a supported list that offers none', 'private_key_jwt', ['none']],
+	])('accepts %s', async (_, preferred, supported) => {
+		mockAxiosGet.mockResolvedValue({
+			status: 200,
+			headers: { 'content-type': 'application/json' },
+			data: {
+				...validMetadata,
+				token_endpoint_auth_method: preferred,
+				token_endpoint_auth_methods_supported: supported,
+			},
+		});
+
+		const result = await fetchCimdMetadata('https://myapp.example.com/.well-known/oauth-client');
+
+		expect(result.metadata!.token_endpoint_auth_method).toBe('none');
+	});
+
+	it('rejects a shared-secret preference even when the supported list offers none', async () => {
+		mockAxiosGet.mockResolvedValue({
+			status: 200,
+			headers: { 'content-type': 'application/json' },
+			data: {
+				...validMetadata,
+				token_endpoint_auth_method: 'client_secret_post',
+				token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+			},
+		});
+
+		await expectOAuthError(
+			fetchCimdMetadata('https://myapp.example.com/.well-known/oauth-client'),
+			invalidClientMetadata,
+		);
+	});
+
+	it('rejects a supported list without none even when the preference is none', async () => {
+		mockAxiosGet.mockResolvedValue({
+			status: 200,
+			headers: { 'content-type': 'application/json' },
+			data: { ...validMetadata, token_endpoint_auth_methods_supported: ['private_key_jwt'] },
+		});
+
+		await expectOAuthError(fetchCimdMetadata('https://myapp.example.com/.well-known/oauth-client'), {
+			status: 400,
+			code: 'invalid_client',
+		});
+	});
+
+	it.each([
 		['an empty supported list', { token_endpoint_auth_methods_supported: [] }],
 		['a supported list that is not an array', { token_endpoint_auth_methods_supported: 'none' }],
 		['a non-string in the supported list', { token_endpoint_auth_methods_supported: ['none', 1] }],
