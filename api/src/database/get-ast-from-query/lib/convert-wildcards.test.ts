@@ -31,6 +31,13 @@ const schemaRelational = new SchemaBuilder()
 	})
 	.build();
 
+const schemaJson = new SchemaBuilder()
+	.collection('articles', (c) => {
+		c.field('id').id();
+		c.field('metadata').json();
+	})
+	.build();
+
 describe('convertWildcards', () => {
 	describe('permissions', () => {
 		test('returns nothing without any permissions', () => {
@@ -187,6 +194,18 @@ describe('convertWildcards', () => {
 			expect(result).toEqual(['invalid']);
 		});
 
+		test.each([
+			['a permission without fields', accessTo('articles', [])],
+			['no permission', new Map()],
+		])('keeps a field with %s, for validateAst to reject', (_, access) => {
+			const result = convertWildcards(
+				{ collection: 'articles', fields: ['title'], alias: {}, backlink: true },
+				{ schema, access },
+			);
+
+			expect(result).toEqual(['title']);
+		});
+
 		test('leaves nested wildcards for the related collection to expand', () => {
 			const result = convertWildcards(
 				{ collection: 'articles', fields: ['author.*', 'tags.*.*'], alias: {}, backlink: true },
@@ -270,13 +289,6 @@ describe('convertWildcards', () => {
 			});
 
 			describe('json functions', () => {
-				const schemaJson = new SchemaBuilder()
-					.collection('articles', (c) => {
-						c.field('id').id();
-						c.field('metadata').json();
-					})
-					.build();
-
 				test('keeps a json alias on an allowed field', () => {
 					const result = convertWildcards(
 						{
@@ -424,6 +436,38 @@ describe('convertWildcards', () => {
 				);
 
 				expect(result).toEqual(['author.*.*', 'tags.*.*', 'id', 'title', 'date', 'writer.*.*']);
+			});
+
+			describe('json functions', () => {
+				test('keeps a json alias on an allowed field', () => {
+					const result = convertWildcards(
+						{ collection: 'articles', fields: ['*.*'], alias: { color: 'json(metadata, color)' }, backlink: true },
+						{ schema: schemaJson, access: accessTo('articles', ['id', 'metadata']) },
+					);
+
+					expect(result).toEqual(['id', 'metadata', 'color']);
+				});
+
+				test('drops a json alias on a field that is not allowed', () => {
+					const result = convertWildcards(
+						{ collection: 'articles', fields: ['*.*'], alias: { color: 'json(metadata, color)' }, backlink: true },
+						{ schema: schemaJson, access: accessTo('articles', ['id']) },
+					);
+
+					expect(result).toEqual(['id']);
+				});
+
+				test.each(['json(metadata)', 'json(, color)', 'json(metadata, )', 'json(metadata, ..color)'])(
+					'drops the malformed json alias %s',
+					(aliasValue) => {
+						const result = convertWildcards(
+							{ collection: 'articles', fields: ['*.*'], alias: { color: aliasValue }, backlink: true },
+							{ schema: schemaJson, access: accessTo('articles', ['*']) },
+						);
+
+						expect(result).toEqual(['id', 'metadata']);
+					},
+				);
 			});
 		});
 	});
