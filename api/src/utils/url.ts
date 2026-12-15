@@ -111,12 +111,14 @@ export function getPublicUrlProblem(value: unknown): string | null {
 
 	if (pathname.includes('//')) return "can't have empty path segments (//)";
 
-	// Scheme and host are case-insensitive, the path is not
-	const prefixLength = url.length - url.slice(protocol.length + 2 + authority.length).length;
-	const given = url.slice(0, prefixLength).toLowerCase() + url.slice(prefixLength);
+	// MCP clients lowercase the scheme and host before sending them back, and OAuth compares the resource URL exactly
+	const prefix = url.slice(0, protocol.length + 2 + authority.length);
+
+	if (prefix !== prefix.toLowerCase()) return 'must use lowercase letters in the scheme and host';
+
 	const canonical = `${protocol}//${host}${pathname}`;
 
-	if (given !== canonical && !(pathname === '/' && `${given}/` === canonical)) {
+	if (url !== canonical && !(pathname === '/' && `${url}/` === canonical)) {
 		return "can't have backslashes, ../ segments, or other characters that get rewritten. Use the URL as a browser shows it";
 	}
 

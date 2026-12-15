@@ -252,7 +252,7 @@ describe('createApp', async () => {
 			'http://localhost:8055/directus',
 			'https://cms.example.com',
 			'https://cms.example.com/',
-			'https://CMS.Example.com:8443/cms/',
+			'https://cms.example.com:8443/Cms/',
 		])('Should keep OAuth on when PUBLIC_URL is %j', async (PUBLIC_URL) => {
 			mockAppEnv({ MCP_ENABLED: true, MCP_OAUTH_ENABLED: true, PUBLIC_URL });
 

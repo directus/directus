@@ -200,7 +200,7 @@ describe('getPublicUrlProblem', () => {
 		'http://localhost:8055/directus',
 		'https://cms.example.com',
 		'https://cms.example.com/',
-		'https://CMS.Example.com:8443/cms/',
+		'https://cms.example.com:8443/Cms/',
 		'https://[::1]:8055',
 		'https://xn--r8jz45g.test',
 	])('accepts %j', (url) => {
@@ -224,6 +224,8 @@ describe('getPublicUrlProblem', () => {
 		['https://例え.test', 'non-ASCII'],
 		['https://\u212A.example.com', 'non-ASCII'],
 		['https://cms.example.com/team//cms', 'empty path segments'],
+		['https://CMS.Example.com:8443/cms/', 'lowercase'],
+		['HTTP://localhost:8055', 'lowercase'],
 		['https://cms.example.com:443', 'default port'],
 		['http://localhost:80', 'default port'],
 		['https://cms.example.com:65536', 'not valid'],
