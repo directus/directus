@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import { useFormFieldAria } from '@/composables/use-form-field-aria';
+import { computed } from 'vue';
+import { useAriaAttrs } from '@/composables/use-aria-attrs';
+
+defineOptions({ inheritAttrs: false });
 
 interface Props {
 	/** Disables the input */
@@ -37,7 +39,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits(['update:modelValue']);
 
-const fieldAria = useFormFieldAria(useAttrs());
+const { rootAttrs } = useAriaAttrs();
 
 const listeners = computed(() => ({
 	input: emitValue,
@@ -65,6 +67,7 @@ function trimIfEnabled() {
 
 <template>
 	<div
+		v-bind="rootAttrs"
 		class="v-textarea"
 		:class="{
 			disabled,
@@ -77,7 +80,7 @@ function trimIfEnabled() {
 		<div v-if="$slots.prepend" class="prepend"><slot name="prepend" /></div>
 		<textarea
 			v-focus="autofocus"
-			v-bind="{ ...fieldAria, ...$attrs }"
+			v-bind="$attrs"
 			:placeholder="placeholder"
 			:disabled="disabled"
 			:value="modelValue"

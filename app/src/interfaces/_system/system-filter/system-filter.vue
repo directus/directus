@@ -19,6 +19,7 @@ import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
 import VNotice from '@/components/v-notice.vue';
 import VTextOverflow from '@/components/v-text-overflow.vue';
+import { isolateFormFieldAria } from '@/composables/use-form-field-aria';
 import { useFieldsStore } from '@/stores/fields';
 import { useRelationsStore } from '@/stores/relations';
 import { extractFieldFromFunction } from '@/utils/extract-field-from-function';
@@ -72,6 +73,8 @@ const emit = defineEmits(['input']);
 const menuEl = ref();
 
 const values = inject('values', ref<Record<string, any>>({}));
+
+isolateFormFieldAria();
 
 const collection = computed(() => {
 	if (props.collectionName) return props.collectionName;

@@ -5,6 +5,7 @@ import VErrorBoundary from '@/components/v-error-boundary.vue';
 import VNotice from '@/components/v-notice.vue';
 import VSkeletonLoader from '@/components/v-skeleton-loader.vue';
 import { useExtension } from '@/composables/use-extension';
+import { useFormFieldGroupAria } from '@/composables/use-form-field-aria';
 import InterfaceSystemRawEditor from '@/interfaces/_system/system-raw-editor/system-raw-editor.vue';
 import type { ContentVersionMaybeNew } from '@/types/versions';
 import { getDefaultInterfaceForType } from '@/utils/get-default-interface-for-type';
@@ -30,6 +31,8 @@ const props = defineProps<{
 
 defineEmits(['update:modelValue', 'setFieldValue', 'readonly']);
 
+const groupAria = useFormFieldGroupAria();
+
 const inter = useExtension(
 	'interface',
 	computed(() => props.field?.meta?.interface ?? 'input'),
@@ -50,6 +53,7 @@ const value = computed(() =>
 
 <template>
 	<div
+		v-bind="groupAria"
 		class="interface"
 		:class="{
 			subdued: batchMode && batchActive === false,

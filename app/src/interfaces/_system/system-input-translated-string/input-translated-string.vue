@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { snakeCase } from 'lodash-es';
+import { omit, snakeCase } from 'lodash-es';
 import { computed, ref, unref, watch } from 'vue';
 import CustomTranslationsTooltip from './custom-translations-tooltip.vue';
 import VHighlight from '@/components/v-highlight.vue';
@@ -10,6 +10,7 @@ import VListItemIcon from '@/components/v-list-item-icon.vue';
 import VListItem from '@/components/v-list-item.vue';
 import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import type { Translation } from '@/stores/translations';
 import { useTranslationsStore } from '@/stores/translations';
 import { useUserStore } from '@/stores/user';
@@ -147,6 +148,8 @@ const newTranslationDefaults = computed(() => {
 
 	return defaults;
 });
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -154,6 +157,7 @@ const newTranslationDefaults = computed(() => {
 		<VMenu ref="menuEl" :disabled="disabled" :close-on-content-click="false" attached>
 			<template #activator="{ toggle, active }">
 				<VInput
+					v-bind="fieldAria"
 					class="translation-input"
 					:model-value="localValue"
 					:autofocus="autofocus"
@@ -166,7 +170,12 @@ const newTranslationDefaults = computed(() => {
 					@keydown.enter="checkKeyValidity"
 				>
 					<template v-if="hasValidKey" #input>
-						<button class="selected-translation" :disabled="disabled" @click.stop="setValue(null)">
+						<button
+							v-bind="omit(fieldAria, 'aria-required')"
+							class="selected-translation"
+							:disabled="disabled"
+							@click.stop="setValue(null)"
+						>
 							{{ value && getKeyWithoutPrefix(value) }}
 						</button>
 					</template>

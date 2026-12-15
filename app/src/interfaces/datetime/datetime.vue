@@ -10,6 +10,7 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VListItem from '@/components/v-list-item.vue';
 import VMenu from '@/components/v-menu.vue';
 import VRemove from '@/components/v-remove.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { parseDate } from '@/utils/parse-date';
 
 interface Props extends Omit<UseDatetimeProps, 'value'> {
@@ -124,6 +125,12 @@ const tzValue = computed({
 		emit('input', value);
 	},
 });
+
+const fieldAria = useFormFieldAria({ required: false });
+
+function nameAria(fallbackLabel: string) {
+	return Object.keys(fieldAria.value).length > 0 ? fieldAria.value : { 'aria-label': fallbackLabel };
+}
 </script>
 
 <template>
@@ -143,13 +150,14 @@ const tzValue = computed({
 					class="value"
 					:tabindex="valueTabindex"
 					:role="valueTabindex !== undefined ? 'button' : undefined"
-					:aria-label="valueTabindex !== undefined ? $t('interfaces.datetime.datetime') : undefined"
+					v-bind="valueTabindex !== undefined ? nameAria($t('interfaces.datetime.datetime')) : {}"
 					@click="onValueClick"
 					@keydown="onValueKeydown"
 					@focusin="onValueFocusin"
 				>
 					<DatePickerField
 						v-if="showInlineField"
+						v-bind="nameAria($t('interfaces.datetime.datetime'))"
 						:type="type"
 						:model-value="tzValue"
 						:include-seconds="includeSeconds"

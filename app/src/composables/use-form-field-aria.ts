@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, inject, type InjectionKey, provide } from 'vue';
+import { computed, type ComputedRef, inject, type InjectionKey, onUnmounted, provide, type Ref, ref } from 'vue';
 
 export type FormFieldAria = {
 	label?: string;
@@ -7,42 +7,71 @@ export type FormFieldAria = {
 	required?: boolean;
 };
 
-type AriaAttributes = {
+type ControlAria = {
 	'aria-label'?: string;
 	'aria-labelledby'?: string;
 	'aria-describedby'?: string;
 	'aria-required'?: 'true';
 };
 
-const formFieldAriaKey: InjectionKey<ComputedRef<FormFieldAria> | null> = Symbol('form-field-aria');
+type GroupAria = {
+	role?: 'group';
+	'aria-labelledby'?: string;
+	'aria-describedby'?: string;
+};
+
+type FormFieldAriaContext = {
+	aria: ComputedRef<FormFieldAria>;
+	controlCount: Ref<number>;
+};
+
+const formFieldAriaSymbol: InjectionKey<FormFieldAriaContext | null> = Symbol('form-field-aria');
 
 export function provideFormFieldAria(aria: ComputedRef<FormFieldAria>) {
-	provide(formFieldAriaKey, aria);
+	provide(formFieldAriaSymbol, { aria, controlCount: ref(0) });
 }
 
-/** Stops the field label from naming inputs in an overlay that the field opens */
-export function clearFormFieldAria() {
-	provide(formFieldAriaKey, null);
+/** Stops interfaces that this interface embeds as sub-controls from taking the field label */
+export function isolateFormFieldAria() {
+	provide(formFieldAriaSymbol, null);
 }
 
-/** ARIA attributes of the enclosing form field, for the native control that holds the field value */
-export function useFormFieldAria(attrs: Record<string, unknown> = {}): ComputedRef<AriaAttributes> {
-	const context = inject(formFieldAriaKey, null);
+/** ARIA attributes for the one control that holds the field value; `required: false` for roles without `aria-required` */
+export function useFormFieldAria({ required = true } = {}): ComputedRef<ControlAria> {
+	const context = inject(formFieldAriaSymbol, null);
+
+	if (context) {
+		context.controlCount.value++;
+		onUnmounted(() => context.controlCount.value--);
+	}
 
 	return computed(() => {
-		const aria = context?.value;
+		const aria = context?.aria.value;
 		if (!aria) return {};
 
-		const result: AriaAttributes = {};
-		const hasOwnName = Boolean(attrs['aria-label'] || attrs['aria-labelledby']);
+		const result: ControlAria = {};
 
-		if (!hasOwnName) {
-			if (aria.labelledby) result['aria-labelledby'] = aria.labelledby;
-			else if (aria.label) result['aria-label'] = aria.label;
-		}
+		if (aria.labelledby) result['aria-labelledby'] = aria.labelledby;
+		else if (aria.label) result['aria-label'] = aria.label;
 
 		if (aria.describedby) result['aria-describedby'] = aria.describedby;
-		if (aria.required) result['aria-required'] = 'true';
+		if (required && aria.required) result['aria-required'] = 'true';
+
+		return result;
+	});
+}
+
+/** Group attributes for the interface wrapper, used while no control in the interface takes the field label */
+export function useFormFieldGroupAria(): ComputedRef<GroupAria> {
+	const context = inject(formFieldAriaSymbol, null);
+
+	return computed(() => {
+		const aria = context?.aria.value;
+		if (!context || !aria?.labelledby || context.controlCount.value > 0) return {};
+
+		const result: GroupAria = { role: 'group', 'aria-labelledby': aria.labelledby };
+
+		if (aria.describedby) result['aria-describedby'] = aria.describedby;
 
 		return result;
 	});
