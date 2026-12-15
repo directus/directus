@@ -2,10 +2,9 @@ import type { Accountability, PermissionsAction, PrimaryKey } from '@directus/ty
 import { toBoolean } from '@directus/utils';
 import { fetchPermittedAstRootFields } from '../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js';
 import type { AST } from '../../../../types/index.js';
-import { fetchPermissions } from '../../../lib/fetch-permissions.js';
-import { fetchPolicies } from '../../../lib/fetch-policies.js';
-import type { Context } from '../../../types.js';
-import { fetchAllowedFields } from '../../fetch-allowed-fields/fetch-allowed-fields.js';
+import { fetchRules } from '../../../lib/fetch-rules.js';
+import type { ActionRules, Context } from '../../../types.js';
+import { getAllowedFields } from '../../fetch-allowed-fields/fetch-allowed-fields.js';
 import { injectCases } from '../../validate-ast/lib/inject-cases.js';
 import { validateAst } from '../../validate-ast/validate-ast.js';
 
@@ -78,7 +77,9 @@ export async function validateItemAccess(
 		versioned: false,
 	};
 
-	await validateAst({ ast, ...options }, context);
+	const access = await fetchRules({ accountability: options.accountability, action: options.action }, context);
+
+	validateAst(ast, { action: options.action }, { schema: context.schema, access });
 
 	// Inject the filter after the permissions have been processed, as to not require access to the primary key
 	// Skip adding filter for singletons without explicit PKs
@@ -90,31 +91,26 @@ export async function validateItemAccess(
 		};
 	}
 
+	// Rules of related collections apply to `_some` and `_none` conditions of the cases
+	const rules: ActionRules | null = access ? (access[options.action] ?? new Map()) : null;
+
 	let hasItemRules;
 	let permissionedFields;
 
 	// Inject the root fields after the permissions have been processed, as to not require access to all collection fields
 	if (options.returnAllowedRootFields) {
-		const allowedFields = await fetchAllowedFields(
-			{ accountability: options.accountability, action: options.action, collection: options.collection },
-			context,
-		);
+		const collectionRules = rules?.get(options.collection) ?? [];
+		const ruleFields = collectionRules.flatMap(({ fields }) => [...fields]);
+		const allowedFields = rules ? getAllowedFields(ruleFields, options.collection, context.schema) : ['*'];
 
 		const schemaFields = Object.keys(context.schema.collections[options.collection]!.fields);
 		const hasWildcard = allowedFields.includes('*');
 		permissionedFields = hasWildcard ? schemaFields : allowedFields;
 
-		const policies = await fetchPolicies(options.accountability, context);
-
-		const permissions = await fetchPermissions(
-			{ action: options.action, policies, collections: [options.collection], accountability: options.accountability },
-			context,
-		);
-
 		// Only inject cases if there are item-level permission rules
-		hasItemRules = permissions.some((p) => p.permissions && Object.keys(p.permissions).length > 0);
+		hasItemRules = collectionRules.some(({ filter }) => Object.keys(filter).length > 0);
 
-		if (hasItemRules) {
+		if (rules && hasItemRules) {
 			// Create children only for fields that exist in schema and are allowed by permissions
 			ast.children = permissionedFields.map((field) => ({
 				type: 'field',
@@ -124,16 +120,11 @@ export async function validateItemAccess(
 				alias: false,
 			}));
 
-			injectCases(ast, permissions, context.schema);
+			injectCases(ast, rules, context.schema);
 		}
 	}
 
-	const items = await fetchPermittedAstRootFields(ast, {
-		schema: context.schema,
-		accountability: options.accountability,
-		knex: context.knex,
-		action: options.action,
-	});
+	const items = await fetchPermittedAstRootFields(ast, { schema: context.schema, knex: context.knex, rules });
 
 	const expectedCount = isSingleton && !hasPrimaryKeys ? 1 : primaryKeys!.length;
 	const hasAccess = items && items.length === expectedCount;

@@ -3,9 +3,8 @@ import type { Accountability } from '@directus/types';
 import type { Permission } from '@directus/types';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { fetchPermittedAstRootFields } from '../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js';
-import { fetchPermissions } from '../../../lib/fetch-permissions.js';
-import { fetchPolicies } from '../../../lib/fetch-policies.js';
-import type { Context } from '../../../types.js';
+import { fetchRules } from '../../../lib/fetch-rules.js';
+import type { Access, Context } from '../../../types.js';
 import { injectCases } from '../../validate-ast/lib/inject-cases.js';
 import { validateAst } from '../../validate-ast/validate-ast.js';
 import { validateItemAccess } from './validate-item-access.js';
@@ -13,12 +12,23 @@ import { validateItemAccess } from './validate-item-access.js';
 vi.mock('../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js');
 vi.mock('../../../../database/run-ast/run-ast.js');
 vi.mock('../../validate-ast/validate-ast.js');
-vi.mock('../../../lib/fetch-policies.js');
-vi.mock('../../../lib/fetch-permissions.js');
+vi.mock('../../../lib/fetch-rules.js');
 vi.mock('../../validate-ast/lib/inject-cases.js');
+
+/** Access with the read rules of the permissions on the collection */
+function toAccess(collection: string, permissions: Pick<Permission, 'fields' | 'permissions'>[]): Access {
+	const rules = permissions.map(({ fields, permissions: filter }) => ({
+		filter: filter ?? {},
+		fields: new Set(fields),
+	}));
+
+	return { read: new Map([[collection, rules]]) };
+}
 
 beforeEach(() => {
 	vi.clearAllMocks();
+
+	vi.mocked(fetchRules).mockResolvedValue(null);
 });
 
 test('Throws error when primary key does not exist in given collection', async () => {
@@ -87,10 +97,9 @@ test('Queries singleton with limit 1 and no PK filter when primary keys are miss
 
 	expect(validateAst).toHaveBeenCalledWith(
 		expect.objectContaining({
-			ast: expect.objectContaining({
-				query: expect.objectContaining({ limit: 1 }),
-			}),
+			query: expect.objectContaining({ limit: 1 }),
 		}),
+		{ action: 'read' },
 		expect.anything(),
 	);
 
@@ -121,22 +130,19 @@ test('Queries the database', async () => {
 		} as Context),
 	).resolves.toEqual({ accessAllowed: false });
 
+	expect(fetchRules).toHaveBeenCalledWith({ accountability: acc, action: 'read' }, { schema });
+
 	expect(validateAst).toHaveBeenCalledWith(
 		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			ast: {
-				type: 'root',
-				name: 'collection-a',
-				query: expect.objectContaining({ limit: 1 }),
-				children: [],
-				cases: [],
-				versioned: false,
-			},
+			type: 'root',
+			name: 'collection-a',
+			query: expect.objectContaining({ limit: 1 }),
+			children: [],
+			cases: [],
+			versioned: false,
 		},
-		{ schema },
+		{ action: 'read' },
+		{ schema, access: null },
 	);
 
 	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
@@ -155,13 +161,38 @@ test('Queries the database', async () => {
 				limit: 1,
 			},
 		},
-		{
-			schema,
-			accountability: acc,
-			knex: undefined,
-			action: 'read',
-		},
+		{ schema, knex: undefined, rules: null },
 	);
+});
+
+test('Runs the AST with the rules of every collection for the action', async () => {
+	const schema = new SchemaBuilder()
+		.collection('collection-a', (c) => {
+			c.field('field-a').id();
+		})
+		.build();
+
+	const access: Access = {
+		read: new Map(),
+		update: new Map([
+			['collection-a', [{ filter: { tags: { _some: { id: { _eq: 1 } } } }, fields: new Set(['*']) }]],
+			['tags', [{ filter: { id: { _eq: 1 } }, fields: new Set(['id']) }]],
+		]),
+	};
+
+	vi.mocked(fetchRules).mockResolvedValue(access);
+	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
+
+	await validateItemAccess(
+		{ accountability: {} as Accountability, action: 'update', collection: 'collection-a', primaryKeys: [1] },
+		{ schema } as Context,
+	);
+
+	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(expect.anything(), {
+		schema,
+		knex: undefined,
+		rules: access.update,
+	});
 });
 
 test('Returns false if no items are returned', async () => {
@@ -191,9 +222,9 @@ test('Returns false with empty allowedRootFields if no items are returned and re
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([{ fields: ['field-a'], permissions: null } as unknown as Permission]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [{ fields: ['field-a'], permissions: null } as unknown as Permission]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([]);
 
@@ -315,18 +346,18 @@ test('Returns allowed root fields when returnAllowedRootFields is true', async (
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b', 'field-d'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-c'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{
+				fields: ['field-a', 'field-b', 'field-d'],
+				permissions: { _and: [{ id: { _eq: 1 } }] },
+			} as unknown as Permission,
+			{
+				fields: ['field-c'],
+				permissions: { _and: [{ id: { _eq: 2 } }] },
+			} as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([
 		{ 'field-a': 1, 'field-b': 1, 'field-c': null, 'field-d': 1 },
@@ -362,18 +393,18 @@ test('Injects all collection fields when returnAllowedRootFields is true', async
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-c'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{
+				fields: ['field-a', 'field-b'],
+				permissions: { _and: [{ id: { _eq: 1 } }] },
+			} as unknown as Permission,
+			{
+				fields: ['field-c'],
+				permissions: { _and: [{ id: { _eq: 2 } }] },
+			} as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-a': 1, 'field-b': 1, 'field-c': null }]);
 
@@ -415,18 +446,18 @@ test('Injects all collection fields when both returnAllowedRootFields and fields
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-c'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{
+				fields: ['field-a', 'field-b'],
+				permissions: { _and: [{ id: { _eq: 1 } }] },
+			} as unknown as Permission,
+			{
+				fields: ['field-c'],
+				permissions: { _and: [{ id: { _eq: 2 } }] },
+			} as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-a': 1, 'field-b': 1, 'field-c': null }]);
 
@@ -446,13 +477,12 @@ test('Injects all collection fields when both returnAllowedRootFields and fields
 
 	expect(validateAst).toHaveBeenCalledWith(
 		expect.objectContaining({
-			ast: expect.objectContaining({
-				children: expect.arrayContaining([
-					expect.objectContaining({ fieldKey: 'field-b' }),
-					expect.objectContaining({ fieldKey: 'field-c' }),
-				]),
-			}),
+			children: expect.arrayContaining([
+				expect.objectContaining({ fieldKey: 'field-b' }),
+				expect.objectContaining({ fieldKey: 'field-c' }),
+			]),
 		}),
+		{ action: 'read' },
 		expect.anything(),
 	);
 
@@ -480,18 +510,18 @@ test('Returns intersection of allowed fields across multiple items', async () =>
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b', 'field-d'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-a', 'field-c', 'field-d'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{
+				fields: ['field-a', 'field-b', 'field-d'],
+				permissions: { _and: [{ id: { _eq: 1 } }] },
+			} as unknown as Permission,
+			{
+				fields: ['field-a', 'field-c', 'field-d'],
+				permissions: { _and: [{ id: { _eq: 2 } }] },
+			} as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([
 		{ 'field-a': 1, 'field-b': 1, 'field-c': null, 'field-d': 1 },
@@ -529,12 +559,12 @@ test('Merges fields from multiple permissions when returnAllowedRootFields is tr
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b'], permissions: { status: { _eq: 'active' } } } as unknown as Permission,
-		{ fields: ['field-c', 'field-d'], permissions: { status: { _eq: 'active' } } } as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{ fields: ['field-a', 'field-b'], permissions: { status: { _eq: 'active' } } } as unknown as Permission,
+			{ fields: ['field-c', 'field-d'], permissions: { status: { _eq: 'active' } } } as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([
 		{ 'field-a': 1, 'field-b': 1, 'field-c': 1, 'field-d': 1 },
@@ -578,12 +608,12 @@ test('Merges fields from multiple permissions and returns directly when no item 
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b'], permissions: null } as unknown as Permission,
-		{ fields: ['field-c', 'field-d'], permissions: null } as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{ fields: ['field-a', 'field-b'], permissions: null } as unknown as Permission,
+			{ fields: ['field-c', 'field-d'], permissions: null } as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
 
@@ -626,11 +656,11 @@ test('Includes all schema fields when permission has wildcard (*) with item rule
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['*'], permissions: { status: { _eq: 'published' } } } as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{ fields: ['*'], permissions: { status: { _eq: 'published' } } } as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-a': 1, 'field-b': 1, 'field-c': 1 }]);
 
@@ -670,9 +700,10 @@ test('Returns all schema fields directly when permission has wildcard (*) withou
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [{ fields: ['*'], permissions: null } as unknown as Permission]),
+	);
 
-	vi.mocked(fetchPermissions).mockResolvedValue([{ fields: ['*'], permissions: null } as unknown as Permission]);
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
 
 	const result = await validateItemAccess(
@@ -714,12 +745,12 @@ test('Skips injectCases and returns permissionedFields directly when no item-lev
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b'], permissions: null } as unknown as Permission,
-		{ fields: ['field-c'], permissions: {} } as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{ fields: ['field-a', 'field-b'], permissions: null } as unknown as Permission,
+			{ fields: ['field-c'], permissions: {} } as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
 
@@ -762,11 +793,11 @@ test('Keeps original fields children and returns permissionedFields directly whe
 
 	const acc = {} as unknown as Accountability;
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b', 'field-c'], permissions: null } as unknown as Permission,
-	]);
+	vi.mocked(fetchRules).mockResolvedValue(
+		toAccess('collection-a', [
+			{ fields: ['field-a', 'field-b', 'field-c'], permissions: null } as unknown as Permission,
+		]),
+	);
 
 	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-b': 1 }]);
 
