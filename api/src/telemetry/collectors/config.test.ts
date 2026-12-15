@@ -36,7 +36,9 @@ vi.mock('./config/cors.js', () => ({
 }));
 
 vi.mock('./config/database.js', () => ({
-	collectDatabase: vi.fn(async (): Promise<TelemetryConfig['database']> => ({ driver: 'postgres', version: '16.0' })),
+	collectDatabase: vi.fn(
+		async (): Promise<TelemetryConfig['database']> => ({ driver: 'postgres', vendor: null, version: '16.0' }),
+	),
 }));
 
 vi.mock('./config/email.js', () => ({

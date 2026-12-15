@@ -60,7 +60,7 @@ const mockConfig: TelemetryConfig = {
 	assets: { transform_max_concurrent: 25, image_max_dimension: 6000, image_max_output_dimension: 6000 },
 	cache: { enabled: false, store: 'redis', schema_freeze: false },
 	cors: { enabled: false },
-	database: { driver: 'postgres', version: '16.0' },
+	database: { driver: 'postgres', vendor: null, version: '16.0' },
 	email: { transport: 'smtp' },
 	marketplace: { trust: 'sandbox' as const, registry: 'default' as const },
 	extensions: {

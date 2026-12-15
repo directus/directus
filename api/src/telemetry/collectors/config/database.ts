@@ -1,12 +1,15 @@
 import type { Knex } from 'knex';
+import { getHelpers } from '../../../database/helpers/index.js';
 import { getDatabaseClient } from '../../../database/index.js';
 import type { TelemetryConfig } from '../../types/report.js';
-import { getDatabaseVersion } from '../../utils/get-database-version.js';
 
 export async function collectDatabase(db: Knex): Promise<TelemetryConfig['database']> {
-	const driver = getDatabaseClient();
+	const helpers = getHelpers(db);
+	const server = await helpers.schema.getVersion();
+
 	return {
-		driver,
-		version: await getDatabaseVersion(db, driver),
+		driver: getDatabaseClient(),
+		vendor: server?.vendor ?? null,
+		version: server?.version ?? null,
 	};
 }

@@ -1,5 +1,5 @@
 import { getDefaultIndexName } from '../../../../utils/get-default-index-name.js';
-import { SchemaHelper } from '../types.js';
+import { type DatabaseVersion, SchemaHelper } from '../types.js';
 
 export class SchemaHelperSQLite extends SchemaHelper {
 	override generateIndexName(
@@ -22,6 +22,19 @@ export class SchemaHelperSQLite extends SchemaHelper {
 
 	override async postColumnChange(): Promise<void> {
 		await this.knex.raw('PRAGMA foreign_keys = ON');
+	}
+
+	// https://www.sqlite.org/lang_corefunc.html#sqlite_version
+	override async getVersion(): Promise<DatabaseVersion | null> {
+		try {
+			const [row] = await this.knex.select(this.knex.raw('sqlite_version() as version'));
+			// "3.45.1"
+			const version = this.toMajorMinor(row?.version);
+
+			return version ? { version, vendor: null } : null;
+		} catch {
+			return null;
+		}
 	}
 
 	override async getDatabaseSize(): Promise<number | null> {

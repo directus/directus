@@ -1,5 +1,6 @@
 import type { AppEntitlements, InvalidLicenseStatus, LicenseSource, LicenseStatus } from '@directus/license';
 import type { ExtensionType } from '@directus/types';
+import type { DatabaseVendor } from '../../database/helpers/schema/types.js';
 
 export interface DistributionSummary {
 	min: number;
@@ -147,6 +148,9 @@ export interface TelemetryConfig {
 	};
 	database: {
 		driver: string;
+		/** Set for drivers that connect to more than one kind of server, such as MariaDB behind mysql */
+		vendor: DatabaseVendor | null;
+		/** Major and minor version, such as "16.4" */
 		version: string | null;
 	};
 	email: {

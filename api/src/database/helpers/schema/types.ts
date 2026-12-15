@@ -20,6 +20,17 @@ export type SortRecord = {
 	column: Knex.Raw;
 };
 
+/**
+ * The kind of server behind a driver that connects to more than one, such as MariaDB behind the mysql driver
+ */
+export type DatabaseVendor = 'mysql' | 'mariadb' | 'aurora';
+
+export type DatabaseVersion = {
+	/** Major and minor version of the database server, such as "16.4" */
+	version: string;
+	vendor: DatabaseVendor | null;
+};
+
 export type CreateIndexOptions = {
 	attemptConcurrentIndex?: boolean;
 	unique?: boolean;
@@ -186,6 +197,25 @@ export abstract class SchemaHelper extends DatabaseHelper {
 
 	formatUUID(uuid: string): string {
 		return uuid; // no-op by default
+	}
+
+	/**
+	 * @returns The major and minor version of the database server, without build or platform details
+	 */
+	async getVersion(): Promise<DatabaseVersion | null> {
+		return null;
+	}
+
+	/**
+	 * Reduce a raw version string to its major and minor version, such as "16.4" for
+	 * "16.4 (Debian 16.4-1.pgdg120+1)". The pattern must capture the major and minor version.
+	 */
+	protected toMajorMinor(raw: unknown, pattern: RegExp = /(\d+)\.(\d+)/): string | null {
+		if (typeof raw !== 'string') return null;
+
+		const match = raw.match(pattern);
+
+		return match ? `${Number(match[1])}.${Number(match[2])}` : null;
 	}
 
 	/**
