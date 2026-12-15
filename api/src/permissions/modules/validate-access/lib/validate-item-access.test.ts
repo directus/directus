@@ -6,16 +6,16 @@ import { fetchPermittedAstRootFields } from '../../../../database/run-ast/module
 import { fetchPermissions } from '../../../lib/fetch-permissions.js';
 import { fetchPolicies } from '../../../lib/fetch-policies.js';
 import type { Context } from '../../../types.js';
-import { injectCases } from '../../process-ast/lib/inject-cases.js';
-import { validateAst } from '../../process-ast/validate-ast.js';
+import { injectCases } from '../../validate-ast/lib/inject-cases.js';
+import { validateAst } from '../../validate-ast/validate-ast.js';
 import { validateItemAccess } from './validate-item-access.js';
 
 vi.mock('../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js');
 vi.mock('../../../../database/run-ast/run-ast.js');
-vi.mock('../../process-ast/validate-ast.js');
+vi.mock('../../validate-ast/validate-ast.js');
 vi.mock('../../../lib/fetch-policies.js');
 vi.mock('../../../lib/fetch-permissions.js');
-vi.mock('../../process-ast/lib/inject-cases.js');
+vi.mock('../../validate-ast/lib/inject-cases.js');
 
 beforeEach(() => {
 	vi.clearAllMocks();

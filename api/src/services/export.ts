@@ -18,7 +18,7 @@ import type { Knex } from 'knex';
 import { buildAst } from '../database/build-ast/build-ast.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
-import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
+import { validateAst } from '../permissions/modules/validate-ast/validate-ast.js';
 import type { ChildNode } from '../types/index.js';
 import { getService } from '../utils/get-service.js';
 import { transaction } from '../utils/transaction.js';

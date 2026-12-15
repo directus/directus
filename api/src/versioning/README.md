@@ -104,7 +104,7 @@ columns used to link and format the rows.
 ## 3. `validateAst`: permissions
 
 Permissions are still validated against the **live** collection, ignoring the version system fields. The rules for
-versioned levels live in `permissions/modules/process-ast/lib/versioned-access.ts`, as access requirements of
+versioned levels live in `permissions/modules/validate-ast/lib/versioned-access.ts`, as access requirements of
 `getFieldAccess`. On top of that:
 
 - Every versioned level requires read access to **its own shadow table**. Version rows are read with the shadow table's
@@ -484,6 +484,6 @@ count(distinct case when T."version_id" is not null then T."version_id" end)
 | [run.ts](./run.ts)                                      | Rewriting a level in `runAst`, scoping/merging nested nodes, formatting rows                                |
 | `database/run-ast/*`                                    | Generic read code with small versioning hooks: `source`, row identity, published-version join, search       |
 | `add-join.ts`, `filter/index.ts`, `helpers/fn/types.ts` | Limit o2m joins, `_some` / `_none` and `count(o2m)` on union collections to live rows (`isUnionCollection`) |
-| `permissions/modules/process-ast/*`                     | Shadow table access checks and per-row-type cases                                                           |
+| `permissions/modules/validate-ast/*`                    | Shadow table access checks and per-row-type cases                                                           |
 
 The behaviour is covered end to end, with SQL snapshots, in [read.test.ts](./read.test.ts).
