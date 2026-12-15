@@ -3,7 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { useEnv } from '@directus/env';
+import { setTimeout } from 'node:timers/promises';
 import type { Driver } from '@directus/storage';
 import mid from 'node-machine-id';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -11,26 +11,22 @@ import { useBus } from '../../../bus/index.js';
 import { useLock } from '../../../lock/index.js';
 import { useLogger } from '../../../logger/index.js';
 import { getStorage } from '../../../storage/index.js';
+import { resetEnv, setEnv } from '../../../test-utils/env.js';
 import { getExtensionsPath } from '../get-extensions-path.js';
 import { isSynchronizing, setSyncStatus, SyncStatus } from './status.js';
 import { syncExtensions } from './sync.js';
 import { SyncFileTracker } from './tracker.js';
 import { compareFileMetadata, getSyncPaths } from './utils.js';
 
-vi.mock('@directus/env', () => ({
-	useEnv: vi.fn(() => ({
+vi.mock('@directus/env', async () => {
+	const { mockUseEnv } = await import('../../../test-utils/env.js');
+
+	return mockUseEnv({
 		EXTENSIONS_LOCATION: 'test-location',
 		EXTENSIONS_PATH: 'remote/extensions',
-		REFRESH_TOKEN_COOKIE_DOMAIN: 'localhost',
-		REFRESH_TOKEN_TTL: '7d',
-		REFRESH_TOKEN_COOKIE_SECURE: false,
-		REFRESH_TOKEN_COOKIE_SAME_SITE: 'strict',
-		SESSION_COOKIE_DOMAIN: 'localhost',
-		SESSION_COOKIE_TTL: '1d',
-		SESSION_COOKIE_SECURE: false,
-		SESSION_COOKIE_SAME_SITE: 'strict',
-	})),
-}));
+		EXTENSIONS_STORAGE_MAX_CONCURRENCY: 2,
+	});
+});
 
 vi.mock('../../../bus/index.js');
 vi.mock('../../../lock/index.js');
@@ -46,7 +42,6 @@ vi.mock('node:stream/promises');
 vi.mock('node-machine-id');
 
 describe('syncExtensions', () => {
-	let mockEnv: Record<string, any>;
 	let mockLock: any;
 	let mockMessenger: any;
 	let mockLogger: any;
@@ -55,18 +50,7 @@ describe('syncExtensions', () => {
 	let mockFileTracker: any;
 
 	beforeEach(() => {
-		// Mock all the things
-		mockEnv = new Proxy(
-			{
-				EXTENSIONS_LOCATION: 'test-location',
-				EXTENSIONS_PATH: 'remote/extensions',
-			},
-			{
-				get: (target, prop) => {
-					return target[prop as keyof typeof target];
-				},
-			},
-		) as any;
+		resetEnv();
 
 		mockLock = {
 			increment: vi.fn(),
@@ -102,7 +86,6 @@ describe('syncExtensions', () => {
 			cleanup: vi.fn().mockResolvedValue(undefined),
 		};
 
-		vi.mocked(useEnv).mockReturnValue(mockEnv);
 		vi.mocked(useLock).mockReturnValue(mockLock);
 		vi.mocked(useBus).mockReturnValue(mockMessenger);
 		vi.mocked(useLogger).mockReturnValue(mockLogger);
@@ -110,7 +93,10 @@ describe('syncExtensions', () => {
 		vi.mocked(getExtensionsPath).mockReturnValue('/local/extensions');
 		vi.mocked(isSynchronizing).mockResolvedValue(false);
 		vi.mocked(mid.machineId).mockResolvedValue('test-machine-id');
-		vi.mocked(SyncFileTracker).mockImplementation(() => mockFileTracker);
+
+		vi.mocked(SyncFileTracker).mockImplementation(function () {
+			return mockFileTracker;
+		});
 
 		vi.mocked(getSyncPaths).mockReturnValue({
 			localExtensionsPath: '/local/extensions',
@@ -127,6 +113,15 @@ describe('syncExtensions', () => {
 	});
 
 	describe('basic synchronization flow', () => {
+		test('should skip syncing when no remote extensions location is configured', async () => {
+			setEnv({ EXTENSIONS_LOCATION: undefined });
+
+			await syncExtensions({ forceSync: true });
+
+			expect(mockLock.increment).not.toHaveBeenCalled();
+			expect(getStorage).not.toHaveBeenCalled();
+		});
+
 		test('should exit early if already synchronizing and forceSync is not enabled', async () => {
 			vi.mocked(isSynchronizing).mockResolvedValue(true);
 
@@ -199,6 +194,26 @@ describe('syncExtensions', () => {
 			);
 
 			expect(rm).toHaveBeenCalledWith('/local/extensions/.registry/my-extension', { recursive: true, force: true });
+		});
+
+		/**
+		 * A lookup that failed is not the same answer as an extension that is gone. Removing the local
+		 * copy on a failed lookup deletes a working extension, and letting the error out of sync makes
+		 * every instance exit on a routine install or uninstall.
+		 */
+		test('should keep the local directory if the remote check fails during partial sync', async () => {
+			mockLock.increment.mockResolvedValue(1);
+
+			vi.mocked(getSyncPaths).mockReturnValue({
+				localExtensionsPath: '/local/extensions/.registry/my-extension',
+				remoteExtensionsPath: 'remote/extensions/.registry/my-extension',
+			});
+
+			vi.mocked(mockDisk.exists).mockRejectedValue(new Error('socket timed out'));
+
+			await expect(syncExtensions({ partialSync: '.registry/my-extension' })).resolves.toBeUndefined();
+
+			expect(rm).not.toHaveBeenCalled();
 		});
 
 		test('should not check remote existence during full sync', async () => {
@@ -331,6 +346,44 @@ describe('syncExtensions', () => {
 			expect(setSyncStatus).toHaveBeenCalledWith(SyncStatus.IDLE);
 		});
 
+		test('should drain in-flight sync tasks before releasing locks when a task fails', async () => {
+			mockLock.increment.mockResolvedValue(1);
+
+			let resolveSecondRead!: () => void;
+			const secondReadHeld = new Promise<void>((resolve) => (resolveSecondRead = resolve));
+
+			vi.mocked(createWriteStream).mockReturnValue({ pipe: vi.fn() } as any);
+			vi.mocked(pipeline).mockResolvedValue(undefined);
+
+			vi.mocked(mockDisk.read).mockImplementation(async (filepath) => {
+				if (filepath.includes('file1')) throw new Error('File read error');
+				await secondReadHeld;
+				return new Readable() as any;
+			});
+
+			vi.mocked(mockDisk.list).mockImplementation(async function* () {
+				yield 'remote/extensions/file1.js';
+				yield 'remote/extensions/file2.js';
+			});
+
+			const syncPromise = syncExtensions();
+
+			await vi.waitFor(() => expect(mockDisk.read).toHaveBeenCalledTimes(2));
+			await setTimeout(0);
+
+			expect(mockMessenger.publish).not.toHaveBeenCalled();
+			expect(mockLock.delete).not.toHaveBeenCalled();
+			expect(setSyncStatus).not.toHaveBeenCalledWith(SyncStatus.IDLE);
+
+			resolveSecondRead();
+
+			await expect(syncPromise).rejects.toThrow('File read error');
+
+			expect(mockMessenger.publish).toHaveBeenCalledWith('extensions-sync/test-machine-id', { ready: true });
+			expect(mockLock.delete).toHaveBeenCalledWith('extensions-sync/test-machine-id');
+			expect(setSyncStatus).toHaveBeenCalledWith(SyncStatus.IDLE);
+		});
+
 		test('should set sync status to IDLE in finally block', async () => {
 			mockLock.increment.mockResolvedValue(1);
 			vi.mocked(mockDisk.list).mockImplementation(async function* () {});
@@ -352,6 +405,22 @@ describe('syncExtensions', () => {
 			// Should still cleanup
 			expect(mockLock.delete).toHaveBeenCalled();
 			expect(setSyncStatus).toHaveBeenCalledWith(SyncStatus.IDLE);
+		});
+
+		test('should stop scheduling further files after a sync task fails', async () => {
+			mockLock.increment.mockResolvedValue(1);
+			vi.mocked(mockDisk.read).mockRejectedValue(new Error('File read error'));
+
+			vi.mocked(mockDisk.list).mockImplementation(async function* () {
+				yield 'remote/extensions/file1.js';
+				await vi.waitFor(() => expect(mockDisk.read).toHaveBeenCalledTimes(1));
+				await setTimeout(0);
+				yield 'remote/extensions/file2.js';
+			});
+
+			await expect(syncExtensions()).rejects.toThrow('File read error');
+
+			expect(mockDisk.read).toHaveBeenCalledTimes(1);
 		});
 
 		test('should handle file read errors gracefully', async () => {

@@ -1,7 +1,8 @@
 import { useEnv } from '@directus/env';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { mockEnv } from '../../test-utils/env.js';
 import { type TelemetryReport } from '../types/report.js';
-import { sendReport } from './send-report.js';
+import { type OwnerReport, sendReport } from './send-report.js';
 
 vi.mock('@directus/env');
 
@@ -18,9 +19,11 @@ describe('sendReport', () => {
 	test('Posts stringified report to configured ingress URL', async () => {
 		const mockIngress = 'https://example.com';
 
-		vi.mocked(useEnv).mockReturnValue({
-			TELEMETRY_URL: mockIngress,
-		});
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				TELEMETRY_URL: mockIngress,
+			}),
+		);
 
 		const url = new URL('/v2/events', mockIngress);
 
@@ -41,10 +44,12 @@ describe('sendReport', () => {
 	test('Sets optional authorization header based on configured auth var', async () => {
 		const mockIngress = 'https://example.com';
 
-		vi.mocked(useEnv).mockReturnValue({
-			TELEMETRY_URL: mockIngress,
-			TELEMETRY_AUTHORIZATION: 'test-auth',
-		});
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				TELEMETRY_URL: mockIngress,
+				TELEMETRY_AUTHORIZATION: 'test-auth',
+			}),
+		);
 
 		const url = new URL('/v2/events', mockIngress);
 
@@ -72,10 +77,12 @@ describe('sendReport', () => {
 
 		const mockIngress = 'https://example.com';
 
-		vi.mocked(useEnv).mockReturnValue({
-			TELEMETRY_URL: mockIngress,
-			TELEMETRY_AUTHORIZATION: 'test-auth',
-		});
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				TELEMETRY_URL: mockIngress,
+				TELEMETRY_AUTHORIZATION: 'test-auth',
+			}),
+		);
 
 		const mockReport = {} as unknown as TelemetryReport;
 
@@ -85,10 +92,13 @@ describe('sendReport', () => {
 	test('Sends to /v1/owner on owner payload', async () => {
 		const mockIngress = 'https://example.com';
 
-		vi.mocked(useEnv).mockReturnValue({
-			COMPLIANCE_URL: mockIngress,
-			TELEMETRY_AUTHORIZATION: 'test-auth',
-		});
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				COMPLIANCE_URL: mockIngress,
+				TELEMETRY_AUTHORIZATION: 'test-auth',
+				PROJECT_OWNER_ENABLED: true,
+			}),
+		);
 
 		await sendReport({
 			project_owner: '',
@@ -101,5 +111,32 @@ describe('sendReport', () => {
 
 		expect(vi.mocked(global.fetch)).toHaveBeenCalled();
 		expect(vi.mocked(global.fetch).mock.calls[0]![0].toString()).toEqual('https://example.com/v1/owner');
+	});
+
+	test('Does not send owner report when PROJECT_OWNER_ENABLED is false', async () => {
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				COMPLIANCE_URL: 'https://example.com',
+				PROJECT_OWNER_ENABLED: false,
+			}),
+		);
+
+		await sendReport({ project_owner: '' } as unknown as OwnerReport);
+
+		expect(vi.mocked(global.fetch)).not.toHaveBeenCalled();
+	});
+
+	test('Still sends telemetry report when PROJECT_OWNER_ENABLED is false', async () => {
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				TELEMETRY_URL: 'https://example.com',
+				PROJECT_OWNER_ENABLED: false,
+			}),
+		);
+
+		await sendReport({} as unknown as TelemetryReport);
+
+		expect(vi.mocked(global.fetch)).toHaveBeenCalled();
+		expect(vi.mocked(global.fetch).mock.calls[0]![0].toString()).toEqual('https://example.com/v2/events');
 	});
 });

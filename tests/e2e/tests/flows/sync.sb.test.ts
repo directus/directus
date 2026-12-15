@@ -1,63 +1,126 @@
-import { randomUUID } from 'crypto';
-import { sandbox } from '@directus/sandbox';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createDirectus, createFlow, createOperation, rest, staticToken, updateFlow } from '@directus/sdk';
 import { database } from '@utils/constants.js';
 import { getUID } from '@utils/getUID.js';
+import { sandboxPort } from '@utils/sandbox-port.js';
+import { useSandbox } from '@utils/sandbox.js';
 import { expect, test } from 'vitest';
 
-test('syncronized flow logging', { timeout: 120_000 }, async () => {
-	const scope = randomUUID();
+/** Fires every 4 seconds, which has to stay above SETTLE by more than a tick can be delayed. */
+const CRON = '*/4 * * * * *';
 
-	const directus = await sandbox(database, {
-		instances: '2',
-		extras: {
-			redis: true,
-		},
-		env: {
-			SYNCHRONIZATION_STORE: 'redis',
-			SYNCHRONIZATION_NAMESPACE: `directus-${database}`,
-			DB_FILENAME: `directus_test_${getUID()}.db`,
-		},
-	});
+/** How long to wait for a tick's remaining nodes to report in. */
+const SETTLE = 2000;
 
-	const api = createDirectus<unknown>(`http://localhost:${directus.apis[0].port}`)
-		.with(rest())
-		.with(staticToken('admin'));
+/** Timeout in case the test hangs. */
+const TICK_DEADLINE = 30_000;
 
-	const flow = await api.request(
-		createFlow({
-			name: 'webhook schedule',
-			status: 'active',
-			trigger: 'schedule',
-			options: { cron: '* * * * * *' },
-		}),
-	);
+/**
+ * A scheduled flow on two nodes: with a shared synchronization store exactly one node claims each
+ * tick, without one both nodes run the tick for themselves.
+ */
+const CONFIGS = [
+	{ name: 'a shared synchronization store', store: 'redis', runsPerTick: 1 },
+	{ name: 'no shared synchronization store', store: 'memory', runsPerTick: 2 },
+] as const;
 
-	const operation = await api.request(
-		createOperation({
-			position_x: 19,
-			position_y: 1,
-			name: 'Log to Console',
-			key: 'log_to_console',
-			type: 'log',
-			flow: flow.id,
-			options: { message: scope },
-		}),
-	);
+const withTimeout = async (promise: Promise<void>, label: string) => {
+	const abort = new AbortController();
 
-	await api.request(updateFlow(flow.id, { operation: operation.id }));
+	try {
+		const outcome = await Promise.race([
+			promise.then(() => label),
+			sleep(TICK_DEADLINE, 'timeout' as const, { signal: abort.signal }),
+		]);
 
-	const msgs: Record<string, number> = {};
-
-	directus.logger.onLog((msg, group) => {
-		if (msg.includes(scope)) {
-			msgs[group[0]!] = (msgs[group[0]!] ?? 0) + 1;
+		if (outcome === 'timeout') {
+			throw new Error(`Timed out after ${TICK_DEADLINE}ms waiting for the ${label} tick`);
 		}
+	} finally {
+		abort.abort();
+	}
+};
+
+for (const [index, { name, store, runsPerTick }] of CONFIGS.entries()) {
+	test(`a scheduled flow across two nodes with ${name}`, { timeout: 180_000 }, async () => {
+		const scope = randomUUID();
+
+		const directus = await useSandbox(database, {
+			instances: '2',
+			port: sandboxPort(index),
+			extras: { redis: true },
+			env: {
+				SYNCHRONIZATION_STORE: store,
+				SYNCHRONIZATION_NAMESPACE: `directus-${database}-${store}`,
+				DB_FILENAME: `directus_test_${getUID()}_${store}.db`,
+			},
+			docker: { suffix: `${getUID()}${store}` },
+		});
+
+		const api = createDirectus<unknown>(`http://localhost:${directus.apis[0]!.port}`)
+			.with(rest())
+			.with(staticToken('admin'));
+
+		const flow = await api.request(
+			createFlow({
+				name: 'webhook schedule',
+				status: 'active',
+				trigger: 'schedule',
+				options: { cron: CRON },
+			}),
+		);
+
+		const operation = await api.request(
+			createOperation({
+				position_x: 19,
+				position_y: 1,
+				name: 'Log to Console',
+				key: 'log_to_console',
+				type: 'log',
+				flow: flow.id,
+				options: { message: scope },
+			}),
+		);
+
+		await api.request(updateFlow(flow.id, { operation: operation.id }));
+
+		// Runs of the tick being measured, keyed by the node that reported them. The third argument
+		// is the log group chain, whose last entry identifies the API instance.
+		const runs: Record<string, number> = {};
+		let measuring = false;
+
+		const warmup = Promise.withResolvers<void>();
+		const measured = Promise.withResolvers<void>();
+
+		directus.logger.onLog((msg, _level, groups) => {
+			if (!msg.includes(scope)) return;
+
+			if (!measuring) {
+				warmup.resolve();
+				return;
+			}
+
+			const node = groups.at(-1) ?? 'single';
+			runs[node] = (runs[node] ?? 0) + 1;
+			measured.resolve();
+		});
+
+		await withTimeout(warmup.promise, 'warmup');
+		await sleep(SETTLE);
+
+		measuring = true;
+
+		// Measure exactly one tick. The count does not depend on how long anything took to get here,
+		// only on how many nodes claimed this single boundary.
+		await withTimeout(measured.promise, 'measured');
+		await sleep(SETTLE);
+
+		const total = Object.values(runs).reduce((v, a) => a + v, 0);
+
+		expect(total).toBe(runsPerTick);
+		expect(Object.keys(runs)).toHaveLength(runsPerTick);
+
+		await directus.stop();
 	});
-
-	await new Promise((r) => setTimeout(r, 5_000));
-
-	expect(Object.values(msgs).reduce((v, a) => a + v, 0)).toBe(5);
-
-	await directus.stop();
-});
+}

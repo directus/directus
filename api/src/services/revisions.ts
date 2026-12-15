@@ -1,5 +1,6 @@
 import { ForbiddenError, InvalidPayloadError } from '@directus/errors';
 import type { AbstractServiceOptions, Item, MutationOptions, PrimaryKey, Query, QueryOptions } from '@directus/types';
+import { isEqual, pickBy } from 'lodash-es';
 import { getHistoryFilterQuery } from '../utils/get-history-filter-query.js';
 import { ItemsService } from './items.js';
 
@@ -17,13 +18,32 @@ export class RevisionsService extends ItemsService {
 
 		if (!revision['data']) throw new InvalidPayloadError({ reason: `Revision doesn't contain data to revert to` });
 
-		const service = new ItemsService(revision['collection'], {
-			accountability: this.accountability,
-			knex: this.knex,
-			schema: this.schema,
+		const { getService } = await import('../utils/get-service.js');
+
+		const service = getService(
+			revision['collection'],
+			{
+				accountability: this.accountability,
+				knex: this.knex,
+				schema: this.schema,
+			},
+			{ allowGenericSystemCollections: true },
+		);
+
+		const current = await service.readOne(revision['item']);
+
+		const changes = pickBy(revision['data'], (value, field) => {
+			const special = this.schema.collections[revision['collection']]?.fields[field]?.special ?? [];
+
+			// Snapshots are captured through the read pipeline, so masked or hashed values can't be restored
+			if (special.some((s) => ['conceal', 'hash', 'encrypt'].includes(s))) return false;
+
+			return !isEqual(value, current[field]);
 		});
 
-		await service.updateOne(revision['item'], revision['data']);
+		if (Object.keys(changes).length === 0) return;
+
+		await service.updateOne(revision['item'], changes);
 	}
 
 	private setDefaultOptions(opts?: MutationOptions): MutationOptions {

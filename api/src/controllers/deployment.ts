@@ -1,5 +1,6 @@
 import { ErrorCode, InvalidPathParameterError, InvalidPayloadError, isDirectusError } from '@directus/errors';
 import { DEPLOYMENT_PROVIDER_TYPES, type DeploymentConfig, type ProviderType } from '@directus/types';
+import { toMilliseconds } from '@directus/utils';
 import express from 'express';
 import Joi from 'joi';
 import getDatabase from '../database/index.js';
@@ -12,13 +13,12 @@ import { DeploymentRunsService } from '../services/deployment-runs.js';
 import { DeploymentService } from '../services/deployment.js';
 import { MetaService } from '../services/meta.js';
 import asyncHandler from '../utils/async-handler.js';
-import { getMilliseconds } from '../utils/get-milliseconds.js';
 import { transaction } from '../utils/transaction.js';
 
 const router = express.Router();
 
 function parseRange(range: unknown, defaultMs: number): Date {
-	const ms = getMilliseconds(range, defaultMs);
+	const ms = toMilliseconds(range) ?? defaultMs;
 	return new Date(Date.now() - ms);
 }
 
@@ -112,14 +112,7 @@ router.get(
 		});
 
 		const record = await service.readByProvider(provider, req.sanitizedQuery);
-
-		if (record) {
-			const driver = await service.getDriver(provider);
-			res.locals['payload'] = { data: { ...record, capabilities: driver.capabilities } };
-		} else {
-			res.locals['payload'] = { data: null };
-		}
-
+		res.locals['payload'] = { data: record || null };
 		return next();
 	}),
 	respond,
@@ -301,10 +294,7 @@ router.get(
 // Trigger deployment for a project
 const triggerDeploySchema = Joi.object({
 	preview: Joi.boolean().default(false),
-	clear_cache: Joi.boolean().default(true),
-	deploy_hook_url: Joi.string()
-		.uri({ scheme: ['https'] })
-		.optional(),
+	clear_cache: Joi.boolean().default(true), // Default at true (matches Vercel UI behavior)
 });
 
 router.post(
@@ -331,7 +321,6 @@ router.post(
 		const run = await service.triggerDeployment(provider, projectId, {
 			preview: value.preview,
 			clearCache: value.clear_cache,
-			...(value.deploy_hook_url ? { deployHookUrl: value.deploy_hook_url } : {}),
 		});
 
 		res.locals['payload'] = { data: run };
@@ -428,11 +417,6 @@ router.get(
 			schema: req.schema,
 		});
 
-		const service = new DeploymentService({
-			accountability: req.accountability,
-			schema: req.schema,
-		});
-
 		// Validate project exists
 		await projectsService.readOne(projectId);
 
@@ -445,8 +429,6 @@ router.get(
 		};
 
 		const runs = await runsService.readByQuery(query);
-		// Poll-based providers (e.g. Cloudflare): re-fetch non-terminal runs from the API so the list isn’t stale DB-only rows.
-		const refreshedRuns = await service.refreshRunsStatuses(provider, runs);
 
 		const metaService = new MetaService({
 			accountability: req.accountability,
@@ -455,7 +437,7 @@ router.get(
 
 		const meta = await metaService.getMetaForQuery('directus_deployment_runs', query);
 
-		res.locals['payload'] = { data: refreshedRuns, meta };
+		res.locals['payload'] = { data: runs, meta };
 		return next();
 	}),
 	respond,

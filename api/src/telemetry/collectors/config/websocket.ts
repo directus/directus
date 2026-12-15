@@ -1,7 +1,7 @@
 import { toBoolean } from '@directus/utils';
-import type { TelemetryReport } from '../../types/report.js';
+import type { TelemetryConfig } from '../../types/report.js';
 
-export function collectWebsocket(env: Record<string, unknown>): TelemetryReport['config']['websockets'] {
+export function collectWebsocket(env: Record<string, unknown>): TelemetryConfig['websockets'] {
 	return {
 		enabled: toBoolean(env['WEBSOCKETS_ENABLED']),
 		rest: toBoolean(env['WEBSOCKETS_REST_ENABLED']),

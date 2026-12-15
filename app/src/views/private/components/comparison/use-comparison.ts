@@ -1,6 +1,7 @@
 import type { ContentVersion, Field, Item, PrimaryKey, User } from '@directus/types';
 import { getEndpoint } from '@directus/utils';
-import { has, isEqual, mergeWith, orderBy } from 'lodash';
+import type { AnyExtension } from '@tiptap/vue-3';
+import { has, isEqual, mergeWith, orderBy } from 'lodash-es';
 import { computed, type Ref, ref, watch } from 'vue';
 import type {
 	ComparisonData,
@@ -11,7 +12,9 @@ import type {
 	VersionComparisonResponse,
 } from './types';
 import api from '@/api';
-import { isHtmlString, useComparisonDiff } from '@/composables/use-comparison-diff';
+import { isHtmlString, sanitizeDropsContent, useComparisonDiff } from '@/composables/use-comparison-diff';
+import { computeValueNormalizationDiff } from '@/interfaces/input-rich-text-html/composables/normalization-diff';
+import { buildFieldSchema } from '@/interfaces/input-rich-text-html/extensions';
 import { i18n } from '@/lang';
 import { useFieldsStore } from '@/stores/fields';
 import type { Revision } from '@/types/revisions';
@@ -271,15 +274,18 @@ export function useComparison(options: UseComparisonOptions) {
 		}
 	}
 
+	/** Diff-marked copies for the form to render; the originals stay untouched for restoring. */
 	function processRichTextHtmlFields(
 		base: Record<string, any>,
 		incoming: Record<string, any>,
 		collectionName: string,
-	): { base: Record<string, any>; incoming: Record<string, any> } {
+	): { displayBase: Record<string, any>; displayIncoming: Record<string, any> } {
+		const displayBase = { ...base };
+		const displayIncoming = { ...incoming };
 		const fields = fieldsStore.getFieldsForCollection(collectionName);
 
 		if (!fields || fields.length === 0) {
-			return { base, incoming };
+			return { displayBase, displayIncoming };
 		}
 
 		const { computeDiff } = useComparisonDiff();
@@ -297,6 +303,31 @@ export function useComparison(options: UseComparisonOptions) {
 				shouldShowComparisonDiff(true, 'base', baseValue, incomingValue) &&
 				(isHtmlString(baseValue) || isHtmlString(incomingValue))
 			) {
+				// diff marking would drop the very content a revision is opened for: nodes the diff's
+				// sanitizer removes, or markup the editor can't represent (rendered verbatim as source
+				// instead). Those values are compared without highlighting.
+				if (sanitizeDropsContent(baseValue) || sanitizeDropsContent(incomingValue)) continue;
+
+				// the same slice the interface renders this field with, or a contributed node reads as loss here
+				const { extensions, key } = buildFieldSchema({
+					customFormats: field.meta?.options?.['customFormats'],
+					extensions: field.meta?.options?.['extensions'],
+					extensionOptions: field.meta?.options?.['extensionOptions'],
+					linkProtocols: field.meta?.options?.['linkProtocols'],
+					keepInlineStyles: field.meta?.options?.['keepInlineStyles'],
+					keepLegacyEmphasisTags: field.meta?.options?.['keepLegacyEmphasisTags'],
+					noContainerParagraphs: field.meta?.options?.['noContainerParagraphs'],
+					keepWrapperElements: field.meta?.options?.['keepWrapperElements'],
+					keepFormElements: field.meta?.options?.['keepFormElements'],
+					keepHtmlComments: field.meta?.options?.['keepHtmlComments'],
+					keepLegacyAttributes: field.meta?.options?.['keepLegacyAttributes'],
+					comparisonMode: true,
+				});
+
+				const isLossy = (value: unknown) => isLossyForEditor(value, extensions, key);
+
+				if (isLossy(baseValue) || isLossy(incomingValue)) continue;
+
 				const changes = computeDiff(baseValue, incomingValue, field);
 
 				if (changes.length > 0) {
@@ -304,17 +335,22 @@ export function useComparison(options: UseComparisonOptions) {
 					const incomingHtml = reconstructComparisonHtml(changes, 'incoming', false);
 
 					if (baseHtml !== null) {
-						base[fieldKey] = baseHtml;
+						displayBase[fieldKey] = baseHtml;
 					}
 
 					if (incomingHtml !== null) {
-						incoming[fieldKey] = incomingHtml;
+						displayIncoming[fieldKey] = incomingHtml;
 					}
 				}
 			}
 		}
 
-		return { base, incoming };
+		return { displayBase, displayIncoming };
+	}
+
+	function isLossyForEditor(value: unknown, extensions: AnyExtension[], schemaKey: string): boolean {
+		if (typeof value !== 'string' || value === '') return false;
+		return computeValueNormalizationDiff(value, extensions, schemaKey) !== null;
 	}
 
 	async function buildVersionComparison(version: ContentVersion): Promise<ComparisonData> {
@@ -326,15 +362,13 @@ export function useComparison(options: UseComparisonOptions) {
 
 			const mainVersionMeta = await fetchLatestRevisionActivityOfMainVersion(collection.value, primaryKey.value);
 
-			const { base: processedBase, incoming: processedIncoming } = processRichTextHtmlFields(
-				base,
-				incomingMerged,
-				collection.value,
-			);
+			const { displayBase, displayIncoming } = processRichTextHtmlFields(base, incomingMerged, collection.value);
 
 			return {
-				base: processedBase,
-				incoming: processedIncoming,
+				base,
+				incoming: incomingMerged,
+				displayBase,
+				displayIncoming,
 				mainVersionMeta,
 				selectableDeltas: [version],
 				comparisonType: 'version',
@@ -435,15 +469,13 @@ export function useComparison(options: UseComparisonOptions) {
 		const specialFields = applyValuesToSpecialFields(fields, incoming, base, activity);
 		incoming = mergeWith({}, incoming, specialFields, replaceArraysInMergeCustomizer);
 
-		const { base: processedBase, incoming: processedIncoming } = processRichTextHtmlFields(
-			base,
-			incoming,
-			targetCollection,
-		);
+		const { displayBase, displayIncoming } = processRichTextHtmlFields(base, incoming, targetCollection);
 
 		return {
-			base: processedBase,
-			incoming: processedIncoming,
+			base,
+			incoming,
+			displayBase,
+			displayIncoming,
 			selectableDeltas: revisionsList,
 			revisionFields,
 			comparisonType: 'revision',

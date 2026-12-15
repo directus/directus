@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { mergeAttributes, Node } from '@tiptap/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
+import { registerRichTexts } from '@/rich-text/register';
 import { useComparison } from '@/views/private/components/comparison/use-comparison';
 
 // Mock API
@@ -205,6 +208,188 @@ describe('useComparison', () => {
 
 			const comparisonFieldsArray = Array.from(comparisonFields.value ?? []);
 			expect(comparisonFieldsArray).not.toEqual(expect.arrayContaining(['m2o', 'o2m', 'm2m', 'm2a']));
+		});
+	});
+
+	// Diff-marked HTML is display-only: it is sanitized (dropping iframes, custom elements, …) and
+	// carries comparison-diff spans, so restoring from it would rewrite the field. The raw revision
+	// values stay on `base`/`incoming`, which is what the restore payload is built from.
+	describe('rich text fields', () => {
+		function getRichTextTestCase(baseBody: string, incomingBody: string) {
+			return getTestData('revision', {
+				currentRevisionOverwrites: {
+					id: 1234,
+					data: { body: incomingBody },
+					delta: { body: incomingBody },
+				},
+				revisionsListOverwrites: [
+					{
+						id: 1233,
+						collection: 'test_collection',
+						item: 1,
+						data: { body: baseBody },
+						delta: { body: baseBody },
+						activity: { action: 'update', timestamp: '2025-10-29T09:00:00.000Z', user: null },
+					},
+					{
+						id: 1234,
+						collection: 'test_collection',
+						item: 1,
+						data: { body: incomingBody },
+						delta: { body: incomingBody },
+						activity: { action: 'update', timestamp: '2025-10-29T10:00:00.000Z', user: null },
+					},
+				],
+			});
+		}
+
+		it('should keep the raw values and expose the diff-marked ones separately', async () => {
+			const testCase = getRichTextTestCase('<p>hello there</p>', '<p>hello world</p>');
+			mockApi.get.mockImplementation(testCase.mockApiGet);
+
+			const { comparisonData, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+			await fetchComparisonData();
+
+			expect(comparisonData.value?.base.body).toBe('<p>hello there</p>');
+			expect(comparisonData.value?.incoming.body).toBe('<p>hello world</p>');
+
+			expect(comparisonData.value?.displayBase?.body).toContain('comparison-diff--removed');
+			expect(comparisonData.value?.displayIncoming?.body).toContain('comparison-diff--added');
+		});
+
+		it('should not diff-mark values the editor cannot represent, so nothing is stripped', async () => {
+			const lossy = '<p>hello</p><marquee>legacy</marquee>';
+			const testCase = getRichTextTestCase(lossy, '<p>hello edited</p>');
+			mockApi.get.mockImplementation(testCase.mockApiGet);
+
+			const { comparisonData, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+			await fetchComparisonData();
+
+			expect(comparisonData.value?.base.body).toBe(lossy);
+			expect(comparisonData.value?.displayBase?.body).toBe(lossy);
+			expect(comparisonData.value?.displayIncoming?.body).toBe('<p>hello edited</p>');
+		});
+
+		it('should not diff-mark values whose nodes the diff sanitizer drops, like embeds', async () => {
+			const withEmbed = '<p>hello</p><iframe src="https://example.com"></iframe>';
+			const testCase = getRichTextTestCase(withEmbed, '<p>hello world</p><iframe src="https://example.com"></iframe>');
+			mockApi.get.mockImplementation(testCase.mockApiGet);
+
+			const { comparisonData, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+			await fetchComparisonData();
+
+			expect(comparisonData.value?.displayBase?.body).toBe(withEmbed);
+			expect(comparisonData.value?.displayIncoming?.body).toContain('<iframe src="https://example.com"></iframe>');
+		});
+
+		it('should diff-mark links with a custom scheme the field allows', async () => {
+			mockFieldsStore.getFieldsForCollection.mockImplementation(() =>
+				getFieldData().map((field) =>
+					field.field === 'body' ? { ...field, meta: { ...field.meta, options: { linkProtocols: ['myapp'] } } } : field,
+				),
+			);
+
+			const link = '<p><a href="myapp://some/route">open</a></p>';
+			const testCase = getRichTextTestCase(`<p>hello</p>${link}`, `<p>hello world</p>${link}`);
+			mockApi.get.mockImplementation(testCase.mockApiGet);
+
+			const { comparisonData, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+			await fetchComparisonData();
+
+			expect(comparisonData.value?.displayIncoming?.body).toContain('comparison-diff--added');
+		});
+
+		it('should diff-mark list items without <p> when the field uses noContainerParagraphs', async () => {
+			mockFieldsStore.getFieldsForCollection.mockImplementation(() =>
+				getFieldData().map((field) =>
+					field.field === 'body'
+						? { ...field, meta: { ...field.meta, options: { noContainerParagraphs: true } } }
+						: field,
+				),
+			);
+
+			const testCase = getRichTextTestCase('<ul><li>hello</li></ul>', '<ul><li>hello world</li></ul>');
+			mockApi.get.mockImplementation(testCase.mockApiGet);
+
+			const { comparisonData, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+			await fetchComparisonData();
+
+			expect(comparisonData.value?.displayIncoming?.body).toContain('comparison-diff--added');
+		});
+
+		describe('with a contributed richtext node', () => {
+			const Callout = Node.create({
+				name: 'callout',
+				group: 'block',
+				content: 'block+',
+				parseHTML: () => [{ tag: 'div[data-callout]' }],
+				renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-callout': '' }), 0],
+			});
+
+			function withBodyExtensions(extensions: string[]) {
+				mockFieldsStore.getFieldsForCollection.mockImplementation(() =>
+					getFieldData().map((field) =>
+						field.field === 'body' ? { ...field, meta: { ...field.meta, options: { extensions } } } : field,
+					),
+				);
+			}
+
+			beforeEach(() => registerRichTexts([{ id: 'test-callout', name: 'Callout', extensions: [Callout] }]));
+			afterEach(() => registerRichTexts([]));
+
+			it('should diff-mark inside the node when the field enabled the extension', async () => {
+				withBodyExtensions(['test-callout']);
+
+				const testCase = getRichTextTestCase(
+					'<div data-callout=""><p>hello there</p></div>',
+					'<div data-callout=""><p>hello world</p></div>',
+				);
+
+				mockApi.get.mockImplementation(testCase.mockApiGet);
+
+				const { comparisonData, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+				await fetchComparisonData();
+
+				expect(comparisonData.value?.displayBase?.body).toMatch(
+					/^<div data-callout=""><p>hello <span class="comparison-diff--removed">there<\/span><\/p><\/div>$/,
+				);
+
+				expect(comparisonData.value?.displayIncoming?.body).toMatch(
+					/^<div data-callout=""><p>hello <span class="comparison-diff--added">world<\/span><\/p><\/div>$/,
+				);
+			});
+
+			// without the node in its schema the editor would drop it, so the value is left unmarked
+			it('should not diff-mark the node when the field did not enable the extension', async () => {
+				withBodyExtensions([]);
+
+				const base = '<div data-callout=""><p>hello there</p></div>';
+				const testCase = getRichTextTestCase(base, '<div data-callout=""><p>hello world</p></div>');
+				mockApi.get.mockImplementation(testCase.mockApiGet);
+
+				const { comparisonData, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+				await fetchComparisonData();
+
+				expect(comparisonData.value?.displayBase?.body).toBe(base);
+			});
+		});
+
+		it('should list the field as different when only the unsupported markup was removed', async () => {
+			const testCase = getRichTextTestCase('<p>hello</p><marquee>legacy</marquee>', '<p>hello</p>');
+			mockApi.get.mockImplementation(testCase.mockApiGet);
+
+			const { comparisonFields, fetchComparisonData } = useComparison(testCase.comparisonOptions);
+
+			await fetchComparisonData();
+
+			expect(Array.from(comparisonFields.value ?? [])).toContain('body');
 		});
 	});
 
@@ -1433,6 +1618,51 @@ function getFieldData({
 				validation_message: null,
 			},
 			name: 'Description',
+		},
+		{
+			collection: collection,
+			field: 'body',
+			type: 'text',
+			schema: {
+				name: 'body',
+				table: collection,
+				data_type: 'text',
+				default_value: null,
+				max_length: null,
+				numeric_precision: null,
+				numeric_scale: null,
+				is_generated: false,
+				generation_expression: null,
+				is_nullable: true,
+				is_unique: false,
+				is_indexed: false,
+				is_primary_key: false,
+				has_auto_increment: false,
+				foreign_key_column: null,
+				foreign_key_table: null,
+			},
+			meta: {
+				id: 203,
+				collection: collection,
+				field: 'body',
+				special: null,
+				interface: 'input-rich-text-html',
+				options: null,
+				display: null,
+				display_options: null,
+				readonly: false,
+				hidden: false,
+				sort: 9,
+				width: 'full',
+				translations: null,
+				note: null,
+				conditions: null,
+				required: false,
+				group: null,
+				validation: null,
+				validation_message: null,
+			},
+			name: 'Body',
 		},
 		{
 			collection: collection,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DIRECTUS_OIG_URL, DIRECTUS_PRICING_URL } from '@directus/constants';
-import { deactivateLicense, type Entitlements } from '@directus/license';
+import { deactivateLicense, type Directus } from '@directus/license';
 import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref } from 'vue';
 import { I18nT, useI18n } from 'vue-i18n';
@@ -8,6 +8,7 @@ import SettingsNavigation from '../../components/navigation.vue';
 import LicenseAddonItem from './components/license-addon-item.vue';
 import LicenseEntitlementItem from './components/license-entitlement-item.vue';
 import LicenseResolutionDialog from './components/license-resolution-dialog.vue';
+import LicenseRestoreDialog from './components/license-restore-dialog.vue';
 import LicenseSection from './components/license-section.vue';
 import VButton from '@/components/v-button.vue';
 import VCardActions from '@/components/v-card-actions.vue';
@@ -24,7 +25,7 @@ import VProgressCircular from '@/components/v-progress-circular.vue';
 import SystemLicenseKey from '@/interfaces/_system/system-license-key/system-license-key.vue';
 import sdk from '@/sdk';
 import { useLicenseStore } from '@/stores/license';
-import { useServerStore } from '@/stores/server';
+import { useServerStore } from '@/stores/server.js';
 import { getDirectusUrlWithUtm } from '@/utils/directus-url';
 import { formatDate } from '@/utils/format-date';
 import { formatTimeframe } from '@/utils/format-timeframe';
@@ -38,9 +39,12 @@ const { t } = useI18n();
 const licenseStore = useLicenseStore();
 const serverStore = useServerStore();
 
-const { info: license, addons, loading, boundary, isLicensed } = storeToRefs(licenseStore);
+const { info: license, addons, loading, boundary, isLicensed, isCoreGrace, resolvedCount } = storeToRefs(licenseStore);
 
-const isEnvManaged = computed(() => license.value?.source === 'env');
+const restoreDialogOpen = ref(false);
+
+const isLicenseSourceEnv = computed(() => license.value?.source === 'env');
+const isLicenseEditable = computed(() => license.value?.editable);
 
 const boundaryDate = computed(() => {
 	if (!boundary.value || !Number.isFinite(boundary.value.timestamp) || boundary.value.timestamp === -1) return null;
@@ -50,6 +54,7 @@ const boundaryDate = computed(() => {
 
 onMounted(async () => {
 	await licenseStore.hydrate();
+	licenseStore.hydrateResolvedItems().catch(unexpectedError);
 
 	// Core tier has no addons (source === null), skip the request.
 	if (licenseStore.info?.source != null) {
@@ -58,6 +63,22 @@ onMounted(async () => {
 });
 
 const planDisplayName = computed(() => license.value?.name ?? null);
+
+const upgradePlanLink = computed(() =>
+	isLicensed.value
+		? `${getRootPath()}license/portal`
+		: getDirectusUrlWithUtm(DIRECTUS_PRICING_URL, serverStore.info.version, 'settings_license_upgrade_plan_link'),
+);
+
+const manageLicenseDisabledMessage = computed(() => {
+	// `editable` is also false for env-sourced licenses, so check the source first to show
+	// the more specific env message before falling back to the management-disabled one.
+	if (isLicenseSourceEnv.value) return t('licensing.env_managed');
+
+	if (!isLicenseEditable.value) return t('licensing.manage_license_disabled');
+
+	return null;
+});
 
 const addLicenseDrawer = ref(false);
 const licenseKey = ref('');
@@ -93,8 +114,24 @@ async function handleActivate() {
 		resetAddLicenseForm();
 	} catch (err) {
 		unexpectedError(err);
+		return;
 	} finally {
 		activateLoading.value = false;
+	}
+
+	await offerRestore();
+}
+
+async function offerRestore() {
+	try {
+		await licenseStore.hydrateResolvedItems();
+	} catch (err) {
+		unexpectedError(err);
+		return;
+	}
+
+	if (licenseStore.info?.source != null && licenseStore.resolvedCount > 0) {
+		restoreDialogOpen.value = true;
 	}
 }
 
@@ -104,7 +141,7 @@ function handleAddLicenseCancel() {
 }
 
 type EntitlementConfig = {
-	key: keyof Entitlements;
+	key: keyof Directus.Entitlements;
 	icon: string;
 	title: string;
 	formatter?: (value: number) => string;
@@ -159,7 +196,7 @@ function isIncluded(entitlement: FeatureFlagEntitlement): boolean {
 	return entitlement.override ?? entitlement.default;
 }
 
-function usageFor(key: keyof Entitlements): number | null {
+function usageFor(key: keyof Directus.Entitlements): number | null {
 	if (!license.value) return null;
 	if (key === 'seats') return license.value.usage.seats;
 	if (key === 'collections') return license.value.usage.collections;
@@ -210,6 +247,28 @@ async function handleDeactivateClick() {
 		unexpectedError(err);
 	} finally {
 		deactivateLoading.value = false;
+	}
+}
+
+const resolveViolationsLoading = ref(false);
+
+async function handleResolveViolationsClick() {
+	if (resolveViolationsLoading.value) return;
+
+	resolveViolationsLoading.value = true;
+
+	try {
+		await licenseStore.hydratePendingResolution({ license_key: null });
+
+		if ((licenseStore.pendingResolution?.length ?? 0) === 0) {
+			await licenseStore.hydrate();
+		} else {
+			resolutionDialogOpen.value = true;
+		}
+	} catch (err) {
+		unexpectedError(err);
+	} finally {
+		resolveViolationsLoading.value = false;
 	}
 }
 
@@ -264,50 +323,32 @@ async function handleDeactivateConfirm() {
 						</div>
 					</div>
 					<div class="plan-actions">
-						<template v-if="!isLicensed">
-							<VButton
-								v-tooltip.bottom="isEnvManaged ? t('licensing.env_managed') : null"
-								secondary
-								small
-								:disabled="isEnvManaged"
-								@click="addLicenseDrawer = true"
-							>
-								{{ t('licensing.add') }}
-							</VButton>
-							<VButton
-								small
-								:href="
-									getDirectusUrlWithUtm(
-										DIRECTUS_PRICING_URL,
-										serverStore.info.version,
-										'settings_license_upgrade_plan_link',
-									)
-								"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{{ t('licensing.upgrade_plan') }}
-							</VButton>
-						</template>
-						<template v-else>
-							<VButton
-								v-tooltip.bottom="isEnvManaged ? t('licensing.env_managed') : null"
-								secondary
-								small
-								:disabled="isEnvManaged"
-								@click="addLicenseDrawer = true"
-							>
-								{{ t('licensing.manage') }}
-							</VButton>
-							<VButton small :href="`${getRootPath()}license/portal`" target="_blank" rel="noopener noreferrer">
-								{{ t('licensing.upgrade_plan') }}
-							</VButton>
-						</template>
+						<VButton
+							v-tooltip.bottom="manageLicenseDisabledMessage"
+							secondary
+							small
+							:disabled="isLicenseEditable === false"
+							@click="addLicenseDrawer = true"
+						>
+							{{ isLicensed ? t('licensing.manage') : t('licensing.add') }}
+						</VButton>
+						<VButton small :href="upgradePlanLink" target="_blank" rel="noopener noreferrer">
+							{{ t('licensing.upgrade_plan') }}
+						</VButton>
 					</div>
 				</div>
 				<VDivider />
 
 				<StatusNotice class="status-notice" />
+
+				<LicenseSection v-if="isCoreGrace" icon="rule" :title="t('licensing.resolve_entry')">
+					<div class="section-content">
+						<p>{{ t('licensing.resolve_entry_description') }}</p>
+						<VButton secondary :loading="resolveViolationsLoading" @click="handleResolveViolationsClick">
+							{{ t('licensing.resolve_entry_action') }}
+						</VButton>
+					</div>
+				</LicenseSection>
 
 				<div class="entitlements">
 					<span class="entitlements-title">{{ t('licensing.plan_usage') }}</span>
@@ -336,12 +377,24 @@ async function handleDeactivateConfirm() {
 					</VList>
 				</LicenseSection>
 
+				<LicenseSection v-if="resolvedCount > 0" icon="restore" :title="t('licensing.restore_entry')">
+					<div class="section-content">
+						<VNotice type="info" class="restore-notice">{{ t('licensing.restore_entry_description') }}</VNotice>
+						<VButton secondary @click="restoreDialogOpen = true">{{ t('licensing.restore_title') }}</VButton>
+					</div>
+				</LicenseSection>
+
 				<LicenseSection v-if="license.source !== null" icon="emergency_home" :title="t('danger_zone')" kind="danger">
 					<div class="danger-zone-content">
-						<VNotice v-if="isEnvManaged" type="info" class="danger-zone-notice">
-							{{ t('licensing.env_managed') }}
+						<VNotice v-if="isLicenseEditable === false" type="info" class="danger-zone-notice">
+							{{ manageLicenseDisabledMessage }}
 						</VNotice>
-						<VButton :disabled="isEnvManaged" :loading="deactivateLoading" danger @click="handleDeactivateClick">
+						<VButton
+							:disabled="isLicenseEditable === false"
+							:loading="deactivateLoading"
+							danger
+							@click="handleDeactivateClick"
+						>
 							{{ t('licensing.deactivate') }}
 						</VButton>
 					</div>
@@ -351,6 +404,7 @@ async function handleDeactivateConfirm() {
 	</PrivateView>
 
 	<LicenseResolutionDialog v-model="resolutionDialogOpen" @confirm="handleResolutionConfirm" />
+	<LicenseRestoreDialog v-model="restoreDialogOpen" />
 
 	<VDialog v-model="deactivateConfirmOpen" @esc="deactivateConfirmOpen = false">
 		<VCard>
@@ -505,6 +559,18 @@ async function handleDeactivateConfirm() {
 .limit {
 	color: var(--theme--foreground-subdued);
 	margin-inline-start: 0.25rem;
+}
+
+.section-content {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 1rem;
+	margin-block-end: 2rem;
+
+	.restore-notice.v-notice {
+		inline-size: 100%;
+	}
 }
 
 .danger-zone-content {

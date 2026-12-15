@@ -1,6 +1,5 @@
-import fsProm from 'fs/promises';
 import { createReadStream, createWriteStream, ReadStream } from 'node:fs';
-import { access, copyFile, mkdir, opendir, rename, stat, unlink } from 'node:fs/promises';
+import { access, copyFile, mkdir, open, opendir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import stream, { type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -59,9 +58,17 @@ export class DriverLocal implements TusDriver {
 	}
 
 	async exists(filepath: string): Promise<boolean> {
-		return access(this.fullPath(filepath))
-			.then(() => true)
-			.catch(() => false);
+		try {
+			await access(this.fullPath(filepath));
+			return true;
+		} catch (error) {
+			const code = (error as NodeJS.ErrnoException)?.code;
+
+			// ENOTDIR means a parent of the path is a file, ENAMETOOLONG that no such name can exist
+			if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'ENAMETOOLONG') return false;
+
+			throw error;
+		}
 	}
 
 	async move(src: string, dest: string): Promise<void> {
@@ -123,7 +130,7 @@ export class DriverLocal implements TusDriver {
 		const fullPath = this.fullPath(filepath);
 		await this.ensureDir(dirname(fullPath));
 
-		await fsProm.writeFile(fullPath, '');
+		await writeFile(fullPath, '');
 
 		return context;
 	}
@@ -142,7 +149,7 @@ export class DriverLocal implements TusDriver {
 	): Promise<number> {
 		const fullPath = this.fullPath(filepath);
 
-		const writeable = await fsProm.open(fullPath, 'r+').then((file) =>
+		const writeable = await open(fullPath, 'r+').then((file) =>
 			file.createWriteStream({
 				start: offset,
 			}),

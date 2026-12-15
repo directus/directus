@@ -180,8 +180,6 @@ logoutReason:
   SESSION_EXPIRED: Sessione scaduta
 public_label: Pubblico
 public_description: Controlla quali dati API sono disponibili senza autenticarsi.
-public_role_info: >-
-  Il ruolo pubblico controlla quali dati API sono disponibili per gli utenti non autenticati o per gli utenti senza un ruolo assegnato. Le richieste con il ruolo pubblico non possono avere accesso all'app o all'area amministrativa. Se vengono concessi accessi all'app o all'area amministrativa in una policy assegnata al ruolo pubblico, questi verranno ignorati.
 admin_description: Ruolo amministrativo iniziale con accesso illimitato ad App/API.
 admin_policy_description: Policy amministrativa iniziale con accesso illimitato ad App/API.
 no_description: Nessuna descrizione...
@@ -504,6 +502,7 @@ functions:
   minute: Minuti
   second: Secondi
   count: Quantità
+  json: JSON
 date-fns_date: PPP
 date-fns_time: 'h:mm:ss a'
 date-fns_time_no_seconds: 'h:mm a'
@@ -680,6 +679,8 @@ file_moved: File Spostato
 collection_created: Raccolta Creata
 modified_on: Modificato il
 card_size: Dimensione della Card
+small: Piccolo
+large: Grande
 sort_field: Ordina per
 add_sort_field: Aggiungi Campo Ordinamento
 sort: Ordinamento
@@ -845,6 +846,7 @@ operators:
   nintersects: Non interseca
   intersects_bbox: Interseca il riquadro di delimitazione
   nintersects_bbox: Non interseca il riquadro di delimitazione
+  json: JSON
   regex: Corrisponde all'espressione regolare
 custom_validation_message: Messaggio di validazione personalizzato
 loading: Caricamento in corso...
@@ -1066,12 +1068,15 @@ wysiwyg_options:
   bullist: Elenco Puntato
   numlist: Elenco Numerato
   hr: Riga Orizzontale
+  insertdatetime_date: Data
+  insertdatetime_time: Ora
   link: Aggiungi/Modifica Collegamento
   unlink: Rimuovi link
   media: Aggiungi/Modifica Media
   image: Aggiungi/Modifica Immagine
   copy: Copia
   cut: Taglia
+  default: Predefinito
   paste: Incolla
   heading: Intestazione
   h1: Intestazione 1
@@ -1094,6 +1099,8 @@ wysiwyg_options:
   source_code: Modifica Codice Sorgente
   fullscreen: Schermo Intero
   directionality: Direzionalità
+  ltr: Da sinistra a destra
+  rtl: Da destra a sinistra
   lazy_loading: Carica l'immagine in modalità lazy
   lazy_loading_label: Abilita Lazy Loading
 dropdown: Menu a tendina
@@ -1133,7 +1140,6 @@ licensing:
     collections: Raccolte
     flows: Flussi
 settings_appearance: Aspetto
-settings_flows: Flussi
 settings_system_logs: Log di sistema
 settings_presets: Segnalibri
 settings_translations: Traduzioni
@@ -1229,6 +1235,7 @@ fields:
     collection: Raccolta
     icon: Icona
     note: Nota
+    status: Stato
     color: Colore
     display_template: Display Template
     hidden: Nascosto
@@ -1593,6 +1600,7 @@ forgot_password: Ha dimenticato la password
 hidden: Nascosto
 hidden_in_group: Nascosto in {group}
 icon: Icona
+image: Immagine
 info: Informazioni
 normal: Normale
 success: Successo
@@ -1885,6 +1893,8 @@ interfaces:
   select-radio:
     radio-buttons: Radio button
     description: Seleziona una tra più scelte
+  system-file-image:
+    image: Immagine
   list:
     repeater: Ripetitore
     description: Crea più elementi della stessa struttura
@@ -1896,6 +1906,7 @@ interfaces:
     incompatible_data: I dati correnti non sono compatibili con l'interfaccia ripetitore e saranno sovrascritti quando si aggiungono elementi al ripetitore
     interface_group: Opzioni interfaccia
     display_group: Opzioni di visualizzazione
+    edit_mode_inline: In linea
   slider:
     slider: Cursore
     description: Seleziona un numero usando un cursore
@@ -1968,10 +1979,8 @@ interfaces:
     wysiwyg: WYSIWYG
     description: Un editor di testo formattato per scrivere contenuto HTML
     toolbar: Barra degli strumenti
+    extensions: Estensioni
     custom_formats: Formati personalizzati
-    custom_formats_note: Elenco dei formati dei contenuti di TinyMCE. Per maggiori informazioni, consultare la documentazione di TinyMCE sulla [formattazione dei contenuti](https://www.tiny.cloud/docs/tinymce/latest/content-formatting/).
-    options_override: Ridefinizione delle impostazioni
-    options_override_note: Chiavi e valori di formattazione utente di TinyMCE. Per maggiori informazioni, consultare la documentazione di TinyMCE sulle [opzioni di formattazione utente](https://www.tiny.cloud/docs/tinymce/latest/user-formatting-options/).
     folder_note: Cartella per i file caricati. Non influisce sui file esistenti.
     imageToken: Token di accesso statico
     imageToken_label: Il token di accesso statico sarà aggiunto all'URL degli asset
@@ -2342,6 +2351,16 @@ a_flow_uuid: Seleziona un flusso da attivare...
 any_string_or_json: Qualsiasi stringa o JSON...
 item_payload_placeholder: Questo è il JSON usato per aggiornare i valori dei campi dell'elemento...
 operations:
+  ai-image:
+    background: Sfondo
+    emit_events: Genera gli eventi
+    starting_points:
+      icon: Icona
+  ai-text:
+    files: File
+    type_text: Text
+    view_fields: Campi
+    view_json: JSON
   condition:
     name: Condizione
   exec:

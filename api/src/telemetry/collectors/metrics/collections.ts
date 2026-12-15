@@ -1,45 +1,52 @@
+import { isSystemCollection } from '@directus/system-data';
 import type { SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import type { TelemetryReport } from '../../types/report.js';
+import type { CollectionMetrics } from '../../types/report.js';
 import { getItemCount } from '../../utils/get-item-count.js';
 import { distributionFromCounts, emptyDistribution } from '../../utils/stats.js';
 
-type CollectionMetricsOutput = TelemetryReport['metrics']['collections'] & {
-	_totalItems: number;
-	_totalFields: number;
-};
+/**
+ * The per collection counts are already read for the distributions, so the report wide totals are
+ * summed from them here rather than counted again with separate queries.
+ */
+export interface CollectionMetricsResult {
+	collections: CollectionMetrics;
+	totals: {
+		items: number;
+		fields: number;
+		shares: number;
+	};
+}
 
-export async function collectCollectionMetrics(db: Knex, schema: SchemaOverview): Promise<CollectionMetricsOutput> {
-	const userCollections = Object.values(schema.collections).filter((c) => !c.collection.startsWith('directus_'));
+type Accountability = 'all' | 'activity' | 'none';
+
+export async function collectCollectionMetrics(db: Knex, schema: SchemaOverview): Promise<CollectionMetricsResult> {
+	const userCollections = Object.values(schema.collections).filter((c) => !isSystemCollection(c.collection));
 	const collectionNames = userCollections.map((c) => c.collection);
 
 	if (collectionNames.length === 0) {
 		return {
-			count: 0,
-			shares: emptyDistribution(),
-			fields: emptyDistribution(),
-			items: emptyDistribution(),
-			versioned: { count: 0, items: emptyDistribution() },
-			archive_app_filter: { count: 0, items: emptyDistribution() },
-			activity: {
-				all: { count: 0, items: emptyDistribution() },
-				activity: { count: 0, items: emptyDistribution() },
-				none: { count: 0, items: emptyDistribution() },
+			collections: {
+				count: 0,
+				shares: emptyDistribution(),
+				fields: emptyDistribution(),
+				items: emptyDistribution(),
+				versioned: { count: 0, items: emptyDistribution() },
+				archive_app_filter: { count: 0, items: emptyDistribution() },
+				activity: {
+					all: { count: 0, items: emptyDistribution() },
+					activity: { count: 0, items: emptyDistribution() },
+					none: { count: 0, items: emptyDistribution() },
+				},
 			},
-			_totalItems: 0,
-			_totalFields: 0,
+			totals: { items: 0, fields: 0, shares: 0 },
 		};
 	}
 
 	const tasks = collectionNames.map((collection) => ({ collection }) as const);
 
-	const [itemCountMap, fieldsByCollection, collectionMeta, sharesPerCollection] = await Promise.all([
+	const [itemCountMap, collectionMeta, sharesPerCollection] = await Promise.all([
 		getItemCount(db, tasks),
-		db('directus_fields')
-			.select('collection')
-			.count<{ collection: string; count: string }[]>({ count: '*' })
-			.groupBy('collection')
-			.whereIn('collection', collectionNames),
 		db('directus_collections')
 			.select<
 				Array<{
@@ -57,65 +64,50 @@ export async function collectCollectionMetrics(db: Knex, schema: SchemaOverview)
 			.whereIn('collection', collectionNames),
 	]);
 
-	const fieldCountMap = new Map(fieldsByCollection.map((r) => [r.collection, Number(r.count)]));
 	const sharesCountMap = new Map(sharesPerCollection.map((r) => [r.collection, Number(r.count)]));
+	const metaMap = new Map(collectionMeta.map((r) => [r.collection, r]));
 
-	const metaMap = new Map(
-		collectionMeta.map((r) => [
-			r.collection,
-			{
-				versioning: Boolean(r.versioning),
-				archive_app_filter: Boolean(r.archive_app_filter),
-				accountability: r.accountability,
-			},
-		]),
-	);
+	const itemCounts: number[] = [];
+	const fieldCounts: number[] = [];
+	const shareCounts: number[] = [];
 
-	const allItemCounts = collectionNames.map((c) => itemCountMap[c] ?? 0);
-	const allFieldCounts = collectionNames.map((c) => fieldCountMap.get(c) ?? 0);
-	const allShareCounts = collectionNames.map((c) => sharesCountMap.get(c) ?? 0);
+	const versionedItems: number[] = [];
+	const archiveItems: number[] = [];
+	const accountabilityItems: Record<Accountability, number[]> = { all: [], activity: [], none: [] };
 
-	const versionedNames = collectionNames.filter((c) => metaMap.get(c)?.versioning);
-	const versionedItemCounts = versionedNames.map((c) => itemCountMap[c] ?? 0);
+	for (const collection of userCollections) {
+		const meta = metaMap.get(collection.collection);
+		const items = itemCountMap[collection.collection] ?? 0;
 
-	const archiveNames = collectionNames.filter((c) => metaMap.get(c)?.archive_app_filter);
-	const archiveItemCounts = archiveNames.map((c) => itemCountMap[c] ?? 0);
+		itemCounts.push(items);
+		// The schema skips directus_fields rows whose column no longer exists, which counting that table would include
+		fieldCounts.push(Object.keys(collection.fields).length);
+		shareCounts.push(sharesCountMap.get(collection.collection) ?? 0);
 
-	const accountabilityAll = collectionNames.filter((c) => metaMap.get(c)?.accountability === 'all');
-	const accountabilityActivity = collectionNames.filter((c) => metaMap.get(c)?.accountability === 'activity');
+		if (meta?.versioning) versionedItems.push(items);
+		if (meta?.archive_app_filter) archiveItems.push(items);
 
-	const accountabilityNone = collectionNames.filter(
-		(c) => metaMap.get(c)?.accountability === null || metaMap.get(c)?.accountability === undefined,
-	);
+		accountabilityItems[meta?.accountability ?? 'none'].push(items);
+	}
+
+	const summarize = (counts: number[]) => ({ count: counts.length, items: distributionFromCounts(counts) });
+	const sum = (counts: number[]) => counts.reduce((total, n) => total + n, 0);
 
 	return {
-		count: collectionNames.length,
-		shares: distributionFromCounts(allShareCounts),
-		fields: distributionFromCounts(allFieldCounts),
-		items: distributionFromCounts(allItemCounts),
-		versioned: {
-			count: versionedNames.length,
-			items: distributionFromCounts(versionedItemCounts),
-		},
-		archive_app_filter: {
-			count: archiveNames.length,
-			items: distributionFromCounts(archiveItemCounts),
-		},
-		activity: {
-			all: {
-				count: accountabilityAll.length,
-				items: distributionFromCounts(accountabilityAll.map((c) => itemCountMap[c] ?? 0)),
-			},
+		collections: {
+			count: collectionNames.length,
+			shares: distributionFromCounts(shareCounts),
+			fields: distributionFromCounts(fieldCounts),
+			items: distributionFromCounts(itemCounts),
+			versioned: summarize(versionedItems),
+			archive_app_filter: summarize(archiveItems),
 			activity: {
-				count: accountabilityActivity.length,
-				items: distributionFromCounts(accountabilityActivity.map((c) => itemCountMap[c] ?? 0)),
-			},
-			none: {
-				count: accountabilityNone.length,
-				items: distributionFromCounts(accountabilityNone.map((c) => itemCountMap[c] ?? 0)),
+				all: summarize(accountabilityItems.all),
+				activity: summarize(accountabilityItems.activity),
+				none: summarize(accountabilityItems.none),
 			},
 		},
-		_totalItems: allItemCounts.reduce((sum, v) => sum + v, 0),
-		_totalFields: allFieldCounts.reduce((sum, v) => sum + v, 0),
+		// Shares reference directus_collections, so the shares of the user collections are all the shares there are
+		totals: { items: sum(itemCounts), fields: sum(fieldCounts), shares: sum(shareCounts) },
 	};
 }

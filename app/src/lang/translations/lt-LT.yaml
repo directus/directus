@@ -180,8 +180,6 @@ logoutReason:
   SESSION_EXPIRED: Sesijos laikas baigėsi
 public_label: Vieša
 public_description: Nustato kokie API duomenys yra prieinami neprisijungus.
-public_role_info: >-
-  Vieša rolė valdo kokia informacija per API yra pateikiama neautentifikuotiems naudotojams arba naudotojams be rolės. Užklausos su vieša role negali turėti aplikacijos arba administratoriaus prieigos. Jeigu šiai rolei bus suteikta aplikacijos arba administratoriaus prieiga tai ji bus ignoruojama.
 admin_description: Pradinė administratoriaus rolė su neribojama prieiga prie aplikacijos ir API.
 admin_policy_description: Pradinė administratoriaus rolė su neribojama prieiga prie aplikacijos ir API.
 no_description: Nėra aprašymo...
@@ -502,6 +500,7 @@ functions:
   minute: Minutė
   second: Sekundė
   count: Kiekis
+  json: JSON
 date-fns_date: PPP
 date-fns_time: 'h:mm:ss a'
 date-fns_time_no_seconds: 'h:mm a'
@@ -678,6 +677,8 @@ file_moved: Failas perkeltas
 collection_created: Kolekcija sukurta
 modified_on: Pakeista
 card_size: Kortelės dydis
+small: Small
+large: Large
 sort_field: Rūšiavimo laukas
 add_sort_field: Pridėti rikiavimo lauką
 sort: Rūšiuoti
@@ -843,6 +844,7 @@ operators:
   nintersects: Nepersidengia
   intersects_bbox: Persidengia (geometrija)
   nintersects_bbox: Nepersidengia (geometrija)
+  json: JSON
   regex: Atitinka RegExp
 custom_validation_message: Validacinis pranešimas
 loading: Kraunasi...
@@ -1057,12 +1059,15 @@ wysiwyg_options:
   bullist: Suženklintasis sąrašas
   numlist: Numeruotasis sąrašas
   hr: Horizontali linija
+  insertdatetime_date: Data
+  insertdatetime_time: Laikas
   link: Pridėti / redaguoti nuorodą
   unlink: Pašalinti nuorodą
   media: Pridėti / redaguoti mediją
   image: Pridėti / redaguoti nuotrauką
   copy: Kopijuoti
   cut: Iškirpti
+  default: Numatytasis
   paste: Įklijuoti
   heading: Antraštė
   h1: Antraštė 1
@@ -1085,6 +1090,8 @@ wysiwyg_options:
   source_code: Redaguoti šaltinį
   fullscreen: Per visą ekraną
   directionality: Kryptingumas
+  ltr: Iš kairės į dešinę
+  rtl: Iš dešinės į kairę
   lazy_loading: Nuotrauką užkrauti asinchroniškai
   lazy_loading_label: Leisti asinchroninį krovimą
 dropdown: Išskleidžiamasis meniu
@@ -1124,7 +1131,6 @@ licensing:
     collections: Kolekcijos
     flows: Procesai
 settings_appearance: Atvaizdavimas
-settings_flows: Procesai
 settings_system_logs: Sistemos žurnalas
 settings_presets: Žymės
 settings_translations: Vertimai
@@ -1220,6 +1226,7 @@ fields:
     collection: Rinkinys
     icon: Ikona
     note: Pastaba
+    status: Būsena
     color: Spalva
     display_template: Rodymo šablonas
     hidden: Paslėptas
@@ -1583,6 +1590,7 @@ forgot_password: Pamiršote slaptažodį
 hidden: Paslėptas
 hidden_in_group: Paslėptas {group}
 icon: Ikona
+image: Paveikslėlis
 info: Informacija
 normal: Normalus
 success: Pavyko
@@ -1873,6 +1881,8 @@ interfaces:
   select-radio:
     radio-buttons: Pasirinkties akutės
     description: Pasirinkties akučių pasirinkimai
+  system-file-image:
+    image: Paveikslėlis
   list:
     repeater: Pasikartojanti forma
     description: Sukurti keletą tos pačios struktūros įrašų
@@ -1884,6 +1894,7 @@ interfaces:
     incompatible_data: Dabartiniai duomenys nesuderinami su pasikartojančia forma ir bus pašalinti pridedant elementus prie jos
     interface_group: Sąsajos nustatymai
     display_group: Atvaizdavimo nustatymai
+    edit_mode_inline: Toje pačioje eilutėje
   slider:
     slider: Slankiklis
     description: Pasirinkti skaičių naudojantis slankikliu
@@ -1956,10 +1967,8 @@ interfaces:
     wysiwyg: WYSIWYG
     description: Formatuoto HTML teksto redaktorius
     toolbar: Įrankių juosta
+    extensions: Plėtiniai
     custom_formats: Kiti formatai
-    custom_formats_note: List of TinyMCE Content Formats. See the TinyMCE documentation about [Content Formatting](https://www.tiny.cloud/docs/tinymce/latest/content-formatting/) for more information.
-    options_override: Parinkčių perrašymas
-    options_override_note: The TinyMCE User Formatting keys and their values. See the TinyMCE documentation about [User Formatting](https://www.tiny.cloud/docs/tinymce/latest/user-formatting-options/) for more information.
     folder_note: Katalogas įkeltiems failams. Esami failai bus nepakeisti.
     imageToken: Static Access Token
     imageToken_label: Static access token is appended to the assets' URL
@@ -2329,6 +2338,16 @@ a_flow_uuid: Pasirinkite procesą, kurį aktyvuoti…
 any_string_or_json: Any string or JSON...
 item_payload_placeholder: This is the JSON used to update the item's field values...
 operations:
+  ai-image:
+    background: Fonas
+    emit_events: Emit Events
+    starting_points:
+      icon: Ikona
+  ai-text:
+    files: Failai
+    type_text: Tekstas
+    view_fields: Laukai
+    view_json: JSON
   condition:
     name: Condition
   exec:

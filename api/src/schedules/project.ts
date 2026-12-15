@@ -1,3 +1,4 @@
+import { useEnv } from '@directus/env';
 import { version } from 'directus/version';
 import { random } from 'lodash-es';
 import getDatabase from '../database/index.js';
@@ -6,8 +7,16 @@ import { scheduleSynchronizedJob } from '../utils/schedule.js';
 
 /**
  * Schedule the project status job
+ *
+ * @returns Whether or not the project status job has been initialized
  */
-export default async function schedule() {
+export default async function schedule(): Promise<boolean> {
+	const { PROJECT_OWNER_ENABLED } = useEnv();
+
+	if (!PROJECT_OWNER_ENABLED) {
+		return false;
+	}
+
 	const db = getDatabase();
 
 	// Schedules a job at a random time of the day to avoid overloading the telemetry server
@@ -26,4 +35,6 @@ export default async function schedule() {
 			// Empty catch
 		}
 	});
+
+	return true;
 }

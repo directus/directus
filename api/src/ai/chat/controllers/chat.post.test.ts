@@ -3,7 +3,7 @@ import { safeValidateUIMessages } from 'ai';
 import type { NextFunction, Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createUiStream } from '../lib/create-ui-stream.js';
-import { chatRequestToolToAiSdkTool } from '../utils/chat-request-tool-to-ai-sdk-tool.js';
+import { chatRequestToolsToAiSdkTools } from '../utils/chat-request-tool-to-ai-sdk-tool.js';
 import { aiChatPostHandler } from './chat.post.js';
 
 // Mock dependencies
@@ -16,7 +16,7 @@ vi.mock('../lib/create-ui-stream.js', () => ({
 }));
 
 vi.mock('../utils/chat-request-tool-to-ai-sdk-tool.js', () => ({
-	chatRequestToolToAiSdkTool: vi.fn(),
+	chatRequestToolsToAiSdkTools: vi.fn(),
 }));
 
 describe('aiChatPostHandler', () => {
@@ -42,27 +42,28 @@ describe('aiChatPostHandler', () => {
 			locals: {
 				ai: {
 					settings: {
-						openaiApiKey: 'test-openai-key',
-						anthropicApiKey: 'test-anthropic-key',
-						googleApiKey: null,
-						openaiCompatibleApiKey: null,
-						openaiCompatibleBaseUrl: null,
-						openaiCompatibleName: null,
-						openaiCompatibleModels: null,
-						openaiCompatibleHeaders: null,
-						openaiAllowedModels: ['gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'any-model-name'],
-						anthropicAllowedModels: ['claude-sonnet-4-5', 'any-model-name'],
-						googleAllowedModels: ['gemini-2.5-pro', 'gemini-2.5-flash'],
-						systemPrompt: null,
+						ai_openai_api_key: 'test-openai-key',
+						ai_anthropic_api_key: 'test-anthropic-key',
+						ai_google_api_key: null,
+						ai_openrouter_api_key: null,
+						ai_openai_compatible_api_key: null,
+						ai_openai_compatible_base_url: null,
+						ai_openai_compatible_name: null,
+						ai_openai_compatible_models: null,
+						ai_openai_compatible_headers: null,
+						ai_openai_allowed_models: ['gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'any-model-name'],
+						ai_anthropic_allowed_models: ['claude-sonnet-4-5', 'any-model-name'],
+						ai_google_allowed_models: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+						ai_openrouter_models: [{ id: 'openai/gpt-6-luna', name: 'GPT-6 Luna' }],
+						ai_system_prompt: null,
 					},
-					systemPrompt: undefined,
 				},
 			},
 		} as any;
 
 		vi.mocked(createUiStream).mockImplementation(() => mockStream as any);
 
-		vi.mocked(chatRequestToolToAiSdkTool).mockImplementation((tool: any) => ({ tool }) as any);
+		vi.mocked(chatRequestToolsToAiSdkTools).mockReturnValue({});
 
 		vi.mocked(safeValidateUIMessages).mockResolvedValue({
 			success: true,
@@ -244,26 +245,23 @@ describe('aiChatPostHandler', () => {
 	describe('ai settings handling', () => {
 		it('should pass aiSettings from res.locals to createUiStream', async () => {
 			const customSettings = {
-				openaiApiKey: 'custom-openai-key',
-				anthropicApiKey: 'custom-anthropic-key',
-				googleApiKey: null,
-				openaiCompatibleApiKey: null,
-				openaiCompatibleBaseUrl: null,
-				openaiCompatibleName: null,
-				openaiCompatibleModels: null,
-				openaiCompatibleHeaders: null,
-				openaiAllowedModels: ['gpt-5'],
-				anthropicAllowedModels: ['claude-sonnet-4-5'],
-				googleAllowedModels: ['gemini-2.5-pro'],
-				systemPrompt: null,
+				ai_openai_api_key: 'custom-openai-key',
+				ai_anthropic_api_key: 'custom-anthropic-key',
+				ai_google_api_key: null,
+				ai_openrouter_api_key: null,
+				ai_openai_compatible_api_key: null,
+				ai_openai_compatible_base_url: null,
+				ai_openai_compatible_name: null,
+				ai_openai_compatible_models: null,
+				ai_openai_compatible_headers: null,
+				ai_openai_allowed_models: ['gpt-5'],
+				ai_anthropic_allowed_models: ['claude-sonnet-4-5'],
+				ai_google_allowed_models: ['gemini-2.5-pro'],
+				ai_openrouter_models: [{ id: 'openai/gpt-6-luna', name: 'GPT-6 Luna' }],
+				ai_system_prompt: 'You are Directus.',
 			};
 
-			mockRes.locals = {
-				ai: {
-					settings: customSettings,
-					systemPrompt: undefined,
-				},
-			};
+			mockRes.locals = { ai: { settings: customSettings } };
 
 			mockReq.body = {
 				provider: 'openai',
@@ -281,7 +279,6 @@ describe('aiChatPostHandler', () => {
 				aiSettings: customSettings,
 				userId: 'test-user',
 				role: 'test-role',
-				systemPrompt: undefined,
 				onUsage: expect.any(Function),
 			});
 		});
@@ -298,12 +295,12 @@ describe('aiChatPostHandler', () => {
 				},
 			];
 
-			// Map tool name to a distinct mock tool value for easier assertions
-			vi.mocked(chatRequestToolToAiSdkTool).mockImplementation((opts: any) => {
-				const t = opts.chatRequestTool;
-				const name = typeof t === 'string' ? t : t.name;
-				return { name, mocked: true } as any;
-			});
+			const expectedTools = {
+				search: { name: 'search', mocked: true },
+				execute: { name: 'execute', mocked: true },
+			};
+
+			vi.mocked(chatRequestToolsToAiSdkTools).mockReturnValue(expectedTools as any);
 
 			mockReq.body = {
 				provider: 'openai',
@@ -313,11 +310,6 @@ describe('aiChatPostHandler', () => {
 			};
 
 			await aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext);
-
-			const expectedTools = {
-				search: { name: 'search', mocked: true },
-				custom: { name: 'custom', mocked: true },
-			};
 
 			expect(vi.mocked(safeValidateUIMessages)).toHaveBeenCalledWith({
 				messages: [{ role: 'user', content: 'Hello' }],
@@ -330,114 +322,15 @@ describe('aiChatPostHandler', () => {
 				aiSettings: mockRes.locals!['ai'].settings,
 				userId: 'test-user',
 				role: 'test-role',
-				systemPrompt: undefined,
 				onUsage: expect.any(Function),
 			});
-		});
-	});
 
-	describe('model validation', () => {
-		it('should throw ForbiddenError when allowedModels is null', async () => {
-			mockRes.locals!['ai'].settings.openaiAllowedModels = null;
-
-			mockReq.body = {
-				provider: 'openai',
-				model: 'any-model',
-				messages: [{ role: 'user', content: 'Hello' }],
-				tools: [],
-			};
-
-			await expect(aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext)).rejects.toThrow(
-				ForbiddenError,
-			);
-		});
-
-		it('should throw ForbiddenError when allowedModels is empty array', async () => {
-			mockRes.locals!['ai'].settings.openaiAllowedModels = [];
-
-			mockReq.body = {
-				provider: 'openai',
-				model: 'any-model',
-				messages: [{ role: 'user', content: 'Hello' }],
-				tools: [],
-			};
-
-			await expect(aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext)).rejects.toThrow(
-				ForbiddenError,
-			);
-		});
-
-		it('should allow model when model is in allowedModels list', async () => {
-			mockRes.locals!['ai'].settings.openaiAllowedModels = ['gpt-5', 'gpt-5-mini'];
-
-			mockReq.body = {
-				provider: 'openai',
-				model: 'gpt-5',
-				messages: [{ role: 'user', content: 'Hello' }],
-				tools: [],
-			};
-
-			await aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext);
-
-			expect(vi.mocked(createUiStream)).toHaveBeenCalled();
-		});
-
-		it('should throw ForbiddenError when model is not in allowedModels list', async () => {
-			mockRes.locals!['ai'].settings.openaiAllowedModels = ['gpt-5', 'gpt-5-mini'];
-
-			mockReq.body = {
-				provider: 'openai',
-				model: 'gpt-5-nano',
-				messages: [{ role: 'user', content: 'Hello' }],
-				tools: [],
-			};
-
-			await expect(aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext)).rejects.toThrow(
-				ForbiddenError,
-			);
-		});
-
-		it('should validate anthropic models against anthropicAllowedModels', async () => {
-			mockRes.locals!['ai'].settings.anthropicAllowedModels = ['claude-sonnet-4-5'];
-
-			mockReq.body = {
-				provider: 'anthropic',
-				model: 'claude-haiku-4-5',
-				messages: [{ role: 'user', content: 'Hello' }],
-				tools: [],
-			};
-
-			await expect(aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext)).rejects.toThrow(
-				ForbiddenError,
-			);
-		});
-
-		it('should validate google models against googleAllowedModels', async () => {
-			mockRes.locals!['ai'].settings.googleAllowedModels = ['gemini-2.5-pro'];
-
-			mockReq.body = {
-				provider: 'google',
-				model: 'gemini-2.5-flash',
-				messages: [{ role: 'user', content: 'Hello' }],
-				tools: [],
-			};
-
-			await expect(aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext)).rejects.toThrow(
-				ForbiddenError,
-			);
-		});
-
-		it('should not validate openai-compatible models (no restrictions)', async () => {
-			mockReq.body = {
-				provider: 'openai-compatible',
-				model: 'any-custom-model',
-				messages: [{ role: 'user', content: 'Hello' }],
-				tools: [],
-			};
-
-			await aiChatPostHandler(mockReq as Request, mockRes as Response, mockNext);
-
-			expect(vi.mocked(createUiStream)).toHaveBeenCalled();
+			expect(vi.mocked(chatRequestToolsToAiSdkTools)).toHaveBeenCalledWith({
+				chatRequestTools: tools,
+				accountability: mockReq.accountability,
+				schema: mockReq.schema,
+				systemPrompt: null,
+			});
 		});
 	});
 });

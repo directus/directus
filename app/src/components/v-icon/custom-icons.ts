@@ -1,12 +1,17 @@
+import CustomIconAiMagic from './custom-icons/ai_magic.vue';
 import CustomIconBookmarkSave from './custom-icons/bookmark_save.vue';
 import CustomIconBox from './custom-icons/box.vue';
-import CustomIconCloudflareWorkers from './custom-icons/cloudflare.vue';
 import CustomIconCommitNode from './custom-icons/commit_node.vue';
+import CustomIconDeleteColumn from './custom-icons/delete_column.vue';
+import CustomIconDeleteRow from './custom-icons/delete_row.vue';
+import CustomIconDeleteTable from './custom-icons/delete_table.vue';
 import CustomIconDirectus from './custom-icons/directus.vue';
 import CustomIconFlipHorizontal from './custom-icons/flip_horizontal.vue';
 import CustomIconFlipVertical from './custom-icons/flip_vertical.vue';
 import CustomIconFolderLock from './custom-icons/folder_lock.vue';
 import CustomIconFolderMove from './custom-icons/folder_move.vue';
+import CustomIconFormatAlignJustifyRemove from './custom-icons/format_align_justify_remove.vue';
+import CustomIconFunctionF from './custom-icons/function_f.vue';
 import CustomIconGrid1 from './custom-icons/grid_1.vue';
 import CustomIconGrid2 from './custom-icons/grid_2.vue';
 import CustomIconGrid3 from './custom-icons/grid_3.vue';
@@ -23,13 +28,17 @@ import CustomIconLogoAnthropic from '@/ai/components/logos/claude.vue';
 import CustomIconLogoCustomProvider from '@/ai/components/logos/custom.vue';
 import CustomIconLogoGoogle from '@/ai/components/logos/google.vue';
 import CustomIconLogoOpenai from '@/ai/components/logos/openai.vue';
+import CustomIconLogoOpenrouter from '@/ai/components/logos/openrouter.vue';
 
 export const components: Record<string, any> = {
 	CustomIconDirectus,
 	CustomIconBookmarkSave,
 	CustomIconBox,
 	CustomIconCommitNode,
-	CustomIconCloudflareWorkers,
+	CustomIconDeleteColumn,
+	CustomIconDeleteRow,
+	CustomIconDeleteTable,
+	CustomIconFormatAlignJustifyRemove,
 	CustomIconGrid1,
 	CustomIconGrid2,
 	CustomIconGrid3,
@@ -43,10 +52,13 @@ export const components: Record<string, any> = {
 	CustomIconFlipVertical,
 	CustomIconFolderMove,
 	CustomIconFolderLock,
+	CustomIconFunctionF,
+	CustomIconAiMagic,
 	CustomIconLogoAnthropic,
 	CustomIconLogoCustomProvider,
 	CustomIconLogoGoogle,
 	CustomIconLogoOpenai,
+	CustomIconLogoOpenrouter,
 	CustomIconLogout,
 	CustomIconNetlify,
 	CustomIconVercel,

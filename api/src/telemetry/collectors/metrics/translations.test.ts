@@ -5,9 +5,11 @@ import { TranslationsService } from '../../../services/translations.js';
 import { collectTranslationMetrics } from './translations.js';
 
 vi.mock('../../../services/translations.js', () => ({
-	TranslationsService: vi.fn().mockImplementation(() => ({
-		readByQuery: vi.fn().mockResolvedValue([]),
-	})),
+	TranslationsService: vi.fn().mockImplementation(function () {
+		return {
+			readByQuery: vi.fn().mockResolvedValue([]),
+		};
+	}),
 }));
 
 vi.mock('../../utils/stats.js', () => ({
@@ -30,15 +32,14 @@ describe('collectTranslationMetrics', () => {
 	});
 
 	test('sums translations and counts languages', async () => {
-		vi.mocked(TranslationsService).mockImplementation(
-			() =>
-				({
-					readByQuery: vi.fn().mockResolvedValue([
-						{ language: 'en', count: 10 },
-						{ language: 'de', count: 5 },
-					]),
-				}) as any,
-		);
+		vi.mocked(TranslationsService).mockImplementation(function () {
+			return {
+				readByQuery: vi.fn().mockResolvedValue([
+					{ language: 'en', count: 10 },
+					{ language: 'de', count: 5 },
+				]),
+			} as any;
+		});
 
 		const result = await collectTranslationMetrics(mockDb, mockSchema);
 		expect(result.count).toBe(15);
@@ -46,15 +47,26 @@ describe('collectTranslationMetrics', () => {
 	});
 
 	test('gracefully returns zeroes on error', async () => {
-		vi.mocked(TranslationsService).mockImplementation(
-			() =>
-				({
-					readByQuery: vi.fn().mockRejectedValue(new Error('DB error')),
-				}) as any,
-		);
+		vi.mocked(TranslationsService).mockImplementation(function () {
+			return {
+				readByQuery: vi.fn().mockRejectedValue(new Error('DB error')),
+			} as any;
+		});
 
 		const result = await collectTranslationMetrics(mockDb, mockSchema);
 		expect(result.count).toBe(0);
 		expect(result.language.count).toBe(0);
+	});
+
+	test('reads without emitting events', async () => {
+		const readByQuery = vi.fn().mockResolvedValue([]);
+
+		vi.mocked(TranslationsService).mockImplementationOnce(function () {
+			return { readByQuery } as any;
+		});
+
+		await collectTranslationMetrics(mockDb, mockSchema);
+
+		expect(readByQuery).toHaveBeenCalledWith(expect.anything(), { emitEvents: false });
 	});
 });

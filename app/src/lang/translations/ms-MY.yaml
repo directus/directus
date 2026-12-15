@@ -163,6 +163,7 @@ fields:
   directus_collections:
     collection: Koleksi
     note: Nota
+    status: Status
   directus_files:
     title: Tajuk
     description: Penerangan
@@ -291,6 +292,9 @@ triggers:
   webhook:
     method: Kaedah
 operations:
+  ai-text:
+    files: Fail-fail
+    type_text: Teks
   json-web-token:
     options: Pilihan-pilihan
   log:

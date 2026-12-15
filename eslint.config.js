@@ -3,7 +3,9 @@
 import process from 'node:process';
 import eslintJs from '@eslint/js';
 import eslintConfigPrettier from 'eslint-config-prettier';
-import eslintImportPlugin from 'eslint-plugin-import';
+import eslintImportPlugin from 'eslint-plugin-import-x';
+import eslintPluginRegexp from 'eslint-plugin-regexp';
+import eslintPluginUnicorn from 'eslint-plugin-unicorn';
 import eslintPluginVue from 'eslint-plugin-vue';
 import globals from 'globals';
 import typescriptEslint from 'typescript-eslint';
@@ -28,6 +30,7 @@ export default typescriptEslint.config(
 			'packages/extensions-sdk/templates/',
 			'api/extensions/',
 			'packages/visual-editing/test-website/**',
+			'docker-entrypoint.cjs',
 		],
 	},
 
@@ -80,6 +83,11 @@ export default typescriptEslint.config(
 			curly: ['error', 'multi-line'],
 			// Disallow expressions where the operation doesn't affect the value
 			'no-constant-binary-expression': 'error',
+			// Added to eslint:recommended in ESLint 10. Downgraded to warnings so the toolchain
+			// upgrade lands on its own; the existing hits need case-by-case review (some are dead
+			// initializers, others are load-bearing guard flags) in a dedicated pass.
+			'no-useless-assignment': 'warn',
+			'preserve-caught-error': 'warn',
 			// Sort members
 			'sort-imports': [
 				'error',
@@ -89,6 +97,14 @@ export default typescriptEslint.config(
 					allowSeparatedGroups: true,
 				},
 			],
+		},
+	},
+
+	// Require (and autofix) the `node:` prefix for Node.js built-in modules
+	{
+		plugins: { unicorn: eslintPluginUnicorn },
+		rules: {
+			'unicorn/prefer-node-protocol': 'error',
 		},
 	},
 
@@ -157,12 +173,15 @@ export default typescriptEslint.config(
 			'vue/prefer-true-attribute-shorthand': 'error',
 			// Allow unused variables when they begin with an underscore
 			'vue/no-unused-vars': ['error', { ignorePattern: '^_' }],
+			// The core rule only sees the <script> scope, so it flags every binding that is
+			// consumed solely by the <template> (defineEmits, computed, ...)
+			'no-useless-assignment': 'off',
 			// Require components to be imported in the script block
 			'vue/no-undef-components': [
 				'error',
 				{
-					// Histoire components in *.story.vue files; TresJS custom-renderer elements
-					ignorePatterns: ['Story', 'Variant', 'Hst*', 'Tres*'],
+					// TresJS custom-renderer elements
+					ignorePatterns: ['Tres*'],
 				},
 			],
 			// Require <PascalCase /> components in templates
@@ -182,6 +201,16 @@ export default typescriptEslint.config(
 		files: ['**/*.test.ts'],
 		rules: {
 			'vue/one-component-per-file': 'off',
+		},
+	},
+
+	// A regex that is worse than linear in its input length is a denial-of-service vector wherever
+	// that input comes from a caller
+	{
+		files: ['**/*.{js,ts,vue}'],
+		plugins: { regexp: eslintPluginRegexp },
+		rules: {
+			'regexp/no-super-linear-backtracking': 'error',
 		},
 	},
 

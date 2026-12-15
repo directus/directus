@@ -8,9 +8,8 @@
 		"format": "prettier --cache --check .",
 		"lint": "eslint --cache .",
 		"lint:style": "stylelint '**/*.{css,scss,vue}' --ignore-path .gitignore --cache",
-		"test": "pnpm --recursive --filter '!tests-blackbox' test",
-		"test:blackbox": "rimraf ./dist && pnpm --filter directus deploy --legacy --prod dist && pnpm --filter tests-blackbox test",
-		"test:coverage": "pnpm --recursive --filter '!tests-blackbox' test:coverage"
+		"test": "pnpm --recursive test",
+		"test:coverage": "pnpm --recursive test:coverage"
 	},
 	"devDependencies": {
 		"@changesets/cli": "catalog:",
@@ -18,49 +17,26 @@
 		"@eslint/js": "catalog:",
 		"eslint": "catalog:",
 		"eslint-config-prettier": "catalog:",
-		"eslint-plugin-import": "catalog:",
+		"eslint-plugin-import-x": "catalog:",
+		"eslint-plugin-regexp": "catalog:",
+		"eslint-plugin-unicorn": "catalog:",
 		"eslint-plugin-vue": "catalog:",
 		"globals": "catalog:",
 		"postcss-html": "catalog:",
 		"prettier": "catalog:",
-		"rimraf": "catalog:",
 		"stylelint": "catalog:",
 		"stylelint-config-standard": "catalog:",
 		"stylelint-config-standard-scss": "catalog:",
 		"stylelint-config-standard-vue": "catalog:",
 		"stylelint-use-logical": "catalog:",
+		"tsdown": "catalog:",
 		"typescript": "catalog:",
-		"typescript-eslint": "catalog:"
+		"typescript-eslint": "catalog:",
+		"vue-eslint-parser": "catalog:"
 	},
-	"pnpm": {
-		"overrides": {
-			"fast-xml-parser": "5.8.0",
-			"@yarnpkg/shell>cross-spawn": "7.0.6",
-			"tar": "7.5.15",
-			"qs": "6.15.2",
-			"minimatch@10": "10.2.5",
-			"minimatch@9": "9.0.9",
-			"basic-ftp": "5.3.1",
-			"underscore": "1.13.8",
-			"flatted": "3.4.2",
-			"express@4>path-to-regexp": "0.1.13",
-			"micromatch>picomatch": "2.3.2",
-			"anymatch>picomatch": "2.3.2",
-			"picomatch": "4.0.4",
-			"defu": "6.1.7",
-			"unplugin-vue>vite": "8.0.14",
-			"vitest@3>vite": "7.3.2",
-			"protobufjs": "7.5.6",
-			"js-beautify>js-cookie": "3.0.7",
-			"pm2-sysmonit>systeminformation": "5.31.6",
-			"ajv>fast-uri": "3.1.2",
-			"braintrust>simple-git": "3.36.0",
-			"launch-editor>shell-quote": "1.8.4"
-		}
-	},
-	"packageManager": "pnpm@10.27.0",
 	"engines": {
-		"node": "22",
-		"pnpm": ">=10 <11"
-	}
+		"node": "26",
+		"pnpm": ">=12 <13"
+	},
+	"packageManager": "pnpm@12.4.1"
 }

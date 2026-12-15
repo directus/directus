@@ -4,12 +4,8 @@ import type { SchemaOverview } from '@directus/types';
 import { toBoolean } from '@directus/utils';
 import type { Knex } from 'knex';
 import { SettingsService } from '../../services/settings.js';
-import type { TelemetryReport } from '../types/report.js';
-import { collectInstalledRegistryExtensions } from '../utils/collect-installed-registry-extensions.js';
-import { countCustomModels } from '../utils/count-custom-models.js';
-import { filterKnownArrayItems } from '../utils/filter-known-array-items.js';
-
-type FeaturesInfo = TelemetryReport['features'];
+import type { TelemetryFeatures } from '../types/report.js';
+import { collectInstalledRegistryExtensions, type ReadExtensions } from './metrics/extensions.js';
 
 interface FeatureSettingsResponse {
 	mcp_enabled: boolean | null;
@@ -50,54 +46,91 @@ interface FeatureSettingsResponse {
 	ai_anthropic_allowed_models: string[] | null;
 	ai_google_allowed_models: string[] | null;
 	module_bar: Array<{ type?: string; id?: string; enabled?: boolean }> | null;
+	default_save_action: string | null;
+	default_language: string | null;
+	product_updates: boolean | null;
+	public_registration: boolean | null;
+	public_registration_verify_email: boolean | null;
+	public_registration_role: string | null;
+	public_registration_email_filter: unknown;
+	mcp_oauth_enabled: boolean | null;
+	mcp_oauth_dcr_enabled: boolean | null;
+	mcp_oauth_cimd_enabled: boolean | null;
+	mcp_prompts_collection: string | null;
+	ai_translation_default_model: string | null;
+	ai_translation_glossary: string | null;
+	ai_translation_style_guide: string | null;
+	storage_default_folder: string | null;
 }
 
-export async function collectFeatures(db: Knex, schema: SchemaOverview): Promise<FeaturesInfo> {
+export async function collectFeatures(
+	db: Knex,
+	schema: SchemaOverview,
+	readExtensions: ReadExtensions,
+): Promise<TelemetryFeatures> {
 	const env = useEnv();
 	const settingsService = new SettingsService({ knex: db, schema });
 
-	const settings = (await settingsService.readSingleton({
-		fields: [
-			'mcp_enabled',
-			'mcp_allow_deletes',
-			'mcp_system_prompt_enabled',
-			'visual_editor_urls',
-			'ai_openai_api_key',
-			'ai_google_api_key',
-			'ai_anthropic_api_key',
-			'ai_system_prompt',
-			'collaborative_editing_enabled',
-			'project_color',
-			'project_logo',
-			'public_foreground',
-			'public_background',
-			'public_favicon',
-			'public_note',
-			'report_feature_url',
-			'report_bug_url',
-			'report_error_url',
-			'default_appearance',
-			'default_theme_light',
-			'default_theme_dark',
-			'theme_light_overrides',
-			'theme_dark_overrides',
-			'custom_css',
-			'mapbox_key',
-			'basemaps',
-			'custom_aspect_ratios',
-			'storage_asset_presets',
-			'storage_asset_transform',
-			'ai_openai_compatible_api_key',
-			'ai_openai_compatible_base_url',
-			'ai_openai_compatible_name',
-			'ai_openai_compatible_models',
-			'ai_openai_compatible_headers',
-			'ai_openai_allowed_models',
-			'ai_anthropic_allowed_models',
-			'ai_google_allowed_models',
-			'module_bar',
-		],
-	})) as FeatureSettingsResponse;
+	const settings = (await settingsService.readSingleton(
+		{
+			fields: [
+				'mcp_enabled',
+				'mcp_allow_deletes',
+				'mcp_system_prompt_enabled',
+				'visual_editor_urls',
+				'ai_openai_api_key',
+				'ai_google_api_key',
+				'ai_anthropic_api_key',
+				'ai_system_prompt',
+				'collaborative_editing_enabled',
+				'project_color',
+				'project_logo',
+				'public_foreground',
+				'public_background',
+				'public_favicon',
+				'public_note',
+				'report_feature_url',
+				'report_bug_url',
+				'report_error_url',
+				'default_appearance',
+				'default_theme_light',
+				'default_theme_dark',
+				'theme_light_overrides',
+				'theme_dark_overrides',
+				'custom_css',
+				'mapbox_key',
+				'basemaps',
+				'custom_aspect_ratios',
+				'storage_asset_presets',
+				'storage_asset_transform',
+				'ai_openai_compatible_api_key',
+				'ai_openai_compatible_base_url',
+				'ai_openai_compatible_name',
+				'ai_openai_compatible_models',
+				'ai_openai_compatible_headers',
+				'ai_openai_allowed_models',
+				'ai_anthropic_allowed_models',
+				'ai_google_allowed_models',
+				'module_bar',
+				'default_save_action',
+				'default_language',
+				'product_updates',
+				'public_registration',
+				'public_registration_verify_email',
+				'public_registration_role',
+				'public_registration_email_filter',
+				'mcp_oauth_enabled',
+				'mcp_oauth_dcr_enabled',
+				'mcp_oauth_cimd_enabled',
+				'mcp_prompts_collection',
+				'ai_translation_default_model',
+				'ai_translation_glossary',
+				'ai_translation_style_guide',
+				'storage_default_folder',
+			],
+		},
+		{ emitEvents: false },
+	)) as FeatureSettingsResponse;
 
 	const knownModels: Record<string, Set<string>> = { openai: new Set(), anthropic: new Set(), google: new Set() };
 
@@ -128,11 +161,29 @@ export async function collectFeatures(db: Knex, schema: SchemaOverview): Promise
 		moduleBar.filter((m) => m.type === 'module' && m.enabled !== false).map((m) => m.id),
 	);
 
+	const saveActions = ['save-and-quit', 'save-and-stay', 'save-and-create-new'] as const;
+	const saveAction = settings?.['default_save_action'];
+
+	const knownTranslationModels = new Set(DEFAULT_AI_MODELS.map((m) => m.model));
+	const translationModel = settings?.['ai_translation_default_model'];
+
+	let translationDefaultModel: string | null = null;
+
+	if (typeof translationModel === 'string' && translationModel !== '') {
+		translationDefaultModel = knownTranslationModels.has(translationModel) ? translationModel : 'custom';
+	}
+
 	return {
 		mcp: {
 			enabled: toBoolean(settings?.['mcp_enabled'] ?? false),
 			allow_deletes: toBoolean(settings?.['mcp_allow_deletes'] ?? false),
 			system_prompt: toBoolean(settings?.['mcp_system_prompt_enabled'] ?? false),
+			prompts_collection: Boolean(settings?.['mcp_prompts_collection']),
+			oauth: {
+				enabled: toBoolean(settings?.['mcp_oauth_enabled'] ?? false),
+				dcr: toBoolean(settings?.['mcp_oauth_dcr_enabled'] ?? false),
+				cimd: toBoolean(settings?.['mcp_oauth_cimd_enabled'] ?? false),
+			},
 		},
 		ai: {
 			enabled:
@@ -142,27 +193,24 @@ export async function collectFeatures(db: Knex, schema: SchemaOverview): Promise
 					Boolean(settings?.['ai_google_api_key']) ||
 					Boolean(settings?.['ai_openai_compatible_api_key'])),
 			system_prompt: Boolean(settings?.['ai_system_prompt']),
+			translation: {
+				// Free text the operator wrote, so only presence is reported.
+				glossary: Boolean(settings?.['ai_translation_glossary']),
+				style_guide: Boolean(settings?.['ai_translation_style_guide']),
+				default_model: translationDefaultModel,
+			},
 			providers: {
 				openai: {
 					api_key: Boolean(settings?.['ai_openai_api_key']),
-					models: {
-						allowed: filterKnownArrayItems(settings?.['ai_openai_allowed_models'], knownModels['openai']!),
-						custom: { count: countCustomModels(settings?.['ai_openai_allowed_models'], knownModels['openai']!) },
-					},
+					models: summarizeModels(settings?.['ai_openai_allowed_models'], knownModels['openai']!),
 				},
 				anthropic: {
 					api_key: Boolean(settings?.['ai_anthropic_api_key']),
-					models: {
-						allowed: filterKnownArrayItems(settings?.['ai_anthropic_allowed_models'], knownModels['anthropic']!),
-						custom: { count: countCustomModels(settings?.['ai_anthropic_allowed_models'], knownModels['anthropic']!) },
-					},
+					models: summarizeModels(settings?.['ai_anthropic_allowed_models'], knownModels['anthropic']!),
 				},
 				google: {
 					api_key: Boolean(settings?.['ai_google_api_key']),
-					models: {
-						allowed: filterKnownArrayItems(settings?.['ai_google_allowed_models'], knownModels['google']!),
-						custom: { count: countCustomModels(settings?.['ai_google_allowed_models'], knownModels['google']!) },
-					},
+					models: summarizeModels(settings?.['ai_google_allowed_models'], knownModels['google']!),
 				},
 				openai_compatible: {
 					api_key: Boolean(settings?.['ai_openai_compatible_api_key']),
@@ -199,7 +247,11 @@ export async function collectFeatures(db: Knex, schema: SchemaOverview): Promise
 			presets: { count: assetPresets },
 		},
 		collaborative_editing: {
-			enabled: toBoolean(settings?.['collaborative_editing_enabled'] ?? false),
+			// Matches the app, which only starts collaborating when the server runs the collab handler too
+			enabled:
+				toBoolean(env['WEBSOCKETS_ENABLED']) &&
+				toBoolean(env['WEBSOCKETS_COLLAB_ENABLED']) &&
+				toBoolean(settings?.['collaborative_editing_enabled'] ?? false),
 		},
 		mapping: {
 			mapbox_api_key: Boolean(settings?.['mapbox_key']),
@@ -210,8 +262,28 @@ export async function collectFeatures(db: Knex, schema: SchemaOverview): Promise
 		},
 		extensions: {
 			installed: {
-				registry: await collectInstalledRegistryExtensions(db, schema, env),
+				registry: await collectInstalledRegistryExtensions(readExtensions, env),
 			},
+		},
+		editing: {
+			default_save_action: saveActions.includes(saveAction as (typeof saveActions)[number])
+				? (saveAction as (typeof saveActions)[number])
+				: null,
+		},
+		localization: {
+			default_language: settings?.['default_language'] ?? null,
+		},
+		public_registration: {
+			enabled: toBoolean(settings?.['public_registration'] ?? false),
+			verify_email: toBoolean(settings?.['public_registration_verify_email'] ?? false),
+			role: Boolean(settings?.['public_registration_role']),
+			email_filter: Boolean(settings?.['public_registration_email_filter']),
+		},
+		storage: {
+			default_folder: Boolean(settings?.['storage_default_folder']),
+		},
+		product_updates: {
+			enabled: toBoolean(settings?.['product_updates'] ?? false),
 		},
 		appearance: {
 			project_color: Boolean(settings?.['project_color']),
@@ -233,4 +305,15 @@ export async function collectFeatures(db: Knex, schema: SchemaOverview): Promise
 			},
 		},
 	};
+}
+
+/**
+ * Splits the allowed models into the known models, which are listed, and custom models, which are only counted
+ * since their ids are operator defined.
+ */
+function summarizeModels(allowed: unknown, known: Set<string>) {
+	const models = Array.isArray(allowed) ? allowed.filter((id): id is string => typeof id === 'string') : [];
+	const recognized = models.filter((id) => known.has(id));
+
+	return { allowed: recognized, custom: { count: models.length - recognized.length } };
 }

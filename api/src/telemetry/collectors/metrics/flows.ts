@@ -1,17 +1,18 @@
 import type { SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { FlowsService } from '../../../services/flows.js';
-import type { TelemetryReport } from '../../types/report.js';
-
-type FlowMetrics = TelemetryReport['metrics']['flows'];
+import type { FlowMetrics } from '../../types/report.js';
 
 export async function collectFlowMetrics(db: Knex, schema: SchemaOverview): Promise<FlowMetrics> {
 	const flowsService = new FlowsService({ knex: db, schema });
 
-	const results = (await flowsService.readByQuery({
-		aggregate: { countDistinct: ['id'] },
-		group: ['status'],
-	})) as unknown as { status: string; countDistinct: { id: string } }[];
+	const results = (await flowsService.readByQuery(
+		{
+			aggregate: { countDistinct: ['id'] },
+			group: ['status'],
+		},
+		{ emitEvents: false },
+	)) as unknown as { status: string; countDistinct: { id: string } }[];
 
 	let active = 0;
 	let inactive = 0;

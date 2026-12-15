@@ -20,6 +20,7 @@ export function getFilterOperatorsForType(
 				'contains',
 				'ncontains',
 				'icontains',
+				'nicontains',
 				'starts_with',
 				'nstarts_with',
 				'istarts_with',
@@ -30,6 +31,8 @@ export function getFilterOperatorsForType(
 				'niends_with',
 				'eq',
 				'neq',
+				'ieq',
+				'nieq',
 				'empty',
 				'nempty',
 				'null',
@@ -65,6 +68,12 @@ export function getFilterOperatorsForType(
 			return ['eq', 'neq', 'lt', 'lte', 'gt', 'gte', 'between', 'nbetween', 'null', 'nnull', 'in', 'nin'];
 
 		case 'geometry':
+		case 'geometry.Point':
+		case 'geometry.LineString':
+		case 'geometry.Polygon':
+		case 'geometry.MultiPoint':
+		case 'geometry.MultiLineString':
+		case 'geometry.MultiPolygon':
 			return ['eq', 'neq', 'null', 'nnull', 'intersects', 'nintersects', 'intersects_bbox', 'nintersects_bbox'];
 
 		default:

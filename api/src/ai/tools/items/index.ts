@@ -1,5 +1,4 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { ForbiddenError, InvalidPayloadError } from '@directus/errors';
 import { isSystemCollection } from '@directus/system-data';
 import type { PrimaryKey } from '@directus/types';
@@ -18,8 +17,6 @@ import {
 	QueryValidateSchema,
 } from '../schema.js';
 import { buildSanitizedQueryFromArgs } from '../utils.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const PartialItemInputSchema = z.strictObject({
 	collection: z.string(),
@@ -61,12 +58,17 @@ const ItemsInputSchema = z.object({
 
 export const items = defineTool<z.infer<typeof ItemsValidateSchema>>({
 	name: 'items',
-	description: requireText(resolve(__dirname, './prompt.md')),
+	description:
+		'Reads and changes items in user collections. Use for content records like articles, products, pages, and other non-system collection data.',
+	instructions: requireText(resolve(import.meta.dirname, './prompt.md')),
+	keywords: ['content', 'records', 'entries', 'rows', 'publish', 'archive', 'status'],
 	annotations: {
 		title: 'Directus - Items',
+		destructiveHint: true,
 	},
 	inputSchema: ItemsInputSchema,
 	validateSchema: ItemsValidateSchema,
+	readOnly: (input) => input.action === 'read',
 	endpoint({ input, data }) {
 		if (!isObject(data) || !('id' in data)) {
 			return;
@@ -121,7 +123,7 @@ export const items = defineTool<z.infer<typeof ItemsValidateSchema>>({
 
 		if (args.action === 'read') {
 			const sanitizedQuery = await buildSanitizedQueryFromArgs(args, schema, accountability);
-			let result = null;
+			let result;
 
 			if (isSingleton) {
 				result = await itemsService.readSingleton(sanitizedQuery);
@@ -155,7 +157,7 @@ export const items = defineTool<z.infer<typeof ItemsValidateSchema>>({
 				};
 			}
 
-			let updatedKeys: PrimaryKey[] = [];
+			let updatedKeys: PrimaryKey[];
 
 			if (Array.isArray(args.data)) {
 				updatedKeys = await itemsService.updateBatch(args.data);

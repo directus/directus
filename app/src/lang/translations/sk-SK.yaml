@@ -180,8 +180,6 @@ logoutReason:
   SESSION_EXPIRED: Relácia vypršala
 public_label: Verejné
 public_description: Určuje, ktoré údaje z API sú dostupné bez overovania.
-public_role_info: >-
-  Verejná rola určuje, ktoré údaje z API sú dostupné pre neoverených používateľov alebo používateľov bez role. Požiadavky s verejnou rolou nemôžu mať prístup k appke admin práva. Ak sú práva na appku alebo admin nastavené pravidlu s verejnou rolou, ignorujú sa.
 admin_description: Počiatočná administratívna rola s neobmedzeným prístupom k Appke/API.
 admin_policy_description: Počiatočné administratívna politika s neobmedzeným prístupom k appke/API.
 no_description: Žiadny popis...
@@ -500,6 +498,7 @@ functions:
   minute: Minúta
   second: Sekunda
   count: Počet
+  json: JSON
 date-fns_date: PPP
 date-fns_time: 'H:mm:ss'
 date-fns_time_no_seconds: 'h:mm a'
@@ -675,6 +674,8 @@ file_moved: Súbor presunutý
 collection_created: Zbierka vytvorená
 modified_on: Upravené
 card_size: Veľkosť karty
+small: Malé
+large: Veľké
 sort_field: Zoraďovacie pole
 add_sort_field: Pridať zoraďovacie pole
 sort: Zoradiť
@@ -840,6 +841,7 @@ operators:
   nintersects: Nepretína
   intersects_bbox: Pretína hraničný obdĺžnik
   nintersects_bbox: Nepretína hraničný obdĺžnik
+  json: JSON
   regex: Vyhovuje RegExp
 custom_validation_message: Vlastná validačná správa
 loading: Načítavanie...
@@ -1053,12 +1055,15 @@ wysiwyg_options:
   bullist: Odrážkový zoznam
   numlist: Číslovaný zoznam
   hr: Vodorovná Čiara
+  insertdatetime_date: Dátum
+  insertdatetime_time: Čas
   link: Pridať/Upraviť odkaz
   unlink: Odstrániť odkaz
   media: Pridať/Upraviť médium
   image: Pridať/Upraviť obrázok
   copy: Kopírovat
   cut: Vystrihnúť
+  default: Predvolené
   paste: Prilepiť
   heading: Nadpis
   h1: Nadpis 1
@@ -1081,6 +1086,8 @@ wysiwyg_options:
   source_code: Upraviť zdrojový kód
   fullscreen: Celá obrazovka
   directionality: Smer
+  ltr: Zľava doprava
+  rtl: Zprava doľava
   lazy_loading: Lenivé načítanie obrázku
   lazy_loading_label: Zapnúť lenivé načítanie
 dropdown: Rozbaľovacia ponuka
@@ -1120,7 +1127,6 @@ licensing:
     collections: Zbierky
     flows: Toky
 settings_appearance: Vzhľad
-settings_flows: Toky
 settings_system_logs: Systémové logy
 settings_presets: Záložky
 settings_translations: Preklady
@@ -1216,6 +1222,7 @@ fields:
     collection: Zbierka
     icon: Ikona
     note: Poznámka
+    status: Stav
     color: Farba
     display_template: Šablóna zobrazenia
     hidden: Skryté
@@ -1577,6 +1584,7 @@ forgot_password: Zabudnuté heslo
 hidden: Skryté
 hidden_in_group: Skryté v {group}
 icon: Ikona
+image: Obrázok
 info: Info
 normal: Normálne
 success: Úspech
@@ -1867,6 +1875,8 @@ interfaces:
   select-radio:
     radio-buttons: Prepínače
     description: Vyberie jednu z viacerých možností
+  system-file-image:
+    image: Obrázok
   list:
     repeater: Opakovač
     description: Vytvorí viac položiek rovnakej štruktúry
@@ -1878,6 +1888,7 @@ interfaces:
     incompatible_data: Aktuálne údaje nie sú kompatibilné s rozhraním opakovača a prepíšu sa pri pridaní položiek do opakovača
     interface_group: Možnosti rozhrania
     display_group: Možnosti zobrazenia
+    edit_mode_inline: V riadku
   slider:
     slider: Posuvník
     description: Vyberie číslo pomocou posuvníka
@@ -1950,10 +1961,8 @@ interfaces:
     wysiwyg: WYSIWYG
     description: Textový editor s HTML obsahom
     toolbar: Panel nástrojov
+    extensions: Rozšírenia
     custom_formats: Vlastné formáty
-    custom_formats_note: Zoznam TinyMCE formátov obsahu. Pre viac info pozrite TinyMCE dokumentáciu [Formátovanie obsahu](https://www.tiny.cloud/docs/tinymce/latest/content-formatting/).
-    options_override: Prepísanie nastavení
-    options_override_note: Klávesy na používateľské formátovanie TinyMCE. Pre viac info pozrite TinyMCE dokumentáciu [User Formatting](https://www.tiny.cloud/docs/tinymce/latest/user-formatting-options/).
     folder_note: Priečinok na nahrávanie súborov. Neovplyvní to existujúce súbory.
     imageToken: Statický prístupový token
     imageToken_label: Statický prístupový token sa pridá do URL súborov
@@ -2320,6 +2329,16 @@ a_flow_uuid: Vyberte tok na spustenie...
 any_string_or_json: Akýkoľvek text alebo JSON...
 item_payload_placeholder: Toto je JSON použitý na aktualizáciu hodnôt polí v položke...
 operations:
+  ai-image:
+    background: Pozadie
+    emit_events: Vysielať udalosti
+    starting_points:
+      icon: Ikona
+  ai-text:
+    files: Súbory
+    type_text: Text
+    view_fields: Polia
+    view_json: JSON
   condition:
     name: Podmienka
   exec:

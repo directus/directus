@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { randomUUID } from 'node:crypto';
 import { useEnv } from '@directus/env';
 import { isDirectusError } from '@directus/errors';
 import type { Bus } from '@directus/memory';
@@ -15,9 +15,7 @@ import { useBus } from '../../bus/index.js';
 import { useLogger } from '../../logger/index.js';
 import { useStore } from './store.js';
 
-const env = useEnv();
-
-const INSTANCE_TIMEOUT = Number(env['WEBSOCKETS_COLLAB_INSTANCE_TIMEOUT']);
+const { WEBSOCKETS_COLLAB_INSTANCE_TIMEOUT: INSTANCE_TIMEOUT } = useEnv();
 
 type Instance = {
 	clients: ClientID[];

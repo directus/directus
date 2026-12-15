@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DeepPartial, Field } from '@directus/types';
-import { isEqual } from 'lodash';
+import { isEqual } from 'lodash-es';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -25,8 +25,14 @@ const validationSync = computed({
 		};
 	},
 	set(value) {
-		if (!isEqual(value.validation, validation.value)) validation.value = value.validation;
-		if (!isEqual(value.validationMessage, validationMessage.value)) validationMessage.value = value.validationMessage;
+		// VForm drops a key from its edits once it matches the initial value again
+		const nextValidation = 'validation' in value ? value.validation : validationInitial.validation;
+
+		const nextValidationMessage =
+			'validationMessage' in value ? value.validationMessage : validationInitial.validationMessage;
+
+		if (!isEqual(nextValidation, validation.value)) validation.value = nextValidation;
+		if (!isEqual(nextValidationMessage, validationMessage.value)) validationMessage.value = nextValidationMessage;
 	},
 });
 

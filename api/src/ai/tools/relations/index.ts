@@ -1,5 +1,4 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { InvalidPayloadError } from '@directus/errors';
 import type { Relation } from '@directus/types';
 import { z } from 'zod';
@@ -8,11 +7,10 @@ import { requireText } from '../../../utils/require-text.js';
 import { defineTool } from '../define-tool.js';
 import {
 	RelationItemInputSchema,
+	RelationItemOutputSchema,
 	RelationItemValidateCreateSchema,
 	RelationItemValidateUpdateSchema,
 } from '../schema.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const RelationsValidateSchema = z.discriminatedUnion('action', [
 	z.object({
@@ -46,15 +44,30 @@ const RelationsInputSchema = z.object({
 	data: RelationItemInputSchema.optional().describe('The relation data. (required for create, update)'),
 });
 
-export const relations = defineTool<z.infer<typeof RelationsValidateSchema>>({
+const RelationsOutputSchema = z.object({
+	data: z.union([
+		RelationItemOutputSchema,
+		z.array(RelationItemOutputSchema),
+		z.object({ collection: z.string(), field: z.string() }),
+		z.null(),
+	]),
+});
+
+export const relations = defineTool<z.infer<typeof RelationsValidateSchema>, z.infer<typeof RelationsOutputSchema>>({
 	name: 'relations',
 	admin: true,
-	description: requireText(resolve(__dirname, './prompt.md')),
+	description:
+		'Reads and changes relationships between Directus collections. Use for many-to-one, one-to-many, many-to-many, and many-to-any relations.',
+	instructions: requireText(resolve(import.meta.dirname, './prompt.md')),
+	keywords: ['relationships', 'foreign keys', 'm2o', 'o2m', 'm2m', 'm2a', 'junction'],
 	annotations: {
 		title: 'Directus - Relations',
+		destructiveHint: true,
 	},
 	inputSchema: RelationsInputSchema,
 	validateSchema: RelationsValidateSchema,
+	output: RelationsOutputSchema,
+	readOnly: (input) => input.action === 'read',
 	async handler({ args, schema, accountability }) {
 		const service = new RelationsService({
 			schema,
@@ -73,7 +86,7 @@ export const relations = defineTool<z.infer<typeof RelationsValidateSchema>>({
 		}
 
 		if (args.action === 'read') {
-			let result = null;
+			let result;
 
 			if (args.field && args.collection) {
 				result = await service.readOne(args.collection, args.field);

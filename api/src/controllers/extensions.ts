@@ -1,4 +1,3 @@
-import type { ReadStream } from 'node:fs';
 import { EXTENSION_TYPES } from '@directus/constants';
 import { useEnv } from '@directus/env';
 import { ErrorCode, ForbiddenError, isDirectusError, RouteNotFoundError } from '@directus/errors';
@@ -21,8 +20,8 @@ import { respond } from '../middleware/respond.js';
 import useCollection from '../middleware/use-collection.js';
 import { ExtensionReadError, ExtensionsService } from '../services/extensions.js';
 import asyncHandler from '../utils/async-handler.js';
+import { destroyOnDisconnect } from '../utils/destroy-on-disconnect.js';
 import { getCacheControlHeader } from '../utils/get-cache-headers.js';
-import { getMilliseconds } from '../utils/get-milliseconds.js';
 import { handleRegistryError } from './utils/handle-registry-error.js';
 
 const router = express.Router();
@@ -95,14 +94,14 @@ router.get(
 			query.sort = sort[0];
 		}
 
-		if (env['MARKETPLACE_TRUST'] === 'sandbox') {
+		if (env.MARKETPLACE_TRUST === 'sandbox') {
 			query.sandbox = true;
 		}
 
 		const options: ListOptions = {};
 
-		if (env['MARKETPLACE_REGISTRY'] && typeof env['MARKETPLACE_REGISTRY'] === 'string') {
-			options.registry = env['MARKETPLACE_REGISTRY'];
+		if (env.MARKETPLACE_REGISTRY) {
+			options.registry = env.MARKETPLACE_REGISTRY;
 		}
 
 		let payload;
@@ -132,8 +131,8 @@ router.get(
 
 		const options: AccountOptions = {};
 
-		if (env['MARKETPLACE_REGISTRY'] && typeof env['MARKETPLACE_REGISTRY'] === 'string') {
-			options.registry = env['MARKETPLACE_REGISTRY'];
+		if (env.MARKETPLACE_REGISTRY) {
+			options.registry = env.MARKETPLACE_REGISTRY;
 		}
 
 		let payload;
@@ -163,8 +162,8 @@ router.get(
 
 		const options: DescribeOptions = {};
 
-		if (env['MARKETPLACE_REGISTRY'] && typeof env['MARKETPLACE_REGISTRY'] === 'string') {
-			options.registry = env['MARKETPLACE_REGISTRY'];
+		if (env.MARKETPLACE_REGISTRY) {
+			options.registry = env.MARKETPLACE_REGISTRY;
 		}
 
 		let payload;
@@ -322,13 +321,8 @@ router.get(
 		const chunk = req.params['chunk'] as string;
 		const extensionManager = getExtensionManager();
 
-		let source: ReadStream | null;
-
-		if (chunk === 'index.js') {
-			source = await extensionManager.getAppExtensionChunk();
-		} else {
-			source = await extensionManager.getAppExtensionChunk(chunk);
-		}
+		const chunkName = chunk === 'index.js' ? undefined : chunk;
+		const source = await extensionManager.getAppExtensionChunk(chunkName);
 
 		if (source === null) {
 			throw new RouteNotFoundError({ path: req.path });
@@ -336,12 +330,15 @@ router.get(
 
 		res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
 
-		res.setHeader(
-			'Cache-Control',
-			getCacheControlHeader(req, getMilliseconds(env['EXTENSIONS_CACHE_TTL']), false, false),
-		);
+		res.setHeader('Cache-Control', getCacheControlHeader(req, env.EXTENSIONS_CACHE_TTL, false, false));
 
 		res.setHeader('Vary', 'Origin, Cache-Control');
+
+		// Clean up the source stream if the client disconnects, or is already gone
+		if (destroyOnDisconnect(res, () => source.destroy())) {
+			return;
+		}
+
 		source.pipe(res);
 	}),
 );

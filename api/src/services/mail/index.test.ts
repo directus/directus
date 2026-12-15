@@ -39,11 +39,14 @@ vi.mock('../../logger/index.js', () => ({
 	}),
 }));
 
-vi.mock('fs-extra', () => ({
-	default: {
-		pathExists: vi.fn().mockResolvedValue(true),
-		readFile: vi.fn().mockResolvedValue('<html>{{projectName}}</html>'),
-	},
+vi.mock('@directus/utils/node', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@directus/utils/node')>()),
+	pathExists: vi.fn().mockResolvedValue(true),
+}));
+
+vi.mock('node:fs/promises', async (importOriginal) => ({
+	...(await importOriginal<typeof import('node:fs/promises')>()),
+	readFile: vi.fn().mockResolvedValue('<html>{{projectName}}</html>'),
 }));
 
 describe('MailService', () => {
@@ -66,6 +69,57 @@ describe('MailService', () => {
 		});
 
 		service = new MailService(mockServiceOptions);
+	});
+
+	describe('renderTemplate', () => {
+		test('should throw InvalidPayloadError for path traversal in template name', async () => {
+			vi.mocked(emitter.emitFilter).mockResolvedValue({
+				to: 'recipient@example.com',
+				subject: 'Test',
+				template: { name: '../uploads/extensions/pwn', data: {} },
+			});
+
+			await expect(
+				service.send({
+					to: 'recipient@example.com',
+					subject: 'Test',
+					template: { name: '../uploads/extensions/pwn', data: {} },
+				}),
+			).rejects.toThrow(InvalidPayloadError);
+		});
+
+		test('should throw InvalidPayloadError for absolute path in template name', async () => {
+			vi.mocked(emitter.emitFilter).mockResolvedValue({
+				to: 'recipient@example.com',
+				subject: 'Test',
+				template: { name: '/etc/passwd', data: {} },
+			});
+
+			await expect(
+				service.send({
+					to: 'recipient@example.com',
+					subject: 'Test',
+					template: { name: '/etc/passwd', data: {} },
+				}),
+			).rejects.toThrow(InvalidPayloadError);
+		});
+
+		test('should allow a valid template name', async () => {
+			vi.mocked(emitter.emitFilter).mockResolvedValue({
+				to: 'recipient@example.com',
+				subject: 'Test',
+				template: { name: 'password-reset', data: {} },
+			});
+
+			// pathExists returns true (mocked at top), so it renders the mocked readFile result
+			await expect(
+				service.send({
+					to: 'recipient@example.com',
+					subject: 'Test',
+					template: { name: 'password-reset', data: {} },
+				}),
+			).resolves.not.toThrow();
+		});
 	});
 
 	describe('send', () => {

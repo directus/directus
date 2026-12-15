@@ -1,5 +1,4 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import type { Folder, PrimaryKey } from '@directus/types';
 import { toArray } from '@directus/utils';
 import { z } from 'zod';
@@ -8,15 +7,15 @@ import { requireText } from '../../../utils/require-text.js';
 import { defineTool } from '../define-tool.js';
 import {
 	FolderItemInputSchema,
+	FolderItemOutputSchema,
 	FolderItemValidateSchema,
 	PrimaryKeyInputSchema,
+	PrimaryKeyOutputSchema,
 	PrimaryKeyValidateSchema,
 	QueryInputSchema,
 	QueryValidateSchema,
 } from '../schema.js';
 import { buildSanitizedQueryFromArgs } from '../utils.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const FoldersValidateSchema = z.discriminatedUnion('action', [
 	z.strictObject({
@@ -48,14 +47,24 @@ const FoldersInputSchema = z.object({
 	data: z.array(FolderItemInputSchema).optional(),
 });
 
-export const folders = defineTool<z.infer<typeof FoldersValidateSchema>>({
+const FoldersOutputSchema = z.object({
+	data: z.union([z.array(FolderItemOutputSchema), z.array(PrimaryKeyOutputSchema), z.null()]),
+});
+
+export const folders = defineTool<z.infer<typeof FoldersValidateSchema>, z.infer<typeof FoldersOutputSchema>>({
 	name: 'folders',
-	description: requireText(resolve(__dirname, './prompt.md')),
+	description:
+		'Reads and changes Directus folders. Use to organize files or Flows into folder hierarchies or inspect existing folder records.',
+	instructions: requireText(resolve(import.meta.dirname, './prompt.md')),
+	keywords: ['directories', 'media folders', 'file organization', 'flow organization', 'parent folder'],
 	annotations: {
 		title: 'Directus - Folders',
+		destructiveHint: true,
 	},
 	inputSchema: FoldersInputSchema,
 	validateSchema: FoldersValidateSchema,
+	output: FoldersOutputSchema,
+	readOnly: (input) => input.action === 'read',
 	async handler({ args, schema, accountability }) {
 		const service = new FoldersService({
 			schema,
@@ -78,7 +87,7 @@ export const folders = defineTool<z.infer<typeof FoldersValidateSchema>>({
 
 		if (args.action === 'read') {
 			const sanitizedQuery = await buildSanitizedQueryFromArgs(args, schema, accountability);
-			let result = null;
+			let result;
 
 			if (args.keys) {
 				result = await service.readMany(args.keys, sanitizedQuery);
@@ -95,7 +104,7 @@ export const folders = defineTool<z.infer<typeof FoldersValidateSchema>>({
 		if (args.action === 'update') {
 			const sanitizedQuery = await buildSanitizedQueryFromArgs(args, schema, accountability);
 
-			let updatedKeys: PrimaryKey[] = [];
+			let updatedKeys: PrimaryKey[];
 
 			if (Array.isArray(args.data)) {
 				updatedKeys = await service.updateBatch(args.data);

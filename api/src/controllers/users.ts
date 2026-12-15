@@ -191,7 +191,7 @@ router.patch(
 			schema: req.schema,
 		});
 
-		let keys: PrimaryKey[] = [];
+		let keys: PrimaryKey[];
 
 		if (Array.isArray(req.body)) {
 			keys = await service.updateBatch(req.body);
@@ -299,7 +299,16 @@ router.post(
 			schema: req.schema,
 		});
 
-		await service.inviteUser(req.body.email, req.body.role, req.body.invite_url || null);
+		try {
+			await service.inviteUser(req.body.email, req.body.role, req.body.invite_url || null);
+		} catch (error) {
+			if (isDirectusError(error, ErrorCode.Forbidden)) {
+				return next();
+			}
+
+			throw error;
+		}
+
 		return next();
 	}),
 	respond,

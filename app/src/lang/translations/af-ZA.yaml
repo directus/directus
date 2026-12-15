@@ -137,6 +137,7 @@ fields:
     ip: IP Adres
   directus_collections:
     collection: Versameling
+    status: Status
   directus_files:
     title: Titel
     description: Beskrywing
@@ -237,6 +238,8 @@ triggers:
   webhook:
     method: Metode
 operations:
+  ai-text:
+    files: Lêers
   log:
     message: Boodskap
   mail:

@@ -443,6 +443,7 @@ functions:
   minute: Minut
   second: Sekund
   count: Antal
+  json: JSON
 date-fns_date: PPP
 date-fns_time: 'H:mm:ss a'
 date-fns_time_no_seconds: 'HH:mm a'
@@ -737,6 +738,7 @@ operators:
   nintersects: Skærer ikke
   intersects_bbox: Grænsefelt til skæring
   nintersects_bbox: Grænsefeltet skærer ikke op
+  json: JSON
   regex: Matcher RegExp
 custom_validation_message: Brugerdefineret Valideringsbesked
 loading: Indlæser...
@@ -917,12 +919,15 @@ wysiwyg_options:
   bullist: Kugle liste
   numlist: Nummereret liste
   hr: Horisontal regel
+  insertdatetime_date: Dato
+  insertdatetime_time: Tid
   link: Tilføj/Rediger link
   unlink: Fjern link
   media: Tilføj/Rediger medie
   image: Tilføj/Rediger billede
   copy: Kopiér
   cut: Klip
+  default: Standard
   paste: Indsæt
   heading: Overskrift
   h1: Overskrift 1
@@ -945,6 +950,8 @@ wysiwyg_options:
   source_code: Rediger kildekode
   fullscreen: Fuld skærm
   directionality: Retningslinjer
+  ltr: Venstre mod højre
+  rtl: Højre mod venstre
 dropdown: Rulleliste
 choices: Valgmuligheder
 choices_option_configured_incorrectly: Valg konfigureret forkert
@@ -1044,6 +1051,7 @@ fields:
     collection: Samling
     icon: Ikon
     note: Kommentar
+    status: Status
     color: Farve
     display_template: Vis skabelon
     hidden: Skjult
@@ -1341,6 +1349,7 @@ forgot_password: Glemt adgangskode
 hidden: Skjult
 hidden_in_group: Skjult i {group}
 icon: Ikon
+image: Billede
 info: Info
 normal: Normal
 success: Succes
@@ -1599,6 +1608,8 @@ interfaces:
   select-radio:
     radio-buttons: Radioknapper
     description: Vælg et af flere valg
+  system-file-image:
+    image: Billede
   list:
     repeater: Gentager
     description: Opret flere indgange af samme struktur
@@ -1609,6 +1620,7 @@ interfaces:
     field_note_placeholder: Indtast felt note...
     incompatible_data: De aktuelle data er ikke kompatible med gentager-grænsefladen og vil blive tilsidesat, når du tilføjer elementer til gentager
     interface_group: Grænsefladeindstillinger
+    edit_mode_inline: Indlejret
   slider:
     slider: Skyder
     description: Vælg et nummer ved hjælp af en skyder
@@ -1678,8 +1690,8 @@ interfaces:
     wysiwyg: WYSIWYG
     description: En brødtekst redigeringsværktøj som skriver HTML-indhold
     toolbar: Værktøjslinje
+    extensions: Udvidelser
     custom_formats: Brugerdefinerede formater
-    options_override: Tilsidesæt
     folder_note: Mappe for uploadede filer. Påvirker ikke eksisterende filer.
     imageToken: Statisk Adgangstoken
     imageToken_label: Statisk adgangstoken er vedlagt aktivernes URL
@@ -2000,6 +2012,16 @@ a_flow_uuid: Vælg et flow, der skal udløses...
 any_string_or_json: Enhver streng eller JSON...
 item_payload_placeholder: Dette er den JSON, der bruges til at opdatere elementets feltværdier...
 operations:
+  ai-image:
+    background: Baggrund
+    emit_events: Udsende begivenheder
+    starting_points:
+      icon: Ikon
+  ai-text:
+    files: Filer
+    type_text: Tekst
+    view_fields: Felter
+    view_json: JSON
   condition:
     name: Betingelse
   exec:

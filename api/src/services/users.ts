@@ -1,4 +1,4 @@
-import { performance } from 'perf_hooks';
+import { performance } from 'node:perf_hooks';
 import { USER_INACTIVE_LICENSE_STATUS } from '@directus/constants';
 import { useEnv } from '@directus/env';
 import { ForbiddenError, InvalidInviteError, InvalidPayloadError, RecordNotUniqueError } from '@directus/errors';
@@ -16,12 +16,12 @@ import { FailedValidationError, joiValidationErrorItemToErrorExtensions } from '
 import Joi from 'joi';
 import jwt from 'jsonwebtoken';
 import { isEmpty } from 'lodash-es';
-import type { StringValue } from 'ms';
 import { clearSystemCache } from '../cache.js';
 import { DEFAULT_AUTH_PROVIDER } from '../constants.js';
 import getDatabase from '../database/index.js';
 import { getEntitlementManager } from '../license/index.js';
 import { useLogger } from '../logger/index.js';
+import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { validateRemainingAdminUsers } from '../permissions/modules/validate-remaining-admin/validate-remaining-admin-users.js';
 import { createDefaultAccountability } from '../permissions/utils/create-default-accountability.js';
 import { getSecret } from '../utils/get-secret.js';
@@ -156,11 +156,11 @@ export class UsersService extends ItemsService {
 		const payload = { email, scope: 'invite' };
 
 		const token = jwt.sign(payload, getSecret(), {
-			expiresIn: env['USER_INVITE_TOKEN_TTL'] as StringValue | number,
+			expiresIn: Math.floor(env.USER_INVITE_TOKEN_TTL / 1000),
 			issuer: 'directus',
 		});
 
-		return (url ? new Url(url) : new Url(env['PUBLIC_URL'] as string).addPath('admin', 'accept-invite'))
+		return (url ? new Url(url) : new Url(env.PUBLIC_URL).addPath('admin', 'accept-invite'))
 			.setQuery('token', token)
 			.toString();
 	}
@@ -368,6 +368,18 @@ export class UsersService extends ItemsService {
 	 * Delete multiple users by primary key
 	 */
 	override async deleteMany(keys: PrimaryKey[], opts: MutationOptions = {}): Promise<PrimaryKey[]> {
+		if (this.accountability) {
+			await validateAccess(
+				{
+					collection: 'directus_users',
+					action: 'delete',
+					accountability: this.accountability,
+					primaryKeys: keys,
+				},
+				{ knex: this.knex, schema: this.schema },
+			);
+		}
+
 		if (opts?.onRequireUserIntegrityCheck) {
 			opts.onRequireUserIntegrityCheck(opts?.userIntegrityCheckFlags ?? UserIntegrityCheckFlag.None);
 		} else {
@@ -396,7 +408,7 @@ export class UsersService extends ItemsService {
 		const opts: MutationOptions = {};
 
 		try {
-			if (url && isUrlAllowed(url, env['USER_INVITE_URL_ALLOW_LIST'] as string) === false) {
+			if (url && isUrlAllowed(url, env.USER_INVITE_URL_ALLOW_LIST) === false) {
 				throw new InvalidPayloadError({ reason: `URL "${url}" can't be used to invite users` });
 			}
 		} catch (err: any) {
@@ -473,16 +485,13 @@ export class UsersService extends ItemsService {
 	}
 
 	async registerUser(input: RegisterUserInput) {
-		if (
-			input.verification_url &&
-			isUrlAllowed(input.verification_url, env['USER_REGISTER_URL_ALLOW_LIST'] as string) === false
-		) {
+		if (input.verification_url && isUrlAllowed(input.verification_url, env.USER_REGISTER_URL_ALLOW_LIST) === false) {
 			throw new InvalidPayloadError({
 				reason: `URL "${input.verification_url}" can't be used to verify registered users`,
 			});
 		}
 
-		const STALL_TIME = env['REGISTER_STALL_TIME'] as number;
+		const STALL_TIME = env.REGISTER_STALL_TIME;
 		const timeStart = performance.now();
 		const serviceOptions: AbstractServiceOptions = { accountability: this.accountability, schema: this.schema };
 		const settingsService = new SettingsService(serviceOptions);
@@ -536,30 +545,34 @@ export class UsersService extends ItemsService {
 
 		if (hasEmailVerification) {
 			const mailService = new MailService(serviceOptions);
-			const payload = { email: input.email, scope: 'pending-registration' };
+
+			// Prefer stored email on existing, it can differ from the provided one depending on the database collation
+			const verificationEmail = user?.email ?? input.email;
+
+			const payload = { email: verificationEmail, scope: 'pending-registration' };
 
 			const token = jwt.sign(payload, getSecret(), {
-				expiresIn: env['EMAIL_VERIFICATION_TOKEN_TTL'] as StringValue | number,
+				expiresIn: Math.floor(env.EMAIL_VERIFICATION_TOKEN_TTL / 1000),
 				issuer: 'directus',
 			});
 
 			const verificationUrl = (
 				input.verification_url
 					? new Url(input.verification_url)
-					: new Url(env['PUBLIC_URL'] as string).addPath('users', 'register', 'verify-email')
+					: new Url(env.PUBLIC_URL).addPath('users', 'register', 'verify-email')
 			)
 				.setQuery('token', token)
 				.toString();
 
 			mailService
 				.send({
-					to: input.email,
+					to: verificationEmail,
 					subject: 'Verify your email address', // TODO: translate after theres support for internationalized emails
 					template: {
 						name: 'user-registration',
 						data: {
 							url: verificationUrl,
-							email: input.email,
+							email: verificationEmail,
 							first_name,
 							last_name,
 						},
@@ -596,7 +609,7 @@ export class UsersService extends ItemsService {
 		const STALL_TIME = 500;
 		const timeStart = performance.now();
 
-		if (url && isUrlAllowed(url, env['PASSWORD_RESET_URL_ALLOW_LIST'] as string) === false) {
+		if (url && isUrlAllowed(url, env.PASSWORD_RESET_URL_ALLOW_LIST) === false) {
 			throw new InvalidPayloadError({ reason: `URL "${url}" can't be used to reset passwords` });
 		}
 
@@ -621,7 +634,7 @@ export class UsersService extends ItemsService {
 		const payload = { email: user.email, scope: 'password-reset', hash: getSimpleHash('' + user.password) };
 		const token = jwt.sign(payload, getSecret(), { expiresIn: '1d', issuer: 'directus' });
 
-		const acceptUrl = (url ? new Url(url) : new Url(env['PUBLIC_URL'] as string).addPath('admin', 'reset-password'))
+		const acceptUrl = (url ? new Url(url) : new Url(env.PUBLIC_URL).addPath('admin', 'reset-password'))
 			.setQuery('token', token)
 			.toString();
 

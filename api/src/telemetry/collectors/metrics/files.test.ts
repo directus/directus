@@ -5,13 +5,11 @@ import { FilesService } from '../../../services/files.js';
 import { collectFileMetrics } from './files.js';
 
 vi.mock('../../../services/files.js', () => ({
-	FilesService: vi.fn().mockImplementation(() => ({
-		readByQuery: vi.fn().mockResolvedValue([]),
-	})),
-}));
-
-vi.mock('../../utils/stats.js', () => ({
-	emptyDistribution: vi.fn().mockReturnValue({ min: 0, max: 0, median: 0, mean: 0 }),
+	FilesService: vi.fn().mockImplementation(function () {
+		return {
+			readByQuery: vi.fn().mockResolvedValue([]),
+		};
+	}),
 }));
 
 afterEach(() => {
@@ -25,7 +23,7 @@ describe('collectFileMetrics', () => {
 	test('returns zero totals when no files exist', async () => {
 		const result = await collectFileMetrics(mockDb, mockSchema);
 		expect(result.count).toBe(0);
-		expect(result.size).toBeDefined();
+		expect(result.size).toStrictEqual({ sum: 0, min: 0, max: 0, mean: 0 });
 	});
 
 	test('initialises all MIME groups', async () => {
@@ -39,21 +37,20 @@ describe('collectFileMetrics', () => {
 	});
 
 	test('groups unknown MIME prefixes under other', async () => {
-		vi.mocked(FilesService).mockImplementation(
-			() =>
-				({
-					readByQuery: vi.fn().mockResolvedValue([
-						{
-							type: 'weird/format',
-							countDistinct: { id: 5 },
-							sum: { filesize: 1500 },
-							min: { filesize: 100 },
-							max: { filesize: 500 },
-							avg: { filesize: 300 },
-						},
-					]),
-				}) as any,
-		);
+		vi.mocked(FilesService).mockImplementation(function () {
+			return {
+				readByQuery: vi.fn().mockResolvedValue([
+					{
+						type: 'weird/format',
+						countDistinct: { id: 5 },
+						sum: { filesize: 1500 },
+						min: { filesize: 100 },
+						max: { filesize: 500 },
+						avg: { filesize: 300 },
+					},
+				]),
+			} as any;
+		});
 
 		const result = await collectFileMetrics(mockDb, mockSchema);
 		expect(result.types['other']!.count).toBe(5);
@@ -61,29 +58,28 @@ describe('collectFileMetrics', () => {
 	});
 
 	test('computes overall totals from grouped results', async () => {
-		vi.mocked(FilesService).mockImplementation(
-			() =>
-				({
-					readByQuery: vi.fn().mockResolvedValue([
-						{
-							type: 'image/png',
-							countDistinct: { id: 3 },
-							sum: { filesize: 900 },
-							min: { filesize: 100 },
-							max: { filesize: 500 },
-							avg: { filesize: 300 },
-						},
-						{
-							type: 'text/plain',
-							countDistinct: { id: 2 },
-							sum: { filesize: 200 },
-							min: { filesize: 50 },
-							max: { filesize: 150 },
-							avg: { filesize: 100 },
-						},
-					]),
-				}) as any,
-		);
+		vi.mocked(FilesService).mockImplementation(function () {
+			return {
+				readByQuery: vi.fn().mockResolvedValue([
+					{
+						type: 'image/png',
+						countDistinct: { id: 3 },
+						sum: { filesize: 900 },
+						min: { filesize: 100 },
+						max: { filesize: 500 },
+						avg: { filesize: 300 },
+					},
+					{
+						type: 'text/plain',
+						countDistinct: { id: 2 },
+						sum: { filesize: 200 },
+						min: { filesize: 50 },
+						max: { filesize: 150 },
+						avg: { filesize: 100 },
+					},
+				]),
+			} as any;
+		});
 
 		const result = await collectFileMetrics(mockDb, mockSchema);
 		expect(result.count).toBe(5);
@@ -93,5 +89,19 @@ describe('collectFileMetrics', () => {
 		expect(result.size.mean).toBe(220);
 		expect(result.types['image']!.size.sum).toBe(900);
 		expect(result.types['text']!.size.sum).toBe(200);
+		expect(result.size).not.toHaveProperty('median');
+		expect(result.types['image']!.size).not.toHaveProperty('median');
+	});
+
+	test('reads without emitting events', async () => {
+		const readByQuery = vi.fn().mockResolvedValue([]);
+
+		vi.mocked(FilesService).mockImplementation(function () {
+			return { readByQuery } as any;
+		});
+
+		await collectFileMetrics(mockDb, mockSchema);
+
+		expect(readByQuery).toHaveBeenCalledWith(expect.anything(), { emitEvents: false });
 	});
 });

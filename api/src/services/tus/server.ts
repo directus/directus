@@ -4,10 +4,10 @@
  * https://tus.io/
  */
 import { useEnv } from '@directus/env';
+import { isDirectusError } from '@directus/errors';
 import type { Driver, TusDriver } from '@directus/storage';
 import { supportsTus } from '@directus/storage';
 import type { Accountability, File, SchemaOverview } from '@directus/types';
-import { toArray } from '@directus/utils';
 import { Server } from '@tus/server';
 import { pick } from 'lodash-es';
 import { FILE_UPLOADS, RESUMABLE_UPLOADS } from '../../constants.js';
@@ -28,7 +28,7 @@ type Context = {
 async function createTusStore(context: Context) {
 	const env = useEnv();
 	const storage = await getStorage();
-	const location = toArray(env['STORAGE_LOCATIONS'] as string)[0]!;
+	const location = env.STORAGE_LOCATIONS[0]!;
 	const driver: Driver | TusDriver = storage.location(location);
 
 	if (!supportsTus(driver)) {
@@ -52,7 +52,7 @@ export async function createTusServer(context: Context): Promise<[Server, () => 
 		path: '/files/tus',
 		datastore: store,
 		locker: getTusLocker(),
-		...(FILE_UPLOADS.MAX_SIZE !== null && { maxSize: FILE_UPLOADS.MAX_SIZE }),
+		...(FILE_UPLOADS.MAX_SIZE !== undefined && { maxSize: FILE_UPLOADS.MAX_SIZE }),
 		async onUploadFinish(_req: any, upload) {
 			const schema = await getSchema();
 
@@ -69,47 +69,34 @@ export async function createTusServer(context: Context): Promise<[Server, () => 
 
 			if (!file) return {};
 
-			let fileData;
+			const targetId = upload.metadata!['id']!;
+			const isReplacement = targetId !== file.id;
 
-			// update metadata when file is replaced
-			if (file.tus_data?.['metadata']?.['replace_id']) {
-				const newFile = await service.readOne(file.tus_data['metadata']['replace_id']);
-				const updateFields = pick(file, ['filename_download', 'filesize', 'type']);
+			let targetFile: File;
+			let uploadFields: Partial<File>;
 
-				const metadata = await extractMetadata(newFile.storage, {
-					...newFile,
-					...updateFields,
-				});
-
-				await service.updateOne(file.tus_data['metadata']['replace_id'], {
-					...updateFields,
-					...metadata,
-				});
-
-				fileData = {
-					...newFile,
-					...updateFields,
-					...metadata,
-					id: file.tus_data['metadata']['replace_id'],
-				};
-
-				await service.deleteOne(file.id);
+			if (isReplacement) {
+				targetFile = await service.readOne(targetId);
+				uploadFields = pick(file, ['filename_download', 'filesize', 'type']);
 			} else {
-				const metadata = await extractMetadata(file.storage, file);
-
-				await service.updateOne(file.id, {
-					...metadata,
-					tus_id: null,
-					tus_data: null,
-				});
-
-				fileData = {
-					...file,
-					...metadata,
-					tus_id: null,
-					tus_data: null,
-				};
+				targetFile = file;
+				// on create, clear tus tracking fields to avoid cleanup
+				uploadFields = { tus_id: null, tus_data: null };
 			}
+
+			const metadata = await extractMetadata(targetFile.storage, { ...targetFile, ...uploadFields });
+
+			const fileUpdates = { ...uploadFields, ...metadata, uploaded_on: new Date().toISOString() };
+
+			await service.updateOne(targetId, fileUpdates);
+
+			// Remove the tmp db record created for replacement
+			if (isReplacement) {
+				await service.deleteOne(file.id);
+			}
+
+			// Reconstruct full data for event payload
+			const fileData = { ...targetFile, ...fileUpdates, id: targetId };
 
 			emitter.emitAction(
 				'files.upload',
@@ -131,12 +118,19 @@ export async function createTusServer(context: Context): Promise<[Server, () => 
 				},
 			};
 		},
-		generateUrl(_req, opts) {
-			return env['PUBLIC_URL'] + '/files/tus/' + opts.id;
+		onResponseError(_req, err) {
+			if (isDirectusError(err)) {
+				return { status_code: err.status, body: err.message + '\n' };
+			}
+
+			return;
 		},
-		allowedHeaders: env['CORS_ALLOWED_HEADERS'] as string[],
-		exposedHeaders: env['CORS_EXPOSED_HEADERS'] as string[],
-		relativeLocation: String(env['PUBLIC_URL']).startsWith('http'),
+		generateUrl(_req, opts) {
+			return env.PUBLIC_URL + '/files/tus/' + opts.id;
+		},
+		allowedHeaders: env.CORS_ALLOWED_HEADERS,
+		exposedHeaders: env.CORS_EXPOSED_HEADERS,
+		relativeLocation: env.PUBLIC_URL.startsWith('http'),
 	});
 
 	return [server, cleanup];

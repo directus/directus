@@ -180,8 +180,6 @@ logoutReason:
   SESSION_EXPIRED: Danişîn bi dawî bû
 public_label: Giştî
 public_description: Kontrol dike ka kîjan daneyên API bêyî rastpêkirin hene.
-public_role_info: >-
-  Rola giştî kontrol dike ka kîjan daneyên API ji bo bikarhênerên nerastpêkirî an bêrol hene. Daxwazên bi rola giştî nikarin gihîştina sepan an rêveberiyê hebin. Heke gihîştina sepan an rêveberiyê ji polîtîkayekê re were dayîn ku ji rola giştî re hatiye dayîn, ew dê were paşguhkirin.
 admin_description: Rola rêveberiyê ya destpêkê bi gihîştina bêsînor a Sepan/API.
 admin_policy_description: Polîtîkaya rêveberiyê ya destpêkê bi gihîştina bêsînor a Sepan/API.
 no_description: Danasîn tine...
@@ -502,6 +500,7 @@ functions:
   minute: Deqîqe
   second: Saniye
   count: Hejmar
+  json: JSON
 date-fns_date: PPP
 date-fns_time: 'h:mm:ss a'
 date-fns_time_no_seconds: 'h:mm a'
@@ -678,6 +677,8 @@ file_moved: Pel Hat Veguhastin
 collection_created: Koleksiyon Hate Afirandin
 modified_on: Guherti di
 card_size: Mezinahiya Kartê
+small: Biçûk
+large: Mezin
 sort_field: Qada Rêzkirinê
 add_sort_field: Qada Rêzkirinê Zêde Bike
 sort: Rêz Bike
@@ -843,6 +844,7 @@ operators:
   nintersects: Naqelişe
   intersects_bbox: Qutiya sînordar diqelişe
   nintersects_bbox: Qutiya sînordar naqelişe
+  json: JSON
   regex: Bi RegExp re lihev dike
 custom_validation_message: Peyama Rastkirina Taybet
 loading: Tê barkirin...
@@ -1062,12 +1064,15 @@ wysiwyg_options:
   bullist: Lîsteya Xalî
   numlist: Lîsteya Hejmarkirî
   hr: Xêza Asoyî
+  insertdatetime_date: Dîrok
+  insertdatetime_time: Dem
   link: Girêdanê Zêde Bike/Biguherîne
   unlink: Girêdanê Rake
   media: Medyayê Zêde Bike/Biguherîne
   image: Wêneyê Zêde Bike/Biguherîne
   copy: Kopî Bike
   cut: Jê Bike
+  default: Standard
   paste: Pêveke
   heading: Sernav
   h1: Sernav 1
@@ -1090,6 +1095,8 @@ wysiwyg_options:
   source_code: Çavkaniyê Biguherîne
   fullscreen: Ekrana Tije
   directionality: Alîgirî
+  ltr: Çep-bo-Rast
+  rtl: Rast-bo-Çep
   lazy_loading: Wêneyê Tembel-Bar Bike
   lazy_loading_label: Tembel-Barkirinê Çalak Bike
 dropdown: Dropdown
@@ -1129,7 +1136,6 @@ licensing:
     collections: Koleksiyon
     flows: Herikîn
 settings_appearance: Xuyang
-settings_flows: Herikîn
 settings_system_logs: Têketinên Pergalê
 settings_presets: Nîşank
 settings_translations: Wergerîn
@@ -1225,6 +1231,7 @@ fields:
     collection: Koleksiyon
     icon: Îkon
     note: Not
+    status: Rewş
     color: Reng
     display_template: Şablona Nîşanê
     hidden: Veşartî
@@ -1589,6 +1596,7 @@ forgot_password: Şîfre Hate Jibîrkirin
 hidden: Veşartî
 hidden_in_group: Di {group} de veşartî
 icon: Îkon
+image: Wêne
 info: Agahî
 normal: Asayî
 success: Serkeftî
@@ -1879,6 +1887,8 @@ interfaces:
   select-radio:
     radio-buttons: Bişkokên Radyoyê
     description: Yek ji çend bijaran hilbijêre
+  system-file-image:
+    image: Wêne
   list:
     repeater: Dubareker
     description: Çend têketinên heman şêweyî biafirîne
@@ -1890,6 +1900,7 @@ interfaces:
     incompatible_data: Daneyên heyî bi navrûya dubarekê re ne lihev in û dema ku hêman li dubarekê tên zêdekirin dê werin guhertin
     interface_group: Vebijêrkên Navrûyê
     display_group: Vebijêrkên Nîşandanê
+    edit_mode_inline: Navxêz
   slider:
     slider: Lîstik
     description: Hejmarek bi lîstikê hilbijêre
@@ -1962,10 +1973,8 @@ interfaces:
     wysiwyg: WYSIWYG
     description: Edîtorek nivîsa dewlemend a ku naveroka HTML dinivîse
     toolbar: Darika Amûran
+    extensions: Pêvek
     custom_formats: Formatên Taybet
-    custom_formats_note: Lîsteya Formatên Naveroka TinyMCE. Ji bo bêtir agahdariyê, belgeya TinyMCE ya derbarê [Formata Naveroka](https://www.tiny.cloud/docs/tinymce/latest/content-formatting/) binêre.
-    options_override: Serdabiriya Vebijêrkan
-    options_override_note: Mifteyen Formatkarina Bikarhêner a TinyMCE û nirxên wan. Ji bo bêtir agahdariyê, belgeya TinyMCE ya derbarê [Vebijêrkên Formatkarina Bikarhêner](https://www.tiny.cloud/docs/tinymce/latest/user-formatting-options/) binêre.
     folder_note: Peldank ji bo pelên barkirî. Bandorê li pelên heyî nake.
     imageToken: Tokena Gihîştina Girtî
     imageToken_label: Tokena gihîştina girtî li URLa tiştê tê zêdekirin
@@ -2336,6 +2345,16 @@ a_flow_uuid: Herikînekê hilbijêre ji bo tetîkkirinê...
 any_string_or_json: Her rêzek an JSON...
 item_payload_placeholder: Ev e JSONa ku tê bikaranîn ji bo nûkirina nirxên qadê yên hêmanê...
 operations:
+  ai-image:
+    background: Paş
+    emit_events: Bûyeran Derxe
+    starting_points:
+      icon: Îkon
+  ai-text:
+    files: Pel
+    type_text: Nivîs
+    view_fields: Qad
+    view_json: JSON
   condition:
     name: Merc
   exec:

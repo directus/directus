@@ -1,3 +1,5 @@
+import { Agent as HttpAgent } from 'node:http';
+import { Agent as HttpsAgent } from 'node:https';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import type { HeadObjectCommandOutput } from '@aws-sdk/client-s3';
@@ -29,7 +31,7 @@ import {
 	randGitShortSha as randUnique,
 	randWord,
 } from '@ngneat/falso';
-import { NodeHttpHandler } from '@smithy/node-http-handler';
+import { NodeHttpHandler, type NodeHttpHandlerOptions } from '@smithy/node-http-handler';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DriverS3Config } from './index.js';
 import { DriverS3 } from './index.js';
@@ -39,6 +41,9 @@ vi.mock('@directus/utils');
 vi.mock('@aws-sdk/client-s3');
 vi.mock('@aws-sdk/lib-storage');
 vi.mock('node:path');
+vi.mock('@smithy/node-http-handler');
+vi.mock('node:http');
+vi.mock('node:https');
 
 let sample: {
 	config: DriverS3Config & Required<Pick<DriverS3Config, 'key' | 'secret' | 'root' | 'region' | 'forcePathStyle'>>;
@@ -117,6 +122,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.resetAllMocks();
+	vi.unstubAllEnvs();
 });
 
 describe('#constructor', () => {
@@ -167,7 +173,6 @@ describe('#constructor', () => {
 
 describe('#getClient', () => {
 	// The constructor calls getClient(), so we don't have to call it separately
-
 	test('Throws error if key defined but secret missing', () => {
 		try {
 			new DriverS3({ key: 'key', bucket: 'bucket' });
@@ -291,6 +296,79 @@ describe('#getClient', () => {
 			requestHandler: expect.any(NodeHttpHandler),
 		});
 	});
+
+	test('defaults the request handler timeouts and agent options', () => {
+		new DriverS3({ bucket: 'bucket' });
+
+		const [handlerOptions] = vi.mocked(NodeHttpHandler).mock.calls.at(-1)!;
+		const { connectionTimeout, socketTimeout } = handlerOptions as NodeHttpHandlerOptions;
+
+		const agentOptions = { maxSockets: 500, keepAlive: true, proxyEnv: expect.any(Object) };
+
+		expect({ connectionTimeout, socketTimeout }).toEqual({ connectionTimeout: 5000, socketTimeout: 120000 });
+		expect(HttpAgent).toHaveBeenLastCalledWith(agentOptions);
+		expect(HttpsAgent).toHaveBeenLastCalledWith(agentOptions);
+	});
+
+	test('takes the request handler timeouts and agent options from the driver config', () => {
+		new DriverS3({
+			bucket: 'bucket',
+			connectionTimeout: 30000,
+			socketTimeout: 60000,
+			maxSockets: 10,
+			keepAlive: false,
+		});
+
+		const [handlerOptions] = vi.mocked(NodeHttpHandler).mock.calls.at(-1)!;
+		const { connectionTimeout, socketTimeout } = handlerOptions as NodeHttpHandlerOptions;
+
+		const agentOptions = { maxSockets: 10, keepAlive: false, proxyEnv: expect.any(Object) };
+
+		expect({ connectionTimeout, socketTimeout }).toEqual({ connectionTimeout: 30000, socketTimeout: 60000 });
+		expect(HttpAgent).toHaveBeenLastCalledWith(agentOptions);
+		expect(HttpsAgent).toHaveBeenLastCalledWith(agentOptions);
+	});
+
+	test('passes only the proxy variables from the environment to the agents', () => {
+		vi.stubEnv('HTTPS_PROXY', 'http://proxy:3128');
+		vi.stubEnv('NO_PROXY', 'minio');
+		vi.stubEnv('SECRET', 'secret');
+
+		new DriverS3({ bucket: 'bucket' });
+
+		for (const Agent of [HttpAgent, HttpsAgent]) {
+			const [agentOptions] = vi.mocked(Agent).mock.calls.at(-1)!;
+
+			expect(agentOptions?.proxyEnv).toMatchObject({ HTTPS_PROXY: 'http://proxy:3128', NO_PROXY: 'minio' });
+			expect(agentOptions?.proxyEnv).not.toHaveProperty('SECRET');
+		}
+	});
+
+	test('falls back to the lowercase proxy variables, with uppercase taking precedence', () => {
+		vi.stubEnv('HTTPS_PROXY', 'http://proxy:3128');
+		vi.stubEnv('https_proxy', 'http://other-proxy:3128');
+		vi.stubEnv('NO_PROXY', undefined);
+		vi.stubEnv('no_proxy', 'minio');
+
+		new DriverS3({ bucket: 'bucket' });
+
+		const [agentOptions] = vi.mocked(HttpsAgent).mock.calls.at(-1)!;
+
+		expect(agentOptions?.proxyEnv).toMatchObject({ HTTPS_PROXY: 'http://proxy:3128', NO_PROXY: 'minio' });
+		expect(agentOptions?.proxyEnv).not.toHaveProperty('no_proxy');
+	});
+
+	test('falls back to HTTP_PROXY for HTTPS requests when HTTPS_PROXY is not set', () => {
+		vi.stubEnv('HTTP_PROXY', 'http://proxy:3128');
+		vi.stubEnv('HTTPS_PROXY', undefined);
+		vi.stubEnv('https_proxy', undefined);
+
+		new DriverS3({ bucket: 'bucket' });
+
+		const [agentOptions] = vi.mocked(HttpsAgent).mock.calls.at(-1)!;
+
+		expect(agentOptions?.proxyEnv).toMatchObject({ HTTPS_PROXY: 'http://proxy:3128' });
+	});
 });
 
 describe('#fullPath', () => {
@@ -385,7 +463,10 @@ describe('#read', () => {
 		const mockGetObjectCommand = {} as GetObjectCommand;
 
 		vi.mocked(driver['client'].send).mockReturnValue({ Body: sample.stream } as unknown as void);
-		vi.mocked(GetObjectCommand).mockReturnValue(mockGetObjectCommand);
+
+		vi.mocked(GetObjectCommand).mockImplementation(function () {
+			return mockGetObjectCommand;
+		} as unknown as typeof GetObjectCommand);
 
 		const stream = await driver.read(sample.path.input, { range: sample.range });
 
@@ -415,7 +496,10 @@ describe('#stat', () => {
 
 	test('Calls #send with HeadObjectCommand', async () => {
 		const mockHeadObjectCommand = {} as HeadObjectCommand;
-		vi.mocked(HeadObjectCommand).mockReturnValue(mockHeadObjectCommand);
+
+		vi.mocked(HeadObjectCommand).mockImplementation(function () {
+			return mockHeadObjectCommand;
+		} as unknown as typeof HeadObjectCommand);
 
 		await driver.stat(sample.path.input);
 
@@ -445,12 +529,34 @@ describe('#exists', () => {
 		expect(exists).toBe(true);
 	});
 
-	test('Returns false if stat throws an error', async () => {
-		vi.mocked(driver.stat).mockRejectedValue(new Error());
+	test('Returns false if the object is not found', async () => {
+		vi.mocked(driver.stat).mockRejectedValue(Object.assign(new Error(), { $metadata: { httpStatusCode: 404 } }));
 
 		const exists = await driver.exists(sample.path.input);
 
 		expect(exists).toBe(false);
+	});
+
+	/**
+	 * Reporting a timed out or rejected request as "the file isn't there" makes callers act on a wrong
+	 * answer, for example by serving a permission error for a file that does exist. A 403 is not an
+	 * answer either: HEAD has no body, so it covers rejected credentials as much as a missing object.
+	 *
+	 * Error shapes as produced by @aws-sdk/client-s3 3.928.0. A timeout carries `$metadata` without a
+	 * `httpStatusCode`.
+	 */
+	test.each([
+		['a rejected request', { $metadata: { httpStatusCode: 403 } }],
+		['the wrong region', { $metadata: { httpStatusCode: 301 } }],
+		['a server error', { $metadata: { httpStatusCode: 500 } }],
+		['a socket timeout', { name: 'TimeoutError', $metadata: { attempts: 3 } }],
+		['a refused connection', { code: 'ECONNREFUSED' }],
+	])('Throws if the lookup failed with %s', async (_, shape) => {
+		const error = Object.assign(new Error(), shape);
+
+		vi.mocked(driver.stat).mockRejectedValue(error);
+
+		await expect(driver.exists(sample.path.input)).rejects.toThrow(error);
 	});
 });
 
@@ -546,7 +652,10 @@ describe('#copy', () => {
 
 	test('Executes CopyObjectCommand', async () => {
 		const mockCommand = {} as CopyObjectCommand;
-		vi.mocked(CopyObjectCommand).mockReturnValue(mockCommand);
+
+		vi.mocked(CopyObjectCommand).mockImplementation(function () {
+			return mockCommand;
+		} as unknown as typeof CopyObjectCommand);
 
 		await driver.copy(sample.path.src, sample.path.dest);
 
@@ -658,7 +767,10 @@ describe('#write', () => {
 
 	test('Waits for upload to be done', async () => {
 		const mockUpload = { done: vi.fn() };
-		vi.mocked(Upload).mockReturnValue(mockUpload as unknown as Upload);
+
+		vi.mocked(Upload).mockImplementation(function () {
+			return mockUpload;
+		} as unknown as typeof Upload);
 
 		await driver.write(sample.path.input, sample.stream);
 
@@ -678,7 +790,10 @@ describe('#delete', () => {
 
 	test('Executes DeleteObjectCommand', async () => {
 		const mockDeleteObjectCommand = {} as DeleteObjectCommand;
-		vi.mocked(DeleteObjectCommand).mockReturnValue(mockDeleteObjectCommand);
+
+		vi.mocked(DeleteObjectCommand).mockImplementation(function () {
+			return mockDeleteObjectCommand;
+		} as unknown as typeof DeleteObjectCommand);
 
 		await driver.delete(sample.path.input);
 
@@ -701,7 +816,11 @@ describe('#list', () => {
 
 	test('Calls send with the command', async () => {
 		const mockListObjectsV2Command = {} as ListObjectsV2Command;
-		vi.mocked(ListObjectsV2Command).mockReturnValue(mockListObjectsV2Command);
+
+		vi.mocked(ListObjectsV2Command).mockImplementation(function () {
+			return mockListObjectsV2Command;
+		} as unknown as typeof ListObjectsV2Command);
+
 		vi.mocked(driver['client'].send).mockResolvedValue({} as unknown as void);
 
 		await driver.list(sample.path.input).next();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useCollection } from '@directus/composables';
 import { FieldFilter } from '@directus/types';
-import { clone, get } from 'lodash';
+import { clone, get } from 'lodash-es';
 import { computed, nextTick, onBeforeMount, ref, toRef } from 'vue';
 import InputComponent from './input-component.vue';
 import { fieldToFilter, getComparator, getField } from './utils';
@@ -269,6 +269,9 @@ function useVariableInput() {
 					'_contains',
 					'_ncontains',
 					'_icontains',
+					'_nicontains',
+					'_ieq',
+					'_nieq',
 					'_starts_with',
 					'_istarts_with',
 					'_nstarts_with',

@@ -1,10 +1,7 @@
 import type { SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { FilesService } from '../../../services/files.js';
-import type { FileSizeByType, TelemetryReport } from '../../types/report.js';
-import { emptyDistribution } from '../../utils/stats.js';
-
-type FileMetrics = TelemetryReport['metrics']['files'];
+import type { FileMetrics, FileSizeByType } from '../../types/report.js';
 
 interface GroupedFileRow {
 	type: string | null;
@@ -35,13 +32,16 @@ export async function collectFileMetrics(db: Knex, schema: SchemaOverview): Prom
 	const types: Record<string, FileSizeByType> = {};
 
 	for (const group of MIME_GROUPS) {
-		types[group] = { count: 0, size: { sum: 0, ...emptyDistribution() } };
+		types[group] = { count: 0, size: { sum: 0, min: 0, max: 0, mean: 0 } };
 	}
 
-	const grouped = (await filesService.readByQuery({
-		aggregate: { countDistinct: ['id'], sum: ['filesize'], min: ['filesize'], max: ['filesize'], avg: ['filesize'] },
-		group: ['type'],
-	})) as unknown as GroupedFileRow[];
+	const grouped = (await filesService.readByQuery(
+		{
+			aggregate: { countDistinct: ['id'], sum: ['filesize'], min: ['filesize'], max: ['filesize'], avg: ['filesize'] },
+			group: ['type'],
+		},
+		{ emitEvents: false },
+	)) as unknown as GroupedFileRow[];
 
 	let totalCount = 0;
 	let totalSum = 0;
@@ -67,7 +67,7 @@ export async function collectFileMetrics(db: Knex, schema: SchemaOverview): Prom
 		if (existing.count === 0) {
 			types[key] = {
 				count,
-				size: { sum, min, max, median: 0, mean: Math.round(mean) },
+				size: { sum, min, max, mean: Math.round(mean) },
 			};
 		} else {
 			const prevCount = existing.count;
@@ -85,7 +85,6 @@ export async function collectFileMetrics(db: Knex, schema: SchemaOverview): Prom
 			sum: totalSum,
 			min: totalCount > 0 ? totalMin : 0,
 			max: totalMax,
-			median: 0,
 			mean: totalCount > 0 ? Math.round(totalSum / totalCount) : 0,
 		},
 		types,

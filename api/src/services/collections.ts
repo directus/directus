@@ -69,16 +69,25 @@ export class CollectionsService {
 
 		if (!('collection' in payload)) throw new InvalidPayloadError({ reason: `"collection" is required` });
 
-		if (typeof payload.collection !== 'string' || payload.collection === '') {
+		if (typeof payload.collection !== 'string' || payload.collection.trim() === '') {
 			throw new InvalidPayloadError({ reason: `"collection" must be a non-empty string` });
 		}
 
+		// Reject rather than trim: knex trims table identifiers, so a padded name would mismatch between `directus_collections.collection` and table name
+		if (payload.collection !== payload.collection.trim()) {
+			throw new InvalidPayloadError({ reason: `"collection" can't start or end with whitespace` });
+		}
+
 		if (payload.collection.startsWith('directus_')) {
-			throw new InvalidPayloadError({ reason: `Collections can't start with "directus_"` });
+			throw new InvalidPayloadError({ reason: `"collection" can't start with "directus_"` });
 		}
 
 		if (payload.collection.includes('/')) {
-			throw new InvalidPayloadError({ reason: `Collection name can't contain "/"` });
+			throw new InvalidPayloadError({ reason: `"collection" can't contain "/"` });
+		}
+
+		if (!payload.schema && !payload.meta) {
+			throw new InvalidPayloadError({ reason: `"schema" or "meta" is required` });
 		}
 
 		if (payload.schema && payload.meta && (!('status' in payload.meta) || payload.meta.status === 'active')) {
@@ -322,7 +331,7 @@ export class CollectionsService {
 	 * Read all collections. Currently doesn't support any query.
 	 */
 	async readByQuery(): Promise<Collection[]> {
-		const env = useEnv();
+		const { DB_EXCLUDE_TABLES } = useEnv();
 
 		const collectionsItemsService = new ItemsService('directus_collections', {
 			knex: this.knex,
@@ -399,10 +408,8 @@ export class CollectionsService {
 			}
 		}
 
-		if (env['DB_EXCLUDE_TABLES']) {
-			return collections.filter(
-				(collection) => (env['DB_EXCLUDE_TABLES'] as string[]).includes(collection.collection) === false,
-			);
+		if (DB_EXCLUDE_TABLES.length > 0) {
+			return collections.filter((collection) => DB_EXCLUDE_TABLES.includes(collection.collection) === false);
 		}
 
 		return collections;

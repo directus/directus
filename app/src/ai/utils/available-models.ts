@@ -1,4 +1,4 @@
-import type { ProviderType, StandardProviderType } from '@directus/ai';
+import { getAllowedModels, type ProviderType, type StandardProviderType } from '@directus/ai';
 import type { Settings } from '@directus/types';
 import { AI_MODELS, type AppModelDefinition, buildCustomModelDefinition, buildCustomModels } from '../models';
 
@@ -13,40 +13,18 @@ export type AIModelSettings = Pick<
 	| 'ai_openai_allowed_models'
 	| 'ai_anthropic_allowed_models'
 	| 'ai_google_allowed_models'
+	| 'ai_openrouter_models'
 >;
 
-export function getAvailableAiProviders(settings: AIModelSettings | null | undefined): ProviderType[] {
-	const providers: ProviderType[] = [];
-
-	if (settings?.ai_openai_api_key) {
-		providers.push('openai');
-	}
-
-	if (settings?.ai_anthropic_api_key) {
-		providers.push('anthropic');
-	}
-
-	if (settings?.ai_google_api_key) {
-		providers.push('google');
-	}
-
-	if (settings?.ai_openai_compatible_api_key && settings?.ai_openai_compatible_base_url) {
-		providers.push('openai-compatible');
-	}
-
-	return providers;
-}
-
-export function getAvailableModels(settings: AIModelSettings | null | undefined): AppModelDefinition[] {
-	const availableProviders = getAvailableAiProviders(settings);
+export function getAvailableModels(
+	settings: AIModelSettings | null | undefined,
+	availableProviders: ProviderType[],
+): AppModelDefinition[] {
 	const customModels = buildCustomModels(settings?.ai_openai_compatible_models ?? null);
-	const allModels = [...AI_MODELS, ...customModels];
+	const openRouterModels = buildCustomModels(settings?.ai_openrouter_models ?? null, 'openrouter');
+	const allModels = [...AI_MODELS, ...customModels, ...openRouterModels];
 
-	const allowedModelsMap: Record<StandardProviderType, string[] | null> = {
-		openai: settings?.ai_openai_allowed_models ?? null,
-		anthropic: settings?.ai_anthropic_allowed_models ?? null,
-		google: settings?.ai_google_allowed_models ?? null,
-	};
+	const allowedModelsMap = getAllowedModels(settings ?? null);
 
 	const result: AppModelDefinition[] = [];
 
@@ -118,6 +96,8 @@ export function getProviderIcon(provider: ProviderType): string {
 			return 'logo_anthropic';
 		case 'google':
 			return 'logo_google';
+		case 'openrouter':
+			return 'logo_openrouter';
 		case 'openai-compatible':
 			return 'logo_custom_provider';
 	}

@@ -180,8 +180,6 @@ logoutReason:
   SESSION_EXPIRED: دەورە بەسەرچوو
 public_label: گشتی
 public_description: کۆنتڕۆڵکردنی ئەوەی کام داتایەی API بەردەستە بەبێ ڕەسەنایەتی.
-public_role_info: >-
-  پلەی گشتی کۆنتڕۆڵی ئەوە دەکات کە چ داتایەکی API بەردەستە بۆ بەکارهێنەرە پشتڕاست نەکراوەکان یان ئەوانەی هیچ پلەیەکیان نییە. داواکاریەکانی پلەی گشتی ناتوانن دەستگەیشتنی پێگە یان بەڕێوبەریان هەبێت. ئەگەر دەستگەیشتنی پێگە یان بەڕێوبەر بۆ سیاسەتێک دانرا کە پلەی گشتی هەیبێت، ئەوا پشتگوێدەخرێن.
 admin_description: ڕۆڵی بەڕێوبەری سەرەتایی لەگەڵ دەسەڵاتی API و پێگەی بێ سنوور.
 admin_policy_description: سیاسەتی بەڕێوبەرایەتی سەرەتایی لەگەڵ دەستگەیشتنی بێ سنوری پێگە/API.
 no_description: هیچ وەسفێک نییە...
@@ -502,6 +500,7 @@ functions:
   minute: خولەک
   second: چرکە
   count: ژمارە
+  json: JSON
 date-fns_date: PPP
 date-fns_time: 'h:mm:ss a'
 date-fns_time_no_seconds: 'h:mm a'
@@ -678,6 +677,8 @@ file_moved: پەڕگە گواسترایەوە
 collection_created: کۆمەڵە دروستکرا
 modified_on: دەستکاریکرا لە
 card_size: قەبارەی کارت
+small: بچوک
+large: گەورە
 sort_field: خانەی ڕیزکردن
 add_sort_field: دانانی خانەی ڕیزکردن
 sort: ڕیزکردن
@@ -843,6 +844,7 @@ operators:
   nintersects: یەکترنابڕن
   intersects_bbox: یەکتربرین لە سندوقی سنور
   nintersects_bbox: یەکترنەبڕین لە سندوقی سنور
+  json: JSON
   regex: یەکسان دەبێت لەگەڵ RegExp
 custom_validation_message: نامەی خوازراوی سەلماندن
 loading: بارکردن...
@@ -1063,12 +1065,15 @@ wysiwyg_options:
   bullist: لیستی خاڵ
   numlist: لیستی ژمارە
   hr: یاسای ئاسۆیی
+  insertdatetime_date: ڕێکەوت
+  insertdatetime_time: کات
   link: زیادکردن/دەستکاری بەستەر
   unlink: لابردنی بەستەر
   media: زیادکردن/دەستکاری میدیا
   image: زیادکردن/دەستکاری میدیا
   copy: لەبەرگرتنەوە
   cut: بڕین
+  default: بنەڕەت
   paste: دانانەوە
   heading: سەردێڕ
   h1: سەردێڕ ١
@@ -1091,6 +1096,8 @@ wysiwyg_options:
   source_code: دەتسکاری سەرچاوەی کۆد
   fullscreen: پڕ ڕوونما
   directionality: ئاڕاستەیی
+  ltr: چەپ بۆ ڕاست
+  rtl: ڕاست بۆ چەپ
   lazy_loading: باربوونی هێواش
   lazy_loading_label: چالاککردنی باربوونی هێواش
 dropdown: لیستی داخراو
@@ -1130,7 +1137,6 @@ licensing:
     collections: کۆمەڵەکان
     flows: لێشاوەکان
 settings_appearance: ڕووکار
-settings_flows: لێشاوەکان
 settings_system_logs: تۆمارەکانی سیستەم
 settings_presets: نیشانکراوەکان
 settings_translations: وەرگێڕانەکان
@@ -1226,6 +1232,7 @@ fields:
     collection: کۆمەڵە
     icon: ئایکۆن
     note: تێبینی
+    status: دۆخەکان
     color: ڕەنگ
     display_template: پیشاندانی قاڵب
     hidden: شاراوە
@@ -1590,6 +1597,7 @@ forgot_password: تێپەڕەوشەت لەبیرکردوە
 hidden: شاراوە
 hidden_in_group: شاراوە لە {group}
 icon: ئایکۆن
+image: وێنە
 info: زانیاری
 normal: ئاسایی
 success: سەرکەوتووبوو
@@ -1880,6 +1888,8 @@ interfaces:
   select-radio:
     radio-buttons: دوگمە ڕادیۆییەکان
     description: یەکێک دیاری بکە لە چەند هەڵبژاردەیەک
+  system-file-image:
+    image: وێنە
   list:
     repeater: دوبارەکەرەوە
     description: چەندین نوسراو لەهەمان پێکهاتە دروست بکە
@@ -1891,6 +1901,7 @@ interfaces:
     incompatible_data: داتاکانی ئێستا لەگەڵ ڕووکاری دووبارەکەرەوەدا ناگونجێت و لە کاتی زیادکردنی ماددەکان بۆ دووبارەکەرەوەکە دەسڕدرێنەوە
     interface_group: بژاردەکانی ڕوکار
     display_group: بژاردەکانی نیشاندان
+    edit_mode_inline: ناوهێڵ
   slider:
     slider: سڵایدەر
     description: ژمارەیەک دیاریبکە بەبەکارهێنانی سڵایدەر
@@ -1963,10 +1974,8 @@ interfaces:
     wysiwyg: دەستکاریکەری بینراو
     description: دەستکاریکەرێکی دەوڵەمەندی دەقە بە نوسینی ناوەڕۆکی HTML
     toolbar: شریتی ئامرازەکان
+    extensions: زیادکراوەکان
     custom_formats: داڕشتنە تایبەتەکان
-    custom_formats_note: لیستی داڕشتنەکانی ناوەڕۆکی TinyMCE. سەردانی بەڵگەنامەکانی TinyMCE بکە دەربارەی [داڕشتنی ناوەڕۆک](https://www.tiny.cloud/docs/tinymce/latest/content-formatting/) بۆ زانیاری زیاتر.
-    options_override: هەڵبژاردەکانی سەرپێچی
-    options_override_note: کلیلەکانی داڕشتنی بەکارهێنەری TinyMCE و بەهاکانیان. سەردانی بەڵگەنامەکانی TinyMCE بکە دەربارەی [داڕشتنی بەکارهێنەر](https://www.tiny.cloud/docs/tinymce/latest/user-formatting-options/) بۆ زانیاری زیاتر.
     folder_note: بوخچە بۆ بارکردنی پەڕگەکان. کاریگەری نابێت لەسەر پەڕگە هەنووکەیەکان.
     imageToken: تۆکنی دەستگەیشتنی جێگیر
     imageToken_label: تۆکنی دەستڕاگەیشتن بە جێگیری لەگەڵ بەستەری یاریدەدەریەکان هاوپێچ دەکرێت
@@ -2337,6 +2346,16 @@ a_flow_uuid: لێشاوێک دیاری بکە بۆ وروژاندن...
 any_string_or_json: هەر دەقێک یان JSONێک...
 item_payload_placeholder: ئەمە ئەو JSONەیە کە بەکاردێت بۆ نوێکردنەوەی بەهاکانی خانەی مادەکە...
 operations:
+  ai-image:
+    background: پاشبنەما
+    emit_events: دەرکردنی ڕووداوەکان
+    starting_points:
+      icon: ئایکۆن
+  ai-text:
+    files: پەڕگەکان
+    type_text: نوسین
+    view_fields: خانەکان
+    view_json: JSON
   condition:
     name: مەرج
   exec:

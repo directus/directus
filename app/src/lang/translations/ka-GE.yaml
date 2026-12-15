@@ -184,8 +184,6 @@ logoutReason:
   SESSION_EXPIRED: სესიას ვადა გაუვიდა
 public_label: საჯარო
 public_description: განსაზღვრავს, რომელი API მონაცემებია ხელმისაწვდომი ავთენტიფიკაციის გარეშე.
-public_role_info: >-
-  საჯარო როლი განსაზღვრავს, რომელი API მონაცემებია ხელმისაწვდომი არაავთენტიფიცირებული ან უროლო მომხმარებლებისთვის. საჯარო როლით გაკეთებულ მოთხოვნებს არ ექნებათ წვდომა აპლიკაციასა და ადმინისტრაციულ ნაწილზე. თუ საჯარო როლისთვის განკუთვნილ პოლიტიკას მიენიჭება აპლიკაციაზე ან ადმინისტრატორზე წვდომა, ეს პარამეტრები იგნორირებული იქნება.
 admin_description: საწყისი ადმინისტრაციული როლი, აპლიკაციასა და API-ზე შეუზღუდავი წვდომით.
 admin_policy_description: საწყისი ადმინისტრაციული პოლიტიკა, აპლიკაციასა და API-ზე შეუზღუდავი წვდომით.
 no_description: აღწერის გარეშე...
@@ -509,6 +507,7 @@ functions:
   minute: წუთი
   second: წამი
   count: რაოდენობა
+  json: JSON
 date-fns_date: PPP
 date-fns_time: 'h:mm:ss a'
 date-fns_time_no_seconds: 'h:mm a'
@@ -688,6 +687,8 @@ file_moved: ფაილი გადატანილია
 collection_created: კოლექცია შეიქმნა
 modified_on: შეიცვალა
 card_size: ბარათის ზომა
+small: პატარა
+large: დიდი
 sort_field: დალაგების ველი
 add_sort_field: დალაგების ველის დამატება
 sort: დალაგება
@@ -854,6 +855,7 @@ operators:
   nintersects: არ კვეთს
   intersects_bbox: კვეთს შემოსაზღვრულ ყუთს
   nintersects_bbox: არ კვეთს შემოსაზღვრულ ყუთს
+  json: JSON
   regex: ემთხვევა RegExp-ს
 custom_validation_message: მორგებული ვალიდაციის შეტყობინება
 loading: იტვირთება...
@@ -1075,12 +1077,15 @@ wysiwyg_options:
   bullist: პუნქტებიანი სია
   numlist: დანომრილი სია
   hr: ჰორიზონტალური ხაზი
+  insertdatetime_date: თარიღი
+  insertdatetime_time: დრო
   link: ბმულის დამატება/რედაქტირება
   unlink: ბმულის წაშლა
   media: მედიის დამატება/რედაქტირება
   image: სურათის დამატება/რედაქტირება
   copy: კოპირება
   cut: ამოჭრა
+  default: ნაგულისხმევი
   paste: ჩასმა
   heading: სათაური
   h1: სათაური 1
@@ -1104,6 +1109,8 @@ wysiwyg_options:
   source_code: წყაროს კოდის რედაქტირება
   fullscreen: სრული ეკრანი
   directionality: მიმართულება
+  ltr: მარცხნიდან მარჯვნივ
+  rtl: მარჯვნიდან მარცხნივ
   lazy_loading: ზარმაცი ჩატვირთვა
   lazy_loading_label: ზარმაცი ჩატვირთვის ჩართვა
 dropdown: ჩამოსაშლელი
@@ -1143,7 +1150,6 @@ licensing:
     collections: კოლექციები
     flows: ნაკადები
 settings_appearance: გარეგნობა
-settings_flows: ნაკადები
 settings_system_logs: სისტემის ჟურნალები
 settings_presets: სანიშნები
 settings_translations: თარგმანები
@@ -1239,6 +1245,7 @@ fields:
     collection: კოლექცია
     icon: ხატულა
     note: შენიშვნა
+    status: სტატუსი
     color: ფერი
     display_template: ჩვენების შაბლონი
     hidden: დამალული
@@ -1603,6 +1610,7 @@ forgot_password: დაგავიწყდათ პაროლი
 hidden: დამალული
 hidden_in_group: დამალულია {group}-ში
 icon: ხატულა
+image: სურათი
 info: ინფორმაცია
 normal: ნორმალური
 success: წარმატება
@@ -1895,6 +1903,8 @@ interfaces:
   select-radio:
     radio-buttons: რადიო ღილაკები
     description: აირჩიეთ ერთი მრავალი არჩევანიდან
+  system-file-image:
+    image: სურათი
   list:
     repeater: გამეორება
     description: შექმენით ერთი და იგივე სტრუქტურის მრავალი ჩანაწერი
@@ -1906,6 +1916,7 @@ interfaces:
     incompatible_data: მიმდინარე მონაცემები არ არის თავსებადი გამეორების ინტერფეისთან და გადაიწერება გამეორებაში ჩანაწერების დამატებისას
     interface_group: ინტერფეისის ოფციები
     display_group: ჩვენების ოფციები
+    edit_mode_inline: შიდა
   slider:
     slider: სლაიდერი
     description: აირჩიეთ რიცხვი სლაიდერის გამოყენებით
@@ -1978,10 +1989,8 @@ interfaces:
     wysiwyg: WYSIWYG
     description: მდიდარი ტექსტის რედაქტორი HTML კონტენტის დასაწერად
     toolbar: ხელსაწყოთა პანელი
+    extensions: გაფართოებები
     custom_formats: მორგებული ფორმატები
-    custom_formats_note: TinyMCE კონტენტის ფორმატების სია. დამატებითი ინფორმაციისთვის იხილეთ TinyMCE დოკუმენტაცია [კონტენტის ფორმატირების](https://www.tiny.cloud/docs/tinymce/latest/content-formatting/) შესახებ.
-    options_override: ოფციების გადაფარვა
-    options_override_note: TinyMCE მომხმარებლის ფორმატირების გასაღებები და მათი მნიშვნელობები. დამატებითი ინფორმაციისთვის იხილეთ TinyMCE დოკუმენტაცია [მომხმარებლის ფორმატირების](https://www.tiny.cloud/docs/tinymce/latest/user-formatting-options/) შესახებ.
     folder_note: საქაღალდე ატვირთული ფაილებისთვის. არ მოქმედებს არსებულ ფაილებზე.
     imageToken: სტატიკური წვდომის ტოკენი
     imageToken_label: სტატიკური წვდომის ტოკენი ემატება რესურსების URL-ს
@@ -2353,6 +2362,16 @@ a_flow_uuid: აირჩიეთ გასააქტიურებელი
 any_string_or_json: ნებისმიერი სტრიქონი ან JSON...
 item_payload_placeholder: ეს არის JSON, რომელიც გამოიყენება ჩანაწერის ველების მნიშვნელობების განახლებისთვის...
 operations:
+  ai-image:
+    background: ფონი
+    emit_events: ივენთების გენერირება
+    starting_points:
+      icon: ხატულა
+  ai-text:
+    files: ფაილები
+    type_text: ტექსტი
+    view_fields: ველები
+    view_json: JSON
   condition:
     name: პირობა
   exec:

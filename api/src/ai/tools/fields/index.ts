@@ -1,5 +1,4 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { InvalidPayloadError } from '@directus/errors';
 import type { Field, Item, RawField, Type } from '@directus/types';
 import { toArray } from '@directus/utils';
@@ -14,12 +13,11 @@ import { transaction } from '../../../utils/transaction.js';
 import { defineTool } from '../define-tool.js';
 import {
 	FieldItemInputSchema,
+	FieldItemOutputSchema,
 	FieldItemValidateSchema,
 	RawFieldItemInputSchema,
 	RawFieldItemValidateSchema,
 } from '../schema.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 type FieldCreateItem = Partial<Field> & {
 	field: string;
@@ -71,15 +69,30 @@ export const FieldsInputSchema = z.object({
 		.optional(),
 });
 
-export const fields = defineTool<z.infer<typeof FieldsValidateSchema>>({
+const FieldsOutputSchema = z.object({
+	data: z.union([
+		z.array(FieldItemOutputSchema),
+		FieldItemOutputSchema,
+		z.object({ collection: z.string(), field: z.string() }),
+		z.null(),
+	]),
+});
+
+export const fields = defineTool<z.infer<typeof FieldsValidateSchema>, z.infer<typeof FieldsOutputSchema>>({
 	name: 'fields',
 	admin: true,
-	description: requireText(resolve(__dirname, './prompt.md')),
+	description:
+		'Reads and changes Directus fields. Use to inspect, add, update, or delete fields on collections, including relational and alias fields.',
+	instructions: requireText(resolve(import.meta.dirname, './prompt.md')),
+	keywords: ['columns', 'properties', 'field types', 'interfaces', 'aliases', 'database fields'],
 	annotations: {
 		title: 'Directus - Fields',
+		destructiveHint: true,
 	},
 	inputSchema: FieldsInputSchema,
 	validateSchema: FieldsValidateSchema,
+	output: FieldsOutputSchema,
+	readOnly: (input) => input.action === 'read',
 	async handler({ args, schema, accountability }) {
 		let service = new FieldsService({
 			schema,
@@ -132,7 +145,7 @@ export const fields = defineTool<z.infer<typeof FieldsValidateSchema>>({
 		}
 
 		if (args.action === 'read') {
-			let result = null;
+			let result;
 
 			if (args.collection) {
 				if (args.field) {
