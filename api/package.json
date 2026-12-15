@@ -61,6 +61,7 @@
 		"build": "tsdown && copyfiles \"src/**/*.{yaml,liquid,md}\" dist -u 1",
 		"cli": "NODE_ENV=development SERVE_APP=false tsx src/cli/run.ts",
 		"dev": "NODE_ENV=development SERVE_APP=true tsx watch --ignore extensions --clear-screen=false src/start.ts",
+		"bench": "vitest bench --run",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage"
