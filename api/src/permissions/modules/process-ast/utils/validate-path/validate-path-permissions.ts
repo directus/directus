@@ -1,6 +1,6 @@
 import type { Permission } from '@directus/types';
 import { VERSION_FIELD } from '../../../../../services/version-tables/constants.js';
-import { createCollectionForbiddenError, createFieldsForbiddenError } from './create-error.js';
+import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../../utils/create-error.js';
 
 /**
  * Throws if the permissions of the `grantedBy` collections, combined, don't grant access to the collection or any of the

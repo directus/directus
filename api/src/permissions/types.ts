@@ -6,3 +6,6 @@ export interface Context {
 	knex: Knex;
 	accountability?: Accountability;
 }
+
+export type CollectionKey = string;
+export type FieldKey = string;

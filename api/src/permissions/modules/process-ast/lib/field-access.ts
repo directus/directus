@@ -5,9 +5,9 @@ import type { AST } from '../../../../types/ast.js';
 import { extractFunctionName } from '../../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../../utils/parse-filter-key.js';
 import type { Context } from '../../../types.js';
+import { extractPathsFromQuery } from '../../../utils/extract-paths-from-query.js';
 import { getUnaliasedFieldKey } from '../../../utils/get-unaliased-field-key.js';
 import type { AccessRequirement, AccessRule, CollectionKey, FieldKey, PermissionAction, QueryPath } from '../types.js';
-import { extractPathsFromQuery } from '../utils/extract-paths-from-query.js';
 import { walkAst } from '../utils/walk-ast.js';
 import { getPublishedVersionShadow, getReferencedShadow, getVersionedLevelRules } from './versioned-access.js';
 

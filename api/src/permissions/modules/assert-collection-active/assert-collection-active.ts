@@ -4,7 +4,7 @@ import { isCollectionActive } from '@directus/utils';
 import { isAdmin } from '../../../utils/is-admin.js';
 import { getCollectionFromSchema } from '../../../utils/schema/get-collection-from-schema.js';
 import type { Context } from '../../types.js';
-import { createCollectionForbiddenError } from '../process-ast/utils/validate-path/create-error.js';
+import { createCollectionForbiddenError } from '../../utils/create-error.js';
 import { validateCollectionAccess } from '../validate-access/lib/validate-collection-access.js';
 
 export interface AssertCollectionActiveOptions {

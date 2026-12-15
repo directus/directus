@@ -1,7 +1,7 @@
 import type { CollectionOverview, SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { parseJsonFunction } from '../database/helpers/fn/json/parse-function.js';
-import { extractPathsFromQuery } from '../permissions/modules/process-ast/utils/extract-paths-from-query.js';
+import { extractPathsFromQuery } from '../permissions/utils/extract-paths-from-query.js';
 import { SYSTEM_COLUMNS, VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import type { ReadLevel } from '../types/ast.js';
 import { extractFunctionName } from '../utils/extract-function-name.js';

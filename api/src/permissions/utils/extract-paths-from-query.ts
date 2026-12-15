@@ -1,7 +1,7 @@
 import type { Query } from '@directus/types';
 import { isEqual, uniqWith } from 'lodash-es';
-import { parseJsonFunction } from '../../../../database/helpers/fn/json/parse-function.js';
-import { extractFunctionName } from '../../../../utils/extract-function-name.js';
+import { parseJsonFunction } from '../../database/helpers/fn/json/parse-function.js';
+import { extractFunctionName } from '../../utils/extract-function-name.js';
 import type { FieldKey } from '../types.js';
 
 /**

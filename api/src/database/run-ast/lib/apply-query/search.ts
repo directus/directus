@@ -2,7 +2,7 @@ import { NUMERIC_TYPES } from '@directus/constants';
 import type { FieldOverview, NumericType, Permission, SchemaOverview } from '@directus/types';
 import { isIn, isValidUuid, parseNumericString } from '@directus/utils';
 import type { Knex } from 'knex';
-import { getCases } from '../../../../permissions/modules/process-ast/lib/get-cases.js';
+import { getCases } from '../../../../permissions/utils/get-cases.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../../services/version-tables/constants.js';
 import type { AliasMap } from '../../../../utils/get-column-path.js';
 import { findUnionCollection } from '../../../../versioning/schema.js';

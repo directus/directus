@@ -2,7 +2,7 @@ import type { SchemaOverview } from '@directus/types';
 import { VERSION_FIELD } from '../../../../../services/version-tables/constants.js';
 import { isVersionFieldPath } from '../../../../../versioning/fields.js';
 import { isShadowCollection } from '../../../../../versioning/schema.js';
-import { createCollectionForbiddenError, createFieldsForbiddenError } from './create-error.js';
+import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../../utils/create-error.js';
 
 /**
  * Throws if the collection or any of the fields don't exist, including version system fields, `directus_version.<key>`,

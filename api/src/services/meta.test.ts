@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, type MockedFunction, test, vi } from 'vit
 import applyQuery from '../database/run-ast/lib/apply-query/index.js';
 import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
-import { getCases } from '../permissions/modules/process-ast/lib/get-cases.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { createDefaultAccountability } from '../permissions/utils/create-default-accountability.js';
+import { getCases } from '../permissions/utils/get-cases.js';
 import { MetaService } from './meta.js';
 
 vi.mock('../database/run-ast/lib/apply-query/index.js', () => ({ default: vi.fn() }));
@@ -22,7 +22,7 @@ vi.mock('../permissions/lib/fetch-policies.js', () => ({
 	fetchPolicies: vi.fn(),
 }));
 
-vi.mock('../permissions/modules/process-ast/lib/get-cases.js', () => ({
+vi.mock('../permissions/utils/get-cases.js', () => ({
 	getCases: vi.fn(),
 }));
 

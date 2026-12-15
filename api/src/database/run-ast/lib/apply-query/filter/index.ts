@@ -3,7 +3,7 @@ import { InvalidQueryError } from '@directus/errors';
 import type { Filter, Permission, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isIn, isObject } from '@directus/utils';
 import type { Knex } from 'knex';
-import { getCases } from '../../../../../permissions/modules/process-ast/lib/get-cases.js';
+import { getCases } from '../../../../../permissions/utils/get-cases.js';
 import { VERSION_SYSTEM_FIELDS } from '../../../../../services/version-tables/constants.js';
 import { isUnionCollection } from '../../../../../services/version-tables/utils.js';
 import type { AliasMap } from '../../../../../utils/get-column-path.js';
