@@ -25,9 +25,11 @@ const FALLBACK_ERROR = new InternalServerError();
 async function isMcpOAuthSettingOn(): Promise<boolean> {
 	try {
 		const settings = new SettingsService({ schema: await getSchema() });
+
 		const { mcp_enabled, mcp_oauth_enabled } = await settings.readSingleton({
 			fields: ['mcp_enabled', 'mcp_oauth_enabled'],
 		});
+
 		return mcp_enabled === true && mcp_oauth_enabled === true;
 	} catch {
 		return false;
