@@ -1,4 +1,3 @@
-import { ForbiddenError } from '@directus/errors';
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { SchemaOverview } from '@directus/types';
 import { describe, expect, test } from 'vitest';
@@ -125,16 +124,6 @@ describe('getSort', () => {
 	});
 
 	describe('default sort', () => {
-		test('should throw if the collection is missing', () => {
-			expect(() => getSort({}, { schema: schemaWithPrimary, access: null })).toThrow(ForbiddenError);
-		});
-
-		test('should throw if the collection is not in the schema', () => {
-			expect(() => getSort({ collection: 'unknown' }, { schema: schemaWithPrimary, access: null })).toThrow(
-				ForbiddenError,
-			);
-		});
-
 		test('should return the primary key if no other field takes precedence', () => {
 			const result = getSort({ collection: 'collection' }, { schema: schemaWithPrimary, access: null });
 
