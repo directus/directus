@@ -1,6 +1,6 @@
 import type { CollectionBuilder } from '@directus/schema-builder';
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Accountability, Item, Permission, Query } from '@directus/types';
+import type { Accountability, Filter, Item, Permission, Query } from '@directus/types';
 import knex from 'knex';
 import { createTracker, MockClient } from 'knex-mock-client';
 import { describe, expect, test, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
 import { getFieldAccess } from '../permissions/modules/process-ast/lib/field-access.js';
 import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
 import type { Context } from '../permissions/types.js';
+import type { Access } from '../services/items.js';
 import { VERSION_SYSTEM_FIELDS } from '../services/version-tables/constants.js';
 import { formatSql } from '../test-utils/knex.js';
 import { withVersioning } from '../test-utils/versioning.js';
@@ -171,13 +172,31 @@ function setup(options: Options = {}) {
 function getAst(collection: string, query: Query) {
 	const db = knex.default({ client: CLIENTS.postgres });
 
-	return getAstFromQuery({ collection, query, versioned: true }, { schema: withVersioning(db, builtSchema) });
+	return getAstFromQuery(
+		{ collection, query, versioned: true },
+		{ schema: withVersioning(db, builtSchema), access: null },
+	);
+}
+
+/** Access of the read as `readByQuery` builds it from the read permissions, `null` for admins */
+function toAccess(permissions: Options['permissions']): Access {
+	if (!permissions) return null;
+
+	const access = new Map<string, { read: { filter: Filter; fields: Set<string> }[] }>();
+
+	for (const { collection, fields, permissions: filter } of permissions) {
+		const rules = access.get(collection!) ?? { read: [] };
+		rules.read.push({ filter: filter ?? {}, fields: new Set(fields ?? ['*']) });
+		access.set(collection!, rules);
+	}
+
+	return access;
 }
 
 async function read(collection: string, query: Query, options: Options = {}) {
 	const { db, queries } = setup(options);
 
-	const context = { knex: db, schema: withVersioning(db, builtSchema) };
+	const context = { knex: db, schema: withVersioning(db, builtSchema), access: toAccess(options.permissions) };
 
 	const accountability = options.permissions ? ({ user: 'user', role: null, admin: false } as Accountability) : null;
 

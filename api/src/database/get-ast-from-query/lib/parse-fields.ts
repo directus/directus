@@ -3,9 +3,11 @@ import { ForbiddenError } from '@directus/errors';
 import type { Query, Relation, SchemaOverview } from '@directus/types';
 import { getRelationInfo, isCollectionActive, isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
 import { isEmpty } from 'lodash-es';
+import type { Access } from '../../../services/items.js';
 import { VERSION_FIELD } from '../../../services/version-tables/constants.js';
 import type { ChildNode, NestedCollectionNode, O2MNode } from '../../../types/index.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
+import { withShadowCollection } from '../../../versioning/schema.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import { getSort } from '../utils/get-sort.js';
 import { convertWildcards } from './convert-wildcards.js';
@@ -29,19 +31,29 @@ export interface ParseFieldsOptions {
 export interface ParseFieldsContext {
 	schema: SchemaOverview;
 	parentRelation?: Relation;
+	access: Access;
 }
 
 /**
  * Builds the children of a collection's AST node from the requested fields. The wildcards of each level are expanded by
  * `convertWildcards` as it is reached.
  *
- * Permissions are checked by `validateAst`.
+ * Relations to collections without read access are skipped, all other permissions are checked by `validateAst`.
  *
  * @returns The child nodes, in the order their root fields were first requested. Fields that are also requested as a
  * nested relation are only returned as the relation.
  * @throws ForbiddenError if a `field:collection` scope is used on a field that isn't an a2o
  */
 export function parseFields(options: ParseFieldsOptions, context: ParseFieldsContext): ChildNode[] {
+	const { access } = context;
+
+	// On versioned reads, read access to the shadow table of a collection is enough
+	const canRead = (collection: string) =>
+		access === null ||
+		(options.versioned ? withShadowCollection(context.schema, collection) : [collection]).some(
+			(grantedBy) => (access?.get(grantedBy)?.read.length ?? 0) > 0,
+		);
+
 	const fields = options.fields
 		? convertWildcards(
 				{
@@ -243,13 +255,14 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 		let child: NestedCollectionNode | null = null;
 
 		if (relationType === 'a2o') {
-			// Inactive collections are skipped, unless requested through the scope syntax `item:collection`, so that
-			// `validateAst` rejects them
+			// Active collections are skipped without read access. Inactive ones are skipped, unless requested through the
+			// scope syntax `item:collection`, `validateAst` will reject them.
 			const scopedCollections = Array.isArray(nestedFields) ? [] : Object.keys(nestedFields);
 
-			const collections = relation.meta!.one_allowed_collections!.filter(
-				(collection) =>
-					isCollectionActive(context.schema.collections[collection]) || scopedCollections.includes(collection),
+			const collections = relation.meta!.one_allowed_collections!.filter((collection) =>
+				isCollectionActive(context.schema.collections[collection])
+					? canRead(collection)
+					: scopedCollections.includes(collection),
 			);
 
 			child = {
@@ -293,6 +306,8 @@ export function parseFields(options: ParseFieldsOptions, context: ParseFieldsCon
 				child.relatedKey[relatedCollection] = context.schema.collections[relatedCollection]!.primary;
 			}
 		} else if (relatedCollection) {
+			if (!canRead(relatedCollection)) continue;
+
 			const childQuery = { ...options.query };
 
 			// update query alias for children parseFields

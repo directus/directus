@@ -221,3 +221,13 @@ export function createCollectionVersioning(
 export function isShadowCollection(schema: SchemaOverview, collection: string): boolean {
 	return Object.values(schema.versioning ?? {}).some(({ shadow }) => shadow?.collection === collection);
 }
+
+/**
+ * Collections whose permissions grant reading the items of the collection: the collection, and for versioned reads its
+ * shadow table as well, which grants reading the versions
+ */
+export function withShadowCollection(schema: SchemaOverview, collection: string): string[] {
+	const shadow = schema.versioning?.[collection]?.shadow?.collection;
+
+	return shadow ? [collection, shadow] : [collection];
+}
