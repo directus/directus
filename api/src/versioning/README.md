@@ -19,8 +19,8 @@ shadow row is never returned as a row of its own. Its system fields are attached
 
 ## Entry points
 
-- `ItemsService.readByQuery`: `isVersionedQuery(query)` (`version=true`) and `collection.versioned` turn the read into a
-  versioned read. A published version key reads the live items as usual, any other `version` value is rejected.
+- `ItemsService.readByQuery`: `version=true` and `collection.versioned` turn the read into a versioned read. A published
+  version key reads the live items as usual, any other `version` value is rejected.
 - `ItemsService.readOne`: with `version=true`, a key resolves to the live item, or its `archived` version once the live
   item is gone. It never resolves to a draft. Implemented as `readByQuery` with
   `{ id: { _eq: key }, directus_version: { type: { _in: ['published', 'archived'] } } }`.
@@ -103,21 +103,20 @@ columns used to link and format the rows.
 
 ## 3. `validateAst`: permissions
 
-Permissions are still validated against the **live** collection, ignoring the version system fields. The rules for
-versioned levels live in `permissions/modules/validate-ast/lib/versioned-access.ts`, as access requirements of
-`getFieldAccess`. On top of that:
+Live items are read with the permissions of the collection and versions with the ones of its shadow table: `injectCases`
+limits each side's cases to its rows (`version_type = 'published'` or not), so a user without access to one side only
+gets the rows of the other, and fields a row's side doesn't grant are returned as `null`.
 
-- Every versioned level requires read access to **its own shadow table**. Version rows are read with the shadow table's
-  permissions.
-- Every shadow table a filter reaches through a version reference requires read access, limited to the fields the filter
-  reads. `getFieldAccess` follows the references while it walks the query paths of the level (`getReferencedShadow`),
-  with the same lookups `rewriteFilter` makes, so they're the shadow tables the SQL reads without rewriting the query
-  during validation.
-- Using a version system field of live related items, other than filtering on `type`, requires read access to the shadow
-  table of their collection, as it's read from their published version (`getPublishedVersionShadow`).
-- Sorting, grouping or aggregating version rows on a field requires that field on the shadow table as well.
-- Selected fields may be granted by the live collection or the shadow table, as rows without access return them as
-  `null`. Fields of the level's own query need both, but the live side only when the live items can be read at all.
+`validateAst` checks the requirements of `getAccessRequirements`
+(`permissions/modules/validate-ast/lib/access-requirements.ts`) the same way: on the rows of versioned levels, and on
+the versions their filters reach through version references (`versioning.references`), the requirements are `versioned`,
+and either the collection or its shadow table (`withShadowCollection`) may grant their fields. Filters, sorts and
+aggregates use the columns as they are, without the cases of the fields, so a field either side grants is used on the
+rows of both.
+
+Version system fields aren't fields of the collection and only require access to it. Live items get the ones of their
+published version, apart from `type`, which `getUnionSource` should only return where the shadow cases allow reading the
+published version (not implemented yet, see the TODO-CEW there).
 
 `injectCases` builds the cases of a versioned level from both permission sets, each limited to its kind of row:
 
@@ -453,8 +452,8 @@ where (T."version_type" = 'published')
    or (T."version_user_created" = 'user' and not T."version_type" = 'published')
 ```
 
-Without any read permission on `directus_shadow_articles`, the request fails in `validateAst`, like any read without
-access.
+Without any read permission on `directus_shadow_articles`, only the live items are read, as there are no cases for
+version rows. Without read permissions on either, the request fails in `validateAst`, like any read without access.
 
 ### Counting
 
@@ -477,7 +476,7 @@ count(distinct case when T."version_id" is not null then T."version_id" end)
 | File                                                    | Responsibility                                                                                              |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | [schema.ts](./schema.ts)                                | `createCollectionVersioning`, `getUnionSchema`, `getRowIdentity`, published-version relation                |
-| [query.ts](./query.ts)                                  | `isVersionedQuery`, splitting queries and fields, annotating AST nodes                                      |
+| [query.ts](./query.ts)                                  | Splitting queries and fields, annotating AST nodes                                                          |
 | [filter.ts](./filter.ts)                                | Rewriting filters for the union collection, in-memory matching of published system fields                   |
 | [fields.ts](./fields.ts)                                | Mapping `directus_version.<key>` ↔ `version_<key>`, related collection of a field path                     |
 | [source.ts](./source.ts)                                | The `UNION ALL` subquery of a union collection                                                              |

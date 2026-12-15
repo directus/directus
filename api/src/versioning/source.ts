@@ -52,6 +52,9 @@ export function getUnionSource(
 		])
 		.from(collection);
 
+	// TODO-CEW: only return the system fields of the published version where the shadow cases allow reading it, wrapping them
+	// in a case/when on the cases evaluated on `published`. `version_id` links references to the published version to
+	// the live item, so the join has to stay. Until then, every user with access to the live items gets them.
 	// Only `type` is known without the published version
 	if (shadow && systemFields.some((field) => field !== VERSION_SYSTEM_FIELDS.type)) {
 		rows.leftJoin({ published: shadow.collection }, function () {
