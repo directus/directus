@@ -46,20 +46,11 @@ export class FnHelperPostgres extends FnHelper {
 	}
 
 	count(table: string, column: string, options?: FnHelperOptions): Knex.Raw {
-		const collectionName = options?.originalCollectionName || table;
-		const type = this.schema.collections?.[collectionName]?.fields?.[column]?.type ?? 'unknown';
-
-		if (type === 'json') {
-			const { dbType } = this.schema.collections[table]!.fields[column]!;
-
-			return this.knex.raw(dbType === 'jsonb' ? 'jsonb_array_length(??.??)' : 'json_array_length(??.??)', [
+		if (options?.type === 'json') {
+			return this.knex.raw(options.dbType === 'jsonb' ? 'jsonb_array_length(??.??)' : 'json_array_length(??.??)', [
 				table,
 				column,
 			]);
-		}
-
-		if (type === 'alias') {
-			return this._relationalCount(table, column, options);
 		}
 
 		throw new Error(`Couldn't extract type from ${table}.${column}`);
@@ -71,18 +62,15 @@ export class FnHelperPostgres extends FnHelper {
 	}
 
 	json(table: string, column: string, options?: FnHelperOptions): Knex.Raw {
-		const collectionName = options?.originalCollectionName || table;
-		const fieldSchema = this.schema.collections?.[collectionName]?.fields?.[column];
-
-		if (!fieldSchema || fieldSchema.type !== 'json' || !options?.jsonPath) {
-			throw new InvalidQueryError({ reason: `${collectionName}.${column} is not a JSON field` });
+		if (options?.type !== 'json' || !options.jsonPath) {
+			throw new InvalidQueryError({ reason: `${table}.${column} is not a JSON field` });
 		}
 
 		const { template, bindings } = buildPostgresJsonPath(options.jsonPath, {
 			asText: options.jsonReturnType !== undefined,
 		});
 
-		const cast = fieldSchema.dbType === 'jsonb' ? 'jsonb' : 'json';
+		const cast = options.dbType === 'jsonb' ? 'jsonb' : 'json';
 
 		if (options.jsonReturnType === 'numeric') {
 			// ->> returns text; cast to numeric for correct numeric comparisons.
