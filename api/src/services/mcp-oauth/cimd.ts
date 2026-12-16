@@ -405,11 +405,6 @@ export async function fetchCimdMetadata(clientId: string, etag?: string): Promis
 	};
 }
 
-/**
- * Pick the token endpoint auth method from what the client offers. `token_endpoint_auth_method` is its preference and
- * `token_endpoint_auth_methods_supported` lists every method it can use. Directus can only verify `none`, so a client
- * like ChatGPT that prefers `private_key_jwt` but also offers `none` gets `none`.
- */
 function selectAuthMethod(preferred: unknown, supported: unknown): string {
 	if (preferred !== undefined && typeof preferred !== 'string') {
 		throw new OAuthError(400, 'invalid_client_metadata', 'token_endpoint_auth_method must be a string');
