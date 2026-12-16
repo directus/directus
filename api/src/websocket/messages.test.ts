@@ -14,7 +14,6 @@ describe('WebSocketAuthMessage', () => {
 		expect(parse({ type: 'auth', uid: 'client-1', ...credential })).toBe(true);
 	});
 
-
 	test('passes unknown keys through for the websocket.authenticate filter', () => {
 		expect(WebSocketAuthMessage.parse({ type: 'auth', access_token: 'access_token', custom: 'value' })).toMatchObject({
 			custom: 'value',
