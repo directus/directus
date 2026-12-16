@@ -23,6 +23,8 @@ This directory contains mock implementations for commonly used modules in servic
 - **[test-helpers.ts](#test-helpersts)** - Test data factory functions
 - **[controllers.ts](#controllersts)** - Controller/router testing helpers
 - **[graphql.ts](#graphqlts)** - GraphQL AST selection builders and resolve info stubs
+- **[build-ast.ts](#build-astts)** - Schema, read rules and query corpus shared by the read path tests
+- **[read-database.ts](#read-databasets)** - An in-memory SQLite database with the read path test schema's tables
 
 ## Quick Start
 
@@ -1418,4 +1420,39 @@ const fn = vi.fn(() => {
 	running.resolve();
 	return finish.promise;
 });
+```
+
+### build-ast.ts
+
+Schema, read rules and query corpus shared by the read path tests (`database/build-ast/`, `database/plan-read/`,
+`database/render-read/`, `database/execute-read/`).
+
+- `schema`: a `SchemaBuilder` schema with m2o, o2m, m2m and a2o relations, an inactive collection (`archive`), a
+  collection with a manual sort field (`sorted`), one whose primary key is `_id` (`underscored`), one with a
+  `geometry.Point` field (`places`) and a self-referencing o2m (`categories.children`, with its m2o `parent`).
+- `rulesFrom(rows)`: `Rules<'read'>` from partial permission rows. Defaults: `action: 'read'`, `policy: 'p1'`,
+  `fields: ['*']`, `permissions: {}`, `validation` and `presets` `null`, `id` the row's position plus 1.
+- `corpus`: queries with their permission rows (`null` for admin) that the snapshot tests run through the read path: the
+  SQL (`read-sql.test.ts`) and the rows (`read-rows.test.ts`).
+
+```typescript
+const rules = rulesFrom([{ collection: 'articles', fields: ['id', 'title'] }]);
+const root = buildAst({ collection: 'articles', query: {} }, { schema, rules });
+```
+
+### read-database.ts
+
+A real database for the tests that run reads: the executor (`database/execute-read/`), `validateItemAccess` and
+`filterCount`.
+
+- `createReadDatabase(seed)`: an in-memory SQLite database (`sqlite3`) with a table per collection of the `build-ast.ts`
+  `schema`, its columns from the field types, alias fields left out, and the seed rows inserted by collection. `places`
+  is left out, as SQLite has no geometry. Destroy it after the tests.
+
+```typescript
+const knex = await createReadDatabase({ users: [{ id: 7, name: 'ada' }], articles: [{ id: 1, author: 7 }] });
+
+const rows = await executePlan(plan, { knex, schema, accountability: null, stripNonRequested: true });
+
+await knex.destroy();
 ```
