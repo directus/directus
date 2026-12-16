@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import createApp from './app.js';
 import { mockEnv } from './test-utils/env.js';
 
-const { mockMcpOAuthGuard } = vi.hoisted(() => ({
+const { mockMcpOAuthGuard, mockScheduleOAuthCleanup } = vi.hoisted(() => ({
 	mockMcpOAuthGuard: vi.fn((_req: unknown, _res: unknown, next: () => void) => next()),
+	mockScheduleOAuthCleanup: vi.fn(),
 }));
 
 vi.mock('./database', () => ({
@@ -73,6 +74,10 @@ vi.mock('./middleware/schema', () => ({
 
 vi.mock('./middleware/mcp-oauth-guard.js', () => ({
 	default: mockMcpOAuthGuard,
+}));
+
+vi.mock('./schedules/oauth-cleanup.js', () => ({
+	default: mockScheduleOAuthCleanup,
 }));
 
 vi.mock('./auth', () => ({
@@ -240,12 +245,13 @@ describe('createApp', async () => {
 			'https://cms.example.com\u200b',
 			'https://cms.example.com/a/../b',
 			'https://cms.example.com/<x>',
-		])('Should turn OAuth off when PUBLIC_URL is %j', async (PUBLIC_URL) => {
+		])('Should keep OAuth off without mutating env when PUBLIC_URL is %j', async (PUBLIC_URL) => {
 			mockAppEnv({ MCP_ENABLED: true, MCP_OAUTH_ENABLED: true, PUBLIC_URL });
 
 			await createApp();
 
-			expect(useEnv().MCP_OAUTH_ENABLED).toBe(false);
+			expect(mockScheduleOAuthCleanup).not.toHaveBeenCalled();
+			expect(useEnv().MCP_OAUTH_ENABLED).toBe(true);
 		});
 
 		test.each([
@@ -258,15 +264,16 @@ describe('createApp', async () => {
 
 			await createApp();
 
-			expect(useEnv().MCP_OAUTH_ENABLED).toBe(true);
+			expect(mockScheduleOAuthCleanup).toHaveBeenCalledOnce();
 		});
 
-		test('Should turn OAuth off when MCP is off', async () => {
+		test('Should keep OAuth off without mutating env when MCP is off', async () => {
 			mockAppEnv({ MCP_ENABLED: false, MCP_OAUTH_ENABLED: true });
 
 			await createApp();
 
-			expect(useEnv().MCP_OAUTH_ENABLED).toBe(false);
+			expect(mockScheduleOAuthCleanup).not.toHaveBeenCalled();
+			expect(useEnv().MCP_OAUTH_ENABLED).toBe(true);
 		});
 	});
 

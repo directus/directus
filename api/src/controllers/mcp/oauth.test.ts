@@ -914,9 +914,12 @@ describe('error-handler MCP 401', () => {
 	test('MCP 401 exposes WWW-Authenticate via Access-Control-Expose-Headers', async () => {
 		// We need to test the error handler directly
 		const { useEnv } = await import('@directus/env');
+		const { clearMcpOAuthSettingCache } = await import('../../ai/mcp/utils.js');
+		clearMcpOAuthSettingCache();
 
 		vi.mocked(useEnv).mockReturnValue({
 			PUBLIC_URL: 'http://localhost',
+			MCP_ENABLED: true,
 			MCP_OAUTH_ENABLED: true,
 		} as any);
 
@@ -939,9 +942,12 @@ describe('error-handler MCP 401', () => {
 
 	test('resource_metadata URL in WWW-Authenticate matches exact RFC 9728 path-inserted URL', async () => {
 		const { useEnv } = await import('@directus/env');
+		const { clearMcpOAuthSettingCache } = await import('../../ai/mcp/utils.js');
+		clearMcpOAuthSettingCache();
 
 		vi.mocked(useEnv).mockReturnValue({
 			PUBLIC_URL: 'http://localhost/directus',
+			MCP_ENABLED: true,
 			MCP_OAUTH_ENABLED: true,
 		} as any);
 

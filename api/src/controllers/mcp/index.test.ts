@@ -11,7 +11,9 @@ vi.mock('@directus/env', async () => {
 	const { mockUseEnv } = await import('./../../test-utils/env.js');
 
 	return mockUseEnv({
+		MCP_ENABLED: true,
 		MCP_OAUTH_ENABLED: true,
+		PUBLIC_URL: 'https://cms.example.com',
 	});
 });
 
@@ -77,7 +79,9 @@ describe('mcp controller', () => {
 
 		vi.mocked(useEnv).mockReturnValue(
 			mockEnv({
+				MCP_ENABLED: true,
 				MCP_OAUTH_ENABLED: true,
+				PUBLIC_URL: 'https://cms.example.com',
 			}),
 		);
 
@@ -127,10 +131,19 @@ describe('mcp controller', () => {
 	});
 
 	test.each([
-		['settings', { mcp_oauth_enabled: false }, true],
-		['env', {}, false],
+		['settings', { mcp_oauth_enabled: false }, {}],
+		['env', {}, { MCP_OAUTH_ENABLED: false }],
+		['invalid PUBLIC_URL', {}, { PUBLIC_URL: '/' }],
 	])('rejects anonymous requests without an OAuth challenge when MCP OAuth is off in %s', async (_, settings, env) => {
-		vi.mocked(useEnv).mockReturnValue(mockEnv({ MCP_OAUTH_ENABLED: env }));
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				MCP_ENABLED: true,
+				MCP_OAUTH_ENABLED: true,
+				PUBLIC_URL: 'https://cms.example.com',
+				...env,
+			}),
+		);
+
 		mockSettings(settings);
 
 		const req = createMockRequest({ accountability: makeAccountability({ user: null }) });

@@ -9,6 +9,7 @@ import type {
 	Settings,
 } from '@directus/types';
 import { version } from 'directus/version';
+import { clearMcpOAuthSettingCache } from '../ai/mcp/utils.js';
 import { CUSTOM_LLM_FIELDS } from '../constants.js';
 import { getEntitlementManager } from '../license/index.js';
 import { sendReport } from '../telemetry/index.js';
@@ -43,6 +44,10 @@ export class SettingsService extends ItemsService<Settings> {
 			await getEntitlementManager().clearCache('custom_llms_enabled');
 		}
 
+		if ('mcp_enabled' in data || 'mcp_oauth_enabled' in data) {
+			clearMcpOAuthSettingCache();
+		}
+
 		return result;
 	}
 
@@ -72,6 +77,10 @@ export class SettingsService extends ItemsService<Settings> {
 
 		if (changesLLM) {
 			await entitlementManager.clearCache('custom_llms_enabled');
+		}
+
+		if ('mcp_enabled' in data || 'mcp_oauth_enabled' in data) {
+			clearMcpOAuthSettingCache();
 		}
 
 		return result;

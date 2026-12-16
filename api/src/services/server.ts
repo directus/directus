@@ -13,6 +13,7 @@ import type {
 import { version } from 'directus/version';
 import type { Knex } from 'knex';
 import { merge } from 'lodash-es';
+import { isMcpOAuthEnvEnabled } from '../ai/mcp/utils.js';
 import { buildProviderConfigs } from '../ai/providers/registry.js';
 import { FILE_UPLOADS, RESUMABLE_UPLOADS } from '../constants.js';
 import getDatabase, { hasDatabaseConnection } from '../database/index.js';
@@ -95,7 +96,7 @@ export class ServerService {
 
 			info['mcp_enabled'] = env.MCP_ENABLED;
 			info['ai_enabled'] = env.AI_ENABLED;
-			info['mcp_oauth_enabled'] = env.MCP_OAUTH_ENABLED;
+			info['mcp_oauth_enabled'] = isMcpOAuthEnvEnabled();
 			info['mcp_oauth_dcr_enabled'] = env.MCP_OAUTH_DCR_ENABLED;
 			info['mcp_oauth_cimd_enabled'] = env.MCP_OAUTH_CIMD_ENABLED;
 

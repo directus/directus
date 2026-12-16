@@ -8,21 +8,14 @@ import type { Request, RequestHandler, Response } from 'express';
 import express from 'express';
 import type { Logger } from 'pino';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { clearMcpOAuthSettingCache } from '../ai/mcp/utils.js';
+import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
 import { expectMcpBearerChallenge } from '../test-utils/mcp-oauth.js';
 import * as errorHandlerMod from './error-handler.js';
 
 vi.mock('../database/index');
 vi.mock('../logger/index');
-vi.mock('../utils/get-schema.js', () => ({ getSchema: vi.fn().mockResolvedValue({}) }));
-
-const readSingleton = vi.fn();
-
-vi.mock('../services/settings.js', () => ({
-	SettingsService: vi.fn(function () {
-		return { readSingleton };
-	}),
-}));
 
 vi.mock('@directus/env', () => ({
 	useEnv: vi.fn().mockReturnValue({}),
@@ -249,13 +242,17 @@ test('Catch error within the handler and respond with fallback error', async () 
 
 describe('MCP OAuth RFC 6750 WWW-Authenticate', () => {
 	function mockOAuthSetting(enabled: boolean, mcpEnabled = true) {
-		readSingleton.mockResolvedValue({ mcp_enabled: mcpEnabled, mcp_oauth_enabled: enabled });
+		clearMcpOAuthSettingCache();
+		const first = vi.fn().mockResolvedValue({ mcp_enabled: mcpEnabled, mcp_oauth_enabled: enabled });
+		const select = vi.fn().mockReturnValue({ first });
+		vi.mocked(getDatabase).mockReturnValue(vi.fn().mockReturnValue({ select }) as any);
 	}
 
 	function setupMcpMocks(path: string) {
 		mockRequest.path = path;
 
 		vi.mocked(useEnv).mockReturnValue({
+			MCP_ENABLED: true,
 			MCP_OAUTH_ENABLED: true,
 			PUBLIC_URL: 'http://localhost:8055',
 		} as any);
