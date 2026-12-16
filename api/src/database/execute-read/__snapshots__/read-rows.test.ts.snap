@@ -1,0 +1,12031 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`executePlan > should give the rows for '$FOLLOW filter' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for '$FOLLOW filter, nested field rules' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for '$FOLLOW filter, non-admin' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for '*.* with backlink' 1`] = `
+"[
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 1,
+		"text": "b",
+		"data": "{\\"a\\":1}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 2,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 3,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 4,
+		"text": "a",
+		"data": "{\\"a\\":2}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 5,
+		"text": "c",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 6,
+					"text": "x",
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 7,
+					"text": null,
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 8,
+					"text": "x",
+					"data": null,
+					"article": 2
+				}
+			],
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"collection": "headings"
+		},
+		"id": 6,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 6,
+					"text": "x",
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 7,
+					"text": null,
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 8,
+					"text": "x",
+					"data": null,
+					"article": 2
+				}
+			],
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"collection": "headings"
+		},
+		"id": 7,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 6,
+					"text": "x",
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 7,
+					"text": null,
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 8,
+					"text": "x",
+					"data": null,
+					"article": 2
+				}
+			],
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"collection": "headings"
+		},
+		"id": 8,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": null,
+			"comments": [
+				{
+					"id": 9,
+					"text": "a",
+					"data": null,
+					"article": 3
+				}
+			],
+			"tags": [
+				{
+					"id": 7,
+					"articles_id": 3,
+					"tags_id": null
+				}
+			],
+			"item": null,
+			"id": 3,
+			"title": "gamma",
+			"status": "published",
+			"rating": null,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "archive"
+		},
+		"id": 9,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 10,
+					"text": "b",
+					"data": null,
+					"article": 5
+				},
+				{
+					"id": 11,
+					"text": "a",
+					"data": null,
+					"article": 5
+				}
+			],
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 10,
+		"text": "b",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 10,
+					"text": "b",
+					"data": null,
+					"article": 5
+				},
+				{
+					"id": 11,
+					"text": "a",
+					"data": null,
+					"article": 5
+				}
+			],
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 11,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 12,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 13,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 14,
+		"text": "d",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 15,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 16,
+		"text": "orphan",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 17,
+		"text": "lost",
+		"data": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.* with backlink, nested field rules' 1`] = `
+"[
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 1,
+		"text": "b"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 2,
+		"text": "a"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 4,
+		"text": "a"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 5,
+		"text": "c"
+	},
+	{
+		"article": null,
+		"id": 6,
+		"text": "x"
+	},
+	{
+		"article": null,
+		"id": 8,
+		"text": "x"
+	},
+	{
+		"article": {
+			"author": null,
+			"comments": [
+				{
+					"id": 9,
+					"text": "a",
+					"article": 3
+				}
+			],
+			"tags": [],
+			"item": null,
+			"id": 3,
+			"title": "gamma",
+			"status": "published",
+			"rating": null,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "archive"
+		},
+		"id": 9,
+		"text": "a"
+	},
+	{
+		"article": null,
+		"id": 10,
+		"text": "b"
+	},
+	{
+		"article": null,
+		"id": 11,
+		"text": "a"
+	},
+	{
+		"article": null,
+		"id": 14,
+		"text": "d"
+	},
+	{
+		"article": null,
+		"id": 15,
+		"text": "a"
+	},
+	{
+		"article": null,
+		"id": 16,
+		"text": "orphan"
+	},
+	{
+		"article": null,
+		"id": 17,
+		"text": "lost"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.* with backlink, non-admin' 1`] = `
+"[
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 1,
+		"text": "b",
+		"data": "{\\"a\\":1}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 2,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 3,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 4,
+		"text": "a",
+		"data": "{\\"a\\":2}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 1,
+					"text": "b",
+					"data": "{\\"a\\":1}",
+					"article": 1
+				},
+				{
+					"id": 2,
+					"text": "a",
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 3,
+					"text": null,
+					"data": null,
+					"article": 1
+				},
+				{
+					"id": 4,
+					"text": "a",
+					"data": "{\\"a\\":2}",
+					"article": 1
+				},
+				{
+					"id": 5,
+					"text": "c",
+					"data": null,
+					"article": 1
+				}
+			],
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"collection": "pages"
+		},
+		"id": 5,
+		"text": "c",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 6,
+					"text": "x",
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 7,
+					"text": null,
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 8,
+					"text": "x",
+					"data": null,
+					"article": 2
+				}
+			],
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"collection": "headings"
+		},
+		"id": 6,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 6,
+					"text": "x",
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 7,
+					"text": null,
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 8,
+					"text": "x",
+					"data": null,
+					"article": 2
+				}
+			],
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"collection": "headings"
+		},
+		"id": 7,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"comments": [
+				{
+					"id": 6,
+					"text": "x",
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 7,
+					"text": null,
+					"data": null,
+					"article": 2
+				},
+				{
+					"id": 8,
+					"text": "x",
+					"data": null,
+					"article": 2
+				}
+			],
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"collection": "headings"
+		},
+		"id": 8,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": null,
+			"comments": [
+				{
+					"id": 9,
+					"text": "a",
+					"data": null,
+					"article": 3
+				}
+			],
+			"tags": [
+				{
+					"id": 7,
+					"articles_id": 3,
+					"tags_id": null
+				}
+			],
+			"item": null,
+			"id": 3,
+			"title": "gamma",
+			"status": "published",
+			"rating": null,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "archive"
+		},
+		"id": 9,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 10,
+					"text": "b",
+					"data": null,
+					"article": 5
+				},
+				{
+					"id": 11,
+					"text": "a",
+					"data": null,
+					"article": 5
+				}
+			],
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 10,
+		"text": "b",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 10,
+					"text": "b",
+					"data": null,
+					"article": 5
+				},
+				{
+					"id": 11,
+					"text": "a",
+					"data": null,
+					"article": 5
+				}
+			],
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 11,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 12,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 13,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 14,
+		"text": "d",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"comments": [
+				{
+					"id": 12,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 13,
+					"text": null,
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 14,
+					"text": "d",
+					"data": null,
+					"article": 7
+				},
+				{
+					"id": 15,
+					"text": "a",
+					"data": null,
+					"article": 7
+				}
+			],
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"collection": "pages"
+		},
+		"id": 15,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 16,
+		"text": "orphan",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 17,
+		"text": "lost",
+		"data": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.* without backlink' 1`] = `
+"[
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 1,
+		"text": "b",
+		"data": "{\\"a\\":1}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 2,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 3,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 4,
+		"text": "a",
+		"data": "{\\"a\\":2}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 5,
+		"text": "c",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"comments": [
+				6,
+				7,
+				8
+			],
+			"collection": "headings"
+		},
+		"id": 6,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"comments": [
+				6,
+				7,
+				8
+			],
+			"collection": "headings"
+		},
+		"id": 7,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"comments": [
+				6,
+				7,
+				8
+			],
+			"collection": "headings"
+		},
+		"id": 8,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": null,
+			"tags": [
+				{
+					"id": 7,
+					"articles_id": 3,
+					"tags_id": null
+				}
+			],
+			"item": null,
+			"id": 3,
+			"title": "gamma",
+			"status": "published",
+			"rating": null,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				9
+			],
+			"collection": "archive"
+		},
+		"id": 9,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"comments": [
+				10,
+				11
+			],
+			"collection": "pages"
+		},
+		"id": 10,
+		"text": "b",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"comments": [
+				10,
+				11
+			],
+			"collection": "pages"
+		},
+		"id": 11,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 12,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 13,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 14,
+		"text": "d",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 15,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 16,
+		"text": "orphan",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 17,
+		"text": "lost",
+		"data": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.* without backlink, nested field ru…' 1`] = `
+"[
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 1,
+		"text": "b"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 2,
+		"text": "a"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 4,
+		"text": "a"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 5,
+		"text": "c"
+	},
+	{
+		"article": null,
+		"id": 6,
+		"text": "x"
+	},
+	{
+		"article": null,
+		"id": 8,
+		"text": "x"
+	},
+	{
+		"article": {
+			"author": null,
+			"tags": [],
+			"item": null,
+			"id": 3,
+			"title": "gamma",
+			"status": "published",
+			"rating": null,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				9
+			],
+			"collection": "archive"
+		},
+		"id": 9,
+		"text": "a"
+	},
+	{
+		"article": null,
+		"id": 10,
+		"text": "b"
+	},
+	{
+		"article": null,
+		"id": 11,
+		"text": "a"
+	},
+	{
+		"article": null,
+		"id": 14,
+		"text": "d"
+	},
+	{
+		"article": null,
+		"id": 15,
+		"text": "a"
+	},
+	{
+		"article": null,
+		"id": 16,
+		"text": "orphan"
+	},
+	{
+		"article": null,
+		"id": 17,
+		"text": "lost"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.* without backlink, non-admin' 1`] = `
+"[
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 1,
+		"text": "b",
+		"data": "{\\"a\\":1}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 2,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 3,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 4,
+		"text": "a",
+		"data": "{\\"a\\":2}"
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 1,
+					"articles_id": 1,
+					"tags_id": 1
+				},
+				{
+					"id": 2,
+					"articles_id": 1,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 1,
+			"title": "alpha",
+			"status": "published",
+			"rating": 5,
+			"published_on": "2024-01-14",
+			"body": "a body",
+			"data": "{\\"a\\":{\\"b\\":1}}",
+			"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+			"comments": [
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"collection": "pages"
+		},
+		"id": 5,
+		"text": "c",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"comments": [
+				6,
+				7,
+				8
+			],
+			"collection": "headings"
+		},
+		"id": 6,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"comments": [
+				6,
+				7,
+				8
+			],
+			"collection": "headings"
+		},
+		"id": 7,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 1,
+				"name": "ada",
+				"password": "**********"
+			},
+			"tags": [
+				{
+					"id": 3,
+					"articles_id": 2,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			},
+			"id": 2,
+			"title": "beta",
+			"status": "draft",
+			"rating": 3,
+			"published_on": "2023-05-31",
+			"body": null,
+			"data": "{\\"a\\":{\\"b\\":2}}",
+			"uid": null,
+			"comments": [
+				6,
+				7,
+				8
+			],
+			"collection": "headings"
+		},
+		"id": 8,
+		"text": "x",
+		"data": null
+	},
+	{
+		"article": {
+			"author": null,
+			"tags": [
+				{
+					"id": 7,
+					"articles_id": 3,
+					"tags_id": null
+				}
+			],
+			"item": null,
+			"id": 3,
+			"title": "gamma",
+			"status": "published",
+			"rating": null,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				9
+			],
+			"collection": "archive"
+		},
+		"id": 9,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"comments": [
+				10,
+				11
+			],
+			"collection": "pages"
+		},
+		"id": 10,
+		"text": "b",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 4,
+					"articles_id": 5,
+					"tags_id": 3
+				},
+				{
+					"id": 5,
+					"articles_id": 5,
+					"tags_id": 2
+				}
+			],
+			"item": {
+				"id": 2,
+				"title": "other"
+			},
+			"id": 5,
+			"title": "alpha",
+			"status": "draft",
+			"rating": 4,
+			"published_on": null,
+			"body": null,
+			"data": "[1,2]",
+			"uid": null,
+			"comments": [
+				10,
+				11
+			],
+			"collection": "pages"
+		},
+		"id": 11,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 12,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 13,
+		"text": null,
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 14,
+		"text": "d",
+		"data": null
+	},
+	{
+		"article": {
+			"author": {
+				"id": 2,
+				"name": "bob",
+				"password": null
+			},
+			"tags": [
+				{
+					"id": 6,
+					"articles_id": 7,
+					"tags_id": 1
+				}
+			],
+			"item": {
+				"id": 1,
+				"title": "a page"
+			},
+			"id": 7,
+			"title": "epsilon",
+			"status": "archived",
+			"rating": 5,
+			"published_on": null,
+			"body": null,
+			"data": null,
+			"uid": null,
+			"comments": [
+				12,
+				13,
+				14,
+				15
+			],
+			"collection": "pages"
+		},
+		"id": 15,
+		"text": "a",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 16,
+		"text": "orphan",
+		"data": null
+	},
+	{
+		"article": null,
+		"id": 17,
+		"text": "lost",
+		"data": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.*' 1`] = `
+"[
+	{
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [
+			{
+				"id": 1,
+				"text": "b",
+				"data": "{\\"a\\":1}",
+				"article": 1
+			},
+			{
+				"id": 2,
+				"text": "a",
+				"data": null,
+				"article": 1
+			},
+			{
+				"id": 3,
+				"text": null,
+				"data": null,
+				"article": 1
+			},
+			{
+				"id": 4,
+				"text": "a",
+				"data": "{\\"a\\":2}",
+				"article": 1
+			},
+			{
+				"id": 5,
+				"text": "c",
+				"data": null,
+				"article": 1
+			}
+		],
+		"tags": [
+			{
+				"id": 1,
+				"articles_id": 1,
+				"tags_id": 1
+			},
+			{
+				"id": 2,
+				"articles_id": 1,
+				"tags_id": 2
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "a page"
+		},
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [
+			{
+				"id": 6,
+				"text": "x",
+				"data": null,
+				"article": 2
+			},
+			{
+				"id": 7,
+				"text": null,
+				"data": null,
+				"article": 2
+			},
+			{
+				"id": 8,
+				"text": "x",
+				"data": null,
+				"article": 2
+			}
+		],
+		"tags": [
+			{
+				"id": 3,
+				"articles_id": 2,
+				"tags_id": 1
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "heading one"
+		},
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"collection": "headings"
+	},
+	{
+		"author": null,
+		"comments": [
+			{
+				"id": 9,
+				"text": "a",
+				"data": null,
+				"article": 3
+			}
+		],
+		"tags": [
+			{
+				"id": 7,
+				"articles_id": 3,
+				"tags_id": null
+			}
+		],
+		"item": null,
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "archive"
+	},
+	{
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": null
+	},
+	{
+		"author": {
+			"id": 2,
+			"name": "bob",
+			"password": null
+		},
+		"comments": [
+			{
+				"id": 10,
+				"text": "b",
+				"data": null,
+				"article": 5
+			},
+			{
+				"id": 11,
+				"text": "a",
+				"data": null,
+				"article": 5
+			}
+		],
+		"tags": [
+			{
+				"id": 4,
+				"articles_id": 5,
+				"tags_id": 3
+			},
+			{
+				"id": 5,
+				"articles_id": 5,
+				"tags_id": 2
+			}
+		],
+		"item": {
+			"id": 2,
+			"title": "other"
+		},
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 3,
+			"name": null,
+			"password": "**********"
+		},
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 2,
+			"name": "bob",
+			"password": null
+		},
+		"comments": [
+			{
+				"id": 12,
+				"text": null,
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 13,
+				"text": null,
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 14,
+				"text": "d",
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 15,
+				"text": "a",
+				"data": null,
+				"article": 7
+			}
+		],
+		"tags": [
+			{
+				"id": 6,
+				"articles_id": 7,
+				"tags_id": 1
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "a page"
+		},
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [],
+		"tags": [],
+		"item": {
+			"id": 2,
+			"title": "heading two"
+		},
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.*, nested field rules' 1`] = `
+"[
+	{
+		"author": {
+			"id": 1,
+			"name": "ada"
+		},
+		"comments": [
+			{
+				"id": 1,
+				"text": "b",
+				"article": 1
+			},
+			{
+				"id": 2,
+				"text": "a",
+				"article": 1
+			},
+			{
+				"id": 4,
+				"text": "a",
+				"article": 1
+			},
+			{
+				"id": 5,
+				"text": "c",
+				"article": 1
+			}
+		],
+		"tags": [
+			{
+				"id": 1,
+				"articles_id": 1,
+				"tags_id": 1
+			},
+			{
+				"id": 2,
+				"articles_id": 1,
+				"tags_id": 2
+			}
+		],
+		"item": {
+			"title": "a page"
+		},
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"collection": "pages"
+	},
+	{
+		"author": null,
+		"comments": [
+			{
+				"id": 9,
+				"text": "a",
+				"article": 3
+			}
+		],
+		"tags": [],
+		"item": null,
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "archive"
+	},
+	{
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": null
+	},
+	{
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 1,
+			"name": "ada"
+		},
+		"comments": [],
+		"tags": [],
+		"item": {
+			"id": 2
+		},
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '*.*, non-admin' 1`] = `
+"[
+	{
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [
+			{
+				"id": 1,
+				"text": "b",
+				"data": "{\\"a\\":1}",
+				"article": 1
+			},
+			{
+				"id": 2,
+				"text": "a",
+				"data": null,
+				"article": 1
+			},
+			{
+				"id": 3,
+				"text": null,
+				"data": null,
+				"article": 1
+			},
+			{
+				"id": 4,
+				"text": "a",
+				"data": "{\\"a\\":2}",
+				"article": 1
+			},
+			{
+				"id": 5,
+				"text": "c",
+				"data": null,
+				"article": 1
+			}
+		],
+		"tags": [
+			{
+				"id": 1,
+				"articles_id": 1,
+				"tags_id": 1
+			},
+			{
+				"id": 2,
+				"articles_id": 1,
+				"tags_id": 2
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "a page"
+		},
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [
+			{
+				"id": 6,
+				"text": "x",
+				"data": null,
+				"article": 2
+			},
+			{
+				"id": 7,
+				"text": null,
+				"data": null,
+				"article": 2
+			},
+			{
+				"id": 8,
+				"text": "x",
+				"data": null,
+				"article": 2
+			}
+		],
+		"tags": [
+			{
+				"id": 3,
+				"articles_id": 2,
+				"tags_id": 1
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "heading one"
+		},
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"collection": "headings"
+	},
+	{
+		"author": null,
+		"comments": [
+			{
+				"id": 9,
+				"text": "a",
+				"data": null,
+				"article": 3
+			}
+		],
+		"tags": [
+			{
+				"id": 7,
+				"articles_id": 3,
+				"tags_id": null
+			}
+		],
+		"item": null,
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "archive"
+	},
+	{
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": null
+	},
+	{
+		"author": {
+			"id": 2,
+			"name": "bob",
+			"password": null
+		},
+		"comments": [
+			{
+				"id": 10,
+				"text": "b",
+				"data": null,
+				"article": 5
+			},
+			{
+				"id": 11,
+				"text": "a",
+				"data": null,
+				"article": 5
+			}
+		],
+		"tags": [
+			{
+				"id": 4,
+				"articles_id": 5,
+				"tags_id": 3
+			},
+			{
+				"id": 5,
+				"articles_id": 5,
+				"tags_id": 2
+			}
+		],
+		"item": {
+			"id": 2,
+			"title": "other"
+		},
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 3,
+			"name": null,
+			"password": "**********"
+		},
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 2,
+			"name": "bob",
+			"password": null
+		},
+		"comments": [
+			{
+				"id": 12,
+				"text": null,
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 13,
+				"text": null,
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 14,
+				"text": "d",
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 15,
+				"text": "a",
+				"data": null,
+				"article": 7
+			}
+		],
+		"tags": [
+			{
+				"id": 6,
+				"articles_id": 7,
+				"tags_id": 1
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "a page"
+		},
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "pages"
+	},
+	{
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [],
+		"tags": [],
+		"item": {
+			"id": 2,
+			"title": "heading two"
+		},
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on m2m' 1`] = `
+"[
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on m2m, nested field rules' 1`] = `
+"[
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on m2m, non-admin' 1`] = `
+"[
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on o2a' 1`] = `
+"[
+	{
+		"id": 2,
+		"title": "other"
+	},
+	{
+		"id": 3,
+		"title": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on o2a, nested field rules' 1`] = `
+"[
+	{
+		"title": "other"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on o2a, non-admin' 1`] = `
+"[
+	{
+		"id": 2,
+		"title": "other"
+	},
+	{
+		"id": 3,
+		"title": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on o2m' 1`] = `
+"[
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on o2m, nested field rules' 1`] = `
+"[
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_none on o2m, non-admin' 1`] = `
+"[
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_or with {}' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_or with {}, nested field rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_or with {}, non-admin' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some and _none' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some and _none, nested field rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [],
+		"item": "2",
+		"collection": "archive"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some and _none, non-admin' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on m2m' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on m2m, nested field rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on m2m, non-admin' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on o2a' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "a page"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on o2a, nested field rules' 1`] = `
+"[
+	{
+		"title": "a page"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on o2a, non-admin' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "a page"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on o2m' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on o2m, nested field rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [],
+		"item": "2",
+		"collection": "archive"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some on o2m, non-admin' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '_some with item rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			4,
+			5
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			14,
+			15
+		],
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for '{} next to an item rule' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": null,
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": null,
+		"tags": null,
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": null,
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": null,
+		"tags": null,
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": null,
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": null,
+		"tags": null,
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'a2o under a nested m2o' 1`] = `
+"[
+	{
+		"text": "b",
+		"article": {
+			"title": "alpha",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": "a",
+		"article": {
+			"title": "alpha",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": null,
+		"article": {
+			"title": "alpha",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": "a",
+		"article": {
+			"title": "alpha",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": "c",
+		"article": {
+			"title": "alpha",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": "x",
+		"article": {
+			"title": "beta",
+			"item": {
+				"id": 1
+			}
+		}
+	},
+	{
+		"text": null,
+		"article": {
+			"title": "beta",
+			"item": {
+				"id": 1
+			}
+		}
+	},
+	{
+		"text": "x",
+		"article": {
+			"title": "beta",
+			"item": {
+				"id": 1
+			}
+		}
+	},
+	{
+		"text": "a",
+		"article": {
+			"title": "gamma",
+			"item": null
+		}
+	},
+	{
+		"text": "b",
+		"article": {
+			"title": "alpha",
+			"item": {
+				"title": "other"
+			}
+		}
+	},
+	{
+		"text": "a",
+		"article": {
+			"title": "alpha",
+			"item": {
+				"title": "other"
+			}
+		}
+	},
+	{
+		"text": null,
+		"article": {
+			"title": "epsilon",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": null,
+		"article": {
+			"title": "epsilon",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": "d",
+		"article": {
+			"title": "epsilon",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": "a",
+		"article": {
+			"title": "epsilon",
+			"item": {
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"text": "orphan",
+		"article": null
+	},
+	{
+		"text": "lost",
+		"article": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'a2o with no readable collection' 1`] = `
+"[
+	{
+		"id": 1,
+		"item": null
+	},
+	{
+		"id": 2,
+		"item": null
+	},
+	{
+		"id": 3,
+		"item": null
+	},
+	{
+		"id": 4,
+		"item": null
+	},
+	{
+		"id": 5,
+		"item": null
+	},
+	{
+		"id": 6,
+		"item": null
+	},
+	{
+		"id": 7,
+		"item": null
+	},
+	{
+		"id": 8,
+		"item": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'a2o' 1`] = `
+"[
+	{
+		"item": {
+			"id": 1,
+			"title": "a page"
+		}
+	},
+	{
+		"item": {
+			"id": 1,
+			"title": "heading one"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"id": 2,
+			"title": "other"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"id": 1,
+			"title": "a page"
+		}
+	},
+	{
+		"item": {
+			"id": 2,
+			"title": "heading two"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'a2o, nested field rules' 1`] = `
+"[
+	{
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"id": 2
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'a2o, non-admin' 1`] = `
+"[
+	{
+		"item": {
+			"id": 1,
+			"title": "a page"
+		}
+	},
+	{
+		"item": {
+			"id": 1,
+			"title": "heading one"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"id": 2,
+			"title": "other"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"id": 1,
+			"title": "a page"
+		}
+	},
+	{
+		"item": {
+			"id": 2,
+			"title": "heading two"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'aggregate without a field' 1`] = `
+"[
+	{},
+	{},
+	{},
+	{},
+	{},
+	{},
+	{},
+	{}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'aggregates' 1`] = `
+"[
+	{
+		"count": {
+			"id": 8
+		},
+		"sum": {
+			"rating": 20
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'alias and json' 1`] = `
+"[
+	{
+		"data_a_b_json": 1,
+		"t": "alpha"
+	},
+	{
+		"data_a_b_json": 2,
+		"t": "beta"
+	},
+	{
+		"data_a_b_json": null,
+		"t": "gamma"
+	},
+	{
+		"data_a_b_json": null,
+		"t": null
+	},
+	{
+		"data_a_b_json": null,
+		"t": "alpha"
+	},
+	{
+		"data_a_b_json": null,
+		"t": "delta"
+	},
+	{
+		"data_a_b_json": null,
+		"t": "epsilon"
+	},
+	{
+		"data_a_b_json": null,
+		"t": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'alias only' 1`] = `
+"[
+	1,
+	2,
+	3,
+	4,
+	5,
+	6,
+	7,
+	8
+]"
+`;
+
+exports[`executePlan > should give the rows for 'aliased a2o' 1`] = `
+"[
+	{
+		"id": 1,
+		"i": {
+			"id": 1,
+			"title": "a page"
+		}
+	},
+	{
+		"id": 2,
+		"i": {
+			"id": 1,
+			"title": "heading one"
+		}
+	},
+	{
+		"id": 3,
+		"i": null
+	},
+	{
+		"id": 4,
+		"i": null
+	},
+	{
+		"id": 5,
+		"i": {
+			"id": 2,
+			"title": "other"
+		}
+	},
+	{
+		"id": 6,
+		"i": null
+	},
+	{
+		"id": 7,
+		"i": {
+			"id": 1,
+			"title": "a page"
+		}
+	},
+	{
+		"id": 8,
+		"i": {
+			"id": 2,
+			"title": "heading two"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'aliased field on an a2o node' 1`] = `
+"[
+	{
+		"id": 1,
+		"item": {}
+	},
+	{
+		"id": 2,
+		"item": 1
+	},
+	{
+		"id": 3,
+		"item": null
+	},
+	{
+		"id": 4,
+		"item": null
+	},
+	{
+		"id": 5,
+		"item": {}
+	},
+	{
+		"id": 6,
+		"item": null
+	},
+	{
+		"id": 7,
+		"item": {}
+	},
+	{
+		"id": 8,
+		"item": 2
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'aliased m2o' 1`] = `
+"[
+	{
+		"a2": {
+			"name": "ada"
+		}
+	},
+	{
+		"a2": {
+			"name": "ada"
+		}
+	},
+	{
+		"a2": null
+	},
+	{
+		"a2": null
+	},
+	{
+		"a2": {
+			"name": "bob"
+		}
+	},
+	{
+		"a2": {
+			"name": null
+		}
+	},
+	{
+		"a2": {
+			"name": "bob"
+		}
+	},
+	{
+		"a2": {
+			"name": "ada"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'aliases with fields' 1`] = `
+"[
+	{
+		"id": 1,
+		"headline": "alpha"
+	},
+	{
+		"id": 2,
+		"headline": "beta"
+	},
+	{
+		"id": 3,
+		"headline": "gamma"
+	},
+	{
+		"id": 4,
+		"headline": null
+	},
+	{
+		"id": 5,
+		"headline": "alpha"
+	},
+	{
+		"id": 6,
+		"headline": "delta"
+	},
+	{
+		"id": 7,
+		"headline": "epsilon"
+	},
+	{
+		"id": 8,
+		"headline": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'child without rules is pruned' 1`] = `
+"[
+	{
+		"title": "alpha",
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"title": "beta",
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"title": "gamma",
+		"author": null
+	},
+	{
+		"title": null,
+		"author": null
+	},
+	{
+		"title": "alpha",
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"title": "delta",
+		"author": {
+			"name": null
+		}
+	},
+	{
+		"title": "epsilon",
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"title": "zeta",
+		"author": {
+			"name": "ada"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'count and nested json' 1`] = `
+"[
+	{
+		"comments_count": 5,
+		"comments": [
+			{
+				"data_a_json": 1
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": 2
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 3,
+		"comments": [
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 1,
+		"comments": [
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 0,
+		"comments": []
+	},
+	{
+		"comments_count": 2,
+		"comments": [
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 0,
+		"comments": []
+	},
+	{
+		"comments_count": 4,
+		"comments": [
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 0,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'count and nested json, nested field r…' 1`] = `"You don't have permission to access field "data" in collection "comments" or it does not exist. Queried in "comments"."`;
+
+exports[`executePlan > should give the rows for 'count and nested json, non-admin' 1`] = `
+"[
+	{
+		"comments_count": 5,
+		"comments": [
+			{
+				"data_a_json": 1
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": 2
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 3,
+		"comments": [
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 1,
+		"comments": [
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 0,
+		"comments": []
+	},
+	{
+		"comments_count": 2,
+		"comments": [
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 0,
+		"comments": []
+	},
+	{
+		"comments_count": 4,
+		"comments": [
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			},
+			{
+				"data_a_json": null
+			}
+		]
+	},
+	{
+		"comments_count": 0,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'countAll as GraphQL asks' 1`] = `
+"[
+	{
+		"countAll": 8
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'deep query parts' 1`] = `
+"[
+	{
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'deep query parts, nested field rules' 1`] = `
+"[
+	{
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'deep query parts, non-admin' 1`] = `
+"[
+	{
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'default fields' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'default fields, field rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha"
+	},
+	{
+		"id": 2,
+		"title": "beta"
+	},
+	{
+		"id": 3,
+		"title": "gamma"
+	},
+	{
+		"id": 4,
+		"title": null
+	},
+	{
+		"id": 5,
+		"title": "alpha"
+	},
+	{
+		"id": 6,
+		"title": "delta"
+	},
+	{
+		"id": 7,
+		"title": "epsilon"
+	},
+	{
+		"id": 8,
+		"title": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'empty aggregate' 1`] = `
+"[
+	{
+		"title": "alpha"
+	},
+	{
+		"title": "beta"
+	},
+	{
+		"title": "gamma"
+	},
+	{
+		"title": null
+	},
+	{
+		"title": "alpha"
+	},
+	{
+		"title": "delta"
+	},
+	{
+		"title": "epsilon"
+	},
+	{
+		"title": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'empty aggregate, no fields' 1`] = `
+"[
+	1,
+	2,
+	3,
+	4,
+	5,
+	6,
+	7,
+	8
+]"
+`;
+
+exports[`executePlan > should give the rows for 'every a2o collection' 1`] = `
+"[
+	{
+		"id": 1,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 2,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 3,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 4,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 5,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 6,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			}
+		}
+	},
+	{
+		"id": 7,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			}
+		}
+	},
+	{
+		"id": 8,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "heading one"
+			}
+		}
+	},
+	{
+		"id": 9,
+		"article": {
+			"item": null
+		}
+	},
+	{
+		"id": 10,
+		"article": {
+			"item": {
+				"id": 2,
+				"title": "other"
+			}
+		}
+	},
+	{
+		"id": 11,
+		"article": {
+			"item": {
+				"id": 2,
+				"title": "other"
+			}
+		}
+	},
+	{
+		"id": 12,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 13,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 14,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 15,
+		"article": {
+			"item": {
+				"id": 1,
+				"title": "a page"
+			}
+		}
+	},
+	{
+		"id": 16,
+		"article": null
+	},
+	{
+		"id": 17,
+		"article": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'everything' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [
+			{
+				"id": 1,
+				"text": "b",
+				"data": "{\\"a\\":1}",
+				"article": 1
+			},
+			{
+				"id": 2,
+				"text": "a",
+				"data": null,
+				"article": 1
+			},
+			{
+				"id": 3,
+				"text": null,
+				"data": null,
+				"article": 1
+			},
+			{
+				"id": 4,
+				"text": "a",
+				"data": "{\\"a\\":2}",
+				"article": 1
+			},
+			{
+				"id": 5,
+				"text": "c",
+				"data": null,
+				"article": 1
+			}
+		],
+		"tags": [
+			{
+				"articles_id": {
+					"id": 1,
+					"title": "alpha",
+					"status": "published",
+					"rating": 5,
+					"published_on": "2024-01-14",
+					"body": "a body",
+					"data": "{\\"a\\":{\\"b\\":1}}",
+					"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+					"author": 1,
+					"comments": [
+						1,
+						2,
+						3,
+						4,
+						5
+					],
+					"tags": [
+						1,
+						2
+					],
+					"item": "1",
+					"collection": "pages"
+				},
+				"tags_id": {
+					"id": 1,
+					"name": "red"
+				},
+				"id": 1
+			},
+			{
+				"articles_id": {
+					"id": 1,
+					"title": "alpha",
+					"status": "published",
+					"rating": 5,
+					"published_on": "2024-01-14",
+					"body": "a body",
+					"data": "{\\"a\\":{\\"b\\":1}}",
+					"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+					"author": 1,
+					"comments": [
+						1,
+						2,
+						3,
+						4,
+						5
+					],
+					"tags": [
+						1,
+						2
+					],
+					"item": "1",
+					"collection": "pages"
+				},
+				"tags_id": {
+					"id": 2,
+					"name": "green"
+				},
+				"id": 2
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "a page"
+		},
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [
+			{
+				"id": 6,
+				"text": "x",
+				"data": null,
+				"article": 2
+			},
+			{
+				"id": 7,
+				"text": null,
+				"data": null,
+				"article": 2
+			},
+			{
+				"id": 8,
+				"text": "x",
+				"data": null,
+				"article": 2
+			}
+		],
+		"tags": [
+			{
+				"articles_id": {
+					"id": 2,
+					"title": "beta",
+					"status": "draft",
+					"rating": 3,
+					"published_on": "2023-05-31",
+					"body": null,
+					"data": "{\\"a\\":{\\"b\\":2}}",
+					"uid": null,
+					"author": 1,
+					"comments": [
+						6,
+						7,
+						8
+					],
+					"tags": [
+						3
+					],
+					"item": "1",
+					"collection": "headings"
+				},
+				"tags_id": {
+					"id": 1,
+					"name": "red"
+				},
+				"id": 3
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "heading one"
+		},
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [
+			{
+				"id": 9,
+				"text": "a",
+				"data": null,
+				"article": 3
+			}
+		],
+		"tags": [
+			{
+				"articles_id": {
+					"id": 3,
+					"title": "gamma",
+					"status": "published",
+					"rating": null,
+					"published_on": null,
+					"body": null,
+					"data": null,
+					"uid": null,
+					"author": 99,
+					"comments": [
+						9
+					],
+					"tags": [
+						7
+					],
+					"item": "2",
+					"collection": "archive"
+				},
+				"tags_id": null,
+				"id": 7
+			}
+		],
+		"item": null,
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": {
+			"id": 2,
+			"name": "bob",
+			"password": null
+		},
+		"comments": [
+			{
+				"id": 10,
+				"text": "b",
+				"data": null,
+				"article": 5
+			},
+			{
+				"id": 11,
+				"text": "a",
+				"data": null,
+				"article": 5
+			}
+		],
+		"tags": [
+			{
+				"articles_id": {
+					"id": 5,
+					"title": "alpha",
+					"status": "draft",
+					"rating": 4,
+					"published_on": null,
+					"body": null,
+					"data": "[1,2]",
+					"uid": null,
+					"author": 2,
+					"comments": [
+						10,
+						11
+					],
+					"tags": [
+						4,
+						5
+					],
+					"item": "2",
+					"collection": "pages"
+				},
+				"tags_id": {
+					"id": 3,
+					"name": "blue"
+				},
+				"id": 4
+			},
+			{
+				"articles_id": {
+					"id": 5,
+					"title": "alpha",
+					"status": "draft",
+					"rating": 4,
+					"published_on": null,
+					"body": null,
+					"data": "[1,2]",
+					"uid": null,
+					"author": 2,
+					"comments": [
+						10,
+						11
+					],
+					"tags": [
+						4,
+						5
+					],
+					"item": "2",
+					"collection": "pages"
+				},
+				"tags_id": {
+					"id": 2,
+					"name": "green"
+				},
+				"id": 5
+			}
+		],
+		"item": {
+			"id": 2,
+			"title": "other"
+		},
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": {
+			"id": 3,
+			"name": null,
+			"password": "**********"
+		},
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": {
+			"id": 2,
+			"name": "bob",
+			"password": null
+		},
+		"comments": [
+			{
+				"id": 12,
+				"text": null,
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 13,
+				"text": null,
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 14,
+				"text": "d",
+				"data": null,
+				"article": 7
+			},
+			{
+				"id": 15,
+				"text": "a",
+				"data": null,
+				"article": 7
+			}
+		],
+		"tags": [
+			{
+				"articles_id": {
+					"id": 7,
+					"title": "epsilon",
+					"status": "archived",
+					"rating": 5,
+					"published_on": null,
+					"body": null,
+					"data": null,
+					"uid": null,
+					"author": 2,
+					"comments": [
+						12,
+						13,
+						14,
+						15
+					],
+					"tags": [
+						6
+					],
+					"item": "01",
+					"collection": "pages"
+				},
+				"tags_id": {
+					"id": 1,
+					"name": "red"
+				},
+				"id": 6
+			}
+		],
+		"item": {
+			"id": 1,
+			"title": "a page"
+		},
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": {
+			"id": 1,
+			"name": "ada",
+			"password": "**********"
+		},
+		"comments": [],
+		"tags": [],
+		"item": {
+			"id": 2,
+			"title": "heading two"
+		},
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on author.name' 1`] = `
+"[
+	{
+		"id": 1,
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"id": 2,
+		"author": null
+	},
+	{
+		"id": 3,
+		"author": null
+	},
+	{
+		"id": 4,
+		"author": null
+	},
+	{
+		"id": 5,
+		"author": null
+	},
+	{
+		"id": 6,
+		"author": null
+	},
+	{
+		"id": 7,
+		"author": null
+	},
+	{
+		"id": 8,
+		"author": {
+			"name": "ada"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on author.name, without s…' 1`] = `
+"[
+	{
+		"id": 1,
+		"author": {
+			"name": "ada",
+			"id": 1
+		}
+	},
+	{
+		"id": 2,
+		"author": null
+	},
+	{
+		"id": 3,
+		"author": null
+	},
+	{
+		"id": 4,
+		"author": null
+	},
+	{
+		"id": 5,
+		"author": null
+	},
+	{
+		"id": 6,
+		"author": null
+	},
+	{
+		"id": 7,
+		"author": null
+	},
+	{
+		"id": 8,
+		"author": {
+			"name": "ada",
+			"id": 1
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on comments.id,comments.a…' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"id": 1,
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"id": 2,
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"id": 3,
+				"article": null
+			},
+			{
+				"id": 4,
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"id": 5,
+				"article": {
+					"title": "alpha"
+				}
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": null
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"id": 9,
+				"article": {
+					"title": "gamma"
+				}
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": null
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": null
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on comments.id,comments.a…' 2`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"id": 1,
+				"article": {
+					"title": "alpha",
+					"id": 1
+				}
+			},
+			{
+				"id": 2,
+				"article": {
+					"title": "alpha",
+					"id": 1
+				}
+			},
+			{
+				"id": 3,
+				"article": null
+			},
+			{
+				"id": 4,
+				"article": {
+					"title": "alpha",
+					"id": 1
+				}
+			},
+			{
+				"id": 5,
+				"article": {
+					"title": "alpha",
+					"id": 1
+				}
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": null
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"id": 9,
+				"article": {
+					"title": "gamma",
+					"id": 3
+				}
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": null
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": null
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on comments.text' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": "c"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": null
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": null
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": null
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on comments.text, without…' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "b",
+				"article": 1,
+				"id": 1
+			},
+			{
+				"text": "a",
+				"article": 1,
+				"id": 2
+			},
+			{
+				"text": "a",
+				"article": 1,
+				"id": 4
+			},
+			{
+				"text": "c",
+				"article": 1,
+				"id": 5
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": null
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a",
+				"article": 3,
+				"id": 9
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": null
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": null
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on count(comments)' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments_count": 5
+	},
+	{
+		"id": 2,
+		"comments_count": null
+	},
+	{
+		"id": 3,
+		"comments_count": 1
+	},
+	{
+		"id": 4,
+		"comments_count": 0
+	},
+	{
+		"id": 5,
+		"comments_count": null
+	},
+	{
+		"id": 6,
+		"comments_count": 0
+	},
+	{
+		"id": 7,
+		"comments_count": null
+	},
+	{
+		"id": 8,
+		"comments_count": 0
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on count(comments), witho…' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments_count": 5
+	},
+	{
+		"id": 2,
+		"comments_count": null
+	},
+	{
+		"id": 3,
+		"comments_count": 1
+	},
+	{
+		"id": 4,
+		"comments_count": 0
+	},
+	{
+		"id": 5,
+		"comments_count": null
+	},
+	{
+		"id": 6,
+		"comments_count": 0
+	},
+	{
+		"id": 7,
+		"comments_count": null
+	},
+	{
+		"id": 8,
+		"comments_count": 0
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on item.*' 1`] = `
+"[
+	{
+		"id": 1,
+		"item": {
+			"id": 1,
+			"title": "a page"
+		}
+	},
+	{
+		"id": 2,
+		"item": null
+	},
+	{
+		"id": 3,
+		"item": null
+	},
+	{
+		"id": 4,
+		"item": null
+	},
+	{
+		"id": 5,
+		"item": null
+	},
+	{
+		"id": 6,
+		"item": null
+	},
+	{
+		"id": 7,
+		"item": null
+	},
+	{
+		"id": 8,
+		"item": {
+			"id": 2,
+			"title": "heading two"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on item.*, without stripp…' 1`] = `
+"[
+	{
+		"id": 1,
+		"item": {
+			"id": 1,
+			"title": "a page"
+		},
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"item": null,
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"item": null,
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"item": null,
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"item": null,
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"item": null,
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"item": {
+			"id": 2,
+			"title": "heading two"
+		},
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on tags.tags_id.name' 1`] = `
+"[
+	{
+		"id": 1,
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			},
+			{
+				"tags_id": {
+					"name": "green"
+				}
+			}
+		]
+	},
+	{
+		"id": 2,
+		"tags": null
+	},
+	{
+		"id": 3,
+		"tags": [
+			{
+				"tags_id": null
+			}
+		]
+	},
+	{
+		"id": 4,
+		"tags": []
+	},
+	{
+		"id": 5,
+		"tags": null
+	},
+	{
+		"id": 6,
+		"tags": []
+	},
+	{
+		"id": 7,
+		"tags": null
+	},
+	{
+		"id": 8,
+		"tags": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on tags.tags_id.name, wit…' 1`] = `
+"[
+	{
+		"id": 1,
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red",
+					"id": 1
+				},
+				"articles_id": 1,
+				"id": 1
+			},
+			{
+				"tags_id": {
+					"name": "green",
+					"id": 2
+				},
+				"articles_id": 1,
+				"id": 2
+			}
+		]
+	},
+	{
+		"id": 2,
+		"tags": null
+	},
+	{
+		"id": 3,
+		"tags": [
+			{
+				"tags_id": null,
+				"articles_id": 3,
+				"id": 7
+			}
+		]
+	},
+	{
+		"id": 4,
+		"tags": []
+	},
+	{
+		"id": 5,
+		"tags": null
+	},
+	{
+		"id": 6,
+		"tags": []
+	},
+	{
+		"id": 7,
+		"tags": null
+	},
+	{
+		"id": 8,
+		"tags": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on title' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha"
+	},
+	{
+		"id": 2,
+		"title": null
+	},
+	{
+		"id": 3,
+		"title": "gamma"
+	},
+	{
+		"id": 4,
+		"title": null
+	},
+	{
+		"id": 5,
+		"title": null
+	},
+	{
+		"id": 6,
+		"title": "delta"
+	},
+	{
+		"id": 7,
+		"title": null
+	},
+	{
+		"id": 8,
+		"title": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'field split on title, without strippi…' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha"
+	},
+	{
+		"id": 2,
+		"title": null
+	},
+	{
+		"id": 3,
+		"title": "gamma"
+	},
+	{
+		"id": 4,
+		"title": null
+	},
+	{
+		"id": 5,
+		"title": null
+	},
+	{
+		"id": 6,
+		"title": "delta"
+	},
+	{
+		"id": 7,
+		"title": null
+	},
+	{
+		"id": 8,
+		"title": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'filter and sort on author.name, item …' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha"
+	},
+	{
+		"id": 8,
+		"title": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'filter and sort on author.name, no re…' 1`] = `"You don't have permission to access collection "users" or it does not exist. Queried in "author"."`;
+
+exports[`executePlan > should give the rows for 'filter and sort on count(comments), i…' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'filter and sort on count(comments), n…' 1`] = `"You don't have permission to access collection "comments" or it does not exist. Queried in "comments"."`;
+
+exports[`executePlan > should give the rows for 'filter and sort on title, item rules' 1`] = `
+"[
+	{
+		"id": 8,
+		"title": "zeta"
+	},
+	{
+		"id": 3,
+		"title": "gamma"
+	},
+	{
+		"id": 6,
+		"title": "delta"
+	},
+	{
+		"id": 1,
+		"title": "alpha"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'filter and sort on title, no related …' 1`] = `
+"[
+	{
+		"id": 8,
+		"title": "zeta"
+	},
+	{
+		"id": 3,
+		"title": "gamma"
+	},
+	{
+		"id": 7,
+		"title": "epsilon"
+	},
+	{
+		"id": 6,
+		"title": "delta"
+	},
+	{
+		"id": 2,
+		"title": "beta"
+	},
+	{
+		"id": 1,
+		"title": "alpha"
+	},
+	{
+		"id": 5,
+		"title": "alpha"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'filter, search and sort' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for 'filter, search and sort, nested field…' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for 'filter, search and sort, non-admin' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for 'functions' 1`] = `
+"[
+	{
+		"id": 1,
+		"published_on_year": 1969,
+		"data_a_b_json": 1
+	},
+	{
+		"id": 2,
+		"published_on_year": 1969,
+		"data_a_b_json": 2
+	},
+	{
+		"id": 3,
+		"published_on_year": null,
+		"data_a_b_json": null
+	},
+	{
+		"id": 4,
+		"published_on_year": null,
+		"data_a_b_json": null
+	},
+	{
+		"id": 5,
+		"published_on_year": null,
+		"data_a_b_json": null
+	},
+	{
+		"id": 6,
+		"published_on_year": null,
+		"data_a_b_json": null
+	},
+	{
+		"id": 7,
+		"published_on_year": null,
+		"data_a_b_json": null
+	},
+	{
+		"id": 8,
+		"published_on_year": null,
+		"data_a_b_json": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'group and aggregate' 1`] = `
+"[
+	{
+		"status": "archived",
+		"sum": {
+			"rating": 5
+		}
+	},
+	{
+		"status": "draft",
+		"sum": {
+			"rating": 7
+		}
+	},
+	{
+		"status": "published",
+		"sum": {
+			"rating": 8
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'group and aggregate, nested field rul…' 1`] = `
+"[
+	{
+		"status": "published",
+		"sum": {
+			"rating": 8
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'group and aggregate, non-admin' 1`] = `
+"[
+	{
+		"status": "archived",
+		"sum": {
+			"rating": 5
+		}
+	},
+	{
+		"status": "draft",
+		"sum": {
+			"rating": 7
+		}
+	},
+	{
+		"status": "published",
+		"sum": {
+			"rating": 8
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'group on a function' 1`] = `
+"[
+	{
+		"published_on_year": null,
+		"count": 6
+	},
+	{
+		"published_on_year": 1969,
+		"count": 2
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'group overrides fields' 1`] = `
+"[
+	{
+		"status": "archived",
+		"count": 1
+	},
+	{
+		"status": "draft",
+		"count": 2
+	},
+	{
+		"status": "published",
+		"count": 5
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'item rules on o2m, count and a2o' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": "c"
+			}
+		],
+		"comments_count": 4,
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": "x"
+			},
+			{
+				"text": "x"
+			}
+		],
+		"comments_count": 2,
+		"item": null
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a"
+			}
+		],
+		"comments_count": 1,
+		"item": null
+	},
+	{
+		"id": 4,
+		"comments": [],
+		"comments_count": 0,
+		"item": null
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			}
+		],
+		"comments_count": 2,
+		"item": null
+	},
+	{
+		"id": 6,
+		"comments": [],
+		"comments_count": 0,
+		"item": null
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": "d"
+			},
+			{
+				"text": "a"
+			}
+		],
+		"comments_count": 2,
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"id": 8,
+		"comments": [],
+		"comments_count": 0,
+		"item": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'm2m' 1`] = `
+"[
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			},
+			{
+				"tags_id": {
+					"name": "green"
+				}
+			}
+		]
+	},
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			}
+		]
+	},
+	{
+		"tags": [
+			{
+				"tags_id": null
+			}
+		]
+	},
+	{
+		"tags": []
+	},
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "blue"
+				}
+			},
+			{
+				"tags_id": {
+					"name": "green"
+				}
+			}
+		]
+	},
+	{
+		"tags": []
+	},
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			}
+		]
+	},
+	{
+		"tags": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'm2m, nested field rules' 1`] = `
+"[
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			},
+			{
+				"tags_id": {
+					"name": "green"
+				}
+			}
+		]
+	},
+	{
+		"tags": []
+	},
+	{
+		"tags": []
+	},
+	{
+		"tags": []
+	},
+	{
+		"tags": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'm2m, non-admin' 1`] = `
+"[
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			},
+			{
+				"tags_id": {
+					"name": "green"
+				}
+			}
+		]
+	},
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			}
+		]
+	},
+	{
+		"tags": [
+			{
+				"tags_id": null
+			}
+		]
+	},
+	{
+		"tags": []
+	},
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "blue"
+				}
+			},
+			{
+				"tags_id": {
+					"name": "green"
+				}
+			}
+		]
+	},
+	{
+		"tags": []
+	},
+	{
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red"
+				}
+			}
+		]
+	},
+	{
+		"tags": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'm2o next to its key' 1`] = `
+"[
+	{
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"author": {
+			"name": null
+		}
+	},
+	{
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"author": {
+			"name": "ada"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'm2o next to its key, nested field rul…' 1`] = `
+"[
+	{
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": {
+			"name": "ada"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'm2o next to its key, non-admin' 1`] = `
+"[
+	{
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"author": {
+			"name": null
+		}
+	},
+	{
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"author": {
+			"name": "ada"
+		}
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'manual sort field' 1`] = `
+"[
+	{
+		"id": 1
+	},
+	{
+		"id": 2
+	},
+	{
+		"id": 3
+	},
+	{
+		"id": 4
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'nested alias' 1`] = `
+"[
+	{
+		"author": 1
+	},
+	{
+		"author": 1
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": 2
+	},
+	{
+		"author": 3
+	},
+	{
+		"author": 2
+	},
+	{
+		"author": 1
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'nested alias, nested field rules' 1`] = `
+"[
+	{
+		"author": 1
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": 1
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'nested alias, non-admin' 1`] = `
+"[
+	{
+		"author": 1
+	},
+	{
+		"author": 1
+	},
+	{
+		"author": null
+	},
+	{
+		"author": null
+	},
+	{
+		"author": 2
+	},
+	{
+		"author": 3
+	},
+	{
+		"author": 2
+	},
+	{
+		"author": 1
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'nested m2o under an o2m' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"article": {
+					"title": "alpha"
+				}
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"article": {
+					"title": "beta"
+				}
+			},
+			{
+				"article": {
+					"title": "beta"
+				}
+			},
+			{
+				"article": {
+					"title": "beta"
+				}
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"article": {
+					"title": "gamma"
+				}
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"article": {
+					"title": "alpha"
+				}
+			},
+			{
+				"article": {
+					"title": "alpha"
+				}
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"article": {
+					"title": "epsilon"
+				}
+			},
+			{
+				"article": {
+					"title": "epsilon"
+				}
+			},
+			{
+				"article": {
+					"title": "epsilon"
+				}
+			},
+			{
+				"article": {
+					"title": "epsilon"
+				}
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'nested m2o without keys' 1`] = `
+"[
+	{
+		"id": 4,
+		"author": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m access flags' 1`] = `
+"[
+	{
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": null
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": "c"
+			}
+		],
+		"id": 1
+	},
+	{
+		"comments": null,
+		"id": 2
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		],
+		"id": 3
+	},
+	{
+		"comments": [],
+		"id": 4
+	},
+	{
+		"comments": null,
+		"id": 5
+	},
+	{
+		"comments": [],
+		"id": 6
+	},
+	{
+		"comments": null,
+		"id": 7
+	},
+	{
+		"comments": [],
+		"id": 8
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m deep' 1`] = `
+"[
+	{
+		"comments": [
+			{
+				"text": "c"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": "x"
+			}
+		]
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "b"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "d"
+			}
+		]
+	},
+	{
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m deep, nested field rules' 1`] = `
+"[
+	{
+		"comments": [
+			{
+				"text": "c"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m deep, non-admin' 1`] = `
+"[
+	{
+		"comments": [
+			{
+				"text": "c"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": "x"
+			}
+		]
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "b"
+			}
+		]
+	},
+	{
+		"comments": []
+	},
+	{
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "d"
+			}
+		]
+	},
+	{
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m group (fallback)' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": null
+			},
+			{
+				"text": "c"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": "x"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": "d"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m m2o sort' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": "x"
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "b"
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m multi-relational sort (firstRow w…' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": "x"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m node with only an aliased field' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			6,
+			7,
+			8
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			9
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			10,
+			11
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m nullable sort with ties' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "c"
+			},
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": "x"
+			},
+			{
+				"text": "x"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": "d"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m nullable sort, ascending' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": "b"
+			},
+			{
+				"text": "c"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": "x"
+			},
+			{
+				"text": "x"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "b"
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "d"
+			},
+			{
+				"text": null
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m page, offset and limit' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": "c"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": []
+	},
+	{
+		"id": 3,
+		"comments": []
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": []
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m to-many filter (inner/wrapper)' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "a"
+			},
+			{
+				"text": null
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": "x"
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": []
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": []
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": "d"
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m under a hidden parent key' 1`] = `
+"[
+	{
+		"title": "alpha",
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": null
+			},
+			{
+				"text": "a"
+			},
+			{
+				"text": "c"
+			}
+		]
+	},
+	{
+		"title": "beta",
+		"comments": [
+			{
+				"text": "x"
+			},
+			{
+				"text": null
+			},
+			{
+				"text": "x"
+			}
+		]
+	},
+	{
+		"title": "gamma",
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"title": null,
+		"comments": []
+	},
+	{
+		"title": "alpha",
+		"comments": [
+			{
+				"text": "b"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"title": "delta",
+		"comments": []
+	},
+	{
+		"title": "epsilon",
+		"comments": [
+			{
+				"text": null
+			},
+			{
+				"text": null
+			},
+			{
+				"text": "d"
+			},
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"title": "zeta",
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m with item rules and a limit' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"text": "x"
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": []
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"text": "a"
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m with no subfields' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			6,
+			7,
+			8
+		]
+	},
+	{
+		"id": 3,
+		"comments": [
+			9
+		]
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			10,
+			11
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'o2m without a limit' 1`] = `
+"[
+	{
+		"id": 1,
+		"comments": [
+			{
+				"id": 2
+			},
+			{
+				"id": 3
+			},
+			{
+				"id": 4
+			},
+			{
+				"id": 5
+			}
+		]
+	},
+	{
+		"id": 2,
+		"comments": [
+			{
+				"id": 7
+			},
+			{
+				"id": 8
+			}
+		]
+	},
+	{
+		"id": 3,
+		"comments": []
+	},
+	{
+		"id": 4,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"comments": [
+			{
+				"id": 11
+			}
+		]
+	},
+	{
+		"id": 6,
+		"comments": []
+	},
+	{
+		"id": 7,
+		"comments": [
+			{
+				"id": 13
+			},
+			{
+				"id": 14
+			},
+			{
+				"id": 15
+			}
+		]
+	},
+	{
+		"id": 8,
+		"comments": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'relational filter' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for 'relational filter, nested field rules' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for 'relational filter, non-admin' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for 'relational sort' 1`] = `
+"[
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	},
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'relational sort, nested field rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'relational sort, non-admin' 1`] = `
+"[
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	},
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"comments": [],
+		"tags": [],
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule on author.name' 1`] = `
+"[
+	{
+		"id": 1
+	},
+	{
+		"id": 2
+	},
+	{
+		"id": 8
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule on comments _some' 1`] = `
+"[
+	{
+		"id": 1
+	},
+	{
+		"id": 3
+	},
+	{
+		"id": 5
+	},
+	{
+		"id": 7
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule on count(comments)' 1`] = `
+"[
+	{
+		"id": 1
+	},
+	{
+		"id": 2
+	},
+	{
+		"id": 7
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule pruned by requested keys' 1`] = `"[]"`;
+
+exports[`executePlan > should give the rows for 'rule with _none on m2m' 1`] = `
+"[
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule with _none on o2a' 1`] = `
+"[
+	{
+		"id": 2,
+		"title": "other"
+	},
+	{
+		"id": 3,
+		"title": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule with _none on o2m' 1`] = `
+"[
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": "published",
+		"rating": 1,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": null,
+		"item": null,
+		"collection": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule with _some on m2m' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule with _some on o2a' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "a page"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'rule with _some on o2m' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"item": "01",
+		"collection": "pages"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'scoped a2o with no subfields' 1`] = `
+"[
+	{
+		"item": 1
+	},
+	{
+		"item": 1
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": 2
+	},
+	{
+		"item": null
+	},
+	{
+		"item": 1
+	},
+	{
+		"item": 2
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'scoped a2o' 1`] = `
+"[
+	{
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"item": 1
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"title": "other"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"item": 2
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'scoped a2o, nested field rules' 1`] = `
+"[
+	{
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": 2
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'scoped a2o, non-admin' 1`] = `
+"[
+	{
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"item": 1
+	},
+	{
+		"item": null
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"title": "other"
+		}
+	},
+	{
+		"item": null
+	},
+	{
+		"item": {
+			"title": "a page"
+		}
+	},
+	{
+		"item": 2
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'search with item rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha"
+	},
+	{
+		"id": 3,
+		"title": "gamma"
+	},
+	{
+		"id": 6,
+		"title": "delta"
+	},
+	{
+		"id": 8,
+		"title": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'search' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'search, nested field rules' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'search, non-admin' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"rating": 5,
+		"published_on": "2024-01-14",
+		"body": "a body",
+		"data": "{\\"a\\":{\\"b\\":1}}",
+		"uid": "5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b",
+		"author": 1,
+		"comments": [
+			1,
+			2,
+			3,
+			4,
+			5
+		],
+		"tags": [
+			1,
+			2
+		],
+		"item": "1",
+		"collection": "pages"
+	},
+	{
+		"id": 2,
+		"title": "beta",
+		"status": "draft",
+		"rating": 3,
+		"published_on": "2023-05-31",
+		"body": null,
+		"data": "{\\"a\\":{\\"b\\":2}}",
+		"uid": null,
+		"author": 1,
+		"comments": [
+			6,
+			7,
+			8
+		],
+		"tags": [
+			3
+		],
+		"item": "1",
+		"collection": "headings"
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 99,
+		"comments": [
+			9
+		],
+		"tags": [
+			7
+		],
+		"item": "2",
+		"collection": "archive"
+	},
+	{
+		"id": 5,
+		"title": "alpha",
+		"status": "draft",
+		"rating": 4,
+		"published_on": null,
+		"body": null,
+		"data": "[1,2]",
+		"uid": null,
+		"author": 2,
+		"comments": [
+			10,
+			11
+		],
+		"tags": [
+			4,
+			5
+		],
+		"item": "2",
+		"collection": "pages"
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": "published",
+		"rating": 2,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 3,
+		"comments": [],
+		"tags": [],
+		"item": "99",
+		"collection": "pages"
+	},
+	{
+		"id": 7,
+		"title": "epsilon",
+		"status": "archived",
+		"rating": 5,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 2,
+		"comments": [
+			12,
+			13,
+			14,
+			15
+		],
+		"tags": [
+			6
+		],
+		"item": "01",
+		"collection": "pages"
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": "published",
+		"rating": null,
+		"published_on": null,
+		"body": null,
+		"data": null,
+		"uid": null,
+		"author": 1,
+		"comments": [],
+		"tags": [],
+		"item": "2",
+		"collection": "headings"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'self o2m with a limit' 1`] = `
+"[
+	{
+		"id": 1,
+		"children": [
+			{
+				"name": "child b"
+			}
+		]
+	},
+	{
+		"id": 2,
+		"children": [
+			{
+				"name": "grandchild"
+			}
+		]
+	},
+	{
+		"id": 3,
+		"children": []
+	},
+	{
+		"id": 4,
+		"children": []
+	},
+	{
+		"id": 5,
+		"children": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'self o2m with its m2o' 1`] = `
+"[
+	{
+		"id": 1,
+		"name": "root",
+		"parent": null,
+		"children": [
+			{
+				"name": "child a",
+				"children": [
+					{
+						"id": 4
+					}
+				]
+			},
+			{
+				"name": "child b",
+				"children": []
+			}
+		]
+	},
+	{
+		"id": 2,
+		"name": "child a",
+		"parent": {
+			"name": "root"
+		},
+		"children": [
+			{
+				"name": "grandchild",
+				"children": []
+			}
+		]
+	},
+	{
+		"id": 3,
+		"name": "child b",
+		"parent": {
+			"name": "root"
+		},
+		"children": []
+	},
+	{
+		"id": 4,
+		"name": "grandchild",
+		"parent": {
+			"name": "child a"
+		},
+		"children": []
+	},
+	{
+		"id": 5,
+		"name": "other root",
+		"parent": null,
+		"children": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'self o2m' 1`] = `
+"[
+	{
+		"children": [
+			{
+				"name": "child a"
+			},
+			{
+				"name": "child b"
+			}
+		]
+	},
+	{
+		"children": [
+			{
+				"name": "grandchild"
+			}
+		]
+	},
+	{
+		"children": []
+	},
+	{
+		"children": []
+	},
+	{
+		"children": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'two policies with field splits' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"status": "published",
+		"author": {
+			"name": "ada"
+		}
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"status": null,
+		"author": null
+	},
+	{
+		"id": 4,
+		"title": null,
+		"status": null,
+		"author": null
+	},
+	{
+		"id": 5,
+		"title": null,
+		"status": "draft",
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"status": null,
+		"author": null
+	},
+	{
+		"id": 7,
+		"title": null,
+		"status": "archived",
+		"author": {
+			"name": "bob"
+		}
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"status": null,
+		"author": null
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'underscored key' 1`] = `
+"[
+	{
+		"name": "u1"
+	},
+	{
+		"name": "u2"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'users with a password' 1`] = `
+"[
+	{
+		"id": 1,
+		"name": "ada",
+		"password": "**********"
+	},
+	{
+		"id": 2,
+		"name": "bob",
+		"password": null
+	},
+	{
+		"id": 3,
+		"name": null,
+		"password": "**********"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'without stripping' 1`] = `
+"[
+	{
+		"title": "alpha",
+		"author": {
+			"name": "ada",
+			"id": 1
+		},
+		"item": {
+			"title": "a page",
+			"id": 1
+		},
+		"collection": "pages",
+		"id": 1,
+		"comments": [
+			{
+				"text": "b",
+				"article": 1,
+				"id": 1
+			},
+			{
+				"text": "a",
+				"article": 1,
+				"id": 2
+			},
+			{
+				"text": null,
+				"article": 1,
+				"id": 3
+			},
+			{
+				"text": "a",
+				"article": 1,
+				"id": 4
+			},
+			{
+				"text": "c",
+				"article": 1,
+				"id": 5
+			}
+		],
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red",
+					"id": 1
+				},
+				"articles_id": 1,
+				"id": 1
+			},
+			{
+				"tags_id": {
+					"name": "green",
+					"id": 2
+				},
+				"articles_id": 1,
+				"id": 2
+			}
+		]
+	},
+	{
+		"title": "beta",
+		"author": {
+			"name": "ada",
+			"id": 1
+		},
+		"item": {
+			"id": 1
+		},
+		"collection": "headings",
+		"id": 2,
+		"comments": [
+			{
+				"text": "x",
+				"article": 2,
+				"id": 6
+			},
+			{
+				"text": null,
+				"article": 2,
+				"id": 7
+			},
+			{
+				"text": "x",
+				"article": 2,
+				"id": 8
+			}
+		],
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red",
+					"id": 1
+				},
+				"articles_id": 2,
+				"id": 3
+			}
+		]
+	},
+	{
+		"title": "gamma",
+		"author": null,
+		"item": null,
+		"collection": "archive",
+		"id": 3,
+		"comments": [
+			{
+				"text": "a",
+				"article": 3,
+				"id": 9
+			}
+		],
+		"tags": [
+			{
+				"tags_id": null,
+				"articles_id": 3,
+				"id": 7
+			}
+		]
+	},
+	{
+		"title": null,
+		"author": null,
+		"item": null,
+		"collection": null,
+		"id": 4,
+		"comments": [],
+		"tags": []
+	},
+	{
+		"title": "alpha",
+		"author": {
+			"name": "bob",
+			"id": 2
+		},
+		"item": {
+			"title": "other",
+			"id": 2
+		},
+		"collection": "pages",
+		"id": 5,
+		"comments": [
+			{
+				"text": "b",
+				"article": 5,
+				"id": 10
+			},
+			{
+				"text": "a",
+				"article": 5,
+				"id": 11
+			}
+		],
+		"tags": [
+			{
+				"tags_id": {
+					"name": "blue",
+					"id": 3
+				},
+				"articles_id": 5,
+				"id": 4
+			},
+			{
+				"tags_id": {
+					"name": "green",
+					"id": 2
+				},
+				"articles_id": 5,
+				"id": 5
+			}
+		]
+	},
+	{
+		"title": "delta",
+		"author": {
+			"name": null,
+			"id": 3
+		},
+		"item": null,
+		"collection": "pages",
+		"id": 6,
+		"comments": [],
+		"tags": []
+	},
+	{
+		"title": "epsilon",
+		"author": {
+			"name": "bob",
+			"id": 2
+		},
+		"item": {
+			"title": "a page",
+			"id": 1
+		},
+		"collection": "pages",
+		"id": 7,
+		"comments": [
+			{
+				"text": null,
+				"article": 7,
+				"id": 12
+			},
+			{
+				"text": null,
+				"article": 7,
+				"id": 13
+			},
+			{
+				"text": "d",
+				"article": 7,
+				"id": 14
+			},
+			{
+				"text": "a",
+				"article": 7,
+				"id": 15
+			}
+		],
+		"tags": [
+			{
+				"tags_id": {
+					"name": "red",
+					"id": 1
+				},
+				"articles_id": 7,
+				"id": 6
+			}
+		]
+	},
+	{
+		"title": "zeta",
+		"author": {
+			"name": "ada",
+			"id": 1
+		},
+		"item": {
+			"id": 2
+		},
+		"collection": "headings",
+		"id": 8,
+		"comments": [],
+		"tags": []
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'without stripping, o2m access flags' 1`] = `
+"[
+	{
+		"id": 1,
+		"title": "alpha",
+		"author": 1,
+		"a2": {
+			"name": "ada",
+			"id": 1
+		},
+		"comments": [
+			{
+				"text": "b",
+				"article": 1,
+				"id": 1
+			},
+			{
+				"text": "a",
+				"article": 1,
+				"id": 2
+			},
+			{
+				"text": null,
+				"article": 1,
+				"id": 3
+			},
+			{
+				"text": "a",
+				"article": 1,
+				"id": 4
+			},
+			{
+				"text": "c",
+				"article": 1,
+				"id": 5
+			}
+		]
+	},
+	{
+		"id": 2,
+		"title": null,
+		"author": 1,
+		"a2": {
+			"name": "ada",
+			"id": 1
+		},
+		"comments": null
+	},
+	{
+		"id": 3,
+		"title": "gamma",
+		"author": 99,
+		"a2": null,
+		"comments": [
+			{
+				"text": "a",
+				"article": 3,
+				"id": 9
+			}
+		]
+	},
+	{
+		"id": 4,
+		"title": null,
+		"author": null,
+		"a2": null,
+		"comments": []
+	},
+	{
+		"id": 5,
+		"title": null,
+		"author": 2,
+		"a2": {
+			"name": "bob",
+			"id": 2
+		},
+		"comments": null
+	},
+	{
+		"id": 6,
+		"title": "delta",
+		"author": 3,
+		"a2": {
+			"name": null,
+			"id": 3
+		},
+		"comments": []
+	},
+	{
+		"id": 7,
+		"title": null,
+		"author": 2,
+		"a2": {
+			"name": "bob",
+			"id": 2
+		},
+		"comments": null
+	},
+	{
+		"id": 8,
+		"title": "zeta",
+		"author": 1,
+		"a2": {
+			"name": "ada",
+			"id": 1
+		},
+		"comments": []
+	}
+]"
+`;
