@@ -6,9 +6,9 @@ import type { ErrorRequestHandler } from 'express';
 import {
 	buildMcpWWWAuthenticateHeader as buildMcpChallengeHeader,
 	getMcpUrls,
-	isMcpOAuthEnvEnabled,
-	isMcpOAuthSettingOn,
 	isMcpPath,
+	mcpOAuthEnvEnabled,
+	mcpOAuthSettingEnabled,
 } from '../ai/mcp/utils.js';
 import getDatabase from '../database/index.js';
 import emitter from '../emitter.js';
@@ -43,8 +43,8 @@ export const errorHandler = asyncErrorHandler(async (err, req, res) => {
 				isDirectusError(error, ErrorCode.InvalidToken) ||
 				isDirectusError(error, ErrorCode.TokenExpired)) &&
 			isMcpPath(req.path) &&
-			isMcpOAuthEnvEnabled() &&
-			(await isMcpOAuthSettingOn())
+			mcpOAuthEnvEnabled() &&
+			(await mcpOAuthSettingEnabled())
 		) {
 			const { metadataUrl } = getMcpUrls();
 

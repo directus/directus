@@ -12,13 +12,13 @@ let oauthSettingCache: { value: boolean; expires: number } | null = null;
 let oauthSettingPending: Promise<boolean> | null = null;
 let oauthSettingGeneration = 0;
 
-export function isMcpOAuthEnvEnabled(): boolean {
+export function mcpOAuthEnvEnabled(): boolean {
 	const env = useEnv();
 	return env.MCP_ENABLED === true && env.MCP_OAUTH_ENABLED === true && getPublicUrlProblem(env.PUBLIC_URL) === null;
 }
 
 /** Cached briefly: only decides the shape of an /mcp 401, never access. */
-export async function isMcpOAuthSettingOn(): Promise<boolean> {
+export async function mcpOAuthSettingEnabled(): Promise<boolean> {
 	if (oauthSettingCache && oauthSettingCache.expires > Date.now()) return oauthSettingCache.value;
 
 	const generation = oauthSettingGeneration;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import getDatabase from '../../database/index.js';
 import { resetEnv, setEnv } from '../../test-utils/env.js';
-import { clearMcpOAuthSettingCache, isMcpOAuthEnvEnabled, isMcpOAuthSettingOn } from './utils.js';
+import { clearMcpOAuthSettingCache, mcpOAuthEnvEnabled, mcpOAuthSettingEnabled } from './utils.js';
 
 vi.mock('@directus/env', async () => {
 	const { mockUseEnv } = await import('../../test-utils/env.js');
@@ -24,32 +24,32 @@ function mockSettingsQuery(first: ReturnType<typeof vi.fn>) {
 	return { db, select, first };
 }
 
-describe('isMcpOAuthEnvEnabled', () => {
+describe('mcpOAuthEnvEnabled', () => {
 	beforeEach(() => {
 		resetEnv();
 	});
 
 	test('returns true when MCP, MCP OAuth, and PUBLIC_URL are valid', () => {
-		expect(isMcpOAuthEnvEnabled()).toBe(true);
+		expect(mcpOAuthEnvEnabled()).toBe(true);
 	});
 
 	test('returns false when MCP_ENABLED is false', () => {
 		setEnv({ MCP_ENABLED: false });
-		expect(isMcpOAuthEnvEnabled()).toBe(false);
+		expect(mcpOAuthEnvEnabled()).toBe(false);
 	});
 
 	test('returns false when MCP_OAUTH_ENABLED is false', () => {
 		setEnv({ MCP_OAUTH_ENABLED: false });
-		expect(isMcpOAuthEnvEnabled()).toBe(false);
+		expect(mcpOAuthEnvEnabled()).toBe(false);
 	});
 
 	test('returns false when PUBLIC_URL is invalid for OAuth', () => {
 		setEnv({ PUBLIC_URL: '/' });
-		expect(isMcpOAuthEnvEnabled()).toBe(false);
+		expect(mcpOAuthEnvEnabled()).toBe(false);
 	});
 });
 
-describe('isMcpOAuthSettingOn', () => {
+describe('mcpOAuthSettingEnabled', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.clearAllMocks();
@@ -64,7 +64,7 @@ describe('isMcpOAuthSettingOn', () => {
 		const first = vi.fn().mockResolvedValue({ mcp_enabled: 1, mcp_oauth_enabled: true });
 		mockSettingsQuery(first);
 
-		expect(await isMcpOAuthSettingOn()).toBe(true);
+		expect(await mcpOAuthSettingEnabled()).toBe(true);
 	});
 
 	test.each([
@@ -75,7 +75,7 @@ describe('isMcpOAuthSettingOn', () => {
 		const first = vi.fn().mockResolvedValue(row);
 		mockSettingsQuery(first);
 
-		expect(await isMcpOAuthSettingOn()).toBe(false);
+		expect(await mcpOAuthSettingEnabled()).toBe(false);
 	});
 
 	test('caches the result for 30 seconds and re-queries after TTL expires', async () => {
@@ -86,13 +86,13 @@ describe('isMcpOAuthSettingOn', () => {
 
 		mockSettingsQuery(first);
 
-		expect(await isMcpOAuthSettingOn()).toBe(true);
-		expect(await isMcpOAuthSettingOn()).toBe(true);
+		expect(await mcpOAuthSettingEnabled()).toBe(true);
+		expect(await mcpOAuthSettingEnabled()).toBe(true);
 		expect(first).toHaveBeenCalledTimes(1);
 
 		vi.advanceTimersByTime(30_001);
 
-		expect(await isMcpOAuthSettingOn()).toBe(false);
+		expect(await mcpOAuthSettingEnabled()).toBe(false);
 		expect(first).toHaveBeenCalledTimes(2);
 	});
 
@@ -107,8 +107,8 @@ describe('isMcpOAuthSettingOn', () => {
 
 		mockSettingsQuery(first);
 
-		const a = isMcpOAuthSettingOn();
-		const b = isMcpOAuthSettingOn();
+		const a = mcpOAuthSettingEnabled();
+		const b = mcpOAuthSettingEnabled();
 
 		expect(first).toHaveBeenCalledTimes(1);
 
@@ -125,8 +125,8 @@ describe('isMcpOAuthSettingOn', () => {
 
 		mockSettingsQuery(first);
 
-		expect(await isMcpOAuthSettingOn()).toBe(false);
-		expect(await isMcpOAuthSettingOn()).toBe(true);
+		expect(await mcpOAuthSettingEnabled()).toBe(false);
+		expect(await mcpOAuthSettingEnabled()).toBe(true);
 		expect(first).toHaveBeenCalledTimes(2);
 	});
 
@@ -138,11 +138,11 @@ describe('isMcpOAuthSettingOn', () => {
 
 		mockSettingsQuery(first);
 
-		expect(await isMcpOAuthSettingOn()).toBe(true);
+		expect(await mcpOAuthSettingEnabled()).toBe(true);
 
 		clearMcpOAuthSettingCache();
 
-		expect(await isMcpOAuthSettingOn()).toBe(false);
+		expect(await mcpOAuthSettingEnabled()).toBe(false);
 		expect(first).toHaveBeenCalledTimes(2);
 	});
 
@@ -160,12 +160,12 @@ describe('isMcpOAuthSettingOn', () => {
 
 		mockSettingsQuery(first);
 
-		const staleCall = isMcpOAuthSettingOn();
+		const staleCall = mcpOAuthSettingEnabled();
 		clearMcpOAuthSettingCache();
 		resolveFirst({ mcp_enabled: true, mcp_oauth_enabled: true });
 
 		expect(await staleCall).toBe(true);
-		expect(await isMcpOAuthSettingOn()).toBe(false);
+		expect(await mcpOAuthSettingEnabled()).toBe(false);
 		expect(first).toHaveBeenCalledTimes(2);
 	});
 });

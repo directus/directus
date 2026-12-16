@@ -13,7 +13,7 @@ import qs from 'qs';
 import { aiRouter } from './ai/chat/router.js';
 import { initAIDevTools } from './ai/devtools/index.js';
 import { aiFilesRouter } from './ai/files/router.js';
-import { isMcpOAuthEnvEnabled } from './ai/mcp/utils.js';
+import { mcpOAuthEnvEnabled } from './ai/mcp/utils.js';
 import { initAITelemetry } from './ai/telemetry/index.js';
 import { registerAuthProviders } from './auth.js';
 import accessRouter from './controllers/access.js';
@@ -121,7 +121,7 @@ export default async function createApp(): Promise<express.Application> {
 	}
 
 	const publicUrlProblem = getPublicUrlProblem(env.PUBLIC_URL);
-	const mcpOAuthEnabled = isMcpOAuthEnvEnabled();
+	const mcpOAuthEnabled = mcpOAuthEnvEnabled();
 
 	// MCP OAuth hands PUBLIC_URL to other apps, so it needs a stricter URL than the rest of Directus
 	if (publicUrlProblem && env.MCP_ENABLED === true && env.MCP_OAUTH_ENABLED === true) {
