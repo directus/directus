@@ -3,9 +3,6 @@ import type { Implementation } from '@modelcontextprotocol/server';
 import { version } from 'directus/version';
 import type { MCPProject } from './types.js';
 
-/**
- * Server identity shown by MCP clients, branded with the project's name, descriptor, URL, and icon.
- */
 export function getServerInfo(project: MCPProject = {}): Implementation {
 	const websiteUrl = [project.url, useEnv()['PUBLIC_URL'] as string | undefined].find(isHttpUrl);
 

@@ -35,12 +35,17 @@ vi.mock('../../utils/project-icon.js', () => ({
 	getProjectIconPng: vi.fn().mockResolvedValue(Buffer.from('png')),
 }));
 
+vi.mock('../../logger/index.js', () => ({
+	useLogger: () => ({ warn: vi.fn() }),
+}));
+
 vi.mock('../../middleware/is-locked.js', () => ({
 	default: vi.fn(() => (_req: unknown, _res: unknown, next: () => void) => next()),
 }));
 
 const { default: router } = await import('./index.js');
 const { DirectusMCP } = await import('../../ai/mcp/index.js');
+const { getProjectIconPng } = await import('../../utils/project-icon.js');
 
 function makeAccountability(overrides: Partial<Accountability> = {}): Accountability {
 	return {
@@ -142,6 +147,32 @@ describe('mcp controller', () => {
 			systemPromptEnabled: false,
 			systemPrompt: null,
 			project: { name: undefined, descriptor: undefined, url: undefined, icon: expect.any(Buffer) },
+		});
+
+		expect(handleRequest).toHaveBeenCalledWith(req, res);
+	});
+
+	test('continues without an icon when project icon lookup fails', async () => {
+		vi.mocked(getProjectIconPng).mockRejectedValueOnce(new Error('db timeout'));
+
+		const req = createMockRequest({
+			accountability: makeAccountability(),
+		});
+
+		const res = createMockResponse();
+		const next = vi.fn();
+
+		const [handler] = getRouteHandler(router, 'POST', '/');
+		await handler!.handle(req, res, next);
+
+		expect(next).not.toHaveBeenCalled();
+
+		expect(DirectusMCP).toHaveBeenCalledWith({
+			promptsCollection: null,
+			allowDeletes: false,
+			systemPromptEnabled: false,
+			systemPrompt: null,
+			project: { name: undefined, descriptor: undefined, url: undefined, icon: undefined },
 		});
 
 		expect(handleRequest).toHaveBeenCalledWith(req, res);

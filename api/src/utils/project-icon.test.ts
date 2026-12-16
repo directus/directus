@@ -19,7 +19,7 @@ vi.mock('../logger/index.js', () => ({ useLogger: () => ({ warn: vi.fn() }) }));
 
 let uploads = 0;
 let now = 1_000_000;
-let fileMeta: { id: string; filesize: number; modified_on: string } | null = null;
+let fileMeta: { id: string; filesize: number; modified_on: string | Date } | null = null;
 const settingsQuery = vi.fn();
 
 function mockSettings(settings: { project_color?: string | null; public_favicon?: string | null }) {
@@ -199,6 +199,67 @@ describe('faviconHandler', () => {
 
 		const second = await requestFavicon();
 		expect(await pixel(second.png, 10, 32)).toEqual([0xab, 0xcd, 0xef]);
+	});
+
+	test('retries custom favicon after TTL following a transient asset load failure', async () => {
+		mockSettings({ project_color: '#123456', public_favicon: 'favicon-id' });
+
+		const green = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#00FF00' } })
+			.png()
+			.toBuffer();
+
+		mockFavicon(green);
+		getAsset.mockRejectedValueOnce(new Error('storage temporarily unavailable'));
+
+		const first = await requestFavicon();
+		expect(await pixel(first.png, 10, 32)).toEqual([0x12, 0x34, 0x56]);
+
+		now += 60_000;
+
+		const second = await requestFavicon();
+		expect(getAsset).toHaveBeenCalledTimes(2);
+		expect(await pixel(second.png, 32, 32)).toEqual([0x00, 0xff, 0x00]);
+	});
+
+	test('deduplicates concurrent refreshes on cache miss', async () => {
+		mockSettings({ project_color: '#E35169', public_favicon: 'favicon-id' });
+
+		const green = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#00FF00' } })
+			.png()
+			.toBuffer();
+
+		mockFavicon(green);
+
+		const results = await Promise.all([requestFavicon(), requestFavicon(), requestFavicon()]);
+
+		expect(getAsset).toHaveBeenCalledTimes(1);
+		expect(results[1]!.png).toBe(results[0]!.png);
+		expect(results[2]!.png).toBe(results[0]!.png);
+	});
+
+	test('invalidates cache when Date modified_on changes within the same second', async () => {
+		mockSettings({ project_color: '#E35169', public_favicon: 'favicon-id' });
+
+		const green = Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#00FF00"/></svg>',
+		);
+
+		const blue = Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#0000FF"/></svg>',
+		);
+
+		fileMeta = { id: 'favicon-id', filesize: green.length, modified_on: new Date('2026-12-16T10:30:00.100Z') };
+		getAsset.mockResolvedValueOnce({ file: fileMeta, stream: async () => Readable.from([green]) });
+
+		const first = await requestFavicon();
+		expect(await pixel(first.png, 32, 32)).toEqual([0x00, 0xff, 0x00]);
+
+		fileMeta = { id: 'favicon-id', filesize: blue.length, modified_on: new Date('2026-12-16T10:30:00.900Z') };
+		getAsset.mockResolvedValueOnce({ file: fileMeta, stream: async () => Readable.from([blue]) });
+		now += 60_000;
+
+		const second = await requestFavicon();
+		expect(await pixel(second.png, 32, 32)).toEqual([0x00, 0x00, 0xff]);
 	});
 
 	test('passes database errors on', async () => {

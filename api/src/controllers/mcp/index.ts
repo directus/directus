@@ -2,6 +2,7 @@ import { useEnv } from '@directus/env';
 import { ForbiddenError } from '@directus/errors';
 import { Router } from 'express';
 import { DirectusMCP } from '../../ai/mcp/index.js';
+import { useLogger } from '../../logger/index.js';
 import checkIsLocked from '../../middleware/is-locked.js';
 import { SettingsService } from '../../services/settings.js';
 import asyncHandler from '../../utils/async-handler.js';
@@ -50,12 +51,17 @@ const mcpHandler = asyncHandler(async (req, res) => {
 		throw new ForbiddenError({ reason: 'MCP OAuth must be enabled' });
 	}
 
+	const icon = await getProjectIconPng().catch((error) => {
+		useLogger().warn(error, 'Could not load project icon for MCP server info');
+		return undefined;
+	});
+
 	const mcp = new DirectusMCP({
 		project: {
 			name: project_name,
 			descriptor: project_descriptor,
 			url: project_url,
-			icon: await getProjectIconPng(),
+			icon,
 		},
 		promptsCollection: mcp_prompts_collection,
 		allowDeletes: mcp_allow_deletes,
