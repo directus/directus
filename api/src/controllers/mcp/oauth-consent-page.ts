@@ -356,6 +356,8 @@ export interface PageOpts {
 	appearance: string;
 	/** The signed-in user, shown on the consent page so they can tell which account they're granting */
 	account?: { name: string; email: string | null };
+	/** Whether the project allows MCP delete actions (`mcp_allow_deletes`) */
+	allowDeletes?: boolean;
 }
 
 export type RegistrationType = 'dcr' | 'cimd';
@@ -377,7 +379,15 @@ export interface ConsentPageData {
 const DEFAULT_PROJECT_COLOR = '#6644ff';
 
 function validateProjectColor(color: string): string {
-	return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : DEFAULT_PROJECT_COLOR;
+	if (!/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(color)) {
+		return DEFAULT_PROJECT_COLOR;
+	}
+
+	// Strip alpha so the rendered background matches the opaque contrast calculation
+	const digits = color.slice(1);
+	if (digits.length === 4) return `#${digits.slice(0, 3)}`;
+	if (digits.length === 8) return `#${digits.slice(0, 6)}`;
+	return color;
 }
 
 const DARK_TEXT = '#172940';
@@ -448,6 +458,7 @@ function buildTemplateData(opts: PageOpts) {
 		logoDataUri: !customLogo ? logoDataUri(ink.text) : null,
 		logoAlt: customLogo ? opts.projectName : 'Directus',
 		account: opts.account,
+		allowDeletes: Boolean(opts.allowDeletes),
 	};
 }
 

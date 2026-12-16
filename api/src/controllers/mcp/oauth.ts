@@ -227,7 +227,7 @@ async function loadOAuthPageOpts(
 
 	const [settings, user] = await Promise.all([
 		settingsService.readSingleton({
-			fields: ['project_name', 'project_color', 'project_logo', 'default_appearance'],
+			fields: ['project_name', 'project_color', 'project_logo', 'default_appearance', 'mcp_allow_deletes'],
 		}),
 		authenticatedUserId
 			? getDatabase()('directus_users')
@@ -238,14 +238,21 @@ async function loadOAuthPageOpts(
 	]);
 
 	const projectLogo = settings?.project_logo;
-	const userName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email;
+	const email = user?.email?.trim() || null;
+
+	const userName =
+		[user?.first_name, user?.last_name]
+			.map((part) => part?.trim())
+			.filter(Boolean)
+			.join(' ') || email;
 
 	return {
 		projectName: settings?.project_name ?? 'Directus',
 		projectColor: settings?.project_color ?? '#6644ff',
 		logoUrl: projectLogo ? new Url(env.PUBLIC_URL).addPath('assets', projectLogo).toString() : null,
 		appearance: (user?.appearance ?? settings?.default_appearance ?? 'auto') as string,
-		...(userName && { account: { name: userName, email: user?.email ?? null } }),
+		...(toBoolean(settings?.mcp_allow_deletes) && { allowDeletes: true }),
+		...(userName && { account: { name: userName, email } }),
 	};
 }
 

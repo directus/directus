@@ -2,4 +2,4 @@
 '@directus/api': patch
 ---
 
-Improved the MCP OAuth consent page: it now asks "Allow {app} to access {project}?", shows the signed-in account, explains what the app can do and how admins revoke it, shows redirect warnings as callouts, the error page says how to recover, and light project colors no longer hide the approve button text or the default logo
+Updated the MCP OAuth consent page to identify the signed-in account, explain what access is granted and how admins can revoke it, and highlight redirect warnings. Added recovery steps to the error page and improved button and logo contrast for light project colors.

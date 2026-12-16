@@ -24,7 +24,7 @@
 
   <section class="section" aria-labelledby="access-heading">
     <h2 id="access-heading">What it can do</h2>
-    <p class="body">Act as you in {{ projectName }} with the same permissions as your account. If your account allows it, it can read, change, and delete content, manage collections, fields, and relations, and manage or trigger flows. Admins can revoke this access anytime under MCP OAuth Clients in Settings.</p>
+    <p class="body">Act as you in {{ projectName }} with the same permissions as your account. If your account allows it, it can {% if allowDeletes %}read, change, and delete{% else %}read and change{% endif %} content, manage collections, fields, and relations, and manage or trigger flows. Admins can revoke this access anytime under MCP OAuth Clients in Settings.</p>
   </section>
 
   <section class="section" aria-labelledby="app-heading">

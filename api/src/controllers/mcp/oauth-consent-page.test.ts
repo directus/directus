@@ -14,6 +14,7 @@ const baseData = {
 	scope: 'mcp:access',
 	signedParams: 'test-jwt',
 	decisionUrl: 'https://example.com/decision',
+	registrationType: 'dcr' as const,
 };
 
 describe('consent page escaping', () => {
@@ -77,16 +78,32 @@ describe('consent page account', () => {
 
 describe('text on the project color', () => {
 	test.each([
-		['#6644ff', '#fff'],
-		['#000', '#fff'],
-		['#ffffff', '#172940'],
-		['#fe0', '#172940'],
-		['#ffe066cc', '#172940'],
-	])('%s gets %s text and logo', async (projectColor, expected) => {
+		['#6644ff', '#6644ff', '#fff'],
+		['#000', '#000', '#fff'],
+		['#0000', '#000', '#fff'],
+		['#ffffff', '#ffffff', '#172940'],
+		['#ffffff00', '#ffffff', '#172940'],
+		['#fe0', '#fe0', '#172940'],
+		['#ffe066cc', '#ffe066', '#172940'],
+	])('%s normalizes to %s and gets %s text and logo', async (projectColor, expectedBg, expectedInk) => {
 		const html = await renderConsentPage(baseData, { ...baseOpts, projectColor });
 
-		expect(html).toContain(`--on-project-color: ${expected};`);
-		expect(html).toContain(encodeURIComponent(`fill="${expected}"`));
+		expect(html).toContain(`--project-color: ${expectedBg};`);
+		expect(html).toContain(`--on-project-color: ${expectedInk};`);
+		expect(html).toContain(encodeURIComponent(`fill="${expectedInk}"`));
+	});
+});
+
+describe('consent page delete capability', () => {
+	test('omits delete wording when allowDeletes is false or unset', async () => {
+		const html = await renderConsentPage(baseData, baseOpts);
+		expect(html).toContain('read and change content');
+		expect(html).not.toContain('and delete content');
+	});
+
+	test('includes delete wording when allowDeletes is true', async () => {
+		const html = await renderConsentPage(baseData, { ...baseOpts, allowDeletes: true });
+		expect(html).toContain('read, change, and delete content');
 	});
 });
 
