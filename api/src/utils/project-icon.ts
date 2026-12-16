@@ -32,7 +32,9 @@ function getProjectIconSvg(color: string | null | undefined): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="100" fill="${fill}"/><path d="${DIRECTUS_LOGO_PATH}" fill="#FFF"/></svg>`;
 }
 
-let cached: { key: string; png: Buffer } | undefined;
+const ICON_CACHE_TTL_MS = 60_000;
+
+let cached: { key: string; png: Buffer; expiresAt: number } | undefined;
 
 /**
  * The project icon as a 64px PNG, the format every MCP client and favicon reader accepts. Uses the custom favicon
@@ -40,20 +42,36 @@ let cached: { key: string; png: Buffer } | undefined;
  * the project color.
  */
 export async function getProjectIconPng(): Promise<Buffer> {
+	const now = Date.now();
+
+	if (cached && now < cached.expiresAt) {
+		return cached.png;
+	}
+
 	const knex = getDatabase();
 	const settings = await knex.select('project_color', 'public_favicon').from('directus_settings').first();
 	const color: string | null = settings?.project_color ?? null;
-	const favicon = settings?.public_favicon ? await getFavicon(settings.public_favicon) : null;
+	const faviconId: string | null = settings?.public_favicon ?? null;
 
-	const key = favicon
-		? `file:${favicon.file.id}:${favicon.file.filesize}:${favicon.file.modified_on}`
+	const fileMeta = faviconId
+		? await knex.select('id', 'filesize', 'modified_on').from('directus_files').where({ id: faviconId }).first()
+		: null;
+
+	const key = fileMeta
+		? `file:${fileMeta.id}:${fileMeta.filesize}:${fileMeta.modified_on}:color:${color}`
 		: `color:${color}`;
 
-	if (cached?.key !== key) {
-		cached = { key, png: (favicon && (await renderFavicon(favicon.stream))) || (await renderMark(color)) };
+	if (cached?.key === key) {
+		cached.expiresAt = now + ICON_CACHE_TTL_MS;
+		return cached.png;
 	}
 
-	return cached.png;
+	const favicon = fileMeta ? await getFavicon(fileMeta.id) : null;
+	const png = (favicon && (await renderFavicon(favicon.stream))) || (await renderMark(color));
+
+	cached = { key, png, expiresAt: now + ICON_CACHE_TTL_MS };
+
+	return png;
 }
 
 async function getFavicon(id: string) {

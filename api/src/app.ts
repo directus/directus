@@ -267,8 +267,6 @@ export default async function createApp(): Promise<express.Application> {
 		}
 	});
 
-	app.get('/favicon.ico', faviconHandler);
-
 	app.get('/robots.txt', (_, res) => {
 		res.set('Content-Type', 'text/plain');
 		res.status(200);
@@ -315,6 +313,7 @@ export default async function createApp(): Promise<express.Application> {
 	}
 
 	app.get('/server/ping', (_req, res) => res.send('pong'));
+	app.get('/favicon.ico', faviconHandler);
 
 	// Public webhook endpoint (signature-verified by the provider)
 	app.use('/deployments/webhooks', deploymentWebhookRouter);
