@@ -44,9 +44,7 @@ export class SettingsService extends ItemsService<Settings> {
 			await getEntitlementManager().clearCache('custom_llms_enabled');
 		}
 
-		if ('mcp_enabled' in data || 'mcp_oauth_enabled' in data) {
-			clearMcpOAuthSettingCache();
-		}
+		clearMcpOAuthSettingCache();
 
 		return result;
 	}
@@ -79,10 +77,14 @@ export class SettingsService extends ItemsService<Settings> {
 			await entitlementManager.clearCache('custom_llms_enabled');
 		}
 
-		if ('mcp_enabled' in data || 'mcp_oauth_enabled' in data) {
-			clearMcpOAuthSettingCache();
-		}
+		clearMcpOAuthSettingCache();
 
+		return result;
+	}
+
+	override async deleteMany(keys: PrimaryKey[], opts?: MutationOptions): Promise<PrimaryKey[]> {
+		const result = await super.deleteMany(keys, opts);
+		clearMcpOAuthSettingCache();
 		return result;
 	}
 

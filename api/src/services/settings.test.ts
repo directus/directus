@@ -105,24 +105,21 @@ describe('custom_llms_enabled entitled', () => {
 describe('MCP OAuth setting cache invalidation', () => {
 	const service = () => new SettingsService({ schema, accountability });
 
-	test.each([
-		['mcp_enabled', { mcp_enabled: false }],
-		['mcp_oauth_enabled', { mcp_oauth_enabled: false }],
-	])('updateMany clears MCP OAuth cache when %s changes', async (_field, data) => {
-		await service().updateMany([1], data);
+	test('updateMany clears MCP OAuth cache on any settings update', async () => {
+		await service().updateMany([1], { project_name: 'Acme' });
 
 		expect(clearMcpOAuthSettingCache).toHaveBeenCalledOnce();
 	});
 
-	test('createOne clears MCP OAuth cache when mcp_oauth_enabled is set', async () => {
+	test('createOne clears MCP OAuth cache', async () => {
 		await service().createOne({ mcp_oauth_enabled: true });
 
 		expect(clearMcpOAuthSettingCache).toHaveBeenCalledOnce();
 	});
 
-	test('updateMany does not clear MCP OAuth cache for unrelated fields', async () => {
-		await service().updateMany([1], { project_name: 'Acme' });
+	test('deleteMany clears MCP OAuth cache', async () => {
+		await service().deleteMany([1]);
 
-		expect(clearMcpOAuthSettingCache).not.toHaveBeenCalled();
+		expect(clearMcpOAuthSettingCache).toHaveBeenCalledOnce();
 	});
 });
