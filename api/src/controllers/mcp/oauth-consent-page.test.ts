@@ -96,4 +96,16 @@ describe('error page escaping', () => {
 		expect(html).not.toContain('<img src=x');
 		expect(html).toContain('&lt;img');
 	});
+
+	test('renders shared warning icon in consent and error pages', async () => {
+		const consentHtml = await renderConsentPage(
+			{ ...baseData, registrationType: 'dcr', redirectIndicator: 'localhost' },
+			baseOpts,
+		);
+
+		const errorHtml = await renderErrorPage('Something went wrong', baseOpts);
+
+		expect(consentHtml).toContain('<svg aria-hidden="true" viewBox="0 0 24 24"');
+		expect(errorHtml).toContain('<svg aria-hidden="true" viewBox="0 0 24 24"');
+	});
 });

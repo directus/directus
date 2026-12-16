@@ -24,7 +24,7 @@
 
   <section class="section" aria-labelledby="access-heading">
     <h2 id="access-heading">What it can do</h2>
-    <p class="body">Read and change content in {{ projectName }} as you, with the same permissions as your account. Admins can revoke this access anytime under MCP OAuth Clients in Settings.</p>
+    <p class="body">Act as you in {{ projectName }} with the same permissions as your account. If your account allows it, it can read, change, and delete content, manage collections, fields, and relations, and manage or trigger flows. Admins can revoke this access anytime under MCP OAuth Clients in Settings.</p>
   </section>
 
   <section class="section" aria-labelledby="app-heading">
@@ -43,7 +43,7 @@
     </dl>
     {% if redirectIndicator %}
     <div class="warn" role="note">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M1 21h22L12 2 1 21Zm12-3h-2v-2h2v2Zm0-4h-2v-4h2v4Z"/></svg>
+      {% render 'warn-icon' %}
       <p>
       {%- if redirectIndicator == 'localhost' -%}
         This app runs on your computer. Another program on this device could catch the sign-in, so only allow it if you started this sign-in yourself.
