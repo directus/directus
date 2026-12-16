@@ -267,7 +267,7 @@ export function getMaxRelationalDepth(): number {
 function validateRelationalDepth(query: Query) {
 	const maxRelationalDepth = getMaxRelationalDepth();
 
-	// Process the fields in the same way as api/src/utils/get-ast-from-query.ts
+	// Process the fields in the same way as the read path's build (database/build-ast)
 	let fields = ['*'];
 
 	if (query.fields) {
