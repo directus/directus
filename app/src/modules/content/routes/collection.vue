@@ -71,7 +71,10 @@ const { collection } = toRefs(props);
 const bookmarkID = computed(() => (props.bookmark ? +props.bookmark : null));
 
 const { info: currentCollection } = useCollection(collection);
-const { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed } = useVersion();
+
+const { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed, createVersionsAllowed } =
+	useVersion();
+
 const { selection } = useSelection();
 
 onBeforeRouteUpdate((to) => {
@@ -156,12 +159,12 @@ const {
 } = useCollectionPermissions(collection);
 
 const createNewAllowed = computed(() => {
-	if (isVersioned.value) return createAllowed.value && readVersionsAllowed.value;
+	if (isVersioned.value) return readVersionsAllowed.value && (createAllowed.value || createVersionsAllowed.value);
 	return createAllowed.value;
 });
 
 useShortcut('meta+alt+n', () => {
-	if (!createAllowed.value) return;
+	if (!createNewAllowed.value) return;
 	router.push(addNewLink.value);
 });
 
@@ -256,12 +259,15 @@ function useSelection() {
 function useVersion() {
 	const versionKeyQuery = useVersionQuery();
 	const isVersioned = computed(() => !!currentCollection.value?.meta?.versioning);
-	const { readAllowed: readVersionsAllowed } = useCollectionPermissions('directus_versions');
+
+	const { readAllowed: readVersionsAllowed, createAllowed: createVersionsAllowed } =
+		useCollectionPermissions('directus_versions');
+
 	const version = computed(() => getValidVersion());
 	const versionName = computed(() => getVersionDisplayName(version.value ? { key: version.value, name: null } : null));
 	const isVersion = computed(() => !isNil(version.value));
 
-	return { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed };
+	return { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed, createVersionsAllowed };
 
 	function getValidVersion() {
 		if (!isVersioned.value) return undefined;
@@ -629,7 +635,7 @@ function getInactiveCollection(error: any): string | null {
 					>
 						{{ isVersion ? $t('no_versions_copy', { version: versionName }) : $t('no_items_copy') }}
 
-						<template v-if="createAllowed" #append>
+						<template v-if="createNewAllowed" #append>
 							<VButton :to="addNewLink">
 								{{ $t('create_item') }}
 							</VButton>

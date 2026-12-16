@@ -1,8 +1,8 @@
-import { spawn } from 'child_process';
-import { createHash, randomBytes } from 'crypto';
-import { readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises';
-import { tmpdir } from 'os';
-import { join, resolve } from 'path';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { type Env } from '../../config.js';
 import { apiFolder, type Options } from '../../sandbox.js';
 

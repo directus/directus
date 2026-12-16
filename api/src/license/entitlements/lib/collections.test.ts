@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CollectionsService } from '../../../services/index.js';
 import { mockEnv } from '../../../test-utils/env.js';
 import type { Collection } from '../../../types/collection.js';
-import { getActiveCollections } from './collections.js';
+import { getActiveCollections, resolveCollections } from './collections.js';
 
 vi.mock('@directus/env', async () => {
 	const { mockUseEnv } = await import('../../../test-utils/env.js');
@@ -117,5 +117,19 @@ describe('getActiveCollections', () => {
 		const result = await getActiveCollections();
 
 		expect(result).toEqual(['articles', 'authors']);
+	});
+});
+
+describe('resolveCollections', () => {
+	test('marks the collections with the license status', async () => {
+		await resolveCollections(['articles', 'pages']);
+
+		expect(CollectionsService.prototype.updateOne).toHaveBeenCalledWith('articles', {
+			meta: { status: 'inactive-license' },
+		});
+
+		expect(CollectionsService.prototype.updateOne).toHaveBeenCalledWith('pages', {
+			meta: { status: 'inactive-license' },
+		});
 	});
 });
