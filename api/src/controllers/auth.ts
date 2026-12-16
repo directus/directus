@@ -22,9 +22,7 @@ import type { AuthenticationMode } from '../types/auth.js';
 import asyncHandler from '../utils/async-handler.js';
 import { getAuthProviders } from '../utils/get-auth-providers.js';
 import { getIPFromReq } from '../utils/get-ip-from-req.js';
-import { getSecret } from '../utils/get-secret.js';
-import isDirectusJWT from '../utils/is-directus-jwt.js';
-import { verifyAccessJWT } from '../utils/jwt.js';
+import { getRefreshToken } from '../utils/get-refresh-token.js';
 
 const router = Router();
 const env = useEnv();
@@ -77,27 +75,6 @@ function getCurrentMode(req: Request): AuthenticationMode {
 	return 'cookie';
 }
 
-function getCurrentRefreshToken(req: Request, mode: AuthenticationMode): string | undefined {
-	if (mode === 'json') {
-		return req.body.refresh_token;
-	}
-
-	if (mode === 'cookie') {
-		return req.cookies[env.REFRESH_TOKEN_COOKIE_NAME];
-	}
-
-	if (mode === 'session') {
-		const token = req.cookies[env.SESSION_COOKIE_NAME];
-
-		if (isDirectusJWT(token)) {
-			const payload = verifyAccessJWT(token, getSecret());
-			return payload.session;
-		}
-	}
-
-	return undefined;
-}
-
 // Always register local auth, blocked at runtime when applicable
 router.use('/login', createLocalAuthRouter(DEFAULT_AUTH_PROVIDER));
 
@@ -118,13 +95,7 @@ router.post(
 		});
 
 		const mode = getCurrentMode(req);
-		const currentRefreshToken = getCurrentRefreshToken(req, mode);
-
-		if (!currentRefreshToken) {
-			throw new InvalidPayloadError({
-				reason: `The refresh token is required in either the payload or cookie`,
-			});
-		}
+		const currentRefreshToken = getRefreshToken(req, mode, req.body.refresh_token);
 
 		const { accessToken, refreshToken, expires } = await authenticationService.refresh(currentRefreshToken, {
 			session: mode === 'session',
@@ -169,13 +140,7 @@ router.post(
 		});
 
 		const mode = getCurrentMode(req);
-		const currentRefreshToken = getCurrentRefreshToken(req, mode);
-
-		if (!currentRefreshToken) {
-			throw new InvalidPayloadError({
-				reason: `The refresh token is required in either the payload or cookie`,
-			});
-		}
+		const currentRefreshToken = getRefreshToken(req, mode, req.body.refresh_token);
 
 		await authenticationService.logout(currentRefreshToken);
 
