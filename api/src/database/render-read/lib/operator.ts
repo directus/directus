@@ -1,14 +1,12 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { FieldFunction, SchemaOverview } from '@directus/types';
-import { getOutputTypeForFunction } from '@directus/utils';
+import type { FieldOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { parseJsonPath } from '../../../../helpers/fn/json/parse-function.js';
-import type { Helpers } from '../../../../helpers/index.js';
-import { getFunctions, getHelpers } from '../../../../helpers/index.js';
-import { getColumn } from '../../../utils/get-column.js';
-import { getOperation } from '../get-operation.js';
+import { parseJsonPath } from '../../helpers/fn/json/parse-function.js';
+import type { Helpers } from '../../helpers/index.js';
+import { getFunctions, getHelpers } from '../../helpers/index.js';
+import { getOperation } from './get-operation.js';
 
-function castToNumber(value: any): any {
+export function castToNumber(value: any): any {
 	if (Array.isArray(value)) {
 		return value.map((val) => {
 			const num = Number(val);
@@ -23,178 +21,68 @@ function castToNumber(value: any): any {
 }
 
 /**
- * Splits "table.column" into ["table", "column"], respecting dots inside parentheses.
- * Handles keys like "table.json(col,path.with.dots)" correctly.
+ * A `_json` filter: each path's extracted value against its operator, in one group
  */
-function splitTableColumn(key: string): [string, string] {
-	let depth = 0;
-
-	for (let i = 0; i < key.length; i++) {
-		if (key[i] === '(') depth++;
-		else if (key[i] === ')') depth--;
-		else if (key[i] === '.' && depth === 0) {
-			return [key.substring(0, i), key.substring(i + 1)];
-		}
-	}
-
-	return ['', key];
-}
-
-export function applyOperator(
+export function applyJsonOperator(
 	knex: Knex,
 	dbQuery: Knex.QueryBuilder,
-	schema: SchemaOverview,
-	key: string,
-	operator: string,
+	table: string,
+	field: Pick<FieldOverview, 'field' | 'type' | 'dbType'>,
 	compareValue: any,
-	logical: 'and' | 'or' = 'and',
-	originalCollectionName?: string,
+	logical: 'and' | 'or',
 ) {
 	const helpers = getHelpers(knex);
-	const [table, column] = splitTableColumn(key);
 
-	if (operator === '_json') {
-		const entries = Object.entries(compareValue as Record<string, unknown>);
-		if (!entries.length) return;
+	const entries = Object.entries(compareValue as Record<string, unknown>);
+	if (!entries.length) return;
 
-		const applyJsonConditions = (
-			group: Knex.QueryBuilder,
-			filterObj: Record<string, unknown>,
-			innerLogical: 'and' | 'or',
-		) => {
-			for (const [jsonPath, innerFilter] of Object.entries(filterObj)) {
-				if (jsonPath === '_or' || jsonPath === '_and') {
-					const subLogical = jsonPath === '_or' ? 'or' : 'and';
+	const applyJsonConditions = (
+		group: Knex.QueryBuilder,
+		filterObj: Record<string, unknown>,
+		innerLogical: 'and' | 'or',
+	) => {
+		for (const [jsonPath, innerFilter] of Object.entries(filterObj)) {
+			if (jsonPath === '_or' || jsonPath === '_and') {
+				const subLogical = jsonPath === '_or' ? 'or' : 'and';
 
-					group[innerLogical].where((subGroup: Knex.QueryBuilder) => {
-						for (const subFilter of innerFilter as Record<string, unknown>[]) {
-							applyJsonConditions(subGroup, subFilter, subLogical);
-						}
-					});
-
-					continue;
-				}
-
-				const normalizedPath = parseJsonPath(jsonPath);
-
-				const innerValue = (innerFilter as Record<string, unknown>)[Object.keys(innerFilter as object)[0]!];
-
-				const castNumeric =
-					typeof innerValue === 'number' ||
-					(Array.isArray(innerValue) && innerValue.length > 0 && typeof innerValue[0] === 'number');
-
-				const jsonExtractionRaw = getFunctions(knex, schema).json(table!, column!, {
-					type: 'json',
-					jsonPath: normalizedPath,
-					originalCollectionName,
-					relationalCountOptions: undefined,
-					jsonReturnType: castNumeric ? 'numeric' : 'text',
+				group[innerLogical].where((subGroup: Knex.QueryBuilder) => {
+					for (const subFilter of innerFilter as Record<string, unknown>[]) {
+						applyJsonConditions(subGroup, subFilter, subLogical);
+					}
 				});
 
-				const innerOp = getOperation(Object.keys(innerFilter as object)[0]!, Object.values(innerFilter as object)[0]);
-
-				if (!innerOp) continue;
-
-				applyOperatorToRaw(group, helpers, jsonExtractionRaw, innerOp.operator, innerOp.value, innerLogical);
+				continue;
 			}
-		};
 
-		dbQuery[logical].where((group) => {
-			applyJsonConditions(group, compareValue as Record<string, unknown>, 'and');
-		});
+			const normalizedPath = parseJsonPath(jsonPath);
 
-		return;
-	}
+			const innerValue = (innerFilter as Record<string, unknown>)[Object.keys(innerFilter as object)[0]!];
 
-	// Is processed through Knex.Raw, so should be safe to string-inject into these where queries
-	const selectionRaw = getColumn(knex, table!, column!, false, schema, { originalCollectionName }) as any;
+			const castNumeric =
+				typeof innerValue === 'number' ||
+				(Array.isArray(innerValue) && innerValue.length > 0 && typeof innerValue[0] === 'number');
 
-	// Knex supports "raw" in the columnName parameter, but isn't typed as such. Too bad..
-	// See https://github.com/knex/knex/issues/4518 @TODO remove as any once knex is updated
+			const jsonExtractionRaw = getFunctions(knex).json(table, field.field, {
+				type: field.type,
+				dbType: field.dbType,
+				jsonPath: normalizedPath,
+				jsonReturnType: castNumeric ? 'numeric' : 'text',
+			});
 
-	// These operators don't rely on a value, and can thus be used without one (eg `?filter[field][_null]`)
-	if (
-		(operator === '_null' && compareValue !== false) ||
-		(operator === '_nnull' && compareValue === false) ||
-		(operator === '_eq' && compareValue === null) ||
-		(operator === '_ieq' && compareValue === null)
-	) {
-		dbQuery[logical].whereNull(selectionRaw);
-		return;
-	}
+			const innerOp = getOperation(Object.keys(innerFilter as object)[0]!, Object.values(innerFilter as object)[0]);
 
-	if (
-		(operator === '_nnull' && compareValue !== false) ||
-		(operator === '_null' && compareValue === false) ||
-		(operator === '_neq' && compareValue === null) ||
-		(operator === '_nieq' && compareValue === null)
-	) {
-		dbQuery[logical].whereNotNull(selectionRaw);
-		return;
-	}
+			if (!innerOp) continue;
 
-	if ((operator === '_empty' && compareValue !== false) || (operator === '_nempty' && compareValue === false)) {
-		dbQuery[logical].andWhere((query) => {
-			query.whereNull(selectionRaw).orWhere(selectionRaw, '=', '');
-		});
-
-		return;
-	}
-
-	if ((operator === '_nempty' && compareValue !== false) || (operator === '_empty' && compareValue === false)) {
-		dbQuery[logical].andWhere((query) => {
-			query.whereNotNull(selectionRaw).andWhere(selectionRaw, '!=', '');
-		});
-
-		return;
-	}
-
-	// The following fields however, require a value to be run. If no value is passed, we
-	// ignore them. This allows easier use in GraphQL, where you wouldn't be able to
-	// conditionally build out your filter structure (#4471)
-	if (compareValue === undefined) return;
-
-	if (Array.isArray(compareValue)) {
-		// Tip: when using a `[Type]` type in GraphQL, but don't provide the variable, it'll be
-		// reported as [undefined].
-		// We need to remove any undefined values, as they are useless
-		compareValue = compareValue.filter((val) => val !== undefined);
-	}
-
-	// Cast filter value (compareValue) based on function used
-	if (column!.includes('(') && column!.includes(')')) {
-		const functionName = column!.split('(')[0] as FieldFunction;
-		const type = getOutputTypeForFunction(functionName);
-
-		if (['integer', 'float', 'decimal'].includes(type)) {
-			compareValue = castToNumber(compareValue);
+			applyOperatorToRaw(group, helpers, jsonExtractionRaw, innerOp.operator, innerOp.value, innerLogical);
 		}
-	}
+	};
 
-	// Cast filter value (compareValue) based on type of field being filtered against
-	const [collection, field] = splitTableColumn(key);
-	const mappedCollection = (originalCollectionName || collection)!;
-
-	if (mappedCollection! in schema.collections && field! in schema.collections[mappedCollection]!.fields) {
-		const type = schema.collections[mappedCollection]!.fields[field!]!.type;
-
-		if (['date', 'dateTime', 'time', 'timestamp'].includes(type)) {
-			if (Array.isArray(compareValue)) {
-				compareValue = compareValue.map((val) => helpers.date.parse(val));
-			} else {
-				compareValue = helpers.date.parse(compareValue);
-			}
-		}
-
-		if (['integer', 'float', 'decimal'].includes(type)) {
-			compareValue = castToNumber(compareValue);
-		}
-	}
-
-	applyOperatorToRaw(dbQuery, helpers, selectionRaw, operator, compareValue, logical, key);
+	dbQuery[logical].where((group) => {
+		applyJsonConditions(group, compareValue as Record<string, unknown>, 'and');
+	});
 }
 
-function applyOperatorToRaw(
+export function applyOperatorToRaw(
 	dbQuery: Knex.QueryBuilder,
 	helpers: Helpers,
 	raw: any,

@@ -1,6 +1,5 @@
 import type { Query } from '@directus/types';
 import { expect, test } from 'vitest';
-import type { FnHelperOptions } from '../../helpers/fn/types.js';
 import {
 	generateAlias,
 	generateJoinAlias,
@@ -97,57 +96,27 @@ test('generateRelationalQueryAlias creates deterministic alias', () => {
 	const column = 'author';
 	const collectionName = 'authors';
 
-	const options: FnHelperOptions = {
-		relationalCountOptions: {
-			query: {
-				filter: { status: { _eq: 'published' } },
-			},
-			cases: [],
-			permissions: [],
-		},
-		type: undefined,
-		originalCollectionName: undefined,
-	};
+	const filter = { status: { _eq: 'published' } };
 
-	const alias1 = generateRelationalQueryAlias(table, column, collectionName, options);
-	const alias2 = generateRelationalQueryAlias(table, column, collectionName, options);
+	const alias1 = generateRelationalQueryAlias(table, column, collectionName, filter);
+	const alias2 = generateRelationalQueryAlias(table, column, collectionName, filter);
 
 	expect(alias1).toBe(alias2);
 	expect(alias1).toMatch(/^[a-z]{5}$/);
 });
 
-test('generateRelationalQueryAlias with different options produces different aliases', () => {
+test('generateRelationalQueryAlias with different filters produces different aliases', () => {
 	const table = 'articles';
 	const column = 'author';
 	const collectionName = 'authors';
 
-	const options1: FnHelperOptions = {
-		relationalCountOptions: {
-			query: { filter: { status: { _eq: 'published' } } },
-			cases: [],
-			permissions: [],
-		},
-		type: undefined,
-		originalCollectionName: undefined,
-	};
-
-	const options2: FnHelperOptions = {
-		relationalCountOptions: {
-			query: { filter: { status: { _eq: 'draft' } } },
-			cases: [],
-			permissions: [],
-		},
-		type: undefined,
-		originalCollectionName: undefined,
-	};
-
-	const alias1 = generateRelationalQueryAlias(table, column, collectionName, options1);
-	const alias2 = generateRelationalQueryAlias(table, column, collectionName, options2);
+	const alias1 = generateRelationalQueryAlias(table, column, collectionName, { status: { _eq: 'published' } });
+	const alias2 = generateRelationalQueryAlias(table, column, collectionName, { status: { _eq: 'draft' } });
 
 	expect(alias1).not.toBe(alias2);
 });
 
-test('generateRelationalQueryAlias without options', () => {
+test('generateRelationalQueryAlias without a filter', () => {
 	const table = 'articles';
 	const column = 'author';
 	const collectionName = 'authors';

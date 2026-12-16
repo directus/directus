@@ -1,5 +1,5 @@
 import { systemCollectionRows } from '@directus/system-data';
-import { createCollectionForbiddenError } from '../permissions/modules/process-ast/utils/validate-path/create-error.js';
+import { createCollectionForbiddenError } from '../permissions/utils/create-error.js';
 import asyncHandler from '../utils/async-handler.js';
 
 /**

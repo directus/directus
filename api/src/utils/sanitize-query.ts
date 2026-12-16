@@ -6,8 +6,8 @@ import { flatten, isPlainObject } from 'lodash-es';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
 import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
-import { contextHasDynamicVariables } from '../permissions/modules/process-ast/utils/context-has-dynamic-variables.js';
 import type { Context } from '../permissions/types.js';
+import { contextHasDynamicVariables } from '../permissions/utils/context-has-dynamic-variables.js';
 import {
 	collectDynamicVariableContext,
 	createDynamicVariableContext,

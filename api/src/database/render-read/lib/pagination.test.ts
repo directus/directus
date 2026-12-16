@@ -1,7 +1,10 @@
 import knex from 'knex';
+import { MockClient } from 'knex-mock-client';
 import { expect, test, vi } from 'vitest';
-import { Client_SQLite3 } from './mock.js';
 import { applyLimit, applyOffset } from './pagination.js';
+
+// Named so the helpers can tell the client type
+class Client_SQLite3 extends MockClient {}
 
 test('limit of 0', async () => {
 	const db = vi.mocked(knex.default({ client: Client_SQLite3 }));

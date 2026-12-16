@@ -1,5 +1,5 @@
 import type { CollectionOverview, SchemaOverview } from '@directus/types';
-import { createCollectionForbiddenError } from '../../permissions/modules/process-ast/utils/validate-path/create-error.js';
+import { createCollectionForbiddenError } from '../../permissions/utils/create-error.js';
 
 type OptionalString = string | null | undefined;
 
