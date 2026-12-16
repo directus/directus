@@ -1,4 +1,3 @@
-import type { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import type { Transformation } from '@directus/types';
 import type { RequestHandler } from 'express';
@@ -32,7 +31,8 @@ function getProjectIconSvg(color: string | null | undefined): string {
 const ICON_CACHE_TTL_MS = 60_000;
 
 let cached: { key: string; png: Buffer; expiresAt: number } | undefined;
-let inFlight: Promise<Buffer> | undefined;
+let inFlight: { promise: Promise<Buffer>; startedAt: number } | undefined;
+let generation = 0;
 
 /**
  * The project icon as a 64px PNG, the format every MCP client and favicon reader accepts. Uses the custom favicon
@@ -46,16 +46,25 @@ export async function getProjectIconPng(): Promise<Buffer> {
 		return cached.png;
 	}
 
-	if (!inFlight) {
-		inFlight = loadProjectIconPng(now).finally(() => {
-			inFlight = undefined;
-		});
+	if (!inFlight || now - inFlight.startedAt >= ICON_CACHE_TTL_MS) {
+		const gen = ++generation;
+
+		const current: { promise: Promise<Buffer>; startedAt: number } = {
+			startedAt: now,
+			promise: loadProjectIconPng(now, gen).finally(() => {
+				if (inFlight === current) {
+					inFlight = undefined;
+				}
+			}),
+		};
+
+		inFlight = current;
 	}
 
-	return inFlight;
+	return inFlight.promise;
 }
 
-async function loadProjectIconPng(now: number): Promise<Buffer> {
+async function loadProjectIconPng(now: number, gen: number): Promise<Buffer> {
 	const knex = getDatabase();
 	const settings = await knex.select('project_color', 'public_favicon').from('directus_settings').first();
 	const color: string | null = settings?.project_color ?? null;
@@ -70,36 +79,46 @@ async function loadProjectIconPng(now: number): Promise<Buffer> {
 	const key = fileMeta ? `file:${fileMeta.id}:${fileMeta.filesize}:${modifiedOn}:color:${color}` : `color:${color}`;
 
 	if (cached?.key === key) {
-		cached.expiresAt = now + ICON_CACHE_TTL_MS;
+		if (gen === generation) {
+			cached.expiresAt = now + ICON_CACHE_TTL_MS;
+		}
+
 		return cached.png;
 	}
 
 	const favicon = fileMeta ? await getFavicon(fileMeta.id) : null;
-	const png = (favicon && (await renderFavicon(favicon.stream))) || (await renderMark(color));
+	const png = (favicon && (await renderFavicon(favicon))) || (await renderMark(color));
 	// A failed asset load may be transient (busy transform queue or storage outage), so retry after TTL
 	const cacheKey = fileMeta && !favicon ? 'retry' : key;
 
-	cached = { key: cacheKey, png, expiresAt: now + ICON_CACHE_TTL_MS };
+	if (gen === generation) {
+		cached = { key: cacheKey, png, expiresAt: now + ICON_CACHE_TTL_MS };
+	}
 
 	return png;
 }
 
-async function getFavicon(id: string) {
+async function getFavicon(id: string): Promise<Buffer | null> {
 	try {
 		const service = new AssetsService({ knex: getDatabase(), schema: await getSchema() });
 
-		return await service.getAsset(id, { transformationParams: { transforms: ICON_TRANSFORMS } }, undefined, true);
+		const { stream } = await service.getAsset(
+			id,
+			{ transformationParams: { transforms: ICON_TRANSFORMS } },
+			undefined,
+			true,
+		);
+
+		return await buffer(await stream());
 	} catch (error) {
 		useLogger().warn(error, 'Could not load the custom favicon for the project icon');
 		return null;
 	}
 }
 
-async function renderFavicon(stream: () => Promise<Readable>): Promise<Buffer | null> {
+async function renderFavicon(input: Buffer): Promise<Buffer | null> {
 	try {
 		// Raster favicons arrive as a 64px PNG already. SVG, GIF, and ICO skip the asset transform, so size them here.
-		const input = await buffer(await stream());
-
 		const transformer = getSharpInstance().resize(ICON_RESIZE).png();
 
 		transformer.end(input);

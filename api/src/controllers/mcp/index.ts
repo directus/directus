@@ -51,10 +51,18 @@ const mcpHandler = asyncHandler(async (req, res) => {
 		throw new ForbiddenError({ reason: 'MCP OAuth must be enabled' });
 	}
 
-	const icon = await getProjectIconPng().catch((error) => {
-		useLogger().warn(error, 'Could not load project icon for MCP server info');
-		return undefined;
-	});
+	const isAuthenticated = Boolean(
+		req.accountability?.user || req.accountability?.role || req.accountability?.admin === true,
+	);
+
+	// Only initialize responses include serverInfo.icons, so skip icon loading on all other MCP requests
+	const icon =
+		req.method === 'POST' && isAuthenticated && isInitializeRequest(req.body)
+			? await getProjectIconPng().catch((error) => {
+					useLogger().warn(error, 'Could not load project icon for MCP server info');
+					return undefined;
+				})
+			: undefined;
 
 	const mcp = new DirectusMCP({
 		project: {
@@ -75,5 +83,13 @@ const mcpHandler = asyncHandler(async (req, res) => {
 router.get('/', mcpHandler);
 
 router.post('/', mcpHandler);
+
+function isInitializeRequest(body: unknown): boolean {
+	if (Array.isArray(body)) {
+		return body.some((item) => isInitializeRequest(item));
+	}
+
+	return typeof body === 'object' && body !== null && (body as { method?: unknown }).method === 'initialize';
+}
 
 export default router;

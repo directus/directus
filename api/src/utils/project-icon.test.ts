@@ -262,6 +262,63 @@ describe('faviconHandler', () => {
 		expect(await pixel(second.png, 32, 32)).toEqual([0x00, 0x00, 0xff]);
 	});
 
+	test('retries custom favicon after TTL following a transient stream read failure', async () => {
+		mockSettings({ project_color: '#123456', public_favicon: 'favicon-id' });
+
+		const green = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#00FF00' } })
+			.png()
+			.toBuffer();
+
+		mockFavicon(green);
+
+		getAsset.mockResolvedValueOnce({
+			file: fileMeta,
+			stream: async () => {
+				throw new Error('storage read timed out');
+			},
+		});
+
+		const first = await requestFavicon();
+		expect(await pixel(first.png, 10, 32)).toEqual([0x12, 0x34, 0x56]);
+
+		now += 60_000;
+
+		const second = await requestFavicon();
+		expect(getAsset).toHaveBeenCalledTimes(2);
+		expect(await pixel(second.png, 32, 32)).toEqual([0x00, 0xff, 0x00]);
+	});
+
+	test('supersedes a stalled refresh after TTL without letting the late failure overwrite the newer icon', async () => {
+		mockSettings({ project_color: '#123456', public_favicon: 'favicon-id' });
+		fileMeta = { id: 'favicon-id', filesize: 100, modified_on: `upload-${++uploads}` };
+
+		const gate = Promise.withResolvers<Readable>();
+		const started = Promise.withResolvers<void>();
+
+		getAsset.mockResolvedValueOnce({
+			file: fileMeta,
+			stream: () => {
+				started.resolve();
+				return gate.promise;
+			},
+		});
+
+		const stalled = requestFavicon();
+		await started.promise;
+
+		mockSettings({ project_color: '#ABCDEF', public_favicon: null });
+		now += 60_000;
+
+		const fresh = await requestFavicon();
+		expect(await pixel(fresh.png, 10, 32)).toEqual([0xab, 0xcd, 0xef]);
+
+		gate.reject(new Error('late timeout'));
+		await stalled;
+
+		const afterLateFailure = await requestFavicon();
+		expect(await pixel(afterLateFailure.png, 10, 32)).toEqual([0xab, 0xcd, 0xef]);
+	});
+
 	test('passes database errors on', async () => {
 		vi.mocked(getDatabase).mockImplementation(() => {
 			throw new Error('down');

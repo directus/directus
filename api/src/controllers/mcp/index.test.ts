@@ -130,6 +130,8 @@ describe('mcp controller', () => {
 		mockSettings({ mcp_oauth_enabled: false });
 
 		const req = createMockRequest({
+			method: 'POST',
+			body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
 			accountability: makeAccountability(),
 		});
 
@@ -152,10 +154,30 @@ describe('mcp controller', () => {
 		expect(handleRequest).toHaveBeenCalledWith(req, res);
 	});
 
+	test('skips project icon lookup for non-initialize MCP requests', async () => {
+		const req = createMockRequest({
+			method: 'POST',
+			body: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+			accountability: makeAccountability(),
+		});
+
+		const res = createMockResponse();
+		const next = vi.fn();
+
+		const [handler] = getRouteHandler(router, 'POST', '/');
+		await handler!.handle(req, res, next);
+
+		expect(next).not.toHaveBeenCalled();
+		expect(getProjectIconPng).not.toHaveBeenCalled();
+		expect(handleRequest).toHaveBeenCalledWith(req, res);
+	});
+
 	test('continues without an icon when project icon lookup fails', async () => {
 		vi.mocked(getProjectIconPng).mockRejectedValueOnce(new Error('db timeout'));
 
 		const req = createMockRequest({
+			method: 'POST',
+			body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
 			accountability: makeAccountability(),
 		});
 
