@@ -1005,8 +1005,8 @@ catalogs:
       specifier: 1.93.3
       version: 1.93.3
     semver:
-      specifier: 7.7.3
-      version: 7.7.3
+      specifier: 7.8.6
+      version: 7.8.6
     sharp:
       specifier: 0.35.5
       version: 0.35.5
@@ -1044,8 +1044,8 @@ catalogs:
       specifier: 4.0.4
       version: 4.0.4
     tedious:
-      specifier: 18.6.1
-      version: 18.6.1
+      specifier: 20.4.3
+      version: 20.4.3
     three:
       specifier: 0.184.0
       version: 0.184.0
@@ -1137,6 +1137,7 @@ overrides:
   '@hono/node-server': 2.1.8
   archiver>readdir-glob: 4.0.0
   css-what: 8.1.0
+  semver@>=7.0.0 <7.8.6: 7.8.6
 
 importers:
 
@@ -1258,7 +1259,7 @@ importers:
         version: link:../packages/format-title
       '@directus/license':
         specifier: 'catalog:'
-        version: 0.6.1(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 0.6.1(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       '@directus/memory':
         specifier: workspace:*
         version: link:../packages/memory
@@ -1456,7 +1457,7 @@ importers:
         version: 5.5.3
       knex:
         specifier: 'catalog:'
-        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       ldapts:
         specifier: 'catalog:'
         version: 8.1.3
@@ -1694,7 +1695,7 @@ importers:
         version: 7.1.0
       knex-mock-client:
         specifier: 'catalog:'
-        version: 3.0.2(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2)))
+        version: 3.0.2(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2)))
       native-copyfiles:
         specifier: 'catalog:'
         version: 2.0.3
@@ -1731,7 +1732,7 @@ importers:
         version: 6.0.1
       tedious:
         specifier: 'catalog:'
-        version: 18.6.1(supports-color@10.2.2)
+        version: 20.4.3(supports-color@10.2.2)
 
   app:
     devDependencies:
@@ -1764,7 +1765,7 @@ importers:
         version: link:../packages/format-title
       '@directus/license':
         specifier: 'catalog:'
-        version: 0.6.1(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 0.6.1(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
       '@directus/sdk':
         specifier: workspace:*
         version: link:../sdk
@@ -2118,7 +2119,7 @@ importers:
         version: 1.93.3
       semver:
         specifier: 'catalog:'
-        version: 7.7.3
+        version: 7.8.6
       string-width:
         specifier: 'catalog:'
         version: 7.2.0
@@ -2251,7 +2252,7 @@ importers:
         version: 7.30.1
       vitest:
         specifier: 'catalog:'
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
 
   packages/composables:
     dependencies:
@@ -2324,7 +2325,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 'catalog:'
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(tsx@4.22.4))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
 
   packages/create-directus-extension:
     dependencies:
@@ -2488,7 +2489,7 @@ importers:
         version: 4.1.12(vitest@4.1.12)
       knex:
         specifier: 'catalog:'
-        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       pino:
         specifier: 'catalog:'
         version: 9.7.0
@@ -2615,7 +2616,7 @@ importers:
         version: 2.0.0(rollup@4.59.0)(typescript@6.0.3)
       semver:
         specifier: 'catalog:'
-        version: 7.7.3
+        version: 7.8.6
       vite:
         specifier: 'catalog:'
         version: 8.1.6(@types/node@26.2.0)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
@@ -2750,7 +2751,7 @@ importers:
         version: 4.3.2
       semver:
         specifier: 'catalog:'
-        version: 7.7.3
+        version: 7.8.6
     devDependencies:
       '@changesets/types':
         specifier: 'catalog:'
@@ -2784,7 +2785,7 @@ importers:
     dependencies:
       knex:
         specifier: 'catalog:'
-        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
     devDependencies:
       '@directus/tsconfig':
         specifier: 'catalog:'
@@ -3150,10 +3151,10 @@ importers:
         version: 6.0.3
       unplugin-yaml:
         specifier: 'catalog:'
-        version: 3.0.7(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1))
+        version: 3.0.7(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
       vitest:
         specifier: 'catalog:'
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
 
   packages/themes:
     dependencies:
@@ -3184,7 +3185,7 @@ importers:
         version: 4.17.12
       '@unhead/vue':
         specifier: 'catalog:'
-        version: 3.4.1(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))(vue@3.5.43(typescript@6.0.3))
+        version: 3.4.1(@oxc-project/types@0.158.0)(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))(vue@3.5.43(typescript@6.0.3))
       pinia:
         specifier: 'catalog:'
         version: 2.3.1(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3))
@@ -3275,7 +3276,7 @@ importers:
         version: 26.2.0
       knex:
         specifier: 'catalog:'
-        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(tsx@4.22.4)(typescript@6.0.3)(unrun@0.2.39)(vue-tsc@3.3.14(typescript@6.0.3))
@@ -3305,7 +3306,7 @@ importers:
         version: 6.0.0
       semver:
         specifier: 'catalog:'
-        version: 7.7.3
+        version: 7.8.6
     devDependencies:
       '@directus/tsconfig':
         specifier: 'catalog:'
@@ -3397,7 +3398,7 @@ importers:
         version: 4.1.12(vitest@4.1.12)
       knex:
         specifier: 'catalog:'
-        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(tsx@4.22.4)(typescript@6.0.3)(unrun@0.2.39)(vue-tsc@3.3.14(typescript@6.0.3))
@@ -3498,10 +3499,10 @@ importers:
     dependencies:
       '@directus/license':
         specifier: 'catalog:'
-        version: 0.6.1(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 0.6.1(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
       '@directus/mock-license-server':
         specifier: 'catalog:'
-        version: 0.6.0(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2)))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
+        version: 0.6.0(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
       '@directus/sandbox':
         specifier: workspace:*
         version: link:../sandbox
@@ -3519,7 +3520,7 @@ importers:
         version: 4.1.0
       knex:
         specifier: 'catalog:'
-        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       ldapts:
         specifier: 'catalog:'
         version: 8.1.3
@@ -3580,7 +3581,7 @@ importers:
         version: 7.1.0
       knex:
         specifier: 'catalog:'
-        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+        version: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       lodash-es:
         specifier: 'catalog:'
         version: 4.18.1
@@ -3617,7 +3618,7 @@ importers:
         version: 6.0.1
       tedious:
         specifier: 'catalog:'
-        version: 18.6.1(supports-color@10.2.2)
+        version: 20.4.3(supports-color@10.2.2)
 
 packages:
 
@@ -5289,9 +5290,6 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
-
-  '@js-joda/core@5.7.0':
-    resolution: {integrity: sha512-WBu4ULVVxySLLzK1Ppq+OdfP+adRS4ntmDQT915rzDJ++i95gc2jZkM5B6LWEAwN3lGXpfie3yPABozdD3K3Vg==}
 
   '@jsdevtools/ono@7.1.3':
     resolution: {integrity: sha512-4JQNk+3mVzK3xh2rqd6RB4J46qUR19azEHBneZyTZM+c456qOrbbM/5xcR8huNCCcbVt7+UmizG6GuUvPvKUYg==}
@@ -9923,10 +9921,6 @@ packages:
     resolution: {integrity: sha512-v3MXnZAcvnywkTUEZomIActle7RXXeedOR31wwl7VlyoXO4Qi9arvSenNQWne1TcRwhCL1HwLI21bEqdpj8/rA==}
     engines: {node: '>=0.10.0'}
 
-  iconv-lite@0.6.3:
-    resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
-    engines: {node: '>=0.10.0'}
-
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
@@ -12376,16 +12370,6 @@ packages:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
-  semver@7.7.2:
-    resolution: {integrity: sha512-RF0Fw+rO5AMf9MAyaRXI4AV0Ulj5lMHqVxxdSgiVbixSCXoEmmX/jk0CuJw4+3SqroYO9VoUh+HcuJivvtJemA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
-  semver@7.7.3:
-    resolution: {integrity: sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -12559,9 +12543,6 @@ packages:
 
   sprintf-js@1.0.3:
     resolution: {integrity: sha512-D9cPgkvLlV3t3IzL0D0YLvGA9Ahk4PcvVwUbN0dSGr1aP0Nrt4AEnTUbuGvquEC0mA64Gqt1fzirlRs5ibXx8g==}
-
-  sprintf-js@1.1.3:
-    resolution: {integrity: sha512-Oo+0REFV59/rz3gfJNKQiBlwfHaSESl1pcGyABQsnnIfWOFt6JNj5gCog2U6MLZ//IGYD+nA8nI+mTShREReaA==}
 
   sql-escaper@1.7.0:
     resolution: {integrity: sha512-ZgP6E9SPnhrhWXxd8+nLKPot3Euzyo3Rpxe6EFAYz2Ffaq9Xg2SH+6d4yJi7vsQDHaQlhzQ1phAopgE6+a1UCQ==}
@@ -12881,9 +12862,9 @@ packages:
   tdigest@0.1.3:
     resolution: {integrity: sha512-zbRt+lT+/H4fRItHshczHErVCQnitJk8MfMT24MqFJf3YL7SJJPqGIGeuOdvxXxM/AHFzKBl7WoyaYwqO9s3Kw==}
 
-  tedious@18.6.1:
-    resolution: {integrity: sha512-9AvErXXQTd6l7TDd5EmM+nxbOGyhnmdbp/8c3pw+tjaiSXW9usME90ET/CRG1LN1Y9tPMtz/p83z4Q97B4DDpw==}
-    engines: {node: '>=18'}
+  tedious@20.4.3:
+    resolution: {integrity: sha512-ivH+3CjagU2fndrUeqKsWH5n8SOhyn74RYYTL8Rjcgz/4Sbvqjj/zcg5mpTAmOYnXxr0+59nQShv0HMmMaSQZA==}
+    engines: {node: '>=22'}
 
   teeny-request@9.0.0:
     resolution: {integrity: sha512-resvxdc6Mgb7YEThw6G6bExlXKkv6+YbuzGg9xuXxSgxJF7Ozs+o8Y9+2R3sArdWdW8nOokoQb1yrpFB0pQK2g==}
@@ -13687,18 +13668,6 @@ packages:
   write-file-atomic@7.0.1:
     resolution: {integrity: sha512-OTIk8iR8/aCRWBqvxrzxR0hgxWpnYBblY1S5hDWBQfk/VFmJwzmJgQFN3WsoUKHISv2eAwe+PpbUzyL1CKTLXg==}
     engines: {node: ^20.17.0 || >=22.9.0}
-
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
 
   ws@8.23.1:
     resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
@@ -14821,12 +14790,12 @@ snapshots:
       '@directus/storage': 12.0.4
       ms: 2.1.3
 
-  '@directus/license@0.6.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))':
+  '@directus/license@0.6.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)':
     dependencies:
       '@directus/errors': 2.3.1
       '@directus/sdk': 21.3.0
       jose: 6.2.3
-      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
       lodash-es: 4.18.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -14839,12 +14808,12 @@ snapshots:
       - supports-color
       - tedious
 
-  '@directus/license@0.6.1(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))':
+  '@directus/license@0.6.1(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)':
     dependencies:
       '@directus/errors': 2.3.1
       '@directus/sdk': 21.3.0
       jose: 6.2.3
-      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
       lodash-es: 4.18.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -14857,12 +14826,12 @@ snapshots:
       - supports-color
       - tedious
 
-  '@directus/license@0.6.1(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))':
+  '@directus/license@0.6.1(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))':
     dependencies:
       '@directus/errors': 2.3.1
       '@directus/sdk': 21.3.0
       jose: 6.2.3
-      knex: 3.1.0(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       lodash-es: 4.18.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -14875,10 +14844,28 @@ snapshots:
       - supports-color
       - tedious
 
-  '@directus/mock-license-server@0.6.0(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2)))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
+  '@directus/license@0.6.1(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)':
     dependencies:
-      '@directus/license': 0.6.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
-      '@directus/types': 15.0.3(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2)))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
+      '@directus/errors': 2.3.1
+      '@directus/sdk': 21.3.0
+      jose: 6.2.3
+      knex: 3.1.0(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
+      lodash-es: 4.18.1
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - better-sqlite3
+      - mysql
+      - mysql2
+      - pg
+      - pg-native
+      - sqlite3
+      - supports-color
+      - tedious
+
+  '@directus/mock-license-server@0.6.0(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
+    dependencies:
+      '@directus/license': 0.6.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
+      '@directus/types': 15.0.3(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))
       fastify: 5.12.8
       jose: 6.2.3
       lodash-es: 4.18.1
@@ -14905,9 +14892,9 @@ snapshots:
       - vue-router
       - ws
 
-  '@directus/schema@13.0.8(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))':
+  '@directus/schema@13.0.8(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)':
     dependencies:
-      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
     transitivePeerDependencies:
       - better-sqlite3
       - mysql
@@ -14924,11 +14911,11 @@ snapshots:
 
   '@directus/tsconfig@6.0.0': {}
 
-  '@directus/types@15.0.3(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2)))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
+  '@directus/types@15.0.3(deep-diff@1.0.2)(graphql@16.12.0)(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2))(mysql2@3.24.4(@types/node@26.2.0))(openapi3-ts@4.5.0)(pg@8.16.3)(pino@9.7.0)(sqlite3@6.0.1)(supports-color@10.2.2)(vue-router@4.6.3(vue@3.5.43(typescript@6.0.3)))(vue@3.5.43(typescript@6.0.3))':
     dependencies:
       '@directus/ai': 1.3.1
       '@directus/constants': 14.3.0
-      '@directus/schema': 13.0.8(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+      '@directus/schema': 13.0.8(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
       '@types/archiver': 7.0.0
       '@types/express': 4.17.21
       '@types/geojson': 7946.0.16
@@ -14938,7 +14925,7 @@ snapshots:
     optionalDependencies:
       deep-diff: 1.0.2
       graphql: 16.12.0
-      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)
       openapi3-ts: 4.5.0
       pino: 9.7.0
       vue: 3.5.43(typescript@6.0.3)
@@ -15881,9 +15868,6 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@js-joda/core@5.7.0':
-    optional: true
-
   '@jsdevtools/ono@7.1.3': {}
 
   '@json2csv/formatters@7.0.8': {}
@@ -16437,7 +16421,7 @@ snapshots:
   '@pnpm/npm-package-arg@2.0.0':
     dependencies:
       hosted-git-info: 4.1.0
-      semver: 7.7.3
+      semver: 7.8.6
       validate-npm-package-name: 4.0.0
 
   '@pnpm/npm-resolver@1004.4.1(@pnpm/logger@1001.0.1)':
@@ -16468,7 +16452,7 @@ snapshots:
       path-temp: 2.1.1
       ramda: '@pnpm/ramda@0.28.1'
       rename-overwrite: 6.0.6
-      semver: 7.7.3
+      semver: 7.8.6
       semver-utils: 1.1.4
       ssri: 10.0.5
       version-selector-type: 3.0.0
@@ -16485,7 +16469,7 @@ snapshots:
     dependencies:
       '@pnpm/logger': 1001.0.1
       '@pnpm/registry.types': 1000.0.1
-      semver: 7.7.3
+      semver: 7.8.6
 
   '@pnpm/registry.types@1000.0.1':
     dependencies:
@@ -16493,7 +16477,7 @@ snapshots:
 
   '@pnpm/resolve-workspace-range@1000.0.0':
     dependencies:
-      semver: 7.7.3
+      semver: 7.8.6
 
   '@pnpm/resolver-base@1005.1.0':
     dependencies:
@@ -17539,7 +17523,7 @@ snapshots:
 
   '@types/readable-stream@4.0.25':
     dependencies:
-      '@types/node': 26.2.0
+      '@types/node': 26.6.6
     optional: true
 
   '@types/readdir-glob@1.1.5':
@@ -17742,10 +17726,10 @@ snapshots:
       - rollup
       - unloader
 
-  '@unhead/bundler@3.4.1(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(unhead@3.4.1(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))':
+  '@unhead/bundler@3.4.1(@oxc-project/types@0.158.0)(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(unhead@3.4.1(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))':
     dependencies:
       magic-string: 1.4.5
-      oxc-walker: 1.1.1(@oxc-project/types@0.156.0)(rolldown@1.2.19)
+      oxc-walker: 1.1.1(@oxc-project/types@0.158.0)(rolldown@1.2.19)
       unhead: 3.4.1(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
       unplugin: 3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
     optionalDependencies:
@@ -17786,9 +17770,9 @@ snapshots:
       - rollup
       - unloader
 
-  '@unhead/vue@3.4.1(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))(vue@3.5.43(typescript@6.0.3))':
+  '@unhead/vue@3.4.1(@oxc-project/types@0.158.0)(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))(vue@3.5.43(typescript@6.0.3))':
     dependencies:
-      '@unhead/bundler': 3.4.1(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(unhead@3.4.1(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
+      '@unhead/bundler': 3.4.1(@oxc-project/types@0.158.0)(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.2.19)(rollup@4.59.0)(unhead@3.4.1(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
       hookable: 6.1.2
       unhead: 3.4.1(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
       unplugin: 3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
@@ -17938,23 +17922,7 @@ snapshots:
     optionalDependencies:
       vite: 8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
 
-  '@vitest/mocker@4.1.12(vite@8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1))':
-    dependencies:
-      '@vitest/spy': 4.1.12
-      estree-walker: 3.0.3
-      magic-string: 0.30.21
-    optionalDependencies:
-      vite: 8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
-
   '@vitest/mocker@4.1.12(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))':
-    dependencies:
-      '@vitest/spy': 4.1.12
-      estree-walker: 3.0.3
-      magic-string: 0.30.21
-    optionalDependencies:
-      vite: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
-
-  '@vitest/mocker@4.1.12(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
@@ -17968,7 +17936,7 @@ snapshots:
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
+      vite: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)(tsx@4.22.4)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -18762,7 +18730,7 @@ snapshots:
 
   builtins@5.1.0:
     dependencies:
-      semver: 7.7.3
+      semver: 7.8.6
 
   bundle-name@4.1.1:
     dependencies:
@@ -20316,7 +20284,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -20464,11 +20432,6 @@ snapshots:
   iconv-lite@0.4.24:
     dependencies:
       safer-buffer: 2.1.2
-
-  iconv-lite@0.6.3:
-    dependencies:
-      safer-buffer: 2.1.2
-    optional: true
 
   iconv-lite@0.7.3:
     dependencies:
@@ -20848,12 +20811,12 @@ snapshots:
 
   kind-of@6.0.3: {}
 
-  knex-mock-client@3.0.2(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))):
+  knex-mock-client@3.0.2(knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))):
     dependencies:
-      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2))
+      knex: 3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2))
       lodash.clonedeep: 4.5.0
 
-  knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2)):
+  knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2):
     dependencies:
       colorette: 2.0.19
       commander: 10.0.1
@@ -20873,11 +20836,34 @@ snapshots:
       mysql2: 3.24.4(@types/node@26.2.0)
       pg: 8.16.3
       sqlite3: 6.0.1
-      tedious: 18.6.1(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
 
-  knex@3.1.0(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@18.6.1(supports-color@10.2.2)):
+  knex@3.1.0(mysql2@3.24.4(@types/node@26.2.0))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2)(tedious@20.4.3(supports-color@10.2.2)):
+    dependencies:
+      colorette: 2.0.19
+      commander: 10.0.1
+      debug: 4.3.4(supports-color@10.2.2)
+      escalade: 3.2.0
+      esm: 3.2.25
+      get-package-type: 0.1.0
+      getopts: 2.3.0
+      interpret: 2.2.0
+      lodash: 4.18.1
+      pg-connection-string: 2.6.2
+      rechoir: 0.8.0
+      resolve-from: 5.0.0
+      tarn: 3.1.2
+      tildify: 2.0.0
+    optionalDependencies:
+      mysql2: 3.24.4(@types/node@26.2.0)
+      pg: 8.16.3
+      sqlite3: 6.0.1
+      tedious: 20.4.3(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
+
+  knex@3.1.0(mysql2@3.24.4(@types/node@26.6.6))(pg@8.16.3)(sqlite3@6.0.1)(supports-color@10.2.2):
     dependencies:
       colorette: 2.0.19
       commander: 10.0.1
@@ -20897,7 +20883,6 @@ snapshots:
       mysql2: 3.24.4(@types/node@26.6.6)
       pg: 8.16.3
       sqlite3: 6.0.1
-      tedious: 18.6.1(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
 
@@ -21679,7 +21664,7 @@ snapshots:
     dependencies:
       hosted-git-info: 4.1.0
       is-core-module: 2.18.0
-      semver: 7.7.3
+      semver: 7.8.6
       validate-npm-package-license: 3.0.4
 
   normalize-path@3.0.0: {}
@@ -21809,6 +21794,11 @@ snapshots:
   oxc-walker@1.1.1(@oxc-project/types@0.156.0)(rolldown@1.2.19):
     optionalDependencies:
       '@oxc-project/types': 0.156.0
+      rolldown: 1.2.19
+
+  oxc-walker@1.1.1(@oxc-project/types@0.158.0)(rolldown@1.2.19):
+    optionalDependencies:
+      '@oxc-project/types': 0.158.0
       rolldown: 1.2.19
 
   p-cancelable@2.1.1: {}
@@ -22133,7 +22123,7 @@ snapshots:
       pidusage: 4.1.0
       pm2-deploy: 1.0.2
       readdirp: 3.6.0
-      semver: 7.7.2
+      semver: 7.8.6
       tx2: 1.0.5
       ws: 8.23.1
     optionalDependencies:
@@ -23166,10 +23156,6 @@ snapshots:
 
   semver@6.3.2: {}
 
-  semver@7.7.2: {}
-
-  semver@7.7.3: {}
-
   semver@7.8.6: {}
 
   send@0.19.2(supports-color@10.2.2):
@@ -23416,9 +23402,6 @@ snapshots:
   split2@4.2.0: {}
 
   sprintf-js@1.0.3: {}
-
-  sprintf-js@1.1.3:
-    optional: true
 
   sql-escaper@1.7.0:
     optional: true
@@ -23775,18 +23758,16 @@ snapshots:
     dependencies:
       bintrees: 1.0.2
 
-  tedious@18.6.1(supports-color@10.2.2):
+  tedious@20.4.3(supports-color@10.2.2):
     dependencies:
       '@azure/core-auth': 1.11.0(supports-color@10.2.2)
       '@azure/identity': 4.14.1(supports-color@10.2.2)
       '@azure/keyvault-keys': 4.10.2(supports-color@10.2.2)
-      '@js-joda/core': 5.7.0
-      '@types/node': 26.2.0
+      '@types/node': 26.6.6
       bl: 6.1.6
-      iconv-lite: 0.6.3
+      iconv-lite: 0.7.3
       js-md4: 0.3.2
       native-duplexpair: 1.0.0
-      sprintf-js: 1.1.3
     transitivePeerDependencies:
       - kerberos
       - supports-color
@@ -24137,7 +24118,7 @@ snapshots:
       - webpack
       - yaml
 
-  unplugin-yaml@3.0.7(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1)):
+  unplugin-yaml@3.0.7(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.59.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)):
     dependencies:
       '@rollup/pluginutils': 5.3.0(rollup@4.59.0)
       unplugin: 2.3.10
@@ -24267,7 +24248,7 @@ snapshots:
 
   version-selector-type@3.0.0:
     dependencies:
-      semver: 7.7.3
+      semver: 7.8.6
 
   vite-hot-client@2.2.0(vite@8.1.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)):
     dependencies:
@@ -24391,6 +24372,19 @@ snapshots:
       terser: 5.51.4
       tsx: 4.22.4
       yaml: 2.9.1
+
+  vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(tsx@4.22.4):
+    dependencies:
+      lightningcss: 1.33.0
+      picomatch: 4.0.7
+      postcss: 8.5.33
+      rolldown: 1.2.19
+      tinyglobby: 0.2.17
+    optionalDependencies:
+      '@types/node': 26.6.6
+      fsevents: 2.3.3
+      jiti: 2.7.0
+      tsx: 4.22.4
 
   vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.2.0)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.1.6(@types/node@26.2.0)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)):
     dependencies:
@@ -24520,38 +24514,6 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1)):
-    dependencies:
-      '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1))
-      '@vitest/pretty-format': 4.1.12
-      '@vitest/runner': 4.1.12
-      '@vitest/snapshot': 4.1.12
-      '@vitest/spy': 4.1.12
-      '@vitest/utils': 4.1.12
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 0.30.21
-      obug: 2.2.1
-      pathe: 2.0.3
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 2.9.0
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      tinyrainbow: 3.2.0
-      vite: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
-      why-is-node-running: 2.3.0
-    optionalDependencies:
-      '@opentelemetry/api': 1.10.0
-      '@types/node': 26.6.6
-      '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
-      '@vitest/ui': 4.1.12(vitest@4.1.12)
-      happy-dom: 21.0.4
-      jsdom: 29.1.1
-    transitivePeerDependencies:
-      - msw
-
   vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(tsx@4.22.4)):
     dependencies:
       '@vitest/expect': 4.1.12
@@ -24572,7 +24534,7 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.0
-      vite: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
+      vite: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)(tsx@4.22.4)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
@@ -24588,38 +24550,6 @@ snapshots:
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1))
-      '@vitest/pretty-format': 4.1.12
-      '@vitest/runner': 4.1.12
-      '@vitest/snapshot': 4.1.12
-      '@vitest/spy': 4.1.12
-      '@vitest/utils': 4.1.12
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 0.30.21
-      obug: 2.2.1
-      pathe: 2.0.3
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 2.9.0
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      tinyrainbow: 3.2.0
-      vite: 8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(terser@5.51.4)(tsx@4.22.4)(yaml@2.9.1)
-      why-is-node-running: 2.3.0
-    optionalDependencies:
-      '@opentelemetry/api': 1.9.1
-      '@types/node': 26.2.0
-      '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
-      '@vitest/ui': 4.1.12(vitest@4.1.12)
-      happy-dom: 21.0.4
-      jsdom: 29.1.1
-    transitivePeerDependencies:
-      - msw
-
-  vitest@4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1)):
-    dependencies:
-      '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.3.8(@types/node@26.2.0)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.93.3)(sass@1.93.3)(tsx@4.22.4)(yaml@2.9.1))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -24814,8 +24744,6 @@ snapshots:
   write-file-atomic@7.0.1:
     dependencies:
       signal-exit: 4.1.0
-
-  ws@8.23.0: {}
 
   ws@8.23.1: {}
 
