@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.4
 
-ARG NODE_VERSION=26.13.1
+ARG NODE_VERSION=26.15.0
 
 # Pin alpine version so libs are in sync between builder and runtime
 ARG ALPINE_VERSION=3.23
@@ -8,11 +8,12 @@ ARG ALPINE_VERSION=3.23
 # Hardened (distroless) runtime base. Override to point at your mirrored/
 # entitled DHI registry. The tag must track NODE_VERSION/ALPINE_VERSION above.
 ARG DHI_RUNTIME=dhi.io/node:${NODE_VERSION}-alpine${ALPINE_VERSION}
+ARG DHI_BUILDER=dhi.io/node:${NODE_VERSION}-alpine${ALPINE_VERSION}-dev
 
 ####################################################################################################
 ## Build Packages
 
-FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS builder
+FROM ${DHI_BUILDER} AS builder
 
 RUN apk --no-cache add python3 py3-setuptools build-base
 
@@ -20,7 +21,7 @@ WORKDIR /directus
 
 COPY package.json .
 
-RUN npm install --global "$(node -p "require('./package.json').packageManager")"
+RUN npm install --global node-gyp "$(node -p "require('./package.json').packageManager")"
 
 # Deploy as 'node' user to match pnpm setups in production image
 # (see https://github.com/directus/directus/issues/23822)
@@ -42,7 +43,7 @@ RUN <<EOF
 	# drop the prebuilds and recompile from source
 	argon2_dir=$(find node_modules -type d -name argon2 -exec test -f '{}/argon2.cjs' ';' -print | head -n1)
 	rm -rf "$argon2_dir/prebuilds"
-	( cd "$argon2_dir" && node "$(npm root -g)/npm/node_modules/node-gyp/bin/node-gyp.js" rebuild )
+	( cd "$argon2_dir" && node-gyp rebuild )
 	# fail the build if it didnt compile
 	test -f "$argon2_dir/build/Release/argon2.node"
 	# Regenerate package.json file with essential fields only
