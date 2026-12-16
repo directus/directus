@@ -2,6 +2,7 @@
 import type { TriggerType } from '@directus/types';
 import { isEmpty, isEqual, omitBy } from 'lodash-es';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { flowStatusItems } from './flow-status';
 import { getTriggers } from './triggers';
 import api from '@/api';
 import VDivider from '@/components/v-divider.vue';
@@ -254,19 +255,7 @@ function onApply() {
 					</div>
 					<div class="field half">
 						<div class="type-label">{{ $t('status') }}</div>
-						<VSelect
-							v-model="values.status"
-							:items="[
-								{
-									text: $t('active'),
-									value: 'active',
-								},
-								{
-									text: $t('inactive'),
-									value: 'inactive',
-								},
-							]"
-						/>
+						<VSelect v-model="values.status" :items="flowStatusItems(values.status)" />
 					</div>
 					<div class="field full">
 						<div class="type-label">{{ $t('description') }}</div>

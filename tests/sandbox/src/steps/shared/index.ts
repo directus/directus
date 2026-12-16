@@ -1,4 +1,4 @@
-import { randomBytes, randomUUIDv7 } from 'crypto';
+import { randomBytes, randomUUIDv7 } from 'node:crypto';
 import chalk from 'chalk';
 import { type Env } from '../../config.js';
 import { type Logger } from '../../logger.js';

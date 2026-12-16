@@ -33,6 +33,7 @@ export function mockCollectionsService() {
 	});
 
 	service.prototype.readByQuery = vi.fn().mockResolvedValue([]);
+	service.prototype.updateOne = vi.fn();
 
 	return { CollectionsService: service };
 }

@@ -1,3 +1,4 @@
+import { INACTIVE_LICENSE_STATUS } from '@directus/constants';
 import type { Accountability } from '@directus/types';
 import type { Knex } from 'knex';
 import getDatabase from '../../../database/index.js';
@@ -35,5 +36,7 @@ export async function countActiveFlows(opts?: { knex?: Knex | undefined }) {
 export async function resolveFlows(flows: string[], ctx?: { accountability?: Accountability | undefined }) {
 	const flowsService = new FlowsService({ schema: await getSchema(), accountability: ctx?.accountability });
 
-	await Promise.allSettled(flows.map((flow_id) => flowsService.updateOne(flow_id, { status: 'inactive' })));
+	await Promise.allSettled(
+		flows.map((flow_id) => flowsService.updateOne(flow_id, { status: INACTIVE_LICENSE_STATUS })),
+	);
 }
