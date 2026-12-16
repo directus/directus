@@ -55,13 +55,9 @@ const mcpHandler = asyncHandler(async (req, res) => {
 		req.accountability?.user || req.accountability?.role || req.accountability?.admin === true,
 	);
 
-	// Only initialize responses include serverInfo.icons, so skip icon loading on all other MCP requests
 	const icon =
-		req.method === 'POST' && isAuthenticated && isInitializeRequest(req.body)
-			? await getProjectIconPng().catch((error) => {
-					useLogger().warn(error, 'Could not load project icon for MCP server info');
-					return undefined;
-				})
+		req.method === 'POST' && isAuthenticated && isServerInfoRequest(req.body)
+			? await loadProjectIconForMcp()
 			: undefined;
 
 	const mcp = new DirectusMCP({
@@ -84,12 +80,44 @@ router.get('/', mcpHandler);
 
 router.post('/', mcpHandler);
 
-function isInitializeRequest(body: unknown): boolean {
+const MCP_ICON_TIMEOUT_MS = 2_000;
+
+async function loadProjectIconForMcp(): Promise<Buffer | undefined> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+
+	const iconPromise = getProjectIconPng().catch((error) => {
+		useLogger().warn(error, 'Could not load project icon for MCP server info');
+		return undefined;
+	});
+
+	try {
+		return await Promise.race([
+			iconPromise,
+			new Promise<undefined>((resolve) => {
+				timer = setTimeout(() => {
+					useLogger().warn('Timed out loading project icon for MCP server info');
+					resolve(undefined);
+				}, MCP_ICON_TIMEOUT_MS);
+
+				timer.unref?.();
+			}),
+		]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+function isServerInfoRequest(body: unknown): boolean {
 	if (Array.isArray(body)) {
-		return body.some((item) => isInitializeRequest(item));
+		return body.some((item) => isServerInfoRequest(item));
 	}
 
-	return typeof body === 'object' && body !== null && (body as { method?: unknown }).method === 'initialize';
+	if (typeof body !== 'object' || body === null) {
+		return false;
+	}
+
+	const method = (body as { method?: unknown }).method;
+	return method === 'initialize' || method === 'server/discover';
 }
 
 export default router;

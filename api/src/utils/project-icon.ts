@@ -102,14 +102,20 @@ async function getFavicon(id: string): Promise<Buffer | null> {
 	try {
 		const service = new AssetsService({ knex: getDatabase(), schema: await getSchema() });
 
-		const { stream } = await service.getAsset(
+		const { stream, stat } = await service.getAsset(
 			id,
 			{ transformationParams: { transforms: ICON_TRANSFORMS } },
 			undefined,
 			true,
 		);
 
-		return await buffer(await stream());
+		const input = await buffer(await stream());
+
+		if (typeof stat?.size === 'number' && input.length !== stat.size) {
+			throw new Error(`Incomplete favicon read: expected ${stat.size} bytes, got ${input.length}`);
+		}
+
+		return input;
 	} catch (error) {
 		useLogger().warn(error, 'Could not load the custom favicon for the project icon');
 		return null;

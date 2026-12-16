@@ -319,6 +319,31 @@ describe('faviconHandler', () => {
 		expect(await pixel(afterLateFailure.png, 10, 32)).toEqual([0xab, 0xcd, 0xef]);
 	});
 
+	test('retries custom favicon after TTL following a truncated stream read', async () => {
+		mockSettings({ project_color: '#123456', public_favicon: 'favicon-id' });
+
+		const svg = Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#00FF00"/></svg>',
+		);
+
+		mockFavicon(svg);
+
+		getAsset.mockResolvedValueOnce({
+			file: fileMeta,
+			stat: { size: svg.length },
+			stream: async () => Readable.from([svg.subarray(0, 10)]),
+		});
+
+		const first = await requestFavicon();
+		expect(await pixel(first.png, 10, 32)).toEqual([0x12, 0x34, 0x56]);
+
+		now += 60_000;
+
+		const second = await requestFavicon();
+		expect(getAsset).toHaveBeenCalledTimes(2);
+		expect(await pixel(second.png, 32, 32)).toEqual([0x00, 0xff, 0x00]);
+	});
+
 	test('passes database errors on', async () => {
 		vi.mocked(getDatabase).mockImplementation(() => {
 			throw new Error('down');

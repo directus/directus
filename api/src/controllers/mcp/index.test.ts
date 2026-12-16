@@ -172,6 +172,65 @@ describe('mcp controller', () => {
 		expect(handleRequest).toHaveBeenCalledWith(req, res);
 	});
 
+	test('loads project icon for server/discover MCP requests', async () => {
+		const req = createMockRequest({
+			method: 'POST',
+			body: { jsonrpc: '2.0', id: 1, method: 'server/discover', params: {} },
+			accountability: makeAccountability(),
+		});
+
+		const res = createMockResponse();
+		const next = vi.fn();
+
+		const [handler] = getRouteHandler(router, 'POST', '/');
+		await handler!.handle(req, res, next);
+
+		expect(next).not.toHaveBeenCalled();
+
+		expect(DirectusMCP).toHaveBeenCalledWith(
+			expect.objectContaining({
+				project: expect.objectContaining({ icon: expect.any(Buffer) }),
+			}),
+		);
+
+		expect(handleRequest).toHaveBeenCalledWith(req, res);
+	});
+
+	test('continues without an icon when project icon lookup times out', async () => {
+		vi.useFakeTimers();
+
+		try {
+			vi.mocked(getProjectIconPng).mockImplementationOnce(() => new Promise(() => {}));
+
+			const req = createMockRequest({
+				method: 'POST',
+				body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+				accountability: makeAccountability(),
+			});
+
+			const res = createMockResponse();
+			const next = vi.fn();
+
+			const [handler] = getRouteHandler(router, 'POST', '/');
+			const pending = handler!.handle(req, res, next);
+
+			await vi.advanceTimersByTimeAsync(2_000);
+			await pending;
+
+			expect(next).not.toHaveBeenCalled();
+
+			expect(DirectusMCP).toHaveBeenCalledWith(
+				expect.objectContaining({
+					project: expect.objectContaining({ icon: undefined }),
+				}),
+			);
+
+			expect(handleRequest).toHaveBeenCalledWith(req, res);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	test('continues without an icon when project icon lookup fails', async () => {
 		vi.mocked(getProjectIconPng).mockRejectedValueOnce(new Error('db timeout'));
 
