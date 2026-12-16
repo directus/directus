@@ -283,6 +283,89 @@ test(`_some and _none with logical and multiple conditions on o2m relation`, asy
 	expect(await readTitles({ _some: { link: { _starts_with: marker, _ends_with: '-a' } } })).toEqual([`${marker}-a`]);
 });
 
+test(`_some and _none on an o2a relation`, async () => {
+	const marker = 'filter-some-none-o2a';
+
+	await api.request(
+		createItem(collections.articles, {
+			title: marker,
+			blocks: [{ collection: collections.text_blocks, item: { text: `${marker}-linked` } }],
+		} as any),
+	);
+
+	await api.request(createItem(collections.text_blocks, { text: `${marker}-free` }));
+
+	const readTexts = async (operator: '_some' | '_none') => {
+		const result = await api.request(
+			readItems(collections.text_blocks, {
+				filter: {
+					text: { _starts_with: marker },
+					[`$FOLLOW(${collections.articles_blocks},item,collection)`]: {
+						[operator]: { articles_id: { title: { _eq: marker } } },
+					},
+				},
+			} as any),
+		);
+
+		return result.map((item) => item.text);
+	};
+
+	expect(await readTexts('_some')).toEqual([`${marker}-linked`]);
+	expect(await readTexts('_none')).toEqual([`${marker}-free`]);
+});
+
+test(`_some inside an _or holding {} matches every item`, async () => {
+	const marker = 'filter-some-or-empty';
+
+	await api.request(createItem(collections.articles, { title: `${marker}-a`, links: [{ link: `${marker}-a` }] }));
+	await api.request(createItem(collections.articles, { title: `${marker}-b` }));
+
+	const result = await api.request(
+		readItems(collections.articles, {
+			filter: {
+				title: { _starts_with: marker },
+				_or: [{}, { links: { _some: { link: { _eq: `${marker}-none` } } } }],
+			},
+			sort: ['title'],
+		} as any),
+	);
+
+	expect(result.map((item) => item.title)).toEqual([`${marker}-a`, `${marker}-b`]);
+});
+
+test(`_some next to a filter and a sort on the same relation`, async () => {
+	const marker = 'filter-some-same-relation';
+
+	await api.request(
+		createItem(collections.articles, {
+			title: `${marker}-a`,
+			links: [{ link: `${marker}-a-1` }, { link: `${marker}-a-2` }],
+		}),
+	);
+
+	await api.request(createItem(collections.articles, { title: `${marker}-b`, links: [{ link: `${marker}-b-1` }] }));
+	await api.request(createItem(collections.articles, { title: `${marker}-c`, links: [{ link: 'other' }] }));
+
+	const filtered = await api.request(
+		readItems(collections.articles, {
+			filter: {
+				title: { _starts_with: marker },
+				_and: [{ links: { _some: { link: { _ends_with: '-2' } } } }, { links: { link: { _starts_with: marker } } }],
+			},
+		} as any),
+	);
+
+	const sorted = await api.request(
+		readItems(collections.articles, {
+			filter: { title: { _starts_with: marker }, links: { _some: { link: { _starts_with: marker } } } },
+			sort: ['-links.link'],
+		} as any),
+	);
+
+	expect(filtered.map((item) => item.title)).toEqual([`${marker}-a`]);
+	expect(sorted.map((item) => item.title)).toEqual([`${marker}-b`, `${marker}-a`]);
+});
+
 test(`count() function filter on the top level`, async () => {
 	const marker = 'filter-fn-count';
 

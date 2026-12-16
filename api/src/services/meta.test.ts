@@ -1,34 +1,29 @@
-import { ForbiddenError } from '@directus/errors';
+import { ForbiddenError, InvalidQueryError } from '@directus/errors';
 import { SchemaBuilder } from '@directus/schema-builder';
-import type { Accountability, Permission, Query } from '@directus/types';
+import type { Accountability, Query } from '@directus/types';
 import { knex } from 'knex';
 import { MockClient } from 'knex-mock-client';
-import { beforeEach, describe, expect, type MockedFunction, test, vi } from 'vitest';
-import applyQuery from '../database/run-ast/lib/apply-query/index.js';
-import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
-import { getCases } from '../permissions/modules/process-ast/lib/get-cases.js';
-import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
+import { afterAll, beforeAll, beforeEach, describe, expect, type MockedFunction, test, vi } from 'vitest';
+import type { SystemQuery } from '../database/build-ast/build-ast.js';
+import type { Rules } from '../permissions/modules/fetch-rules/fetch-rules.js';
 import { createDefaultAccountability } from '../permissions/utils/create-default-accountability.js';
+import { schema as readSchema, rulesFrom } from '../test-utils/build-ast.js';
+import { createReadDatabase } from '../test-utils/read-database.js';
 import { MetaService } from './meta.js';
 
-vi.mock('../database/run-ast/lib/apply-query/index.js', () => ({ default: vi.fn() }));
+const current = vi.hoisted(() => ({ rules: null as Rules<'read'> | null, denied: false }));
 
-vi.mock('../permissions/lib/fetch-permissions.js', () => ({
-	fetchPermissions: vi.fn(),
-}));
+vi.mock('../permissions/modules/fetch-rules/fetch-rules.js', () => ({ fetchRules: async () => current.rules }));
 
-vi.mock('../permissions/lib/fetch-policies.js', () => ({
-	fetchPolicies: vi.fn(),
-}));
+vi.mock('../permissions/modules/validate-access/validate-access.js', async () => {
+	const { ForbiddenError } = await import('@directus/errors');
 
-vi.mock('../permissions/modules/process-ast/lib/get-cases.js', () => ({
-	getCases: vi.fn(),
-}));
-
-vi.mock('../permissions/modules/validate-access/validate-access.js', () => ({
-	validateAccess: vi.fn(),
-}));
+	return {
+		validateAccess: async () => {
+			if (current.denied) throw new ForbiddenError();
+		},
+	};
+});
 
 describe('MetaService', () => {
 	let db: MockedFunction<knex.Knex<any, unknown[]>>;
@@ -91,7 +86,7 @@ describe('MetaService', () => {
 			const query = { meta: ['filter_count'], filter: { status: 'published' } };
 			const result = await service.getMetaForQuery('test_collection', query);
 
-			expect(service.filterCount).toHaveBeenCalledWith('test_collection', query);
+			expect(service.filterCount).toHaveBeenCalledWith('test_collection', query, null);
 			expect(result).toEqual({ filter_count: 50 });
 		});
 
@@ -156,388 +151,143 @@ describe('MetaService', () => {
 	});
 
 	describe('filterCount', () => {
-		const createMockQueryBuilder = (
-			value: { count?: number | null } | { count: number | null }[] = [{ count: 10 }],
-		) => {
-			const mockQueryBuilder = Promise.resolve(value) as any;
-			mockQueryBuilder.count = vi.fn().mockReturnValue(mockQueryBuilder);
-			mockQueryBuilder.countDistinct = vi.fn().mockReturnValue(mockQueryBuilder);
+		const nonAdmin = createDefaultAccountability({ admin: false });
+		const admin = createDefaultAccountability({ admin: true });
+		const published = { status: { _eq: 'published' } };
 
-			return mockQueryBuilder;
-		};
+		const foldersSchema = new SchemaBuilder()
+			.collection('directus_folders', (c) => {
+				c.field('id').id();
+				c.field('name').string();
+				c.field('type').string();
+			})
+			.build();
+
+		let articlesDb: knex.Knex;
+		let foldersDb: knex.Knex;
+
+		beforeAll(async () => {
+			articlesDb = await createReadDatabase({
+				articles: [
+					{ id: 1, title: 'a', status: 'published' },
+					{ id: 2, title: 'b', status: 'draft' },
+				],
+				comments: [
+					{ id: 1, text: 'x', article: 1 },
+					{ id: 2, text: 'x', article: 1 },
+				],
+			});
+
+			foldersDb = knex.default({ client: 'sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
+
+			await foldersDb.schema.createTable('directus_folders', (table) => {
+				table.integer('id').primary();
+				table.string('name');
+				table.string('type');
+			});
+
+			await foldersDb('directus_folders').insert([
+				{ id: 1, name: 'Images', type: 'files' },
+				{ id: 2, name: 'Automations', type: 'flows' },
+			]);
+		});
+
+		afterAll(async () => {
+			await articlesDb.destroy();
+			await foldersDb.destroy();
+		});
 
 		beforeEach(() => {
-			vi.clearAllMocks();
+			current.denied = false;
+			current.rules = null;
 		});
 
-		test('should handle admin user without permission checks', async () => {
-			const mockAccountability = createDefaultAccountability({
-				admin: true,
-			});
+		const countArticles = (
+			query: Query,
+			accountability: Accountability | null = admin,
+			systemQuery: SystemQuery | null = null,
+		) =>
+			new MetaService({ knex: articlesDb, accountability, schema: readSchema }).filterCount(
+				'articles',
+				query,
+				systemQuery,
+			);
 
-			const service = new MetaService({
-				knex: db,
-				accountability: mockAccountability,
-				schema: mockSchema,
-			});
+		const countFolders = (query: Query, accountability: Accountability | null) =>
+			new MetaService({ knex: foldersDb, accountability, schema: foldersSchema }).filterCount(
+				'directus_folders',
+				query,
+			);
 
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: createMockQueryBuilder() as any,
-				hasJoins: false,
-				hasMultiRelationalFilter: false,
-			});
-
-			const result = await service.filterCount('test_collection', { filter: { status: { _eq: 'published' } } });
-
-			expect(validateAccess).not.toHaveBeenCalled();
-			expect(fetchPolicies).not.toHaveBeenCalled();
-			expect(fetchPermissions).not.toHaveBeenCalled();
-			expect(result).toBe(10);
+		test('should count every item for admins and without accountability', async () => {
+			expect(await countArticles({})).toBe(2);
+			expect(await countArticles({}, null)).toBe(2);
 		});
 
-		test('should handle null accountability without permission checks', async () => {
-			const service = new MetaService({
-				knex: db,
-				accountability: null,
-				schema: mockSchema,
-			});
+		test('should count the items the filter matches', async () => {
+			expect(await countArticles({ filter: published })).toBe(1);
+		});
 
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
+		test('should count the items the search matches', async () => {
+			expect(await countArticles({ search: 'draft' })).toBe(1);
+		});
 
-			vi.mocked(applyQuery).mockReturnValue({
-				query: createMockQueryBuilder() as any,
-				hasJoins: false,
-				hasMultiRelationalFilter: false,
-			});
+		test('should count only the items the rules allow', async () => {
+			current.rules = rulesFrom([{ collection: 'articles', permissions: published }]);
 
-			const result = await service.filterCount('test_collection', { filter: { status: { _eq: 'published' } } });
+			expect(await countArticles({}, nonAdmin)).toBe(1);
+		});
 
-			expect(validateAccess).not.toHaveBeenCalled();
-			expect(fetchPolicies).not.toHaveBeenCalled();
-			expect(fetchPermissions).not.toHaveBeenCalled();
-			expect(result).toBe(10);
+		test('should count an item once when a join repeats it', async () => {
+			expect(await countArticles({ filter: { comments: { text: { _eq: 'x' } } } })).toBe(1);
+		});
+
+		test('should fail a filter path through a field that is not a relation', async () => {
+			await expect(countArticles({ filter: { title: { foo: { _eq: 1 } } } } as Query)).rejects.toThrow(
+				InvalidQueryError,
+			);
+		});
+
+		test('should fail a filter on a field the rules do not allow', async () => {
+			current.rules = rulesFrom([{ collection: 'articles', fields: ['id'] }]);
+
+			await expect(countArticles({ filter: published }, nonAdmin)).rejects.toThrow(ForbiddenError);
+		});
+
+		test("should apply the system query's filter without checking field access", async () => {
+			current.rules = rulesFrom([{ collection: 'articles', fields: ['id'] }]);
+
+			expect(await countArticles({}, nonAdmin, { filter: published })).toBe(1);
+		});
+
+		test('should fail when the collection is not readable', async () => {
+			current.denied = true;
+
+			await expect(countArticles({}, nonAdmin)).rejects.toThrow(ForbiddenError);
 		});
 
 		describe('flows folder scoping', () => {
-			const nonAdmin = createDefaultAccountability({ admin: false });
+			test('should hide flows folders from a non-admin folder count', async () => {
+				current.rules = rulesFrom([{ collection: 'directus_folders' }]);
 
-			const countFor = async (collection: string, accountability: Accountability | null, query: Query = {}) => {
-				const service = new MetaService({ knex: db, accountability, schema: mockSchema });
-
-				vi.mocked(fetchPolicies).mockResolvedValue([]);
-				vi.mocked(fetchPermissions).mockResolvedValue([]);
-				vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-				vi.mocked(applyQuery).mockReturnValue({
-					query: createMockQueryBuilder() as any,
-					hasJoins: false,
-					hasMultiRelationalFilter: false,
-				});
-
-				await service.filterCount(collection, query);
-
-				return vi.mocked(applyQuery).mock.calls[0]![3].filter;
-			};
-
-			test('hides flows folders from a non-admin folder count', async () => {
-				expect(await countFor('directus_folders', nonAdmin)).toEqual({ type: { _neq: 'flows' } });
+				expect(await countFolders({}, nonAdmin)).toBe(1);
 			});
 
-			test("keeps the caller's folder filter alongside the scoping", async () => {
-				const filter = { name: { _eq: 'Images' } };
+			test("should keep the caller's folder filter alongside the scoping", async () => {
+				current.rules = rulesFrom([{ collection: 'directus_folders' }]);
 
-				expect(await countFor('directus_folders', nonAdmin, { filter })).toEqual({
-					_and: [filter, { type: { _neq: 'flows' } }],
-				});
+				expect(await countFolders({ filter: { name: { _eq: 'Automations' } } }, nonAdmin)).toBe(0);
 			});
 
-			test('leaves the admin folder count unscoped', async () => {
-				expect(await countFor('directus_folders', createDefaultAccountability({ admin: true }))).toBeNull();
+			test('should scope the count for a user who cannot read the type field', async () => {
+				current.rules = rulesFrom([{ collection: 'directus_folders', fields: ['id', 'name'] }]);
+
+				expect(await countFolders({}, nonAdmin)).toBe(1);
 			});
 
-			test('leaves the file count alone', async () => {
-				const filter = { title: { _eq: 'Logo' } };
-
-				expect(await countFor('directus_files', nonAdmin, { filter })).toEqual(filter);
+			test('should leave the admin folder count unscoped', async () => {
+				expect(await countFolders({}, admin)).toBe(2);
 			});
-		});
-
-		test('should perform permission checks for non-admin users', async () => {
-			const mockPolicies = ['policy-1'];
-
-			const mockPermissions: Permission[] = [
-				{
-					id: 1,
-					collection: 'test_collection',
-					action: 'read',
-					permissions: {},
-					validation: {},
-					presets: {},
-					fields: ['*'],
-					policy: 'policy-1',
-				},
-			];
-
-			const mockAccountability = createDefaultAccountability({
-				admin: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				accountability: mockAccountability,
-				schema: mockSchema,
-			});
-
-			vi.mocked(validateAccess).mockResolvedValue(undefined);
-			vi.mocked(fetchPolicies).mockResolvedValue(mockPolicies);
-			vi.mocked(fetchPermissions).mockResolvedValue(mockPermissions);
-
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: createMockQueryBuilder() as any,
-				hasJoins: false,
-				hasMultiRelationalFilter: false,
-			});
-
-			const result = await service.filterCount('test_collection', { filter: { status: { _eq: 'published' } } });
-
-			expect(validateAccess).toHaveBeenCalledWith(
-				{
-					accountability: mockAccountability,
-					action: 'read',
-					collection: 'test_collection',
-				},
-				{ knex: db, schema: mockSchema },
-			);
-
-			expect(fetchPolicies).toHaveBeenCalledWith(mockAccountability, { knex: db, schema: mockSchema });
-
-			expect(fetchPermissions).toHaveBeenCalledWith(
-				{ action: 'read', accountability: mockAccountability, policies: mockPolicies },
-				{ knex: db, schema: mockSchema },
-			);
-
-			expect(result).toBe(10);
-		});
-
-		test('should propagate validateAccess errors', async () => {
-			const mockAccountability = createDefaultAccountability({ admin: false });
-
-			const service = new MetaService({
-				knex: db,
-				accountability: mockAccountability,
-				schema: mockSchema,
-			});
-
-			const mockError = new ForbiddenError({ reason: 'No access' });
-			vi.mocked(validateAccess).mockRejectedValue(mockError);
-
-			await expect(service.filterCount('test_collection', {})).rejects.toThrow(mockError);
-
-			expect(fetchPolicies).not.toHaveBeenCalled();
-			expect(applyQuery).not.toHaveBeenCalled();
-		});
-
-		test('should use countDistinct when query has joins', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			const mockQueryBuilder = createMockQueryBuilder();
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: mockQueryBuilder,
-				hasJoins: true,
-				hasMultiRelationalFilter: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				schema: mockSchema,
-			});
-
-			const result = await service.filterCount('test_collection', { filter: { status: { _eq: 'published' } } });
-
-			expect(mockQueryBuilder.countDistinct).toHaveBeenCalledWith({
-				count: ['test_collection.id'],
-			});
-
-			expect(mockQueryBuilder.count).not.toHaveBeenCalled();
-			expect(result).toBe(10);
-		});
-
-		test('should use regular count when query has no joins', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			const mockQueryBuilder = createMockQueryBuilder();
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: mockQueryBuilder,
-				hasJoins: false,
-				hasMultiRelationalFilter: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				schema: mockSchema,
-			});
-
-			const result = await service.filterCount('test_collection', { filter: { status: { _eq: 'published' } } });
-
-			expect(mockQueryBuilder.count).toHaveBeenCalledWith('*', { as: 'count' });
-			expect(mockQueryBuilder.countDistinct).not.toHaveBeenCalled();
-			expect(result).toBe(10);
-		});
-
-		test('should handle array result from database', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			const mockQueryBuilder = createMockQueryBuilder([{ count: 15 }]);
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: mockQueryBuilder,
-				hasJoins: true,
-				hasMultiRelationalFilter: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				schema: mockSchema,
-			});
-
-			const result = await service.filterCount('test_collection', { filter: { status: { _eq: 'published' } } });
-			expect(result).toBe(15);
-		});
-
-		test('should handle non-array result from database', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			const mockQueryBuilder = createMockQueryBuilder({ count: 30 });
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: mockQueryBuilder as any,
-				hasJoins: false,
-				hasMultiRelationalFilter: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				schema: mockSchema,
-			});
-
-			const result = await service.filterCount('test_collection', { filter: { status: { _eq: 'published' } } });
-			expect(result).toBe(30);
-		});
-
-		describe('should return 0 when count is null or undefined', () => {
-			test.each([0, null])('%s', async (count) => {
-				vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-				const mockQueryBuilder = createMockQueryBuilder({ count });
-
-				vi.mocked(applyQuery).mockReturnValue({
-					query: mockQueryBuilder as any,
-					hasJoins: false,
-					hasMultiRelationalFilter: false,
-				});
-
-				const service = new MetaService({
-					knex: db,
-					schema: mockSchema,
-				});
-
-				const result = await service.filterCount('test_collection', {});
-				expect(result).toBe(0);
-			});
-		});
-
-		test('should handle empty array result', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			const mockQueryBuilder = createMockQueryBuilder([]);
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: mockQueryBuilder as any,
-				hasJoins: true,
-				hasMultiRelationalFilter: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				schema: mockSchema,
-			});
-
-			const result = await service.filterCount('test_collection', {});
-			expect(result).toBe(0);
-		});
-
-		test('should pass correct parameters to applyQuery', async () => {
-			const mockCases = [{}];
-
-			vi.mocked(getCases).mockReturnValue({ cases: mockCases, caseMap: {}, allowedFields: new Set() });
-
-			const mockQueryBuilder = createMockQueryBuilder();
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: mockQueryBuilder,
-				hasJoins: false,
-				hasMultiRelationalFilter: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				schema: mockSchema,
-			});
-
-			const query: Query = {
-				filter: { status: { _eq: 'published' } },
-				search: 'test search',
-			};
-
-			await service.filterCount('test_collection', query);
-
-			expect(applyQuery).toHaveBeenCalledWith(
-				db,
-				'test_collection',
-				db('test_collection'),
-				query,
-				mockSchema,
-				mockCases,
-				[],
-			);
-		});
-
-		test('should handle query with null filter and search', async () => {
-			vi.mocked(getCases).mockReturnValue({ cases: [], caseMap: {}, allowedFields: new Set() });
-
-			const mockQueryBuilder = createMockQueryBuilder();
-
-			vi.mocked(applyQuery).mockReturnValue({
-				query: mockQueryBuilder,
-				hasJoins: false,
-				hasMultiRelationalFilter: false,
-			});
-
-			const service = new MetaService({
-				knex: db,
-				schema: mockSchema,
-			});
-
-			await service.filterCount('test_collection', {});
-
-			expect(applyQuery).toHaveBeenCalledWith(
-				db,
-				'test_collection',
-				db('test_collection'),
-				{
-					filter: null,
-					search: null,
-				},
-				mockSchema,
-				[],
-				[],
-			);
 		});
 	});
 });

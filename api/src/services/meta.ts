@@ -1,12 +1,13 @@
-import type { AbstractServiceOptions, Accountability, Permission, Query, SchemaOverview } from '@directus/types';
+import type { AbstractServiceOptions, Accountability, Query, SchemaOverview } from '@directus/types';
 import { mergeFilters } from '@directus/utils';
 import type { Knex } from 'knex';
 import { isArray } from 'lodash-es';
+import type { SystemQuery } from '../database/build-ast/build-ast.js';
+import { buildCountNode } from '../database/build-ast/build-count-node.js';
 import getDatabase from '../database/index.js';
-import applyQuery from '../database/run-ast/lib/apply-query/index.js';
-import { fetchPermissions } from '../permissions/lib/fetch-permissions.js';
-import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
-import { getCases } from '../permissions/modules/process-ast/lib/get-cases.js';
+import { planRead } from '../database/plan-read/plan-read.js';
+import { renderStatement } from '../database/render-read/render-statement.js';
+import { fetchRules } from '../permissions/modules/fetch-rules/fetch-rules.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { isAdmin } from '../utils/is-admin.js';
 
@@ -21,13 +22,18 @@ export class MetaService {
 		this.schema = options.schema;
 	}
 
-	async getMetaForQuery(collection: string, query: any): Promise<Record<string, any> | undefined> {
+	/** `systemQuery` narrows `filter_count` like `ReadOptions.systemQuery` narrows the read */
+	async getMetaForQuery(
+		collection: string,
+		query: any,
+		systemQuery: SystemQuery | null = null,
+	): Promise<Record<string, any> | undefined> {
 		if (!query || !query.meta) return;
 
 		const results = await Promise.all(
 			query.meta.map((metaVal: string) => {
 				if (metaVal === 'total_count') return this.totalCount(collection);
-				if (metaVal === 'filter_count') return this.filterCount(collection, query);
+				if (metaVal === 'filter_count') return this.filterCount(collection, query, systemQuery);
 				return undefined;
 			}),
 		);
@@ -44,14 +50,11 @@ export class MetaService {
 		return this.filterCount(collection, {});
 	}
 
-	async filterCount(collection: string, query: Query): Promise<number> {
-		let permissions: Permission[] = [];
-
-		let filter = query.filter ?? null;
+	/** The system query's filter is ANDed with the query's filter, like in `ReadOptions.systemQuery` */
+	async filterCount(collection: string, query: Query, systemQuery: SystemQuery | null = null): Promise<number> {
+		const context = { knex: this.knex, schema: this.schema };
 
 		if (!isAdmin(this.accountability)) {
-			const context = { knex: this.knex, schema: this.schema };
-
 			await validateAccess(
 				{
 					accountability: this.accountability,
@@ -61,37 +64,20 @@ export class MetaService {
 				context,
 			);
 
-			const policies = await fetchPolicies(this.accountability, context);
-
-			permissions = await fetchPermissions({ action: 'read', accountability: this.accountability, policies }, context);
-
 			if (collection === 'directus_folders') {
-				filter = mergeFilters(filter, { type: { _neq: 'flows' } });
+				systemQuery = { filter: mergeFilters(systemQuery?.filter ?? null, { type: { _neq: 'flows' } }) };
 			}
 		}
 
-		const { cases } = getCases(collection, permissions, []);
+		const rules = await fetchRules({ accountability: this.accountability, action: 'read' }, context);
 
-		const { query: dbQuery, hasJoins } = applyQuery(
-			this.knex,
-			collection,
-			this.knex(collection),
-			{
-				filter,
-				search: query.search ?? null,
-			},
-			this.schema,
-			cases,
-			permissions,
+		const node = buildCountNode(
+			{ collection, filter: query.filter ?? null, systemQuery, search: query.search ?? null },
+			{ schema: this.schema, rules },
 		);
 
-		if (hasJoins) {
-			dbQuery.countDistinct({ count: [`${collection}.${this.schema.collections[collection]!.primary}`] });
-		} else {
-			dbQuery.count('*', { as: 'count' });
-		}
-
-		const records = await dbQuery;
+		const { statement } = planRead(node, { count: true }).root;
+		const records = await renderStatement(statement, { keys: [], pagination: null }, context);
 
 		return Number((isArray(records) ? records[0]?.['count'] : records?.['count']) ?? 0);
 	}

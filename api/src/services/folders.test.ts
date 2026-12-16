@@ -511,8 +511,8 @@ describe('FoldersService', () => {
 			});
 
 			expect(ItemsService.prototype.readByQuery).toHaveBeenCalledWith(
-				{ filter: { _and: [{ name: { _eq: 'Images' } }, { type: { _neq: 'flows' } }] } },
-				undefined,
+				{ filter: { name: { _eq: 'Images' } } },
+				{ systemQuery: { filter: { type: { _neq: 'flows' } } } },
 			);
 		});
 
@@ -520,8 +520,8 @@ describe('FoldersService', () => {
 			await new FoldersService({ schema: mockSchema, accountability: nonAdmin, knex: db }).readByQuery({});
 
 			expect(ItemsService.prototype.readByQuery).toHaveBeenCalledWith(
-				{ filter: { type: { _neq: 'flows' } } },
-				undefined,
+				{},
+				{ systemQuery: { filter: { type: { _neq: 'flows' } } } },
 			);
 		});
 

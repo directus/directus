@@ -1,10 +1,11 @@
 import { useEnv } from '@directus/env';
 import { ForbiddenError } from '@directus/errors';
-import type { Filter, Item, PrimaryKey, Query, QueryOptions } from '@directus/types';
-import { deepMapWithSchema, getRelationInfo } from '@directus/utils';
+import type { Filter, Item, PrimaryKey, Query } from '@directus/types';
+import { deepMapWithSchema, getRelationInfo, mergeFilters } from '@directus/utils';
 import { getNodeEnv } from '@directus/utils/node';
 import { cloneDeep, intersection, pick, uniq } from 'lodash-es';
 import type { ItemsService as ItemsServiceType } from '../../services/index.js';
+import type { ReadOptions } from '../../services/items.js';
 import { transaction } from '../transaction.js';
 import { removeCircular } from './remove-circular.js';
 import { splitRecursive } from './split-recursive.js';
@@ -15,7 +16,7 @@ export type VersionMeta = {
 	error?: { message: string; extensions: { code: string; [key: string]: any } };
 };
 
-export async function handleVersion(self: ItemsServiceType, key: PrimaryKey | null, query: Query, opts?: QueryOptions) {
+export async function handleVersion(self: ItemsServiceType, key: PrimaryKey | null, query: Query, opts?: ReadOptions) {
 	const { VersionsService } = await import('../../services/versions.js');
 	const { ItemsService } = await import('../../services/items.js');
 
@@ -167,18 +168,11 @@ export async function handleVersion(self: ItemsServiceType, key: PrimaryKey | nu
 			...versions.map((version) => version.item).filter(Boolean),
 		]) as PrimaryKey[];
 
-		query.filter = {
-			_and: [
-				...(query.filter ? [query.filter] : []),
-				{
-					[primaryKeyField]: { _in: ids },
-				} as Filter,
-			],
-		};
+		const filter = mergeFilters(opts?.systemQuery?.filter ?? null, { [primaryKeyField]: { _in: ids } } as Filter);
 
 		if (!hasPrimaryKeyInQuery) query.fields = [primaryKeyField, ...(query.fields ?? [])];
 
-		results = await itemsServiceUser.readByQuery(query, { ...opts });
+		results = await itemsServiceUser.readByQuery(query, { ...opts, systemQuery: { filter } });
 
 		await trx.rollback();
 	});

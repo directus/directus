@@ -544,7 +544,7 @@ describe('parseFields', () => {
 			'contents.block:ComponentText.coverImage.id',
 		]);
 
-		// get-ast-from-query looks the deep up as `${fieldKey}:${collection}`, where fieldKey is the alias
+		// The read path looks up deep as `${fieldKey}:${collection}`, where fieldKey is the alias
 		expect(query.deep).toEqual({
 			contents: {
 				_alias: { block: 'item' },

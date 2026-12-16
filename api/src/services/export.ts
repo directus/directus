@@ -15,10 +15,10 @@ import { dump as toYAML } from 'js-yaml';
 import { parse as toXML } from 'js2xmlparser';
 import { Parser as CSVParser, transforms as CSVTransforms } from 'json2csv';
 import type { Knex } from 'knex';
-import { parseFields } from '../database/get-ast-from-query/lib/parse-fields.js';
+import { buildFieldTree, type FieldTreeNode } from '../database/build-ast/lib/build-node.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
-import type { FieldNode, FunctionFieldNode, NestedCollectionNode } from '../types/index.js';
+import { fetchRules } from '../permissions/modules/fetch-rules/fetch-rules.js';
 import { getService } from '../utils/get-service.js';
 import { transaction } from '../utils/transaction.js';
 import { Url } from '../utils/url.js';
@@ -125,20 +125,14 @@ export class ExportService {
 
 							// to ensure the all headings are included in the CSV file, all possible fields need to be determined.
 
-							const parsedFields = await parseFields(
-								{
-									parentCollection: collection,
-									fields: query.fields,
-									query: query,
-									accountability: this.accountability,
-								},
-								{
-									schema: this.schema,
-									knex: database,
-								},
+							const rules = await fetchRules(
+								{ accountability: this.accountability, action: 'read' },
+								{ knex: database, schema: this.schema },
 							);
 
-							csvHeadings = getHeadingsForCsvExport(parsedFields);
+							csvHeadings = getHeadingsForCsvExport(
+								buildFieldTree({ schema: this.schema, rules }, { collection, fields: query.fields, query }),
+							);
 						}
 
 						await appendFile(
@@ -305,10 +299,7 @@ Your export of ${collection} is ready. <a href="${href}">Click here to view.</a>
  * For relational nodes which target a multiple items, the nested field names are not going to be expanded.
  * Instead they will be stored as a single value/cell of the CSV file.
  */
-export function getHeadingsForCsvExport(
-	nodes: (NestedCollectionNode | FieldNode | FunctionFieldNode)[] | undefined,
-	prefix: string = '',
-) {
+export function getHeadingsForCsvExport(nodes: FieldTreeNode[] | undefined, prefix: string = '') {
 	let fieldNames: string[] = [];
 
 	if (!nodes) return fieldNames;

@@ -1,7 +1,7 @@
 import type { SchemaOverview } from '@directus/types';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { FieldTreeNode } from '../database/build-ast/lib/build-node.js';
 import { createMockKnex, resetKnexMocks } from '../test-utils/knex.js';
-import type { FieldNode, FunctionFieldNode, NestedCollectionNode } from '../types/ast.js';
 import { ExportService, getHeadingsForCsvExport } from './export.js';
 
 const uploadOne = vi.hoisted(() => vi.fn());
@@ -50,27 +50,24 @@ test('Get the headings for CSV export from the field node tree', () => {
 	 * - a o2m node which is the parsing result of a m2a relationship
 	 */
 
-	const parsedFields: (NestedCollectionNode | FieldNode | FunctionFieldNode)[] = [
+	const parsedFields: FieldTreeNode[] = [
 		{
 			type: 'field',
 			name: 'id',
 			fieldKey: 'id',
-			whenCase: [],
-			alias: false,
+			guardedBy: [],
+			aliased: false,
 		},
 		{
 			type: 'field',
 			name: 'title',
 			fieldKey: 'title',
-			whenCase: [],
-			alias: false,
+			guardedBy: [],
+			aliased: false,
 		},
 		{
 			type: 'm2o',
-			name: 'authors',
 			fieldKey: 'author',
-			parentKey: 'id',
-			relatedKey: 'id',
 			relation: {
 				collection: 'articles',
 				field: 'author',
@@ -98,35 +95,31 @@ test('Get the headings for CSV export from the field node tree', () => {
 					one_deselect_action: 'nullify',
 				},
 			},
-			query: {},
 			children: [
 				{
 					type: 'field',
 					name: 'id',
 					fieldKey: 'id',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 				{
 					type: 'field',
 					name: 'first_name',
 					fieldKey: 'first_name',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 				{
 					type: 'field',
 					name: 'last_name',
 					fieldKey: 'last_name',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 				{
 					type: 'm2o',
-					name: 'addresses',
 					fieldKey: 'address',
-					parentKey: 'id',
-					relatedKey: 'id',
 					relation: {
 						collection: 'addresses',
 						field: 'address',
@@ -154,43 +147,37 @@ test('Get the headings for CSV export from the field node tree', () => {
 							one_deselect_action: 'nullify',
 						},
 					},
-					query: {},
 					children: [
 						{
 							type: 'field',
 							name: 'id',
 							fieldKey: 'id',
-							whenCase: [],
-							alias: false,
+							guardedBy: [],
+							aliased: false,
 						},
 						{
 							type: 'field',
 							name: 'street',
 							fieldKey: 'street',
-							whenCase: [],
-							alias: false,
+							guardedBy: [],
+							aliased: false,
 						},
 						{
 							type: 'field',
 							name: 'city',
 							fieldKey: 'city',
-							whenCase: [],
-							alias: false,
+							guardedBy: [],
+							aliased: false,
 						},
 					],
-					cases: [],
-					whenCase: [],
+					guardedBy: [],
 				},
 			],
-			cases: [],
-			whenCase: [],
+			guardedBy: [],
 		},
 		{
 			type: 'o2m',
-			name: 'headlines',
 			fieldKey: 'headings',
-			parentKey: 'id',
-			relatedKey: 'id',
 			relation: {
 				collection: 'headlines',
 				field: 'article',
@@ -218,34 +205,27 @@ test('Get the headings for CSV export from the field node tree', () => {
 					one_deselect_action: 'nullify',
 				},
 			},
-			query: {
-				sort: ['id'],
-			},
 			children: [
 				{
 					type: 'field',
 					name: 'id',
 					fieldKey: 'id',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 				{
 					type: 'field',
 					name: 'title',
 					fieldKey: 'title',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 			],
-			cases: [],
-			whenCase: [],
+			guardedBy: [],
 		},
 		{
 			type: 'o2m',
-			name: 'articles_m2a',
 			fieldKey: 'some-m2a',
-			parentKey: 'id',
-			relatedKey: 'id',
 			relation: {
 				collection: 'articles_m2a',
 				field: 'articles_id',
@@ -273,41 +253,37 @@ test('Get the headings for CSV export from the field node tree', () => {
 					one_deselect_action: 'nullify',
 				},
 			},
-			query: {
-				sort: ['id'],
-			},
 			children: [
 				{
 					type: 'field',
 					name: 'id',
 					fieldKey: 'id',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 				{
 					type: 'field',
 					name: 'articles_id',
 					fieldKey: 'articles_id',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 				{
 					type: 'field',
 					name: 'item',
 					fieldKey: 'item',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 				{
 					type: 'field',
 					name: 'collection',
 					fieldKey: 'collection',
-					whenCase: [],
-					alias: false,
+					guardedBy: [],
+					aliased: false,
 				},
 			],
-			cases: [],
-			whenCase: [],
+			guardedBy: [],
 		},
 	];
 
