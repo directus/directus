@@ -1,0 +1,291 @@
+import type { FieldOverview, NumericType } from '@directus/types';
+import { parseNumericString } from '@directus/utils';
+import type { Knex } from 'knex';
+import type { ReadJoin, ReadRef } from '../../plan-read/lib/join-scope.js';
+import type { ReadExpr } from '../../plan-read/lib/plan-expr.js';
+import type { ReadWhere, ReadWhereEntry } from '../../plan-read/lib/plan-where.js';
+import { renderInto } from '../render-statement.js';
+import { applyJsonOperator, applyOperatorToRaw, castToNumber } from './operator.js';
+import { type RenderContext, renderExpr } from './render-expr.js';
+
+const DATE_TYPES = ['date', 'dateTime', 'time', 'timestamp'];
+const NUMBER_TYPES = ['integer', 'float', 'decimal'];
+
+type NumericField = FieldOverview & { type: NumericType };
+
+/** Operators that read no value, or only whether it is null or false */
+const VALUELESS_OPERATORS = ['_null', '_nnull', '_empty', '_nempty'];
+const NULL_OPERATORS = ['_eq', '_ieq', '_neq', '_nieq'];
+
+export function renderJoin(builder: Knex.QueryBuilder, { source, on }: ReadJoin, context: RenderContext): void {
+	const table = { [source.alias]: source.collection };
+	const first = on[0]!;
+
+	if (on.length === 1 && first.kind === 'columns' && !first.cast) {
+		builder.leftJoin(table, ref(first.left), ref(first.right));
+		return;
+	}
+
+	builder.leftJoin(table, (clause) => {
+		on.forEach((condition, index) => {
+			if (condition.kind === 'value') {
+				clause[index === 0 ? 'onVal' : 'andOnVal'](ref(condition.column), '=', condition.value);
+				return;
+			}
+
+			const right = condition.cast
+				? context.knex.raw(context.helpers.schema.castA2oPrimaryKey(), [ref(condition.right)])
+				: ref(condition.right);
+
+			clause[index === 0 ? 'on' : 'andOn'](ref(condition.left), '=', right);
+		});
+	});
+}
+
+/** Adds the entries of a where tree, each joined with `logical` */
+export function renderWhere(
+	builder: Knex.QueryBuilder,
+	where: ReadWhere,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	for (const entry of where) {
+		renderEntry(builder, entry, logical, context);
+	}
+}
+
+function renderEntry(
+	builder: Knex.QueryBuilder,
+	entry: ReadWhereEntry,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	switch (entry.kind) {
+		case 'and':
+		case 'or':
+			builder[logical].where((group) => {
+				for (const child of entry.children) {
+					renderWhere(group, child, entry.kind, context);
+				}
+			});
+
+			return;
+		case 'condition':
+			renderCondition(builder, entry, logical, context);
+			return;
+
+		case 'some':
+		case 'none':
+			renderRelatedKeys(builder, entry, logical, context);
+			return;
+
+		case 'search':
+			renderSearch(builder, entry, logical, context);
+			return;
+
+		case 'keys':
+			renderKeys(builder, entry, logical, context);
+			return;
+
+		case 'link': {
+			const { knex } = context;
+			const { left, right } = entry;
+
+			builder[logical].where(
+				knex.raw('??.??', [left.table, left.column]),
+				'=',
+				knex.raw('??.??', [right.table, right.column]),
+			);
+
+			return;
+		}
+	}
+}
+
+/**
+ * The parent keys as an `_in` on the link column, cast to its type. `mergeUserKeys` has already merged them into the
+ * user's values.
+ */
+function renderKeys(
+	builder: Knex.QueryBuilder,
+	{ slot, expr }: Extract<ReadWhereEntry, { kind: 'keys' }>,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	let values: unknown[] = context.keys[slot] ?? [];
+
+	if (expr.kind === 'column') {
+		if (NUMBER_TYPES.includes(expr.field.type)) values = castToNumber(values);
+		if (DATE_TYPES.includes(expr.field.type))
+			values = values.map((value) => context.helpers.date.parse(value as string));
+	}
+
+	const key = expr.kind === 'column' ? `${expr.table}.${expr.field.field}` : undefined;
+	applyOperatorToRaw(builder, context.helpers, renderExpr(expr, false, context), '_in', values, logical, key);
+}
+
+/** A search matches when any field matches under its rules, and matches nothing when no field can */
+function renderSearch(
+	builder: Knex.QueryBuilder,
+	{ query, fields }: Extract<ReadWhereEntry, { kind: 'search' }>,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	builder[logical].where((group) => {
+		let matched = false;
+
+		for (const { expr, when } of fields) {
+			const { table, field: info } = expr as Extract<ReadExpr, { kind: 'column' }>;
+			const type = searchType(info, query, context);
+
+			if (type === null) continue;
+
+			matched = true;
+
+			if (when) {
+				group.orWhere((sub) => {
+					renderSearchCondition(sub, table, info.field, type, query, 'and', context);
+					renderWhere(sub, when, 'and', context);
+				});
+			} else {
+				renderSearchCondition(group, table, info.field, type, query, 'or', context);
+			}
+		}
+
+		if (!matched) group.orWhereRaw('1 = 0');
+	});
+}
+
+/** The build kept only fields the query can match, but whether a number fits the column depends on the dialect */
+function searchType(info: FieldOverview, query: string, context: RenderContext): 'string' | 'numeric' | 'uuid' | null {
+	if (info.type === 'string' || info.type === 'text') return 'string';
+	if (info.type === 'uuid') return 'uuid';
+
+	const number = parseNumericString(query);
+	return number !== null && context.helpers.number.isNumberValid(number, info as NumericField) ? 'numeric' : null;
+}
+
+function renderSearchCondition(
+	builder: Knex.QueryBuilder,
+	table: string,
+	field: string,
+	type: 'string' | 'numeric' | 'uuid',
+	query: string,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	switch (type) {
+		case 'string':
+			builder[logical].whereRaw('LOWER(??) LIKE ?', [`${table}.${field}`, `%${query.toLowerCase()}%`]);
+			return;
+		case 'numeric':
+			context.helpers.number.addSearchCondition(builder, table, field, parseNumericString(query)!, logical);
+			return;
+		case 'uuid':
+			builder[logical].where({ [`${table}.${field}`]: query });
+			return;
+	}
+}
+
+/** Wraps the expression in `CASE WHEN <where> THEN … END`, or returns it as is when the where adds no condition */
+export function renderWhen(
+	{ expr, where }: Extract<ReadExpr, { kind: 'when' }>,
+	as: string | false,
+	context: RenderContext,
+): Knex.Raw {
+	const { knex } = context;
+	const column = renderExpr(expr, false, context);
+	const caseQuery = knex.queryBuilder();
+
+	renderWhere(caseQuery, where, 'and', context);
+
+	const compiler = knex.client.queryCompiler(caseQuery);
+
+	if (!compiler.grouped.where) return column;
+
+	const sqlParts: string[] = [];
+
+	for (const statement of compiler.grouped.where) {
+		const value = compiler[statement.type](statement);
+
+		if (value) {
+			if (sqlParts.length > 0) sqlParts.push(statement.bool);
+			sqlParts.push(value);
+		}
+	}
+
+	const sql = sqlParts.length > 0 ? sqlParts.join(' ') : '1';
+	const bindings = [...caseQuery.toSQL().bindings, column];
+
+	if (!as) return knex.raw(`(CASE WHEN ${sql} THEN ?? END)`, bindings);
+
+	return knex.raw(`(CASE WHEN ${sql} THEN ?? END) AS ??`, [...bindings, as]);
+}
+
+/** `_some`/`_none`: whether the key is among the related keys */
+function renderRelatedKeys(
+	builder: Knex.QueryBuilder,
+	entry: Extract<ReadWhereEntry, { kind: 'some' | 'none' }>,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	const key = entry.cast
+		? context.knex.raw(context.helpers.schema.castA2oPrimaryKey(), [ref(entry.key)])
+		: ref(entry.key);
+
+	const relatedKeys = (subquery: Knex.QueryBuilder) => {
+		renderInto(subquery, entry.statement, null, context);
+	};
+
+	if (entry.kind === 'some') {
+		builder[logical].whereIn(key as string, relatedKeys);
+	} else {
+		builder[logical].whereNotIn(key as string, relatedKeys);
+	}
+}
+
+/** A condition on the column, typed by the expression. The build has already cast numeric values. */
+function renderCondition(
+	builder: Knex.QueryBuilder,
+	{ expr, operator, value }: Extract<ReadWhereEntry, { kind: 'condition' }>,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	if (expr.kind === 'ref' || expr.kind === 'count') {
+		applyOperatorToRaw(builder, context.helpers, renderExpr(expr, false, context), operator, value, logical);
+		return;
+	}
+
+	if (expr.kind !== 'column') throw new Error(`Can't filter on a ${expr.kind} expression`);
+
+	if (operator === '_json') {
+		applyJsonOperator(context.knex, builder, expr.table, expr.field, value, logical);
+
+		return;
+	}
+
+	const raw = renderExpr(expr, false, context);
+	let compareValue = value;
+
+	const takesValue = !VALUELESS_OPERATORS.includes(operator) && !(value === null && NULL_OPERATORS.includes(operator));
+
+	if (takesValue && value !== undefined && !expr.fn && DATE_TYPES.includes(expr.field.type)) {
+		compareValue = Array.isArray(value)
+			? value.map((entry) => context.helpers.date.parse(entry))
+			: context.helpers.date.parse(value as string);
+	}
+
+	applyOperatorToRaw(
+		builder,
+		context.helpers,
+		raw,
+		operator,
+		compareValue,
+		logical,
+		`${expr.table}.${expr.field.field}`,
+	);
+}
+
+function ref({ table, column }: ReadRef): string {
+	return `${table}.${column}`;
+}

@@ -1,0 +1,1477 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'a filter next to item rules' 1`] = `
+{
+  "bindings": [
+    1,
+    "published",
+  ],
+  "sql": "select count(*) as "count" from "articles" where ("articles"."rating" > ? and ("articles"."status" = ?))",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'a filter on a field that is a number' 1`] = `
+{
+  "bindings": [
+    3,
+  ],
+  "sql": "select count(*) as "count" from "articles" where "articles"."rating" = ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'a plain filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(*) as "count" from "articles" where "articles"."title" = ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct("articles"."id")) as "count" from "articles" left join "users" as "hgjwz" on "articles"."author" = "hgjwz"."id" where ("hgjwz"."name" = ?)",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'a search with field rules' 1`] = `
+{
+  "bindings": [
+    "published",
+    1,
+    "%a%",
+    1,
+    "%a%",
+    "published",
+  ],
+  "sql": "select count(*) as "count" from "articles" where ("articles"."status" = ? or "articles"."rating" > ?) and ((LOWER("articles"."title") LIKE ? and ("articles"."rating" > ?)) or (LOWER("articles"."status") LIKE ? and ("articles"."status" = ?)))",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'a search' 1`] = `
+{
+  "bindings": [
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+  ],
+  "sql": "select count(*) as "count" from "articles" where (LOWER("articles"."title") LIKE ? or LOWER("articles"."status") LIKE ? or LOWER("articles"."body") LIKE ? or LOWER("articles"."item") LIKE ? or LOWER("articles"."collection") LIKE ?)",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'an m2o filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct("articles"."id")) as "count" from "articles" left join "users" as "hgjwz" on "articles"."author" = "hgjwz"."id" where "hgjwz"."name" = ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'an o2m filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct("articles"."id")) as "count" from "articles" left join "comments" as "ucmjy" on "articles"."id" = "ucmjy"."article" where "ucmjy"."text" = ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'an unknown filter field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'item rules' 1`] = `
+{
+  "bindings": [
+    "published",
+  ],
+  "sql": "select count(*) as "count" from "articles" where ("articles"."status" = ?)",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render filterCount's count for 'no filter' 1`] = `
+{
+  "bindings": [],
+  "sql": "select count(*) as "count" from "articles"",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'a forbidden field' 1`] = `
+{
+  "error": "You don't have permission to access fields "title", "body" in collection "articles" or they do not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'a geometry field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as "location", 1 as "name", 1 as "id" from "places" where "places"."id" in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'a rule through a to-many relation' 1`] = `
+{
+  "bindings": [
+    "a",
+    1,
+    2,
+    "a",
+    2,
+  ],
+  "sql": "select 1 as "id", CASE WHEN "inner"."mtazt_title" > 0 THEN 1 END as "title" from "articles" inner join (select "articles"."id", COUNT((CASE WHEN ("ucmjy"."text" = ?) THEN 1 END)) AS "mtazt_title" from "articles" left join "comments" as "ucmjy" on "articles"."id" = "ucmjy"."article" where ("articles"."id" in (?, ?) and ("ucmjy"."text" = ?)) group by "articles"."id" limit ?) as "inner" on "articles"."id" = "inner"."id"",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+    "a",
+    1,
+    "a",
+    1,
+  ],
+  "sql": "select (CASE WHEN ("hgjwz"."name" = ?) THEN 1 END) AS "title", (CASE WHEN ("hgjwz"."name" = ?) THEN 1 END) AS "author", 1 as "id" from "articles" left join "users" as "hgjwz" on "articles"."author" = "hgjwz"."id" where ("articles"."id" in (?) and ("hgjwz"."name" = ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'a singleton read' 1`] = `
+{
+  "bindings": [
+    1,
+  ],
+  "sql": "select 1 as "title", 1 as "id" from "articles" limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'admin' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as "title", 1 as "rating", 1 as "id" from "articles" where "articles"."id" in (?, ?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'an inactive collection' 1`] = `
+{
+  "error": "Collection "archive" is inactive.",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'an o2m alias field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as "comments", 1 as "id" from "articles" where "articles"."id" in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'an unknown field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'every allowed field, as returnAllowed…' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    1,
+    1,
+    2,
+    "published",
+    1,
+    2,
+  ],
+  "sql": "select (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "title", (CASE WHEN ("articles"."status" = ? or "articles"."rating" > ?) THEN 1 END) AS "status", (CASE WHEN ("articles"."rating" > ?) THEN 1 END) AS "id" from "articles" where ("articles"."id" in (?, ?) and ("articles"."status" = ? or "articles"."rating" > ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'field rules only' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as "title", 1 as "id" from "articles" where ("articles"."id" in (?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'item rules with when-cases' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    2,
+    3,
+    3,
+  ],
+  "sql": "select (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "title", 1 as "id", (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "comments" from "articles" where ("articles"."id" in (?, ?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'no fields' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as "id" from "articles" where ("articles"."id" in (?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on cockroachdb > should render validateItemAccess's flags for 'no rules' 1`] = `
+{
+  "error": "You don't have permission to access collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'a filter next to item rules' 1`] = `
+{
+  "bindings": [
+    1,
+    "published",
+  ],
+  "sql": "select count(*) as [count] from [articles] where ([articles].[rating] > ? and ([articles].[status] = ?))",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'a filter on a field that is a number' 1`] = `
+{
+  "bindings": [
+    3,
+  ],
+  "sql": "select count(*) as [count] from [articles] where [articles].[rating] = ?",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'a plain filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(*) as [count] from [articles] where [articles].[title] = ?",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct [articles].[id]) as [count] from [articles] left join [users] as [hgjwz] on [articles].[author] = [hgjwz].[id] where ([hgjwz].[name] = ?)",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'a search with field rules' 1`] = `
+{
+  "bindings": [
+    "published",
+    1,
+    "%a%",
+    1,
+    "%a%",
+    "published",
+  ],
+  "sql": "select count(*) as [count] from [articles] where ([articles].[status] = ? or [articles].[rating] > ?) and ((LOWER([articles].[title]) LIKE ? and ([articles].[rating] > ?)) or (LOWER([articles].[status]) LIKE ? and ([articles].[status] = ?)))",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'a search' 1`] = `
+{
+  "bindings": [
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+  ],
+  "sql": "select count(*) as [count] from [articles] where (LOWER([articles].[title]) LIKE ? or LOWER([articles].[status]) LIKE ? or LOWER([articles].[body]) LIKE ? or LOWER([articles].[item]) LIKE ? or LOWER([articles].[collection]) LIKE ?)",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'an m2o filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct [articles].[id]) as [count] from [articles] left join [users] as [hgjwz] on [articles].[author] = [hgjwz].[id] where [hgjwz].[name] = ?",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'an o2m filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct [articles].[id]) as [count] from [articles] left join [comments] as [ucmjy] on [articles].[id] = [ucmjy].[article] where [ucmjy].[text] = ?",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'an unknown filter field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'item rules' 1`] = `
+{
+  "bindings": [
+    "published",
+  ],
+  "sql": "select count(*) as [count] from [articles] where ([articles].[status] = ?)",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render filterCount's count for 'no filter' 1`] = `
+{
+  "bindings": [],
+  "sql": "select count(*) as [count] from [articles]",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'a forbidden field' 1`] = `
+{
+  "error": "You don't have permission to access fields "title", "body" in collection "articles" or they do not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'a geometry field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select top (?) 1 as [location], 1 as [name], 1 as [id] from [places] where [places].[id] in (?)",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'a rule through a to-many relation' 1`] = `
+{
+  "bindings": [
+    2,
+    "a",
+    1,
+    2,
+    "a",
+  ],
+  "sql": "select 1 as [id], CASE WHEN [inner].[mtazt_title] > 0 THEN 1 END as [title] from [articles] inner join (select top (?) [articles].[id], COUNT((CASE WHEN ([ucmjy].[text] = ?) THEN 1 END)) AS [mtazt_title] from [articles] left join [comments] as [ucmjy] on [articles].[id] = [ucmjy].[article] where ([articles].[id] in (?, ?) and ([ucmjy].[text] = ?)) group by [articles].[id]) as [inner] on [articles].[id] = [inner].[id]",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    1,
+    "a",
+    "a",
+    1,
+    "a",
+  ],
+  "sql": "select top (?) (CASE WHEN ([hgjwz].[name] = ?) THEN 1 END) AS [title], (CASE WHEN ([hgjwz].[name] = ?) THEN 1 END) AS [author], 1 as [id] from [articles] left join [users] as [hgjwz] on [articles].[author] = [hgjwz].[id] where ([articles].[id] in (?) and ([hgjwz].[name] = ?))",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'a singleton read' 1`] = `
+{
+  "bindings": [
+    1,
+  ],
+  "sql": "select top (?) 1 as [title], 1 as [id] from [articles]",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'admin' 1`] = `
+{
+  "bindings": [
+    2,
+    1,
+    2,
+  ],
+  "sql": "select top (?) 1 as [title], 1 as [rating], 1 as [id] from [articles] where [articles].[id] in (?, ?)",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'an inactive collection' 1`] = `
+{
+  "error": "Collection "archive" is inactive.",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'an o2m alias field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select top (?) 1 as [comments], 1 as [id] from [articles] where [articles].[id] in (?)",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'an unknown field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'every allowed field, as returnAllowed…' 1`] = `
+{
+  "bindings": [
+    2,
+    "published",
+    "published",
+    1,
+    1,
+    1,
+    2,
+    "published",
+    1,
+  ],
+  "sql": "select top (?) (CASE WHEN ([articles].[status] = ?) THEN 1 END) AS [title], (CASE WHEN ([articles].[status] = ? or [articles].[rating] > ?) THEN 1 END) AS [status], (CASE WHEN ([articles].[rating] > ?) THEN 1 END) AS [id] from [articles] where ([articles].[id] in (?, ?) and ([articles].[status] = ? or [articles].[rating] > ?))",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'field rules only' 1`] = `
+{
+  "bindings": [
+    2,
+    1,
+    2,
+  ],
+  "sql": "select top (?) 1 as [title], 1 as [id] from [articles] where ([articles].[id] in (?, ?))",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'item rules with when-cases' 1`] = `
+{
+  "bindings": [
+    3,
+    "published",
+    "published",
+    1,
+    2,
+    3,
+  ],
+  "sql": "select top (?) (CASE WHEN ([articles].[status] = ?) THEN 1 END) AS [title], 1 as [id], (CASE WHEN ([articles].[status] = ?) THEN 1 END) AS [comments] from [articles] where ([articles].[id] in (?, ?, ?))",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'no fields' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select top (?) 1 as [id] from [articles] where ([articles].[id] in (?))",
+}
+`;
+
+exports[`flags and count SQL on mssql > should render validateItemAccess's flags for 'no rules' 1`] = `
+{
+  "error": "You don't have permission to access collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'a filter next to item rules' 1`] = `
+{
+  "bindings": [
+    1,
+    "published",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (\`articles\`.\`rating\` > ? and (\`articles\`.\`status\` = ?))",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'a filter on a field that is a number' 1`] = `
+{
+  "bindings": [
+    3,
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where \`articles\`.\`rating\` = ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'a plain filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where \`articles\`.\`title\` = ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct \`articles\`.\`id\`) as \`count\` from \`articles\` left join \`users\` as \`hgjwz\` on \`articles\`.\`author\` = \`hgjwz\`.\`id\` where (\`hgjwz\`.\`name\` = ?)",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'a search with field rules' 1`] = `
+{
+  "bindings": [
+    "published",
+    1,
+    "%a%",
+    1,
+    "%a%",
+    "published",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (\`articles\`.\`status\` = ? or \`articles\`.\`rating\` > ?) and ((LOWER(\`articles\`.\`title\`) LIKE ? and (\`articles\`.\`rating\` > ?)) or (LOWER(\`articles\`.\`status\`) LIKE ? and (\`articles\`.\`status\` = ?)))",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'a search' 1`] = `
+{
+  "bindings": [
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (LOWER(\`articles\`.\`title\`) LIKE ? or LOWER(\`articles\`.\`status\`) LIKE ? or LOWER(\`articles\`.\`body\`) LIKE ? or LOWER(\`articles\`.\`item\`) LIKE ? or LOWER(\`articles\`.\`collection\`) LIKE ?)",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'an m2o filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct \`articles\`.\`id\`) as \`count\` from \`articles\` left join \`users\` as \`hgjwz\` on \`articles\`.\`author\` = \`hgjwz\`.\`id\` where \`hgjwz\`.\`name\` = ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'an o2m filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct \`articles\`.\`id\`) as \`count\` from \`articles\` left join \`comments\` as \`ucmjy\` on \`articles\`.\`id\` = \`ucmjy\`.\`article\` where \`ucmjy\`.\`text\` = ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'an unknown filter field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'item rules' 1`] = `
+{
+  "bindings": [
+    "published",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (\`articles\`.\`status\` = ?)",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render filterCount's count for 'no filter' 1`] = `
+{
+  "bindings": [],
+  "sql": "select count(*) as \`count\` from \`articles\`",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'a forbidden field' 1`] = `
+{
+  "error": "You don't have permission to access fields "title", "body" in collection "articles" or they do not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'a geometry field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as \`location\`, 1 as \`name\`, 1 as \`id\` from \`places\` where \`places\`.\`id\` in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'a rule through a to-many relation' 1`] = `
+{
+  "bindings": [
+    "a",
+    1,
+    2,
+    "a",
+    2,
+  ],
+  "sql": "select 1 as \`id\`, CASE WHEN \`inner\`.\`mtazt_title\` > 0 THEN 1 END as \`title\` from \`articles\` inner join (select \`articles\`.\`id\`, COUNT((CASE WHEN (\`ucmjy\`.\`text\` = ?) THEN 1 END)) AS \`mtazt_title\` from \`articles\` left join \`comments\` as \`ucmjy\` on \`articles\`.\`id\` = \`ucmjy\`.\`article\` where (\`articles\`.\`id\` in (?, ?) and (\`ucmjy\`.\`text\` = ?)) group by \`articles\`.\`id\` limit ?) as \`inner\` on \`articles\`.\`id\` = \`inner\`.\`id\`",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+    "a",
+    1,
+    "a",
+    1,
+  ],
+  "sql": "select (CASE WHEN (\`hgjwz\`.\`name\` = ?) THEN 1 END) AS \`title\`, (CASE WHEN (\`hgjwz\`.\`name\` = ?) THEN 1 END) AS \`author\`, 1 as \`id\` from \`articles\` left join \`users\` as \`hgjwz\` on \`articles\`.\`author\` = \`hgjwz\`.\`id\` where (\`articles\`.\`id\` in (?) and (\`hgjwz\`.\`name\` = ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'a singleton read' 1`] = `
+{
+  "bindings": [
+    1,
+  ],
+  "sql": "select 1 as \`title\`, 1 as \`id\` from \`articles\` limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'admin' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as \`title\`, 1 as \`rating\`, 1 as \`id\` from \`articles\` where \`articles\`.\`id\` in (?, ?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'an inactive collection' 1`] = `
+{
+  "error": "Collection "archive" is inactive.",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'an o2m alias field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as \`comments\`, 1 as \`id\` from \`articles\` where \`articles\`.\`id\` in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'an unknown field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'every allowed field, as returnAllowed…' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    1,
+    1,
+    2,
+    "published",
+    1,
+    2,
+  ],
+  "sql": "select (CASE WHEN (\`articles\`.\`status\` = ?) THEN 1 END) AS \`title\`, (CASE WHEN (\`articles\`.\`status\` = ? or \`articles\`.\`rating\` > ?) THEN 1 END) AS \`status\`, (CASE WHEN (\`articles\`.\`rating\` > ?) THEN 1 END) AS \`id\` from \`articles\` where (\`articles\`.\`id\` in (?, ?) and (\`articles\`.\`status\` = ? or \`articles\`.\`rating\` > ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'field rules only' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as \`title\`, 1 as \`id\` from \`articles\` where (\`articles\`.\`id\` in (?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'item rules with when-cases' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    2,
+    3,
+    3,
+  ],
+  "sql": "select (CASE WHEN (\`articles\`.\`status\` = ?) THEN 1 END) AS \`title\`, 1 as \`id\`, (CASE WHEN (\`articles\`.\`status\` = ?) THEN 1 END) AS \`comments\` from \`articles\` where (\`articles\`.\`id\` in (?, ?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'no fields' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as \`id\` from \`articles\` where (\`articles\`.\`id\` in (?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on mysql2 > should render validateItemAccess's flags for 'no rules' 1`] = `
+{
+  "error": "You don't have permission to access collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'a filter next to item rules' 1`] = `
+{
+  "bindings": [
+    1,
+    "published",
+  ],
+  "sql": "select count(*) "count" from "articles" where ("articles"."rating" > ? and ("articles"."status" = ?))",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'a filter on a field that is a number' 1`] = `
+{
+  "bindings": [
+    3,
+  ],
+  "sql": "select count(*) "count" from "articles" where "articles"."rating" = ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'a plain filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(*) "count" from "articles" where "articles"."title" = ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct "articles"."id") "count" from "articles" left join "users" "hgjwz" on "articles"."author" = "hgjwz"."id" where ("hgjwz"."name" = ?)",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'a search with field rules' 1`] = `
+{
+  "bindings": [
+    "published",
+    1,
+    "%a%",
+    1,
+    "%a%",
+    "published",
+  ],
+  "sql": "select count(*) "count" from "articles" where ("articles"."status" = ? or "articles"."rating" > ?) and ((LOWER("articles"."title") LIKE ? and ("articles"."rating" > ?)) or (LOWER("articles"."status") LIKE ? and ("articles"."status" = ?)))",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'a search' 1`] = `
+{
+  "bindings": [
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+  ],
+  "sql": "select count(*) "count" from "articles" where (LOWER("articles"."title") LIKE ? or LOWER("articles"."status") LIKE ? or LOWER("articles"."body") LIKE ? or LOWER("articles"."item") LIKE ? or LOWER("articles"."collection") LIKE ?)",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'an m2o filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct "articles"."id") "count" from "articles" left join "users" "hgjwz" on "articles"."author" = "hgjwz"."id" where "hgjwz"."name" = ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'an o2m filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct "articles"."id") "count" from "articles" left join "comments" "ucmjy" on "articles"."id" = "ucmjy"."article" where "ucmjy"."text" = ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'an unknown filter field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'item rules' 1`] = `
+{
+  "bindings": [
+    "published",
+  ],
+  "sql": "select count(*) "count" from "articles" where ("articles"."status" = ?)",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render filterCount's count for 'no filter' 1`] = `
+{
+  "bindings": [],
+  "sql": "select count(*) "count" from "articles"",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'a forbidden field' 1`] = `
+{
+  "error": "You don't have permission to access fields "title", "body" in collection "articles" or they do not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'a geometry field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select * from (select 1 as "location", 1 as "name", 1 as "id" from "places" where "places"."id" in (?)) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'a rule through a to-many relation' 1`] = `
+{
+  "bindings": [
+    "a",
+    1,
+    2,
+    "a",
+    2,
+  ],
+  "sql": "select 1 as "id", CASE WHEN "inner"."mtazt_title" > 0 THEN 1 END as "title" from "articles" inner join (select * from (select "articles"."id", COUNT((CASE WHEN ("ucmjy"."text" = ?) THEN 1 END)) AS "mtazt_title" from "articles" left join "comments" "ucmjy" on "articles"."id" = "ucmjy"."article" where ("articles"."id" in (?, ?) and ("ucmjy"."text" = ?)) group by "articles"."id") where rownum <= ?) "inner" on "articles"."id" = "inner"."id"",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+    "a",
+    1,
+    "a",
+    1,
+  ],
+  "sql": "select * from (select (CASE WHEN ("hgjwz"."name" = ?) THEN 1 END) AS "title", (CASE WHEN ("hgjwz"."name" = ?) THEN 1 END) AS "author", 1 as "id" from "articles" left join "users" "hgjwz" on "articles"."author" = "hgjwz"."id" where ("articles"."id" in (?) and ("hgjwz"."name" = ?))) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'a singleton read' 1`] = `
+{
+  "bindings": [
+    1,
+  ],
+  "sql": "select * from (select 1 as "title", 1 as "id" from "articles") where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'admin' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select * from (select 1 as "title", 1 as "rating", 1 as "id" from "articles" where "articles"."id" in (?, ?)) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'an inactive collection' 1`] = `
+{
+  "error": "Collection "archive" is inactive.",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'an o2m alias field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select * from (select 1 as "comments", 1 as "id" from "articles" where "articles"."id" in (?)) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'an unknown field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'every allowed field, as returnAllowed…' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    1,
+    1,
+    2,
+    "published",
+    1,
+    2,
+  ],
+  "sql": "select * from (select (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "title", (CASE WHEN ("articles"."status" = ? or "articles"."rating" > ?) THEN 1 END) AS "status", (CASE WHEN ("articles"."rating" > ?) THEN 1 END) AS "id" from "articles" where ("articles"."id" in (?, ?) and ("articles"."status" = ? or "articles"."rating" > ?))) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'field rules only' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select * from (select 1 as "title", 1 as "id" from "articles" where ("articles"."id" in (?, ?))) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'item rules with when-cases' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    2,
+    3,
+    3,
+  ],
+  "sql": "select * from (select (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "title", 1 as "id", (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "comments" from "articles" where ("articles"."id" in (?, ?, ?))) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'no fields' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select * from (select 1 as "id" from "articles" where ("articles"."id" in (?))) where rownum <= ?",
+}
+`;
+
+exports[`flags and count SQL on oracledb > should render validateItemAccess's flags for 'no rules' 1`] = `
+{
+  "error": "You don't have permission to access collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'a filter next to item rules' 1`] = `
+{
+  "bindings": [
+    1,
+    "published",
+  ],
+  "sql": "select count(*) as "count" from "articles" where ("articles"."rating" > ? and ("articles"."status" = ?))",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'a filter on a field that is a number' 1`] = `
+{
+  "bindings": [
+    3,
+  ],
+  "sql": "select count(*) as "count" from "articles" where "articles"."rating" = ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'a plain filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(*) as "count" from "articles" where "articles"."title" = ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct("articles"."id")) as "count" from "articles" left join "users" as "hgjwz" on "articles"."author" = "hgjwz"."id" where ("hgjwz"."name" = ?)",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'a search with field rules' 1`] = `
+{
+  "bindings": [
+    "published",
+    1,
+    "%a%",
+    1,
+    "%a%",
+    "published",
+  ],
+  "sql": "select count(*) as "count" from "articles" where ("articles"."status" = ? or "articles"."rating" > ?) and ((LOWER("articles"."title") LIKE ? and ("articles"."rating" > ?)) or (LOWER("articles"."status") LIKE ? and ("articles"."status" = ?)))",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'a search' 1`] = `
+{
+  "bindings": [
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+  ],
+  "sql": "select count(*) as "count" from "articles" where (LOWER("articles"."title") LIKE ? or LOWER("articles"."status") LIKE ? or LOWER("articles"."body") LIKE ? or LOWER("articles"."item") LIKE ? or LOWER("articles"."collection") LIKE ?)",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'an m2o filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct("articles"."id")) as "count" from "articles" left join "users" as "hgjwz" on "articles"."author" = "hgjwz"."id" where "hgjwz"."name" = ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'an o2m filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct("articles"."id")) as "count" from "articles" left join "comments" as "ucmjy" on "articles"."id" = "ucmjy"."article" where "ucmjy"."text" = ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'an unknown filter field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'item rules' 1`] = `
+{
+  "bindings": [
+    "published",
+  ],
+  "sql": "select count(*) as "count" from "articles" where ("articles"."status" = ?)",
+}
+`;
+
+exports[`flags and count SQL on pg > should render filterCount's count for 'no filter' 1`] = `
+{
+  "bindings": [],
+  "sql": "select count(*) as "count" from "articles"",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'a forbidden field' 1`] = `
+{
+  "error": "You don't have permission to access fields "title", "body" in collection "articles" or they do not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'a geometry field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as "location", 1 as "name", 1 as "id" from "places" where "places"."id" in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'a rule through a to-many relation' 1`] = `
+{
+  "bindings": [
+    "a",
+    1,
+    2,
+    "a",
+    2,
+  ],
+  "sql": "select 1 as "id", CASE WHEN "inner"."mtazt_title" > 0 THEN 1 END as "title" from "articles" inner join (select "articles"."id", COUNT((CASE WHEN ("ucmjy"."text" = ?) THEN 1 END)) AS "mtazt_title" from "articles" left join "comments" as "ucmjy" on "articles"."id" = "ucmjy"."article" where ("articles"."id" in (?, ?) and ("ucmjy"."text" = ?)) group by "articles"."id" limit ?) as "inner" on "articles"."id" = "inner"."id"",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+    "a",
+    1,
+    "a",
+    1,
+  ],
+  "sql": "select (CASE WHEN ("hgjwz"."name" = ?) THEN 1 END) AS "title", (CASE WHEN ("hgjwz"."name" = ?) THEN 1 END) AS "author", 1 as "id" from "articles" left join "users" as "hgjwz" on "articles"."author" = "hgjwz"."id" where ("articles"."id" in (?) and ("hgjwz"."name" = ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'a singleton read' 1`] = `
+{
+  "bindings": [
+    1,
+  ],
+  "sql": "select 1 as "title", 1 as "id" from "articles" limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'admin' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as "title", 1 as "rating", 1 as "id" from "articles" where "articles"."id" in (?, ?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'an inactive collection' 1`] = `
+{
+  "error": "Collection "archive" is inactive.",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'an o2m alias field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as "comments", 1 as "id" from "articles" where "articles"."id" in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'an unknown field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'every allowed field, as returnAllowed…' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    1,
+    1,
+    2,
+    "published",
+    1,
+    2,
+  ],
+  "sql": "select (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "title", (CASE WHEN ("articles"."status" = ? or "articles"."rating" > ?) THEN 1 END) AS "status", (CASE WHEN ("articles"."rating" > ?) THEN 1 END) AS "id" from "articles" where ("articles"."id" in (?, ?) and ("articles"."status" = ? or "articles"."rating" > ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'field rules only' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as "title", 1 as "id" from "articles" where ("articles"."id" in (?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'item rules with when-cases' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    2,
+    3,
+    3,
+  ],
+  "sql": "select (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "title", 1 as "id", (CASE WHEN ("articles"."status" = ?) THEN 1 END) AS "comments" from "articles" where ("articles"."id" in (?, ?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'no fields' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as "id" from "articles" where ("articles"."id" in (?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on pg > should render validateItemAccess's flags for 'no rules' 1`] = `
+{
+  "error": "You don't have permission to access collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'a filter next to item rules' 1`] = `
+{
+  "bindings": [
+    1,
+    "published",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (\`articles\`.\`rating\` > ? and (\`articles\`.\`status\` = ?))",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'a filter on a field that is a number' 1`] = `
+{
+  "bindings": [
+    3,
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where \`articles\`.\`rating\` = ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'a plain filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where \`articles\`.\`title\` = ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct \`articles\`.\`id\`) as \`count\` from \`articles\` left join \`users\` as \`hgjwz\` on \`articles\`.\`author\` = \`hgjwz\`.\`id\` where (\`hgjwz\`.\`name\` = ?)",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'a search with field rules' 1`] = `
+{
+  "bindings": [
+    "published",
+    1,
+    "%a%",
+    1,
+    "%a%",
+    "published",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (\`articles\`.\`status\` = ? or \`articles\`.\`rating\` > ?) and ((LOWER(\`articles\`.\`title\`) LIKE ? and (\`articles\`.\`rating\` > ?)) or (LOWER(\`articles\`.\`status\`) LIKE ? and (\`articles\`.\`status\` = ?)))",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'a search' 1`] = `
+{
+  "bindings": [
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+    "%a%",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (LOWER(\`articles\`.\`title\`) LIKE ? or LOWER(\`articles\`.\`status\`) LIKE ? or LOWER(\`articles\`.\`body\`) LIKE ? or LOWER(\`articles\`.\`item\`) LIKE ? or LOWER(\`articles\`.\`collection\`) LIKE ?)",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'an m2o filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct \`articles\`.\`id\`) as \`count\` from \`articles\` left join \`users\` as \`hgjwz\` on \`articles\`.\`author\` = \`hgjwz\`.\`id\` where \`hgjwz\`.\`name\` = ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'an o2m filter' 1`] = `
+{
+  "bindings": [
+    "a",
+  ],
+  "sql": "select count(distinct \`articles\`.\`id\`) as \`count\` from \`articles\` left join \`comments\` as \`ucmjy\` on \`articles\`.\`id\` = \`ucmjy\`.\`article\` where \`ucmjy\`.\`text\` = ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'an unknown filter field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'item rules' 1`] = `
+{
+  "bindings": [
+    "published",
+  ],
+  "sql": "select count(*) as \`count\` from \`articles\` where (\`articles\`.\`status\` = ?)",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render filterCount's count for 'no filter' 1`] = `
+{
+  "bindings": [],
+  "sql": "select count(*) as \`count\` from \`articles\`",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'a forbidden field' 1`] = `
+{
+  "error": "You don't have permission to access fields "title", "body" in collection "articles" or they do not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'a geometry field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as \`location\`, 1 as \`name\`, 1 as \`id\` from \`places\` where \`places\`.\`id\` in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'a rule through a to-many relation' 1`] = `
+{
+  "bindings": [
+    "a",
+    1,
+    2,
+    "a",
+    2,
+  ],
+  "sql": "select 1 as \`id\`, CASE WHEN \`inner\`.\`mtazt_title\` > 0 THEN 1 END as \`title\` from \`articles\` inner join (select \`articles\`.\`id\`, COUNT((CASE WHEN (\`ucmjy\`.\`text\` = ?) THEN 1 END)) AS \`mtazt_title\` from \`articles\` left join \`comments\` as \`ucmjy\` on \`articles\`.\`id\` = \`ucmjy\`.\`article\` where (\`articles\`.\`id\` in (?, ?) and (\`ucmjy\`.\`text\` = ?)) group by \`articles\`.\`id\` limit ?) as \`inner\` on \`articles\`.\`id\` = \`inner\`.\`id\`",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'a rule through an m2o' 1`] = `
+{
+  "bindings": [
+    "a",
+    "a",
+    1,
+    "a",
+    1,
+  ],
+  "sql": "select (CASE WHEN (\`hgjwz\`.\`name\` = ?) THEN 1 END) AS \`title\`, (CASE WHEN (\`hgjwz\`.\`name\` = ?) THEN 1 END) AS \`author\`, 1 as \`id\` from \`articles\` left join \`users\` as \`hgjwz\` on \`articles\`.\`author\` = \`hgjwz\`.\`id\` where (\`articles\`.\`id\` in (?) and (\`hgjwz\`.\`name\` = ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'a singleton read' 1`] = `
+{
+  "bindings": [
+    1,
+  ],
+  "sql": "select 1 as \`title\`, 1 as \`id\` from \`articles\` limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'admin' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as \`title\`, 1 as \`rating\`, 1 as \`id\` from \`articles\` where \`articles\`.\`id\` in (?, ?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'an inactive collection' 1`] = `
+{
+  "error": "Collection "archive" is inactive.",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'an o2m alias field' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as \`comments\`, 1 as \`id\` from \`articles\` where \`articles\`.\`id\` in (?) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'an unknown field' 1`] = `
+{
+  "error": "You don't have permission to access field "nope" in collection "articles" or it does not exist. Queried in root.",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'every allowed field, as returnAllowed…' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    1,
+    1,
+    2,
+    "published",
+    1,
+    2,
+  ],
+  "sql": "select (CASE WHEN (\`articles\`.\`status\` = ?) THEN 1 END) AS \`title\`, (CASE WHEN (\`articles\`.\`status\` = ? or \`articles\`.\`rating\` > ?) THEN 1 END) AS \`status\`, (CASE WHEN (\`articles\`.\`rating\` > ?) THEN 1 END) AS \`id\` from \`articles\` where (\`articles\`.\`id\` in (?, ?) and (\`articles\`.\`status\` = ? or \`articles\`.\`rating\` > ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'field rules only' 1`] = `
+{
+  "bindings": [
+    1,
+    2,
+    2,
+  ],
+  "sql": "select 1 as \`title\`, 1 as \`id\` from \`articles\` where (\`articles\`.\`id\` in (?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'item rules with when-cases' 1`] = `
+{
+  "bindings": [
+    "published",
+    "published",
+    1,
+    2,
+    3,
+    3,
+  ],
+  "sql": "select (CASE WHEN (\`articles\`.\`status\` = ?) THEN 1 END) AS \`title\`, 1 as \`id\`, (CASE WHEN (\`articles\`.\`status\` = ?) THEN 1 END) AS \`comments\` from \`articles\` where (\`articles\`.\`id\` in (?, ?, ?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'no fields' 1`] = `
+{
+  "bindings": [
+    1,
+    1,
+  ],
+  "sql": "select 1 as \`id\` from \`articles\` where (\`articles\`.\`id\` in (?)) limit ?",
+}
+`;
+
+exports[`flags and count SQL on sqlite3 > should render validateItemAccess's flags for 'no rules' 1`] = `
+{
+  "error": "You don't have permission to access collection "articles" or it does not exist. Queried in root.",
+}
+`;
