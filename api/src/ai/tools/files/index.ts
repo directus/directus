@@ -66,7 +66,9 @@ export const files = defineTool<z.infer<typeof FilesValidateSchema>, z.infer<typ
 	keywords: ['media', 'upload', 'import', 'asset metadata', 'attachments', 'documents'],
 	annotations: {
 		title: 'Directus - Files',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: true,
 	},
 	inputSchema: FilesInputSchema,
 	validateSchema: FilesValidateSchema,

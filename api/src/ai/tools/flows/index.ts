@@ -47,7 +47,9 @@ export const flows = defineTool<z.infer<typeof FlowsValidateSchema>>({
 	keywords: ['automation', 'workflow', 'webhook', 'schedule', 'event hook', 'manual flow'],
 	annotations: {
 		title: 'Directus - Flows',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: FlowsInputSchema,
 	validateSchema: FlowsValidateSchema,

@@ -372,6 +372,12 @@ describe('ToolRegistry', () => {
 			openWorldHint: true,
 		});
 
+		expect(rootTools.find((tool) => tool.name === 'search')?.annotations).toMatchObject({
+			readOnlyHint: true,
+			destructiveHint: false,
+			openWorldHint: false,
+		});
+
 		const searchInputSchema = z.toJSONSchema(rootTools.find((tool) => tool.name === 'search')!.inputSchema);
 
 		expect(searchInputSchema).toMatchObject({
