@@ -46,7 +46,7 @@ export function linkParents(parent: ASTNode, step: ReadStep, rows: Item[]): Pare
 
 	for (const row of rows) {
 		if (flag && !row[flag]) continue;
-		if (child.type === 'a2o' && row[child.collectionField!] !== step.node.collection) continue;
+		if (child.type === 'a2o' && row[child.collectionField] !== step.node.collection) continue;
 
 		const key = row[child.foreignKey];
 

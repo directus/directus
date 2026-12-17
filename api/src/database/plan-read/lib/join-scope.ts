@@ -85,7 +85,7 @@ function joinConditions(hop: ResolvedHop, parent: string, alias: string): ReadJo
 			];
 		case 'a2o':
 			return [
-				{ kind: 'value', column: { table: parent, column: hop.collectionField! }, value: hop.to },
+				{ kind: 'value', column: { table: parent, column: hop.collectionField }, value: hop.to },
 				{
 					kind: 'columns',
 					left: { table: parent, column: hop.fromKey },
@@ -95,7 +95,7 @@ function joinConditions(hop: ResolvedHop, parent: string, alias: string): ReadJo
 			];
 		case 'o2a':
 			return [
-				{ kind: 'value', column: { table: alias, column: hop.collectionField! }, value: hop.from },
+				{ kind: 'value', column: { table: alias, column: hop.collectionField }, value: hop.from },
 				{
 					kind: 'columns',
 					left: { table: alias, column: hop.toKey },

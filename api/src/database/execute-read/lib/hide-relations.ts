@@ -37,7 +37,7 @@ export function hideRelations(node: ASTNode, rows: Item[], visited = new WeakSet
 
 			const related =
 				relation.type === 'a2o'
-					? relation.nodes[row[relation.collectionField!]]
+					? relation.nodes[row[relation.collectionField]]
 					: (Object.values(relation.nodes)[0] as ASTNode);
 
 			if (!related) continue;

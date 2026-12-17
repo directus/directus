@@ -140,7 +140,7 @@ function compareBy(sort: string): (a: Item, b: Item) => number {
  * Puts the step's rows under the parents that point at its collection. Parents pointing at a collection without a step
  * get null.
  */
-function mergeA2O(child: ResolvedRelation, node: ASTNode, rows: Item[], parentRows: Item[]) {
+function mergeA2O(child: Extract<ResolvedRelation, { type: 'a2o' }>, node: ASTNode, rows: Item[], parentRows: Item[]) {
 	const keyColumn = node.keyColumns[0]!;
 	const byKey = new Map<string, Item>();
 
@@ -154,7 +154,7 @@ function mergeA2O(child: ResolvedRelation, node: ASTNode, rows: Item[], parentRo
 	for (const row of parentRows) {
 		if (hidden(row)) continue;
 
-		const collection = row[child.collectionField!];
+		const collection = row[child.collectionField];
 
 		if (collection !== node.collection) {
 			if (!Object.hasOwn(child.nodes, collection)) row[child.fieldKey] = null;

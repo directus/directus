@@ -83,19 +83,28 @@ export interface ResolvedColumn {
 	guardedBy: number[];
 }
 
-export interface ResolvedRelation {
+export type ResolvedRelation = {
 	/** The requested key, alias included, under which each row holds the related value */
 	fieldKey: string;
-	type: 'm2o' | 'o2m' | 'a2o';
 	/** The foreign key column, on the parent for m2o and a2o, on the child for o2m */
 	foreignKey: string;
-	/** a2o only */
-	collectionField: string | null;
 	/** Each related collection, keyed by its name: one for m2o and o2m, one per collection for a2o */
 	nodes: Record<string, ASTNode>;
 	/** Indexes of the `cases` that grant this field; rows matching none get `null` for it. `[]` always returns it */
 	guardedBy: number[];
-}
+} & (
+	| {
+			/** The relation as seen from this node */
+			type: 'm2o' | 'o2m';
+			collectionField: null;
+	  }
+	| {
+			/** The relation as seen from this node */
+			type: 'a2o';
+			/** The parent's column holding each item's related collection */
+			collectionField: string;
+	  }
+);
 
 /** A field as the walk finds it, before its node is resolved. CSV export builds its headings from these. */
 export type FieldTreeNode =
@@ -156,14 +165,18 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: AST
 	for (const child of fieldNodes) {
 		if (child.type === 'field' || child.type === 'functionField') continue;
 
-		node.relations.push({
+		const relation = {
 			fieldKey: child.fieldKey,
-			type: child.type,
 			foreignKey: child.relation.field,
-			collectionField: child.type === 'a2o' ? child.relation.meta!.one_collection_field! : null,
 			nodes: nodes.get(child)!,
 			guardedBy: child.guardedBy,
-		});
+		};
+
+		node.relations.push(
+			child.type === 'a2o'
+				? { ...relation, type: 'a2o', collectionField: child.relation.meta!.one_collection_field! }
+				: { ...relation, type: child.type, collectionField: null },
+		);
 	}
 
 	return { node, children: fieldNodes };

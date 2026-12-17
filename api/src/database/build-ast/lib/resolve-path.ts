@@ -17,16 +17,24 @@ import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-c
  */
 export type PathMode = 'user' | 'system';
 
-export interface ResolvedHop {
-	type: 'm2o' | 'o2m' | 'a2o' | 'o2a';
+/** A relation a path crosses, with the keys that join it */
+export type ResolvedHop = {
+	/** The collection the hop leaves */
 	from: string;
-	/** For a2o, the `:scope` collection */
+	/** The collection the hop reaches; for a2o, the `:scope` collection */
 	to: string;
+	/** The column on `from` the join matches */
 	fromKey: string;
+	/** The column on `to` it matches */
 	toKey: string;
-	/** a2o and o2a only */
-	collectionField: string | null;
-}
+} & (
+	| { type: 'm2o' | 'o2m'; collectionField: null }
+	| {
+			type: 'a2o' | 'o2a';
+			/** The a2o side's column holding each item's related collection */
+			collectionField: string;
+	  }
+);
 
 /** A field path resolved hop by hop from its collection (e.g. `title`, `author.name`, `year(date)`) */
 export interface ResolvedPath {
@@ -174,7 +182,12 @@ export function resolvePath(
 	throw new InvalidQueryError({ reason: 'Empty field path' });
 }
 
-type UnkeyedHop = Omit<ResolvedHop, 'fromKey' | 'toKey'> & { relation: Relation };
+/** A hop before its keys are read, one variant per relation type */
+type UnkeyedHop = ResolvedHop extends infer Hop
+	? Hop extends unknown
+		? Omit<Hop, 'fromKey' | 'toKey'> & { relation: Relation }
+		: never
+	: never;
 
 /**
  * The hops a path joins from its start, unchecked. They stop at the first part that isn't a relation or leads to an
@@ -193,14 +206,16 @@ export function resolveJoinHops(ctx: BuildContext, collection: string, path: str
 			const collectionField = relationType === 'o2a' ? relation!.meta!.one_collection_field! : null;
 
 			if (target && target.fields[relation.field] && (!collectionField || target.fields[collectionField])) {
-				hop = {
-					type: relationType as 'o2m' | 'o2a',
+				const keys = {
 					from: current,
 					to: relation.collection,
 					fromKey: ctx.schema.collections[current]!.primary,
 					toKey: relation.field,
-					collectionField,
 				};
+
+				hop = collectionField
+					? { type: 'o2a', ...keys, collectionField }
+					: { type: 'o2m', ...keys, collectionField: null };
 			}
 		} else {
 			const [fieldPart, scope] = part.split(':') as [string, string | undefined];
@@ -296,14 +311,14 @@ function followImplicitRelation(
 		throw new InvalidQueryError({ reason: `Invalid filter key "${key}" on "${target}"` });
 	}
 
-	return {
-		type: relationType as 'o2m' | 'o2a',
+	const keys = {
 		from: collection,
 		to: target,
 		fromKey: ctx.schema.collections[collection]!.primary,
 		toKey: relation!.field,
-		collectionField,
 	};
+
+	return collectionField ? { type: 'o2a', ...keys, collectionField } : { type: 'o2m', ...keys, collectionField: null };
 }
 
 /**

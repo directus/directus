@@ -55,7 +55,7 @@ function stripChild(node: ASTNode, child: ResolvedRelation, row: Item, a2o: bool
 
 		// TODO an a2o node with no requested fields collapses using the parent's primary key name, so it's `undefined`
 		// when the primary keys are named differently. Using its own row key fixes it but changes results.
-		return stripRows(child.nodes[row[child.collectionField!]]!, value, node.keyColumns[0]!, true);
+		return stripRows(child.nodes[row[child.collectionField]]!, value, node.keyColumns[0]!, true);
 	}
 
 	const [related] = Object.values(child.nodes) as [ASTNode];
