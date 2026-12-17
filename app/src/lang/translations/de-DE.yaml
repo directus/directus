@@ -1511,7 +1511,6 @@ model_context_protocol: Modell-Kontext-Protokoll
 ai_assistant: KI-Assistent
 ai_disabled_by_env: KI Assistent Funktionen wurden über Umgebungsvariablen deaktiviert.
 mcp_disabled_by_env: MCP-Funktionen wurden über Umgebungsvariablen deaktiviert.
-mcp_oauth_disabled_by_env: MCP OAuth ist durch die MCP_OAUTH_ENABLED Umgebungsvariable deaktiviert.
 mcp_oauth_dcr_disabled_by_env: Dynamic Client Registration ist durch die MCP_OAUTH_DCR_ENABLED Umgebungsvariable deaktiviert.
 mcp_oauth_cimd_disabled_by_env: Client-ID Metadaten-Dokumente werden durch die Umgebungsvariable MCP_OAUTH_CIMD_ENABLED deaktiviert.
 mcp_oauth_clients: 'MCP OAuth-Clients'
