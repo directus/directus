@@ -202,8 +202,7 @@ body {
 
 
 ::selection {
-  background: var(--theme--primary-subdued);
-  color: var(--theme--foreground-accent);
+  background: var(--theme--background-accent);
 }
 
 h1 {
