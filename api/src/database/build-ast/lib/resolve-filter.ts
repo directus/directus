@@ -24,7 +24,7 @@ export function resolveFilter(
 	collection: string,
 	filter: Filter,
 	mode: PathMode,
-	at: string,
+	nodePath: string,
 ): ResolvedFilter {
 	const entries: ResolvedFilter = [];
 
@@ -40,14 +40,14 @@ export function resolveFilter(
 
 			entries.push({
 				kind: key === '_and' ? 'and' : 'or',
-				children: subFilters.map((subFilter) => resolveFilter(ctx, collection, subFilter, mode, at)),
+				children: subFilters.map((subFilter) => resolveFilter(ctx, collection, subFilter, mode, nodePath)),
 			});
 
 			continue;
 		}
 
 		// TODO (#16189) below the top level, a key starting with `_` is never read as a field name
-		const entry = resolveFieldEntry(ctx, collection, [key], value, mode, at, true);
+		const entry = resolveFieldEntry(ctx, collection, [key], value, mode, nodePath, true);
 
 		// An entry with no operator adds no condition but still counts as a key, so an `_or` holding it isn't `{}`
 		entries.push(entry ?? { kind: 'and', children: [] });
@@ -78,15 +78,15 @@ function resolveFieldEntry(
 	path: string[],
 	value: unknown,
 	mode: PathMode,
-	at: string,
+	nodePath: string,
 	keep: boolean,
 ): ResolvedFilterEntry | null {
 	// A top-level key starting with `_` is used as both the field and its operator
 	if (path.length === 1 && path[0]!.startsWith('_')) {
-		return resolveCondition(ctx, collection, path, path[0]!, value, mode, at);
+		return resolveCondition(ctx, collection, path, path[0]!, value, mode, nodePath);
 	}
 
-	if (!isObject(value)) return resolveCondition(ctx, collection, path, '_eq', value, mode, at);
+	if (!isObject(value)) return resolveCondition(ctx, collection, path, '_eq', value, mode, nodePath);
 
 	let kept: ResolvedFilterEntry | null = null;
 
@@ -96,14 +96,14 @@ function resolveFieldEntry(
 		let entry: ResolvedFilterEntry | null;
 
 		if (childKey === '_some' || childKey === '_none') {
-			entry = resolveRelationalEntry(ctx, collection, path, childKey, childValue, mode, at);
+			entry = resolveRelationalEntry(ctx, collection, path, childKey, childValue, mode, nodePath);
 		} else if (childKey === '_and' || childKey === '_or') {
 			// Logical operators below a field are skipped
 			entry = null;
 		} else if (childKey.startsWith('_')) {
-			entry = resolveCondition(ctx, collection, path, childKey, childValue, mode, at);
+			entry = resolveCondition(ctx, collection, path, childKey, childValue, mode, nodePath);
 		} else {
-			entry = resolveFieldEntry(ctx, collection, [...path, childKey], childValue, mode, at, keepChild);
+			entry = resolveFieldEntry(ctx, collection, [...path, childKey], childValue, mode, nodePath, keepChild);
 		}
 
 		if (keepChild) kept = entry;
@@ -119,7 +119,7 @@ function resolveRelationalEntry(
 	operator: '_some' | '_none',
 	subFilter: unknown,
 	mode: PathMode,
-	at: string,
+	nodePath: string,
 ): ResolvedFilterEntry {
 	const placementError = new InvalidQueryError({
 		reason: `"${operator}" can only be used with top level relational alias field`,
@@ -127,16 +127,16 @@ function resolveRelationalEntry(
 
 	if (path.length > 1) throw placementError;
 
-	const { hops } = resolvePath(ctx, collection, path, mode, at);
+	const { hops } = resolvePath(ctx, collection, path, mode, nodePath);
 	const hop = hops[0];
 
 	if (!hop || (hop.type !== 'o2m' && hop.type !== 'o2a')) throw placementError;
 
-	const hopAt = [at, path[0]].filter(Boolean).join('.');
+	const hopNodePath = [nodePath, path[0]].filter(Boolean).join('.');
 
-	checkHopTarget(ctx, hop.to, mode, hopAt);
+	checkHopTarget(ctx, hop.to, mode, hopNodePath);
 
-	const filter = resolveFilter(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopAt);
+	const filter = resolveFilter(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
 	const cases = ctx.rules ? resolveCases(ctx, hop.to, []).cases : [];
 
 	// An empty sub-filter is a no-op, so its cases never reach the SQL
@@ -152,9 +152,9 @@ function resolveCondition(
 	operator: string,
 	value: unknown,
 	mode: PathMode,
-	at: string,
+	nodePath: string,
 ): ResolvedFilterEntry {
-	const resolvedPath = resolvePath(ctx, collection, path, mode, at);
+	const resolvedPath = resolvePath(ctx, collection, path, mode, nodePath);
 	const { fn, field: info } = resolvedPath;
 
 	let type = info.type;

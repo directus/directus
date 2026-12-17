@@ -114,8 +114,8 @@ export interface BuildNodeInput {
 	collection: string;
 	/** The node's query, with `fields` always set */
 	query: Query & { fields: string[] };
-	/** The node's path for error messages, using real field names and `field:collection` for a2o */
-	at: string;
+	/** The node's full path, by field name rather than alias (e.g. `''` for the root, `author.comments`, `item:pages`) */
+	nodePath: string;
 	/** How the node was reached, if it's nested */
 	parent?: { relation: Relation; type: 'm2o' | 'o2m' | 'a2o' };
 }
@@ -135,7 +135,7 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
 		keyColumns: [collectionOverview.primary],
 		columns: resolveColumns(ctx, input, fieldNodes),
 		relations: [],
-		query: resolveQuery(ctx, collection, query, input.at, jsonAliases(fieldNodes)),
+		query: resolveQuery(ctx, collection, query, input.nodePath, jsonAliases(fieldNodes)),
 		cases,
 		outputPaths: [...fieldNodes.map((fieldNode) => outputPathOf(fieldNode, query)), ...aggregatePaths(query)],
 		aliasMap: { ...query.alias, ...jsonAliases(fieldNodes) },
@@ -166,7 +166,7 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
  * nested nodes of each relation.
  */
 function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
-	const { collection, query, at } = input;
+	const { collection, query, nodePath } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
 	const alias = query.alias;
 	const deep: Record<string, any> = query.deep ?? {};
@@ -210,11 +210,11 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 				);
 
 				if (foundRelation) {
-					checkField(ctx, collection, columnName, at);
+					checkField(ctx, collection, columnName, nodePath);
 					assertCollectionActiveWithRules({ collection: foundRelation.collection, rules: ctx.rules }, ctx);
 
 					if (ctx.rules && !ctx.rules.read.has(foundRelation.collection)) {
-						throw createCollectionForbiddenError(joinPath(at, columnName), foundRelation.collection);
+						throw createCollectionForbiddenError(joinPath(nodePath, columnName), foundRelation.collection);
 					}
 
 					fieldNodes[trackRootFieldOrder(fieldKey)] = {
@@ -230,7 +230,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 
 			if (functionName === 'json') {
 				const { field } = parseJsonFunction(name);
-				checkField(ctx, collection, field, at);
+				checkField(ctx, collection, field, nodePath);
 				checkFunction(collectionOverview.fields[field]!, 'json');
 
 				fieldNodes[trackRootFieldOrder(fieldKey)] = {
@@ -299,7 +299,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 		}
 
 		const { fieldName, functionName } = parseFilterKey(name);
-		checkField(ctx, collection, fieldName, at);
+		checkField(ctx, collection, fieldName, nodePath);
 		if (functionName) checkFunction(collectionOverview.fields[fieldName]!, functionName);
 
 		fieldNodes[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [] };
@@ -322,7 +322,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 
 		if (!relation || !relationType || relationType === 'o2a') continue;
 
-		const childPath = joinPath(at, relationType === 'o2m' ? relation.meta!.one_field! : relation.field);
+		const childPath = joinPath(nodePath, relationType === 'o2m' ? relation.meta!.one_field! : relation.field);
 
 		if (relationType === 'a2o') {
 			if (!Array.isArray(nestedFields)) {
@@ -337,7 +337,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 					isCollectionActive(ctx.schema.collections[allowed]) && (ctx.rules === null || ctx.rules.read.has(allowed)),
 			);
 
-			checkField(ctx, collection, relation.field, at);
+			checkField(ctx, collection, relation.field, nodePath);
 
 			// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
 			// it's `undefined` when the two collections name their primary keys differently
@@ -356,7 +356,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 						deep: collectionDeep,
 						backlink,
 					},
-					at: `${childPath}:${scopedCollection}`,
+					nodePath: `${childPath}:${scopedCollection}`,
 					parent: { relation, type: 'a2o' },
 				});
 			}
@@ -370,7 +370,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 		// Skip related collections the user can't read
 		if (ctx.rules && !ctx.rules.read.has(relatedCollection)) continue;
 
-		checkField(ctx, collection, relationType === 'o2m' ? relation.meta!.one_field! : relation.field, at);
+		checkField(ctx, collection, relationType === 'o2m' ? relation.meta!.one_field! : relation.field, nodePath);
 		assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
 
 		const childDeep = deep[fieldKey] || {};
@@ -388,7 +388,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 		const node = buildNode(ctx, {
 			collection: relatedCollection,
 			query: { ...childQuery, fields: nestedFields as string[], deep: childDeep, backlink },
-			at: childPath,
+			nodePath: childPath,
 			parent: { relation, type: relationType },
 		});
 
@@ -680,15 +680,15 @@ function isO2MField(ctx: BuildContext, collection: string, field: string): boole
 }
 
 /** Checks that a field exists, then that the read rules allow it */
-function checkField(ctx: BuildContext, collection: string, field: string, at: string): void {
+function checkField(ctx: BuildContext, collection: string, field: string, nodePath: string): void {
 	if (!ctx.schema.collections[collection]!.fields[field]) {
-		throw createFieldsForbiddenError(at, collection, [field]);
+		throw createFieldsForbiddenError(nodePath, collection, [field]);
 	}
 
 	const allowed = getAllowedFields(ctx, collection);
 
 	if (allowed && !allowed.has('*') && !allowed.has(field)) {
-		throw createFieldsForbiddenError(at, collection, [field]);
+		throw createFieldsForbiddenError(nodePath, collection, [field]);
 	}
 }
 
@@ -698,8 +698,8 @@ function checkFunction(info: FieldOverview, functionName: string): void {
 	}
 }
 
-function joinPath(at: string, field: string): string {
-	return at ? `${at}.${field}` : field;
+function joinPath(nodePath: string, field: string): string {
+	return nodePath ? `${nodePath}.${field}` : field;
 }
 
 /** The field a field node reads, without its alias or function */

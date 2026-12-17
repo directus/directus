@@ -31,11 +31,11 @@ describe('resolveFilter', () => {
 
 	test.each<[Filter, string]>([...relationalFilters, [{ 'count(comments)': { _gt: 0 } }, 'comments']])(
 		'should refuse %j through a collection without rules',
-		(filter, at) => {
+		(filter, nodePath) => {
 			const ctx = context(rulesFrom([{ collection: 'articles' }]));
 
 			expect(() => resolveFilter(ctx, 'articles', filter, 'user', '')).toThrow(
-				createCollectionForbiddenError(at, 'comments'),
+				createCollectionForbiddenError(nodePath, 'comments'),
 			);
 		},
 	);

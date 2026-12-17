@@ -59,22 +59,23 @@ export type ResolvedFunction =
 	| { kind: 'relationalCount'; hop: ResolvedHop; cases: ResolvedCase[] };
 
 /**
- * Resolves a field path hop by hop, checking every part. `at` is the node path for error messages. In `user` mode, a
- * missing part and an unreadable one throw the same Forbidden error, before any other check. `usage` picks the error
- * for a function that doesn't fit its field: an invalid filter key for filters, an invalid function otherwise.
+ * Resolves a field path hop by hop, checking every part. `nodePath` is the full path of the node it starts from. In
+ * `user` mode, a missing part and an unreadable one throw the same Forbidden error, before any other check. `usage`
+ * picks the error for a function that doesn't fit its field: an invalid filter key for filters, an invalid function
+ * otherwise.
  */
 export function resolvePath(
 	ctx: BuildContext,
 	collection: string,
 	path: string[],
 	mode: PathMode,
-	at: string,
+	nodePath: string,
 	usage: 'filter' | 'column' = 'filter',
 ): ResolvedPath {
 	const hops: ResolvedHop[] = [];
 	let current = collection;
 
-	const pathAt = (length: number) => [at, ...path.slice(0, length)].filter(Boolean).join('.');
+	const pathAt = (length: number) => [nodePath, ...path.slice(0, length)].filter(Boolean).join('.');
 
 	for (let index = 0; index < path.length; index++) {
 		const part = path[index]!;

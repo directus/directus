@@ -48,7 +48,7 @@ export function buildAst(
 		delete query.sort;
 	}
 
-	const node = buildNode(ctx, { collection, query: { ...query, fields: uniq(fields) }, at: '' });
+	const node = buildNode(ctx, { collection, query: { ...query, fields: uniq(fields) }, nodePath: '' });
 
 	node.query.filter = withSystemFilter(ctx, collection, node.query.filter, input.systemQuery);
 

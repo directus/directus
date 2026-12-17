@@ -27,21 +27,21 @@ export interface ResolvedSort {
 }
 
 /**
- * Resolves and checks a node's query parts. `at` is the node path for error messages (`''` at the root).
+ * Resolves and checks a node's query parts. `nodePath` is the node's full path (`''` at the root).
  * `sortAliases` are the generated names of the node's selected `json(...)` columns, which a sort can refer to.
  */
 export function resolveQuery(
 	ctx: BuildContext,
 	collection: string,
 	query: Query,
-	at: string,
+	nodePath: string,
 	sortAliases: Record<string, string> = {},
 ): ResolvedQuery {
-	const resolve = (field: string) => resolvePath(ctx, collection, field.split('.'), 'user', at, 'column');
+	const resolve = (field: string) => resolvePath(ctx, collection, field.split('.'), 'user', nodePath, 'column');
 
 	return {
-		filter: query.filter ? resolveFilter(ctx, collection, query.filter, 'user', at) : null,
-		sort: query.sort ? query.sort.map((raw) => resolveSort(ctx, collection, query, at, sortAliases, raw)) : null,
+		filter: query.filter ? resolveFilter(ctx, collection, query.filter, 'user', nodePath) : null,
+		sort: query.sort ? query.sort.map((raw) => resolveSort(ctx, collection, query, nodePath, sortAliases, raw)) : null,
 		search: query.search ? resolveSearch(ctx, collection, query.search) : null,
 		group: query.group ? query.group.map(resolve) : null,
 		aggregates: query.aggregate
@@ -63,7 +63,7 @@ function resolveSort(
 	ctx: BuildContext,
 	collection: string,
 	query: Query,
-	at: string,
+	nodePath: string,
 	sortAliases: Record<string, string>,
 	raw: string,
 ): ResolvedSort {
@@ -73,8 +73,8 @@ function resolveSort(
 
 	if (parts.length === 1) {
 		const field = query.alias?.[parts[0]!] ?? sortAliases[parts[0]!] ?? parts[0]!;
-		return { raw, path: resolvePath(ctx, collection, [field], 'user', at, 'column') };
+		return { raw, path: resolvePath(ctx, collection, [field], 'user', nodePath, 'column') };
 	}
 
-	return { raw, path: resolvePath(ctx, collection, parts, 'user', at, 'column') };
+	return { raw, path: resolvePath(ctx, collection, parts, 'user', nodePath, 'column') };
 }
