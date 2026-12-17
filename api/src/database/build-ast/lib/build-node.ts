@@ -48,8 +48,8 @@ export interface ASTNode {
 	query: ResolvedQuery;
 	/** The read rules that govern row readability (i.e. item rules). `[]` for full access (e.g. admin) */
 	cases: ResolvedCase[];
-	/** What each row keeps, in output order: the requested fields, then the query's aggregate functions */
-	output: ResolvedOutput[];
+	/** Where each value lands in the returned item, in order of requested fields and relations, then aggregates */
+	outputPaths: string[][];
 	/**
 	 * What each alias stands for, so `PayloadService` can process its values: the field for a query `alias`, the
 	 * expression for a `json(...)` column (e.g. `headline` → `title`, `data_a_json` → `json(data, a)`)
@@ -57,26 +57,15 @@ export interface ASTNode {
 	aliasMap: Record<string, string>;
 }
 
-export interface ResolvedOutput {
-	/** `aggregate` is one of the query's aggregate functions, with or without a field */
-	kind: 'field' | 'function' | 'm2o' | 'o2m' | 'a2o' | 'aggregate';
-	fieldKey: string;
-	/** The field name with alias and function parsed out; a2o nodes keep fields by it */
-	name: string;
-	/** Set for a plain field requested through `alias`; always false for other kinds */
-	aliased: boolean;
-}
-
 export interface ResolvedColumn {
+	/** The requested key, alias or function included (e.g. `year(date_created)`), which identifies the column */
 	fieldKey: string;
-	/** Where the value lands in the output row: the field key */
-	outputPath: string[];
 	/** The schema overview of the field this column selects */
 	field: FieldOverview;
 	/** The function (e.g. `year`, a json path, `count(o2m)`) to apply to the field, if any */
 	fn: ResolvedFunction | null;
-	/** The field key comes from `alias` */
-	aliased: boolean;
+	/** The column's SQL alias, so its key in each fetched row (e.g. `date_created_year` for `year(date_created)`) */
+	as: string;
 	/** True when the read needs the column but the query didn't request it (e.g. a foreign key) */
 	injected: boolean;
 	/** Indexes of the `cases` that grant this field; rows matching none get `null` for it. `[]` always returns it */
@@ -108,7 +97,7 @@ export type ResolvedRelation = {
 
 /** A field as the walk finds it, before its node is resolved. CSV export builds its headings from these. */
 export type FieldTreeNode =
-	| { type: 'field'; name: string; fieldKey: string; aliased: boolean; guardedBy: number[] }
+	| { type: 'field'; name: string; fieldKey: string; guardedBy: number[] }
 	| { type: 'functionField'; name: string; fieldKey: string; guardedBy: number[] }
 	| { type: 'm2o' | 'o2m'; fieldKey: string; relation: Relation; children: FieldTreeNode[]; guardedBy: number[] }
 	| {
@@ -158,7 +147,7 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: AST
 		relations: [],
 		query: resolveQuery(ctx, collection, query, input.at, jsonAliases(fieldNodes)),
 		cases,
-		output: [...fieldNodes.map(outputOf), ...aggregateOutput(query)],
+		outputPaths: [...fieldNodes.map((child) => outputPathOf(child, query)), ...aggregatePaths(query)],
 		aliasMap: { ...query.alias, ...jsonAliases(fieldNodes) },
 	};
 
@@ -239,11 +228,9 @@ function walkFields(
 	};
 
 	for (const fieldKey of fields) {
-		let isAlias = false;
 		let name = fieldKey;
 
 		if (alias && name in alias) {
-			isAlias = true;
 			name = alias[fieldKey]!;
 		}
 
@@ -362,7 +349,7 @@ function walkFields(
 			if (functionName) checkFunction(collectionOverview.fields[fieldName]!, functionName);
 		}
 
-		children[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [], aliased: isAlias };
+		children[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [] };
 	}
 
 	for (const [fieldKey, nestedFields] of Object.entries(relationalStructure)) {
@@ -401,7 +388,6 @@ function walkFields(
 
 			const child: FieldTreeNode = { type: 'a2o', fieldKey, relation, children: {}, guardedBy: [] };
 
-			// TODO a2o nodes keep fields by name rather than field key, so aliased fields on a2o children are dropped
 			// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
 			// it's `undefined` when the two collections name their primary keys differently
 			const childNodes: Record<string, ASTNode> = {};
@@ -514,10 +500,9 @@ export function resolveColumns(
 
 		columns.set(field, {
 			fieldKey: field,
-			outputPath: [field],
 			field: collectionOverview.fields[field]!,
 			fn: null,
-			aliased: false,
+			as: field,
 			injected: true,
 			guardedBy: [],
 		});
@@ -537,10 +522,9 @@ export function resolveColumns(
 
 			columns.set(child.fieldKey, {
 				fieldKey: child.fieldKey,
-				outputPath: [child.fieldKey],
 				field: info,
 				fn: resolveColumnFunction(ctx, collection, child, functionName, json),
-				aliased: !!query.alias && child.fieldKey in query.alias,
+				as: getResultKey(child.fieldKey, query),
 				injected: false,
 				guardedBy: child.guardedBy,
 			});
@@ -713,25 +697,19 @@ function expandWildcards(ctx: BuildContext, input: BuildNodeInput): string[] {
 	return fields;
 }
 
-function outputOf(child: FieldTreeNode): ResolvedOutput {
-	switch (child.type) {
-		case 'field':
-			return { kind: 'field', fieldKey: child.fieldKey, name: child.name, aliased: child.aliased === true };
-		case 'functionField':
-			return { kind: 'function', fieldKey: child.fieldKey, name: child.name, aliased: false };
-		default:
-			return { kind: child.type, fieldKey: child.fieldKey, name: child.fieldKey, aliased: false };
-	}
+/** A requested field's key in the result: an alias as written, any other key with its function applied */
+function getResultKey(fieldKey: string, query: Query): string {
+	return query.alias && fieldKey in query.alias ? fieldKey : applyFunctionToColumnName(fieldKey);
+}
+
+function outputPathOf(child: FieldTreeNode, query: Query): string[] {
+	if (child.type === 'field' || child.type === 'functionField') return [getResultKey(child.fieldKey, query)];
+	return [child.fieldKey];
 }
 
 /** Aggregate rows hold only the requested functions, so each is kept whole, even an empty one */
-function aggregateOutput(query: Query): ResolvedOutput[] {
-	return Object.keys(query.aggregate ?? {}).map((fn) => ({
-		kind: 'aggregate',
-		fieldKey: fn,
-		name: fn,
-		aliased: false,
-	}));
+function aggregatePaths(query: Query): string[][] {
+	return Object.keys(query.aggregate ?? {}).map((fn) => [fn]);
 }
 
 /** Generated names of the selected json columns, so a sort can refer to them */

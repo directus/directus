@@ -1,22 +1,21 @@
 import type { Item } from '@directus/types';
 import { pick } from 'lodash-es';
-import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import type { ASTNode, ResolvedRelation } from '../../build-ast/lib/build-node.js';
 
 /**
- * Keeps what each row of a node outputs (the requested fields, then the aliased ones) and drops the injected columns.
+ * Keeps what each row of a node outputs, in output order, and drops the injected columns.
  * A node with nothing to output collapses each row to its `collapseKey` value. `a2o` marks a node reached through an
  * a2o child. Builds new rows and leaves the merged rows untouched.
  */
 export function stripRows(node: ASTNode, rows: unknown, collapseKey: string, a2o = false): unknown {
 	if (rows === null || rows === undefined) return rows;
 
-	const { fields, aliases } = keptFields(node, a2o);
+	const fields = node.outputPaths.map((path) => path[0]!);
 
 	const strip = (row: Item) => {
 		if (fields.length === 0) return row[collapseKey];
 
-		const kept = pick(row, fields, aliases);
+		const kept = pick(row, fields);
 
 		for (const child of node.relations) {
 			kept[child.fieldKey] = stripChild(node, child, row, a2o);
@@ -26,25 +25,6 @@ export function stripRows(node: ASTNode, rows: unknown, collapseKey: string, a2o
 	};
 
 	return Array.isArray(rows) ? rows.map(strip) : strip(rows as Item);
-}
-
-function keptFields(node: ASTNode, a2o: boolean): { fields: string[]; aliases: string[] } {
-	if (a2o) {
-		// TODO a2o nodes keep fields by name rather than field key, so aliased fields on a2o children are dropped, and
-		// so are their aggregates
-		const fields = node.output.filter(({ kind }) => kind !== 'aggregate').map(({ name }) => name);
-		return { fields: fields.map(applyFunctionToColumnName), aliases: [] };
-	}
-
-	const fields: string[] = [];
-	const aliases: string[] = [];
-
-	for (const { fieldKey, aliased } of node.output) {
-		if (aliased) aliases.push(fieldKey);
-		else fields.push(applyFunctionToColumnName(fieldKey));
-	}
-
-	return { fields, aliases };
 }
 
 function stripChild(node: ASTNode, child: ResolvedRelation, row: Item, a2o: boolean): unknown {

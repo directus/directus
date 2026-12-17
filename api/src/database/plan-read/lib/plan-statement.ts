@@ -1,5 +1,4 @@
 import type { Query } from '@directus/types';
-import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import type { ASTNode, ResolvedColumn, ResolvedRelation } from '../../build-ast/lib/build-node.js';
 import type { ResolvedFilterEntry } from '../../build-ast/lib/resolve-filter.js';
@@ -341,7 +340,7 @@ function planAggregates(node: ASTNode, source: ReadSource, hasJoins: boolean, de
 function planColumns(scope: JoinScope, node: ASTNode, flagsOnly: boolean): PlannedColumn[] {
 	return node.columns.map((column) => ({
 		expr: flagsOnly ? { kind: 'one' } : columnExpr(scope.source, column),
-		as: column.aliased ? column.fieldKey : applyFunctionToColumnName(column.fieldKey),
+		as: column.as,
 		when: column.guardedBy.length > 0 ? planWhen(scope, node.cases, column.guardedBy) : null,
 	}));
 }

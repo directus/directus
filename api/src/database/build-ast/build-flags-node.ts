@@ -37,7 +37,6 @@ export function buildFlagsNode(
 		name: field,
 		fieldKey: field,
 		guardedBy: [],
-		aliased: false,
 	}));
 
 	const cases = ctx.rules ? resolveNodeCases(ctx, collection, children) : [];
@@ -58,7 +57,7 @@ export function buildFlagsNode(
 			page: null,
 		},
 		cases,
-		output: [],
+		outputPaths: [],
 		aliasMap: {},
 	};
 }

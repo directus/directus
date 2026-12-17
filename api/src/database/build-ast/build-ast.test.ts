@@ -28,13 +28,7 @@ describe('buildAst', () => {
 			{ schema, rules: null },
 		);
 
-		expect(root.output).toEqual([
-			{ kind: 'field', fieldKey: 'headline', name: 'title', aliased: true },
-			{ kind: 'm2o', fieldKey: 'author', name: 'author', aliased: false },
-			{ kind: 'field', fieldKey: 'year(published_on)', name: 'year(published_on)', aliased: false },
-			{ kind: 'function', fieldKey: 'json(data, a)', name: 'json(data, a)', aliased: false },
-			{ kind: 'field', fieldKey: 'id', name: 'id', aliased: false },
-		]);
+		expect(root.outputPaths).toEqual([['headline'], ['author'], ['published_on_year'], ['data_a_json'], ['id']]);
 	});
 
 	test('should record the aggregate functions after the fields, one without a field included', () => {
@@ -43,11 +37,7 @@ describe('buildAst', () => {
 			{ schema, rules: null },
 		);
 
-		expect(root.output).toEqual([
-			{ kind: 'field', fieldKey: 'status', name: 'status', aliased: false },
-			{ kind: 'aggregate', fieldKey: 'sum', name: 'sum', aliased: false },
-			{ kind: 'aggregate', fieldKey: 'count', name: 'count', aliased: false },
-		]);
+		expect(root.outputPaths).toEqual([['status'], ['sum'], ['count']]);
 	});
 
 	test('should record the PayloadService alias map with json aliases', () => {

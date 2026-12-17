@@ -143,6 +143,12 @@ const cases: Case[] = [
 		rows: null,
 	},
 	{
+		name: 'alias that looks like a function, of a json field',
+		collection: 'articles',
+		query: { fields: ['id', 'f(x)'], alias: { 'f(x)': 'json(data, a.b)' } },
+		rows: null,
+	},
+	{
 		name: 'without stripping',
 		collection: 'articles',
 		query: { fields: ['title', 'author.name', 'comments.text', 'item:pages.title', 'tags.tags_id.name'] },

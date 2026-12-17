@@ -6307,50 +6307,103 @@ exports[`executePlan > should give the rows for 'aggregates' 1`] = `
 exports[`executePlan > should give the rows for 'alias and json' 1`] = `
 "[
 	{
-		"data_a_b_json": 1,
-		"t": "alpha"
+		"t": "alpha",
+		"data_a_b_json": 1
 	},
 	{
-		"data_a_b_json": 2,
-		"t": "beta"
+		"t": "beta",
+		"data_a_b_json": 2
 	},
 	{
-		"data_a_b_json": null,
-		"t": "gamma"
+		"t": "gamma",
+		"data_a_b_json": null
 	},
 	{
-		"data_a_b_json": null,
-		"t": null
+		"t": null,
+		"data_a_b_json": null
 	},
 	{
-		"data_a_b_json": null,
-		"t": "alpha"
+		"t": "alpha",
+		"data_a_b_json": null
 	},
 	{
-		"data_a_b_json": null,
-		"t": "delta"
+		"t": "delta",
+		"data_a_b_json": null
 	},
 	{
-		"data_a_b_json": null,
-		"t": "epsilon"
+		"t": "epsilon",
+		"data_a_b_json": null
 	},
 	{
-		"data_a_b_json": null,
-		"t": "zeta"
+		"t": "zeta",
+		"data_a_b_json": null
 	}
 ]"
 `;
 
 exports[`executePlan > should give the rows for 'alias only' 1`] = `
 "[
-	1,
-	2,
-	3,
-	4,
-	5,
-	6,
-	7,
-	8
+	{
+		"headline": "alpha"
+	},
+	{
+		"headline": "beta"
+	},
+	{
+		"headline": "gamma"
+	},
+	{
+		"headline": null
+	},
+	{
+		"headline": "alpha"
+	},
+	{
+		"headline": "delta"
+	},
+	{
+		"headline": "epsilon"
+	},
+	{
+		"headline": "zeta"
+	}
+]"
+`;
+
+exports[`executePlan > should give the rows for 'alias that looks like a function, of …' 1`] = `
+"[
+	{
+		"id": 1,
+		"f(x)": 1
+	},
+	{
+		"id": 2,
+		"f(x)": 2
+	},
+	{
+		"id": 3,
+		"f(x)": null
+	},
+	{
+		"id": 4,
+		"f(x)": null
+	},
+	{
+		"id": 5,
+		"f(x)": null
+	},
+	{
+		"id": 6,
+		"f(x)": null
+	},
+	{
+		"id": 7,
+		"f(x)": null
+	},
+	{
+		"id": 8,
+		"f(x)": null
+	}
 ]"
 `;
 
@@ -6410,7 +6463,9 @@ exports[`executePlan > should give the rows for 'aliased field on an a2o node' 1
 "[
 	{
 		"id": 1,
-		"item": {}
+		"item": {
+			"t": "a page"
+		}
 	},
 	{
 		"id": 2,
@@ -6426,7 +6481,9 @@ exports[`executePlan > should give the rows for 'aliased field on an a2o node' 1
 	},
 	{
 		"id": 5,
-		"item": {}
+		"item": {
+			"t": "other"
+		}
 	},
 	{
 		"id": 6,
@@ -6434,7 +6491,9 @@ exports[`executePlan > should give the rows for 'aliased field on an a2o node' 1
 	},
 	{
 		"id": 7,
-		"item": {}
+		"item": {
+			"t": "a page"
+		}
 	},
 	{
 		"id": 8,
@@ -6487,36 +6546,36 @@ exports[`executePlan > should give the rows for 'aliased m2o' 1`] = `
 exports[`executePlan > should give the rows for 'aliases with fields' 1`] = `
 "[
 	{
-		"id": 1,
-		"headline": "alpha"
+		"headline": "alpha",
+		"id": 1
 	},
 	{
-		"id": 2,
-		"headline": "beta"
+		"headline": "beta",
+		"id": 2
 	},
 	{
-		"id": 3,
-		"headline": "gamma"
+		"headline": "gamma",
+		"id": 3
 	},
 	{
-		"id": 4,
-		"headline": null
+		"headline": null,
+		"id": 4
 	},
 	{
-		"id": 5,
-		"headline": "alpha"
+		"headline": "alpha",
+		"id": 5
 	},
 	{
-		"id": 6,
-		"headline": "delta"
+		"headline": "delta",
+		"id": 6
 	},
 	{
-		"id": 7,
-		"headline": "epsilon"
+		"headline": "epsilon",
+		"id": 7
 	},
 	{
-		"id": 8,
-		"headline": "zeta"
+		"headline": "zeta",
+		"id": 8
 	}
 ]"
 `;
@@ -9035,10 +9094,14 @@ exports[`executePlan > should give the rows for 'manual sort field' 1`] = `
 exports[`executePlan > should give the rows for 'nested alias' 1`] = `
 "[
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	},
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	},
 	{
 		"author": null
@@ -9047,16 +9110,24 @@ exports[`executePlan > should give the rows for 'nested alias' 1`] = `
 		"author": null
 	},
 	{
-		"author": 2
+		"author": {
+			"n": "bob"
+		}
 	},
 	{
-		"author": 3
+		"author": {
+			"n": null
+		}
 	},
 	{
-		"author": 2
+		"author": {
+			"n": "bob"
+		}
 	},
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	}
 ]"
 `;
@@ -9064,7 +9135,9 @@ exports[`executePlan > should give the rows for 'nested alias' 1`] = `
 exports[`executePlan > should give the rows for 'nested alias, nested field rules' 1`] = `
 "[
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	},
 	{
 		"author": null
@@ -9076,7 +9149,9 @@ exports[`executePlan > should give the rows for 'nested alias, nested field rule
 		"author": null
 	},
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	}
 ]"
 `;
@@ -9084,10 +9159,14 @@ exports[`executePlan > should give the rows for 'nested alias, nested field rule
 exports[`executePlan > should give the rows for 'nested alias, non-admin' 1`] = `
 "[
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	},
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	},
 	{
 		"author": null
@@ -9096,16 +9175,24 @@ exports[`executePlan > should give the rows for 'nested alias, non-admin' 1`] = 
 		"author": null
 	},
 	{
-		"author": 2
+		"author": {
+			"n": "bob"
+		}
 	},
 	{
-		"author": 3
+		"author": {
+			"n": null
+		}
 	},
 	{
-		"author": 2
+		"author": {
+			"n": "bob"
+		}
 	},
 	{
-		"author": 1
+		"author": {
+			"n": "ada"
+		}
 	}
 ]"
 `;
@@ -9667,25 +9754,43 @@ exports[`executePlan > should give the rows for 'o2m node with only an aliased f
 	{
 		"id": 1,
 		"comments": [
-			1,
-			2,
-			3,
-			4,
-			5
+			{
+				"t": "b"
+			},
+			{
+				"t": "a"
+			},
+			{
+				"t": null
+			},
+			{
+				"t": "a"
+			},
+			{
+				"t": "c"
+			}
 		]
 	},
 	{
 		"id": 2,
 		"comments": [
-			6,
-			7,
-			8
+			{
+				"t": "x"
+			},
+			{
+				"t": null
+			},
+			{
+				"t": "x"
+			}
 		]
 	},
 	{
 		"id": 3,
 		"comments": [
-			9
+			{
+				"t": "a"
+			}
 		]
 	},
 	{
@@ -9695,8 +9800,12 @@ exports[`executePlan > should give the rows for 'o2m node with only an aliased f
 	{
 		"id": 5,
 		"comments": [
-			10,
-			11
+			{
+				"t": "b"
+			},
+			{
+				"t": "a"
+			}
 		]
 	},
 	{
@@ -9706,10 +9815,18 @@ exports[`executePlan > should give the rows for 'o2m node with only an aliased f
 	{
 		"id": 7,
 		"comments": [
-			12,
-			13,
-			14,
-			15
+			{
+				"t": null
+			},
+			{
+				"t": null
+			},
+			{
+				"t": "d"
+			},
+			{
+				"t": "a"
+			}
 		]
 	},
 	{

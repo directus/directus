@@ -40,7 +40,7 @@ export function buildCountNode(
 			page: null,
 		},
 		cases,
-		output: [],
+		outputPaths: [],
 		aliasMap: {},
 	};
 }
