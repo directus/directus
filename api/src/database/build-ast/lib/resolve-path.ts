@@ -7,8 +7,8 @@ import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
-import { findRelation } from './find-relation.js';
-import { getAllowedFields } from './get-allowed-fields.js';
+import { findRelation } from '../utils/find-relation.js';
+import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-cases.js';
 
 /**

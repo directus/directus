@@ -5,8 +5,8 @@ import hash from 'object-hash';
 import { useLogger } from '../../../logger/index.js';
 import { hasItemPermissions } from '../../../permissions/utils/has-item-permissions.js';
 import type { BuildContext } from '../build-ast.js';
-import { getFilterPath } from './get-filter-path.js';
-import { isRelationalFilter } from './is-relational-filter.js';
+import { getFilterPath } from '../utils/get-filter-path.js';
+import { isRelationalFilter } from '../utils/is-relational-filter.js';
 import { type ResolvedFilter, resolveFilter } from './resolve-filter.js';
 import { type ResolvedPath, resolveJoinHops } from './resolve-path.js';
 

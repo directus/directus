@@ -3,9 +3,9 @@ import { InvalidQueryError } from '@directus/errors';
 import type { FieldFilterOperator, FieldFunction, Filter } from '@directus/types';
 import { getOutputTypeForFunction, isObject } from '@directus/utils';
 import type { BuildContext, SystemQuery } from '../build-ast.js';
+import { validateOperator } from '../utils/validate-operator.js';
 import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-cases.js';
 import { checkHopTarget, type PathMode, type ResolvedHop, type ResolvedPath, resolvePath } from './resolve-path.js';
-import { validateOperator } from './validate-operator.js';
 
 export type ResolvedFilter = ResolvedFilterEntry[];
 

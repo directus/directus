@@ -17,10 +17,10 @@ import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
-import { findRelation } from './find-relation.js';
-import { getAllowedFields } from './get-allowed-fields.js';
-import { getDeepQuery } from './get-deep-query.js';
-import { isRelationTraversable } from './is-relation-traversable.js';
+import { findRelation } from '../utils/find-relation.js';
+import { getAllowedFields } from '../utils/get-allowed-fields.js';
+import { getDeepQuery } from '../utils/get-deep-query.js';
+import { isRelationTraversable } from '../utils/is-relation-traversable.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,

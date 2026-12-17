@@ -1,7 +1,7 @@
 import type { Accountability, PermissionsAction, PrimaryKey } from '@directus/types';
 import { toBoolean } from '@directus/utils';
 import { buildFlagsNode } from '../../../../database/build-ast/build-flags-node.js';
-import { getAllowedFields } from '../../../../database/build-ast/lib/get-allowed-fields.js';
+import { getAllowedFields } from '../../../../database/build-ast/utils/get-allowed-fields.js';
 import { planRead } from '../../../../database/plan-read/plan-read.js';
 import { renderStatement } from '../../../../database/render-read/render-statement.js';
 import type { Context } from '../../../types.js';
