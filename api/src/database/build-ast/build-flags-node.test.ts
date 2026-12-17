@@ -30,14 +30,27 @@ describe('buildFlagsNode', () => {
 		).toThrow(CollectionInactiveError);
 	});
 
-	test('should name every unknown field before checking access', () => {
-		expect(() => build([], ['nope', 'title', 'gone'])).toThrow(
+	test('should name every unknown field', () => {
+		expect(() => build([{ collection: 'articles' }], ['nope', 'title', 'gone'])).toThrow(
 			createFieldsForbiddenError('', 'articles', ['nope', 'gone']),
 		);
 	});
 
 	test('should refuse a collection without rules', () => {
 		expect(() => build([{ collection: 'users' }], ['title'])).toThrow(createCollectionForbiddenError('', 'articles'));
+	});
+
+	test.each([
+		{ name: 'an active collection with an unknown field', collection: 'articles', fields: ['nope'] },
+		{ name: 'an inactive collection', collection: 'archive', fields: ['title'] },
+		{ name: 'an inactive collection with an unknown field', collection: 'archive', fields: ['nope'] },
+	])('should refuse $name without rules like any other collection without rules', ({ collection, fields }) => {
+		expect(() =>
+			buildFlagsNode(
+				{ collection, fields, systemQuery: null, limit: 1 },
+				{ schema, rules: rulesFrom([{ collection: 'users' }]) },
+			),
+		).toThrow(createCollectionForbiddenError('', collection));
 	});
 
 	test('should name every forbidden field', () => {

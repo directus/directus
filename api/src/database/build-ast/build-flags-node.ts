@@ -1,9 +1,9 @@
 import { uniq } from 'lodash-es';
-import { assertCollectionActiveWithRules } from '../../permissions/modules/assert-collection-active/assert-collection-active.js';
-import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../permissions/utils/create-error.js';
+import { createFieldsForbiddenError } from '../../permissions/utils/create-error.js';
 import type { BuildContext, SystemQuery } from './build-ast.js';
 import { type ASTNode, type FieldNode, resolveColumns, resolveNodeCases } from './lib/build-node.js';
 import { withSystemFilter } from './lib/resolve-filter.js';
+import { assertQueryable } from './utils/assert-queryable.js';
 import { getAllowedFields } from './utils/get-allowed-fields.js';
 
 /**
@@ -15,22 +15,18 @@ export function buildFlagsNode(
 	ctx: BuildContext,
 ): ASTNode {
 	const { collection, systemQuery, limit } = input;
+
+	assertQueryable({ collection, nodePath: '' }, ctx);
+
 	const collectionOverview = ctx.schema.collections[collection]!;
 	const fields = uniq(input.fields);
-
-	assertCollectionActiveWithRules({ collection, rules: ctx.rules }, ctx);
 
 	const missing = fields.filter((field) => !collectionOverview.fields[field]);
 	if (missing.length > 0) throw createFieldsForbiddenError('', collection, missing);
 
 	const allowed = getAllowedFields(ctx, collection);
-
-	if (allowed) {
-		if (!ctx.rules!.read.has(collection)) throw createCollectionForbiddenError('', collection);
-
-		const forbidden = allowed.has('*') ? [] : fields.filter((field) => !allowed.has(field));
-		if (forbidden.length > 0) throw createFieldsForbiddenError('', collection, forbidden);
-	}
+	const forbidden = !allowed || allowed.has('*') ? [] : fields.filter((field) => !allowed.has(field));
+	if (forbidden.length > 0) throw createFieldsForbiddenError('', collection, forbidden);
 
 	const fieldNodes: FieldNode[] = fields.map((field) => ({
 		type: 'field',

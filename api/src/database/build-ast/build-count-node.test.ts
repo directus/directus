@@ -1,4 +1,4 @@
-import { ForbiddenError, InvalidQueryError } from '@directus/errors';
+import { CollectionInactiveError, ForbiddenError, InvalidQueryError } from '@directus/errors';
 import { describe, expect, test } from 'vitest';
 import { rulesFrom, schema } from '../../test-utils/build-ast.js';
 import { buildCountNode } from './build-count-node.js';
@@ -13,6 +13,16 @@ describe('buildCountNode', () => {
 		const node = buildCountNode({ collection: 'articles', filter: null, search: null }, { schema, rules });
 
 		expect(node.cases.map(({ rule }) => rule)).toEqual([{ status: { _eq: 'a' } }, { rating: { _gt: 1 } }]);
+	});
+
+	test('should refuse an inactive collection, with or without a filter', () => {
+		expect(() =>
+			buildCountNode({ collection: 'archive', filter: null, search: null }, { schema, rules: null }),
+		).toThrow(CollectionInactiveError);
+
+		expect(() =>
+			buildCountNode({ collection: 'archive', filter: { title: { _eq: 'a' } }, search: null }, { schema, rules: null }),
+		).toThrow(CollectionInactiveError);
 	});
 
 	test('should check field access on the filter', () => {
