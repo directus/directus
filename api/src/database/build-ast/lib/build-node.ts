@@ -95,16 +95,15 @@ export type ResolvedRelation = {
 	  }
 );
 
-/** A field as the walk finds it, before its node is resolved. CSV export builds its headings from these. */
+/** A field as the walk finds it, before its node is resolved */
 export type FieldTreeNode =
 	| { type: 'field'; name: string; fieldKey: string; guardedBy: number[] }
 	| { type: 'functionField'; name: string; fieldKey: string; guardedBy: number[] }
-	| { type: 'm2o' | 'o2m'; fieldKey: string; relation: Relation; children: FieldTreeNode[]; guardedBy: number[] }
 	| {
-			type: 'a2o';
+			type: 'm2o' | 'o2m' | 'a2o';
 			fieldKey: string;
 			relation: Relation;
-			children: Record<string, FieldTreeNode[]>;
+			nodes: Record<string, ASTNode>;
 			guardedBy: number[];
 	  };
 
@@ -125,18 +124,11 @@ export interface BuildNodeInput {
 
 type CollectionScope = Record<string, string[]>;
 
-/**
- * Walks a node's fields once, in order: expands wildcards, checks each field and builds its children. Returns the
- * resolved node along with its field nodes.
- */
-export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: ASTNode; children: FieldTreeNode[] } {
+/** Builds a node and its nested nodes, walking its fields once, in order */
+export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
 	const { collection, query } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
-
-	const { children: fieldNodes, nodes } = walkFields(ctx, input, {
-		check: true,
-		descend: (childInput) => buildNode(ctx, childInput),
-	});
+	const fieldNodes = walkFields(ctx, input);
 
 	const cases = ctx.rules ? resolveNodeCases(ctx, collection, fieldNodes) : [];
 
@@ -157,7 +149,7 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: AST
 		const relation = {
 			fieldKey: child.fieldKey,
 			foreignKey: child.relation.field,
-			nodes: nodes.get(child)!,
+			nodes: child.nodes,
 			guardedBy: child.guardedBy,
 		};
 
@@ -168,51 +160,20 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: AST
 		);
 	}
 
-	return { node, children: fieldNodes };
+	return node;
 }
 
 /**
- * Builds the field tree for the CSV export headings. Wildcards are expanded and relations pruned by the rules, but
- * fields aren't checked. Only throws for an inactive a2o collection scoped by name.
+ * Turns a node's fields into field nodes, in order: expands wildcards, checks and classifies each field, and builds the
+ * nested nodes of each relation.
  */
-export function buildFieldTree(
-	ctx: BuildContext,
-	input: { collection: string; fields: string[] | null; query: Query },
-): FieldTreeNode[] {
-	const { collection, fields, query } = input;
-
-	if (!fields) return [];
-
-	const walk = (levelInput: BuildNodeInput): FieldTreeNode[] =>
-		walkFields(ctx, levelInput, {
-			check: false,
-			descend: (childInput) => ({ children: walk(childInput), node: null }),
-		}).children;
-
-	return walk({ collection, fields, query, deep: {}, backlink: query.backlink, at: '' });
-}
-
-/**
- * Turns a node's fields into field nodes, in order: expands wildcards, classifies each field and builds nested nodes
- * with `descend`. `check: false` skips the existence, permission, function and inactive-collection checks, except on a
- * scoped a2o collection.
- */
-function walkFields(
-	ctx: BuildContext,
-	input: BuildNodeInput,
-	options: {
-		check: boolean;
-		descend: (input: BuildNodeInput) => { children: FieldTreeNode[]; node: ASTNode | null };
-	},
-): { children: FieldTreeNode[]; nodes: Map<FieldTreeNode, Record<string, ASTNode>> } {
-	const { check, descend } = options;
+function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
 	const { collection, query, at } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
 	const alias = query.alias;
 	const fields = expandWildcards(ctx, input);
 
 	const children: FieldTreeNode[] = [];
-	const nodes = new Map<FieldTreeNode, Record<string, ASTNode>>();
 	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
 	const rootFieldIndex = new Map<string, number>();
 
@@ -249,15 +210,11 @@ function walkFields(
 				);
 
 				if (foundRelation) {
-					if (check) {
-						checkField(ctx, collection, columnName, at);
+					checkField(ctx, collection, columnName, at);
+					assertCollectionActiveWithRules({ collection: foundRelation.collection, rules: ctx.rules }, ctx);
 
-						const countPath = joinPath(at, columnName);
-						assertCollectionActiveWithRules({ collection: foundRelation.collection, rules: ctx.rules }, ctx);
-
-						if (ctx.rules && !ctx.rules.read.has(foundRelation.collection)) {
-							throw createCollectionForbiddenError(countPath, foundRelation.collection);
-						}
+					if (ctx.rules && !ctx.rules.read.has(foundRelation.collection)) {
+						throw createCollectionForbiddenError(joinPath(at, columnName), foundRelation.collection);
 					}
 
 					children[trackRootFieldOrder(fieldKey)] = {
@@ -272,11 +229,9 @@ function walkFields(
 			}
 
 			if (functionName === 'json') {
-				if (check) {
-					const { field } = parseJsonFunction(name);
-					checkField(ctx, collection, field, at);
-					checkFunction(collectionOverview.fields[field]!, 'json');
-				}
+				const { field } = parseJsonFunction(name);
+				checkField(ctx, collection, field, at);
+				checkFunction(collectionOverview.fields[field]!, 'json');
 
 				children[trackRootFieldOrder(fieldKey)] = {
 					type: 'functionField',
@@ -343,11 +298,9 @@ function walkFields(
 			continue;
 		}
 
-		if (check) {
-			const { fieldName, functionName } = parseFilterKey(name);
-			checkField(ctx, collection, fieldName, at);
-			if (functionName) checkFunction(collectionOverview.fields[fieldName]!, functionName);
-		}
+		const { fieldName, functionName } = parseFilterKey(name);
+		checkField(ctx, collection, fieldName, at);
+		if (functionName) checkFunction(collectionOverview.fields[fieldName]!, functionName);
 
 		children[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [] };
 	}
@@ -384,19 +337,17 @@ function walkFields(
 					isCollectionActive(ctx.schema.collections[allowed]) && (ctx.rules === null || ctx.rules.read.has(allowed)),
 			);
 
-			if (check) checkField(ctx, collection, relation.field, at);
-
-			const child: FieldTreeNode = { type: 'a2o', fieldKey, relation, children: {}, guardedBy: [] };
+			checkField(ctx, collection, relation.field, at);
 
 			// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
 			// it's `undefined` when the two collections name their primary keys differently
-			const childNodes: Record<string, ASTNode> = {};
+			const nodes: Record<string, ASTNode> = {};
 
 			for (const scopedCollection of allowedCollections) {
 				const collectionDeep = input.deep?.[`${fieldKey}:${scopedCollection}`];
 				const childQuery = getDeepQuery(collectionDeep || {});
 
-				const built = descend({
+				nodes[scopedCollection] = buildNode(ctx, {
 					collection: scopedCollection,
 					fields: Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [],
 					query: { ...childQuery, alias: isEmpty(childQuery['alias']) ? {} : childQuery['alias'] },
@@ -405,13 +356,9 @@ function walkFields(
 					at: `${childPath}:${scopedCollection}`,
 					parentRelation: relation,
 				});
-
-				child.children[scopedCollection] = built.children;
-				if (built.node) childNodes[scopedCollection] = built.node;
 			}
 
-			children[trackRootFieldOrder(fieldKey)] = child;
-			nodes.set(child, childNodes);
+			children[trackRootFieldOrder(fieldKey)] = { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] };
 			continue;
 		}
 
@@ -420,10 +367,8 @@ function walkFields(
 		// Skip related collections the user can't read
 		if (ctx.rules && !ctx.rules.read.has(relatedCollection)) continue;
 
-		if (check) {
-			checkField(ctx, collection, relationType === 'o2m' ? relation.meta!.one_field! : relation.field, at);
-			assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
-		}
+		checkField(ctx, collection, relationType === 'o2m' ? relation.meta!.one_field! : relation.field, at);
+		assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
 
 		const childQuery: Query = getDeepQuery(input.deep?.[fieldKey] || {});
 
@@ -436,7 +381,7 @@ function walkFields(
 			childQuery.group.unshift(relation.field);
 		}
 
-		const built = descend({
+		const node = buildNode(ctx, {
 			collection: relatedCollection,
 			fields: nestedFields as string[],
 			query: childQuery,
@@ -447,19 +392,19 @@ function walkFields(
 			...(relationType === 'o2m' && { o2m: relation }),
 		});
 
-		const child: FieldTreeNode = { type: relationType, fieldKey, relation, children: built.children, guardedBy: [] };
-
-		children[trackRootFieldOrder(fieldKey)] = child;
-		if (built.node) nodes.set(child, { [relatedCollection]: built.node });
+		children[trackRootFieldOrder(fieldKey)] = {
+			type: relationType,
+			fieldKey,
+			relation,
+			nodes: { [relatedCollection]: node },
+			guardedBy: [],
+		};
 	}
 
 	// Drop plain fields that are also requested as relations
 	const nestedKeys = new Set(children.filter((child) => child.type !== 'field').map((child) => child.fieldKey));
 
-	return {
-		children: children.filter((child) => child.type !== 'field' || !nestedKeys.has(child.fieldKey)),
-		nodes,
-	};
+	return children.filter((child) => child.type !== 'field' || !nestedKeys.has(child.fieldKey));
 }
 
 /**

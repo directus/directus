@@ -55,7 +55,7 @@ export function buildAst(
 		delete query.sort;
 	}
 
-	const { node } = buildNode(ctx, { collection, fields, query, deep, backlink: query.backlink, at: '' });
+	const node = buildNode(ctx, { collection, fields, query, deep, backlink: query.backlink, at: '' });
 
 	node.query.filter = withSystemFilter(ctx, collection, node.query.filter, input.systemQuery);
 
