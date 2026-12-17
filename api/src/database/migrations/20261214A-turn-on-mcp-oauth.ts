@@ -12,17 +12,19 @@ export async function down(knex: Knex): Promise<void> {
 }
 
 async function setDefaults(knex: Knex, value: boolean): Promise<void> {
-	// Oracle rejects restating NOT NULL on a column that already has it (ORA-01442) and keeps it when omitted,
-	// while MySQL's MODIFY would drop it, so only Oracle skips it
-	const restateNotNull = !getHelpers(knex).schema.isOneOfClients(['oracle']);
+	const columns = ['mcp_oauth_enabled', 'mcp_oauth_cimd_enabled'];
+
+	// On Oracle, Knex's alter() restates NOT NULL (ORA-01442) and re-adds the boolean check constraint
+	if (getHelpers(knex).schema.isOneOfClients(['oracle'])) {
+		const defaults = columns.map((column) => knex.raw('?? DEFAULT ?', [column, value ? '1' : '0']).toQuery());
+
+		await knex.raw(`ALTER TABLE ?? MODIFY (${defaults.join(', ')})`, ['directus_settings']);
+		return;
+	}
 
 	await knex.schema.alterTable('directus_settings', (table) => {
-		for (const column of ['mcp_oauth_enabled', 'mcp_oauth_cimd_enabled']) {
-			const builder = table.boolean(column).defaultTo(value);
-
-			if (restateNotNull) builder.notNullable();
-
-			builder.alter();
+		for (const column of columns) {
+			table.boolean(column).defaultTo(value).notNullable().alter();
 		}
 	});
 }
