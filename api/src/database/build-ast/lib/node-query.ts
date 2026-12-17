@@ -1,8 +1,8 @@
-import type { Query, Relation } from '@directus/types';
+import type { Query } from '@directus/types';
 import { isEmpty } from 'lodash-es';
 import type { BuildContext } from '../build-ast.js';
-import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
+import { getSort } from '../utils/get-sort.js';
 import type { BuildNodeInput } from './build-node.js';
 
 /**
@@ -32,40 +32,11 @@ export function childQuery(
 	if (parent.type === 'o2m') {
 		const { relation } = parent;
 
-		if (!query.sort) query.sort = getDefaultSort(ctx, relation.collection, { relation });
+		query.sort = getSort({ collection: relation.collection, sort: query.sort, relation }, ctx);
 
 		// Group by the foreign key first so grouped rows can be nested under their parent
 		if (query.group && query.group[0] !== relation.field) query.group = [relation.field, ...query.group];
 	}
 
 	return { ...query, fields, deep: childDeep, backlink };
-}
-
-/**
- * The default sort: the relation's sort field, else the collection's sort field, else its primary key. Falls back to
- * the first allowed field when that one isn't allowed, and uses the first group field when grouping.
- */
-export function getDefaultSort(
-	ctx: BuildContext,
-	collection: string,
-	{ relation, group }: { relation?: Relation; group?: Query['group'] },
-): string[] | null {
-	const collectionOverview = ctx.schema.collections[collection]!;
-	let sortField: string | null = collectionOverview.sortField ?? collectionOverview.primary;
-
-	if (relation?.meta?.sort_field) sortField = relation.meta.sort_field;
-
-	const allowedFields = getAllowedFields(ctx, collection);
-
-	if (allowedFields) {
-		if (allowedFields.size === 0) {
-			sortField = null;
-		} else if (!allowedFields.has('*') && !allowedFields.has(sortField)) {
-			sortField = allowedFields.values().next().value!;
-		}
-	}
-
-	if (group?.[0]) sortField = group[0];
-
-	return sortField ? [sortField] : null;
 }

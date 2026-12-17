@@ -2,9 +2,9 @@ import type { Query, SchemaOverview } from '@directus/types';
 import { uniq } from 'lodash-es';
 import type { Rules } from '../../permissions/modules/fetch-rules/fetch-rules.js';
 import { type ASTNode, buildNode } from './lib/build-node.js';
-import { getDefaultSort } from './lib/node-query.js';
 import { withSystemFilter } from './lib/resolve-filter.js';
 import { assertQueryable } from './utils/assert-queryable.js';
+import { getSort } from './utils/get-sort.js';
 
 export interface BuildContext {
 	schema: SchemaOverview;
@@ -47,7 +47,7 @@ export function buildAst({ collection, query, systemQuery }: BuildAstOptions, co
 	if (isAggregate && !query.group?.[0]) {
 		delete rootQuery.sort;
 	} else {
-		rootQuery.sort = query.sort ?? getDefaultSort(ctx, collection, { group: query.group });
+		rootQuery.sort = getSort({ collection, sort: query.sort, group: query.group }, ctx);
 	}
 
 	const node = buildNode(ctx, { collection, query: rootQuery, nodePath: '' });
