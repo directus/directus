@@ -25,8 +25,6 @@ const mcpHandler = asyncHandler(async (req, res) => {
 		mcp_oauth_enabled,
 		mcp_allow_deletes,
 		mcp_prompts_collection,
-		mcp_system_prompt,
-		mcp_system_prompt_enabled,
 	} = await settings.readSingleton({
 		fields: [
 			'project_name',
@@ -36,8 +34,6 @@ const mcpHandler = asyncHandler(async (req, res) => {
 			'mcp_oauth_enabled',
 			'mcp_allow_deletes',
 			'mcp_prompts_collection',
-			'mcp_system_prompt',
-			'mcp_system_prompt_enabled',
 		],
 	});
 
@@ -74,8 +70,6 @@ const mcpHandler = asyncHandler(async (req, res) => {
 		},
 		promptsCollection: mcp_prompts_collection,
 		allowDeletes: mcp_allow_deletes,
-		systemPromptEnabled: mcp_system_prompt_enabled,
-		systemPrompt: mcp_system_prompt,
 	});
 
 	await mcp.handleRequest(req, res);

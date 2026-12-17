@@ -12,7 +12,6 @@ import type { MCPOptions } from './types.js';
 const toolMocks = vi.hoisted(() => ({
 	adminHandler: vi.fn(),
 	deleteHandler: vi.fn(),
-	systemHandler: vi.fn(),
 	testHandler: vi.fn(),
 }));
 
@@ -87,15 +86,6 @@ vi.mock('../tools/index.js', async (importOriginal) => {
 				handler: toolMocks.deleteHandler,
 			},
 			{
-				name: 'system-prompt',
-				description: 'System prompt',
-				inputSchema: z.strictObject({}),
-				validateSchema: z.strictObject({ promptOverride: z.string().nullable() }),
-				admin: false,
-				readOnly: true,
-				handler: toolMocks.systemHandler,
-			},
-			{
 				name: 'schema',
 				description: 'Schema tool',
 				inputSchema: z.strictObject({ keys: z.array(z.string()).optional() }),
@@ -153,7 +143,6 @@ beforeEach(() => {
 	toolMocks.testHandler.mockResolvedValue({ type: 'text', data: 'test result' });
 	toolMocks.adminHandler.mockResolvedValue({ type: 'text', data: 'admin result' });
 	toolMocks.deleteHandler.mockResolvedValue({ type: 'text', data: 'deleted' });
-	toolMocks.systemHandler.mockResolvedValue({ type: 'text', data: 'system prompt' });
 });
 
 afterEach(() => {
@@ -284,12 +273,7 @@ describe('mcp server', () => {
 		test('should list individual MCP tools by default', async () => {
 			const { result } = await rpc('tools/list');
 
-			expect(result.tools.map((tool: { name: string }) => tool.name)).toEqual([
-				'test-tool',
-				'delete-tool',
-				'system-prompt',
-				'schema',
-			]);
+			expect(result.tools.map((tool: { name: string }) => tool.name)).toEqual(['test-tool', 'delete-tool', 'schema']);
 
 			expect(result.tools.find((tool: { name: string }) => tool.name === 'test-tool')).toMatchObject({
 				description: 'Full test tool instructions',
@@ -349,15 +333,6 @@ describe('mcp server', () => {
 
 			expect(result.content[0].text).toContain('FORBIDDEN');
 			expect(toolMocks.adminHandler).not.toHaveBeenCalled();
-		});
-
-		test('should return error for calling system-prompt if it is disabled', async () => {
-			mcpOptions = { systemPromptEnabled: false };
-
-			const result = await callTool('system-prompt');
-
-			expect(result.isError).toBe(true);
-			expect(result.content[0].text).toContain("doesn't exist in the toolset");
 		});
 
 		test('should allow admin users to access admin tools', async () => {

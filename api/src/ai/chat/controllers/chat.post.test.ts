@@ -329,7 +329,6 @@ describe('aiChatPostHandler', () => {
 				chatRequestTools: tools,
 				accountability: mockReq.accountability,
 				schema: mockReq.schema,
-				systemPrompt: null,
 			});
 		});
 	});

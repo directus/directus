@@ -74,7 +74,6 @@ beforeEach(() => {
 		project_id: 'test-project-id',
 		mcp_enabled: true,
 		mcp_allow_deletes: false,
-		mcp_system_prompt_enabled: true,
 		visual_editor_urls: 2,
 		ai_openai_api_key: false,
 		ai_anthropic_api_key: false,
@@ -209,7 +208,6 @@ test('Runs and returns settings', async () => {
 	expect(report.project_id).toBe(mockSettings.project_id);
 	expect(report.mcp_enabled).toBe(mockSettings.mcp_enabled);
 	expect(report.mcp_allow_deletes).toBe(mockSettings.mcp_allow_deletes);
-	expect(report.mcp_system_prompt_enabled).toBe(mockSettings.mcp_system_prompt_enabled);
 	expect(report.visual_editor_urls).toBe(mockSettings.visual_editor_urls);
 });
 

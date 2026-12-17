@@ -105,11 +105,6 @@ export interface TelemetryReport {
 	mcp_allow_deletes: boolean;
 
 	/**
-	 * Whether the project has enabled MCP system prompt
-	 */
-	mcp_system_prompt_enabled: boolean;
-
-	/**
 	 * Number of Visual Editor URLs configured in the system
 	 */
 	visual_editor_urls: number;
