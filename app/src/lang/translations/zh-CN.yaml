@@ -1921,11 +1921,6 @@ fields:
       - 允许通过MCP工具删除条目、文件、流程、字段、关系以及模型。<strong>注意：这可能导致数据丢失。</strong>出于安全考虑，默认为禁用。
     mcp_prompts_collection: AI 提示词集合
     mcp_prompts_collection_note: '选择一个集合，用于存储可供 AI 交互使用的<a href="https://directus.com/docs/guides/ai/mcp/prompts" target="_blank">提示词模板</a>。'
-    mcp_system_prompt_divider: 系统提示配置
-    mcp_system_prompt_enabled: 使用系统提示
-    mcp_system_prompt_enabled_note: "使用<a href='https://directus.com/docs/guides/ai/mcp#system-prompt' target='_blank'>默认系统提示词</a>来指导大型语言模型LLM的行为。禁用后可以移除或使用下方您自己的提示词覆盖。"
-    mcp_system_prompt: 自定义系统提示
-    mcp_system_prompt_note: '自定义系统提示替换默认值。留空则使用默认值(如果已启用)。'
     mcp_oauth_enabled: 'OAuth 已启用'
     mcp_oauth_enabled_note: '允许 MCP 客户端通过 OAuth 2.1 验证'
     mcp_oauth_dcr_enabled: '动态客户端注册'
