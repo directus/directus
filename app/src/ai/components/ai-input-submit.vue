@@ -23,16 +23,10 @@ const isStopAllowed = computed(() => props.canStop ?? true);
 
 const { t } = useI18n();
 
-const label = computed(() => {
-	if (isBusy.value) return t('aria.stop_response');
-	if (props.status === 'error') return t('retry');
-	return t('aria.send_message');
-});
-
-const icon = computed(() => {
-	if (isBusy.value) return 'stop_circle';
-	if (props.status === 'error') return 'replay';
-	return 'arrow_upward';
+const action = computed(() => {
+	if (isBusy.value) return { icon: 'stop_circle', label: t('aria.stop_response') };
+	if (props.status === 'error') return { icon: 'replay', label: t('retry') };
+	return { icon: 'arrow_upward', label: t('aria.send_message') };
 });
 
 const isDisabled = computed(() => {
@@ -59,9 +53,9 @@ const handleClick = () => {
 		x-small
 		:danger="props.status === 'error'"
 		icon
-		:aria-label="label"
+		:aria-label="action.label"
 		@click="handleClick"
 	>
-		<VIcon :name="icon" />
+		<VIcon :name="action.icon" />
 	</VButton>
 </template>

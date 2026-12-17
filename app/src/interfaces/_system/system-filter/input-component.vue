@@ -142,7 +142,6 @@ defineExpose({
 		clickable
 		class="preview"
 		small
-		:aria-label="$t('aria.toggle_value')"
 		@click="$emit('input', !value)"
 	/>
 	<input
