@@ -543,7 +543,7 @@ export async function postMcpToolsList(accessToken: string, apiUrl = baseUrl): P
 		},
 		{
 			headers: {
-				Accept: 'application/json',
+				Accept: 'application/json, text/event-stream',
 				Authorization: `Bearer ${accessToken}`,
 			},
 		},
@@ -561,7 +561,7 @@ export async function postMcpToolsListWithQueryToken(accessToken: string, apiUrl
 		},
 		{
 			headers: {
-				Accept: 'application/json',
+				Accept: 'application/json, text/event-stream',
 			},
 		},
 		apiUrl,
