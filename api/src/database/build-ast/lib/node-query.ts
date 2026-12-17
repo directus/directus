@@ -1,33 +1,9 @@
 import type { Query, Relation } from '@directus/types';
-import { isEmpty, uniq } from 'lodash-es';
+import { isEmpty } from 'lodash-es';
 import type { BuildContext } from '../build-ast.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
 import type { BuildNodeInput } from './build-node.js';
-
-/**
- * The root node's query, with its defaults: `fields` default to `*`, an aggregate empties them and a group replaces
- * them, and the default sort applies unless an aggregate without a group returns a single row.
- */
-export function rootQuery(ctx: BuildContext, collection: string, query: Query): Query & { fields: string[] } {
-	const isAggregate = Object.keys(query.aggregate || {}).length > 0;
-	let fields = query.fields ?? ['*'];
-
-	// Aggregates can't be mixed with regular fields, and a group replaces the requested fields
-	if (isAggregate) fields = [];
-	if (query.group) fields = query.group;
-
-	const root: Query & { fields: string[] } = { ...query, fields: uniq(fields) };
-
-	// An aggregate without a group returns a single row, so the sort is ignored
-	if (isAggregate && !query.group?.[0]) {
-		delete root.sort;
-	} else {
-		root.sort = query.sort ?? getDefaultSort(ctx, collection, { group: query.group });
-	}
-
-	return root;
-}
 
 /**
  * A nested node's query, from the parent query's `deep` entry for it (`field:collection` for an a2o). An o2m child gets
@@ -69,7 +45,7 @@ export function childQuery(
  * The default sort: the relation's sort field, else the collection's sort field, else its primary key. Falls back to
  * the first allowed field when that one isn't allowed, and uses the first group field when grouping.
  */
-function getDefaultSort(
+export function getDefaultSort(
 	ctx: BuildContext,
 	collection: string,
 	{ relation, group }: { relation?: Relation; group?: Query['group'] },

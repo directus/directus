@@ -74,17 +74,12 @@ describe('buildAst', () => {
 		);
 	});
 
-	test('should apply the default limit, the default sort and the aggregate rules', () => {
+	test('should apply the default limit and sort', () => {
 		const rules = rulesFrom([{ collection: 'articles' }]);
 		const root = buildAst({ collection: 'articles', query: {} }, { schema, rules });
 
 		expect(root.query.limit).toBe(Number(useEnv()['QUERY_LIMIT_DEFAULT']));
 		expect(root.query.sort?.map(({ raw }) => raw)).toEqual(['id']);
-
-		const aggregated = buildAst({ collection: 'articles', query: { aggregate: { count: ['*'] } } }, { schema, rules });
-
-		expect(aggregated.query.sort).toBeNull();
-		expect(aggregated.columns).toEqual([]);
 	});
 
 	test('should not mutate the query', () => {
@@ -268,6 +263,31 @@ describe('buildAst', () => {
 				path: expect.objectContaining({ field: expect.objectContaining({ field: 'id' }), hops: [] }),
 			},
 		]);
+	});
+
+	test('should de-duplicate the requested fields', () => {
+		const root = buildAst({ collection: 'articles', query: { fields: ['title', 'title'] } }, { schema, rules: null });
+
+		expect(root.outputPaths).toEqual([['title']]);
+	});
+
+	test('should replace the fields with the group and sort by its first field', () => {
+		const root = buildAst(
+			{ collection: 'articles', query: { fields: ['title'], group: ['status'], aggregate: { count: ['*'] } } },
+			{ schema, rules: null },
+		);
+
+		expect(root.outputPaths).toEqual([['status'], ['count']]);
+		expect(root.query.sort?.map(({ raw }) => raw)).toEqual(['status']);
+	});
+
+	test('should drop the fields and the sort of an aggregate without a group, leaving the query unchanged', () => {
+		const query: Query = { fields: ['title'], sort: ['title'], aggregate: { count: ['*'] } };
+		const root = buildAst({ collection: 'articles', query }, { schema, rules: null });
+
+		expect(root.columns).toEqual([]);
+		expect(root.query.sort).toBeNull();
+		expect(query).toEqual({ fields: ['title'], sort: ['title'], aggregate: { count: ['*'] } });
 	});
 
 	test('should check a nested deep filter', () => {

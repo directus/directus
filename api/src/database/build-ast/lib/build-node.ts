@@ -110,7 +110,7 @@ type ColumnFieldNode = Extract<ClassifiedField, { type: 'field' | 'json' | 'coun
 export interface BuildNodeInput {
 	/** The collection the node reads */
 	collection: string;
-	/** The node's query, with its defaults (see `rootQuery` and `childQuery`) */
+	/** The node's query, with its defaults (see `buildAst` and `childQuery`) */
 	query: Query & { fields: string[] };
 	/** The node's full path, by field name rather than alias (e.g. `''` for the root, `author.comments`, `item:pages`) */
 	nodePath: string;
