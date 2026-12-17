@@ -110,6 +110,31 @@ describe('buildAst', () => {
 		).toThrow(CollectionInactiveError);
 	});
 
+	test.each([
+		{ name: 'missing', scope: 'missing' },
+		{ name: 'unreadable', scope: 'pages' },
+		{ name: 'inactive and unreadable', scope: 'archive' },
+	])('should refuse an explicitly scoped a2o collection that is $name as forbidden', ({ scope }) => {
+		const rules = rulesFrom([{ collection: 'articles' }]);
+
+		expect(() =>
+			buildAst({ collection: 'articles', query: { fields: [`item:${scope}.id`] } }, { schema, rules }),
+		).toThrow(createCollectionForbiddenError(`item:${scope}`, scope));
+	});
+
+	test('should refuse an explicitly scoped collection outside the a2o allowed collections as forbidden, even for admins', () => {
+		expect(() =>
+			buildAst({ collection: 'articles', query: { fields: ['item:users.id'] } }, { schema, rules: null }),
+		).toThrow(createCollectionForbiddenError('item:users', 'users'));
+	});
+
+	test('should leave out the a2o collections a scoped query does not name when they are inactive or unreadable', () => {
+		const rules = rulesFrom([{ collection: 'articles' }, { collection: 'pages' }]);
+		const root = buildAst({ collection: 'articles', query: { fields: ['item:pages.title'] } }, { schema, rules });
+
+		expect(Object.keys(root.relations[0]!.nodes)).toEqual(['pages']);
+	});
+
 	test('should limit a2o nodes to active collections with rules', () => {
 		const rules = rulesFrom([{ collection: 'articles' }, { collection: 'pages' }]);
 		const root = buildAst({ collection: 'articles', query: { fields: ['item.*'] } }, { schema, rules });

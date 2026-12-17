@@ -1,7 +1,7 @@
 import { ForbiddenError, InvalidQueryError } from '@directus/errors';
 import { describe, expect, test } from 'vitest';
 import type { Rules } from '../../../permissions/modules/fetch-rules/fetch-rules.js';
-import { createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
+import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import { rulesFrom, schema } from '../../../test-utils/build-ast.js';
 import type { BuildContext } from '../build-ast.js';
 import { resolvePath } from './resolve-path.js';
@@ -41,6 +41,18 @@ describe('resolvePath', () => {
 		['system', new InvalidQueryError({ reason: 'Invalid filter key "nope" on "users"' })],
 	] as const)('should throw the existence error of %s mode', (mode, error) => {
 		expect(() => resolvePath(admin, 'articles', ['author', 'nope'], mode, '')).toThrow(error);
+	});
+
+	test('should refuse an a2o scope outside the allowed collections as forbidden in user mode, even for admins', () => {
+		expect(() => resolvePath(admin, 'articles', ['item:users', 'name'], 'user', '')).toThrow(
+			createCollectionForbiddenError('item:users', 'users'),
+		);
+	});
+
+	test('should keep an a2o scope outside the allowed collections in system mode', () => {
+		expect(resolvePath(admin, 'articles', ['item:users', 'name'], 'system', '').hops).toMatchObject([
+			{ type: 'a2o', to: 'users' },
+		]);
 	});
 
 	test('should refuse a non-relational hop whatever the data', () => {

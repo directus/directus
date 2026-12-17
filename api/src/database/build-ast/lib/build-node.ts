@@ -9,6 +9,7 @@ import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
+import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
 import { findRelation } from '../utils/find-relation.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { isRelationTraversable } from '../utils/is-relation-traversable.js';
@@ -318,7 +319,10 @@ function buildRelatedField(
 	return { type: relationType, fieldKey, relation, nodes: { [relatedCollection]: node }, guardedBy: [] };
 }
 
-/** Builds an a2o field and a node per active, readable allowed collection, requested or not */
+/**
+ * Builds an a2o field and a node per active, readable allowed collection, requested or not. A collection the query
+ * scopes explicitly must be queryable; the others are left out when they are missing, inactive or unreadable.
+ */
 function buildA2oField(
 	ctx: BuildContext,
 	input: BuildNodeInput,
@@ -328,11 +332,16 @@ function buildA2oField(
 ): FieldNode {
 	const { collection, query, nodePath } = input;
 	const parent = { relation, type: 'a2o' as const };
+	const fieldPath = joinPath(nodePath, relation.field);
+
+	assertQueryable({ collection, field: relation.field, nodePath }, ctx);
 
 	if (!Array.isArray(nestedFields)) {
 		for (const scopedCollection of Object.keys(nestedFields)) {
-			if (scopedCollection in ctx.schema.collections === false) continue;
-			assertCollectionActiveWithRules({ collection: scopedCollection, rules: ctx.rules }, ctx);
+			const scopePath = `${fieldPath}:${scopedCollection}`;
+
+			assertScopeAllowed({ relation, collection: scopedCollection, nodePath: scopePath });
+			assertQueryable({ collection: scopedCollection, nodePath: scopePath }, ctx);
 		}
 	}
 
@@ -340,8 +349,6 @@ function buildA2oField(
 		(allowed) =>
 			isCollectionActive(ctx.schema.collections[allowed]) && (ctx.rules === null || ctx.rules.read.has(allowed)),
 	);
-
-	assertQueryable({ collection, field: relation.field, nodePath }, ctx);
 
 	// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
 	// it's `undefined` when the two collections name their primary keys differently
@@ -353,7 +360,7 @@ function buildA2oField(
 		nodes[scopedCollection] = buildNode(ctx, {
 			collection: scopedCollection,
 			query: childQuery(ctx, query, `${fieldKey}:${scopedCollection}`, parent, fields),
-			nodePath: `${joinPath(nodePath, relation.field)}:${scopedCollection}`,
+			nodePath: `${fieldPath}:${scopedCollection}`,
 			parent,
 		});
 	}

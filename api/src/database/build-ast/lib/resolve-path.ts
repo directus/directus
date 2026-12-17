@@ -7,6 +7,7 @@ import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
+import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
 import { findRelation } from '../utils/find-relation.js';
 import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-cases.js';
 
@@ -104,6 +105,11 @@ export function resolvePath(
 
 			if (!hop) {
 				throw new InvalidQueryError({ reason: `"${current}.${fieldPart}" is not a relational field` });
+			}
+
+			// Rules and system filters keep a scope outside the allowed collections, which matches nothing
+			if (mode === 'user' && hop.type === 'a2o') {
+				assertScopeAllowed({ relation: hop.relation, collection: hop.to, nodePath: pathAt(index + 1) });
 			}
 
 			checkHopTarget(ctx, hop.to, mode, pathAt(index + 1));
