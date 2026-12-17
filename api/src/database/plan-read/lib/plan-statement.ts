@@ -2,7 +2,7 @@ import type { Query } from '@directus/types';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import type { ASTNode, ResolvedColumn, ResolvedRelation } from '../../build-ast/lib/build-node.js';
 import type { ResolvedFilterEntry } from '../../build-ast/lib/resolve-filter.js';
-import type { ResolvedSort } from '../../build-ast/lib/resolve-query.js';
+import type { ResolvedSort } from '../../build-ast/lib/resolve-sort.js';
 import { generateQueryAlias } from './generate-alias.js';
 import {
 	createJoinScope,
