@@ -57,7 +57,6 @@ const userStore = useUserStore();
 const attrs = useAttrs();
 const root = useTemplateRef<HTMLElement>('root');
 
-// A clickable icon with no label and no tooltip still needs a name, and the icon name is the only text there is
 const fallbackLabel = computed(() => {
 	if (!props.clickable || !props.name || attrs['aria-label'] || attrs['aria-labelledby']) return undefined;
 	return props.name.replace(/_/g, ' ');

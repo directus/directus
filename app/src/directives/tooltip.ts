@@ -272,7 +272,6 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 		closeTooltip();
 	};
 
-	// An icon-only control has no text, so the tooltip is the only name it can get
 	const syncName = () => {
 		if (named) {
 			if (named.control.getAttribute('aria-label') !== content) named.control.setAttribute('aria-label', content);

@@ -384,7 +384,7 @@ describe('Tooltip directive', () => {
 		}
 	});
 
-	it('does not name a control that opted out or belongs to a nested tooltip host', () => {
+	it('does not name a control that opted out', () => {
 		const element = mount('<div><button data-no-tooltip></button></div>');
 
 		expect(element.querySelector('button')!.hasAttribute('aria-label')).toBe(false);
