@@ -91,6 +91,8 @@ export const schema = defineTool<z.infer<typeof SchemaValidateSchema>, z.infer<t
 	annotations: {
 		title: 'Directus - Schema',
 		readOnlyHint: true,
+		destructiveHint: false,
+		openWorldHint: false,
 	},
 	inputSchema: SchemaInputSchema,
 	validateSchema: SchemaValidateSchema,

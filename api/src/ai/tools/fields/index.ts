@@ -87,7 +87,9 @@ export const fields = defineTool<z.infer<typeof FieldsValidateSchema>, z.infer<t
 	keywords: ['columns', 'properties', 'field types', 'interfaces', 'aliases', 'database fields'],
 	annotations: {
 		title: 'Directus - Fields',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: FieldsInputSchema,
 	validateSchema: FieldsValidateSchema,

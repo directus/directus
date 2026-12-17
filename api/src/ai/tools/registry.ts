@@ -345,6 +345,9 @@ const searchRootTool: RootTool = {
 	inputSchema: SearchInputSchema,
 	validateSchema: SearchValidateSchema,
 	readOnly: true,
+	annotations: {
+		openWorldHint: false,
+	},
 };
 
 const executeRootTool: RootTool = {
