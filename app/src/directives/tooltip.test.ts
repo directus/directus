@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DirectiveBinding, ObjectDirective } from 'vue';
 import Tooltip, {
+	FALLBACK_LABEL_ATTRIBUTE,
 	getGlobalTooltip,
 	isDisabled,
 	isSameTooltipValue,
@@ -347,6 +348,79 @@ describe('Tooltip directive', () => {
 
 		expect(getGlobalTooltip().state.open).toBe(false);
 		expect(optedOut.hasAttribute('aria-describedby')).toBe(false);
+	});
+
+	it('names an icon-only control instead of describing it', () => {
+		const button = mount('<button><i data-icon="save"></i></button>');
+
+		expect(button.getAttribute('aria-label')).toBe('Save');
+
+		focus(button);
+
+		expect(button.hasAttribute('aria-describedby')).toBe(false);
+		expect(getGlobalTooltip().state.open).toBe(true);
+	});
+
+	it('names the only icon-only control inside a wrapper', () => {
+		const element = mount('<div><a href="/users"><i data-icon="people_alt"></i></a></div>', 'Users');
+
+		expect(element.querySelector('a')!.getAttribute('aria-label')).toBe('Users');
+		expect(element.hasAttribute('aria-label')).toBe(false);
+	});
+
+	it('does not name a control that has text or its own label', () => {
+		const withText = mount('<button>Save</button>');
+		const withLabel = mount('<button aria-label="Store"><i data-icon="save"></i></button>');
+
+		expect(withText.hasAttribute('aria-label')).toBe(false);
+		expect(withLabel.getAttribute('aria-label')).toBe('Store');
+	});
+
+	it('does not name a control when the wrapper has more than one', () => {
+		const element = mount('<div><button></button><button></button></div>');
+
+		for (const button of element.querySelectorAll('button')) {
+			expect(button.hasAttribute('aria-label')).toBe(false);
+		}
+	});
+
+	it('does not name a control that opted out or belongs to a nested tooltip host', () => {
+		const element = mount('<div><button data-no-tooltip></button></div>');
+
+		expect(element.querySelector('button')!.hasAttribute('aria-label')).toBe(false);
+	});
+
+	it('replaces a fallback label and puts it back on unmount', () => {
+		const button = createElement(`<button aria-label="more vert" ${FALLBACK_LABEL_ATTRIBUTE}></button>`);
+		document.body.append(button);
+		directive.beforeMount!(button, makeBinding({ value: 'Options' }), null!, null);
+
+		expect(button.getAttribute('aria-label')).toBe('Options');
+		expect(button.hasAttribute(FALLBACK_LABEL_ATTRIBUTE)).toBe(false);
+
+		directive.unmounted!(button, makeBinding(), null!, null);
+
+		expect(button.getAttribute('aria-label')).toBe('more vert');
+		expect(button.hasAttribute(FALLBACK_LABEL_ATTRIBUTE)).toBe(true);
+		button.remove();
+	});
+
+	it('removes the name it gave on unmount', () => {
+		const button = createElement('<button></button>');
+		document.body.append(button);
+		directive.beforeMount!(button, makeBinding({ value: 'Options' }), null!, null);
+		directive.unmounted!(button, makeBinding(), null!, null);
+
+		expect(button.hasAttribute('aria-label')).toBe(false);
+		button.remove();
+	});
+
+	it('names a control that a re-render adds later', () => {
+		const element = mount('<div></div>');
+		element.innerHTML = '<button></button>';
+		directive.updated!(element, makeBinding({ value: 'Save', oldValue: 'Save' }), null!, null!);
+
+		expect(element.querySelector('button')!.getAttribute('aria-label')).toBe('Save');
 	});
 
 	it('preserves an existing aria-describedby on the control', () => {

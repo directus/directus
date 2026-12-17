@@ -173,6 +173,7 @@ const newTranslationDefaults = computed(() => {
 					<template #append>
 						<VIcon
 							name="translate"
+							:aria-label="$t('translations')"
 							class="translate-icon"
 							:class="{ active }"
 							clickable

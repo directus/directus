@@ -3,11 +3,12 @@ import { useSizeClass } from '@directus/composables';
 import { isIn } from '@directus/utils';
 import type { IconName } from '@fortawesome/fontawesome-svg-core';
 import { camelCase, upperFirst } from 'lodash-es';
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, onMounted, useAttrs, useTemplateRef } from 'vue';
 import { RTL_REVERSE_ICONS } from '../../constants/text-direction';
 import { components } from './custom-icons';
 import { isKnownIcon } from './known-icons';
 import { socialIcons } from './social-icons';
+import { FALLBACK_LABEL_ATTRIBUTE } from '@/directives/tooltip';
 import { useUserStore } from '@/stores/user';
 
 const SocialIcon = defineAsyncComponent(() => import('./social-icon.vue'));
@@ -53,6 +54,26 @@ const props = withDefaults(
 const emit = defineEmits(['click']);
 
 const userStore = useUserStore();
+const attrs = useAttrs();
+const root = useTemplateRef<HTMLElement>('root');
+
+// A clickable icon with no label and no tooltip still needs a name, and the icon name is the only text there is
+const fallbackLabel = computed(() => {
+	if (!props.clickable || !props.name || attrs['aria-label'] || attrs['aria-labelledby']) return undefined;
+	return props.name.replace(/_/g, ' ');
+});
+
+onMounted(() => {
+	if (!import.meta.env.DEV || import.meta.env.MODE === 'test') return;
+
+	if (root.value?.hasAttribute(FALLBACK_LABEL_ATTRIBUTE)) {
+		// eslint-disable-next-line no-console
+		console.warn(
+			`[v-icon] The clickable icon "${props.name}" has no accessible name. Add an aria-label or a tooltip.`,
+			root.value,
+		);
+	}
+});
 
 const sizeClass = computed<string | null>(() => {
 	if (props.sup) return 'sup';
@@ -86,6 +107,9 @@ function emitClick(event: MouseEvent) {
 <template>
 	<component
 		:is="clickable ? 'button' : 'span'"
+		ref="root"
+		:aria-label="fallbackLabel"
+		v-bind="{ [FALLBACK_LABEL_ATTRIBUTE]: fallbackLabel === undefined ? undefined : '' }"
 		:type="clickable ? 'button' : undefined"
 		class="v-icon"
 		:class="[sizeClass, { 'has-click': !disabled && clickable, left, right, mirrored }]"
@@ -93,9 +117,9 @@ function emitClick(event: MouseEvent) {
 		:style="{ '--v-icon-color': color }"
 		@click="emitClick"
 	>
-		<component :is="customIconName" v-if="customIconName" class="custom-icon-svg" />
+		<component :is="customIconName" v-if="customIconName" class="custom-icon-svg" aria-hidden="true" />
 		<SocialIcon v-else-if="socialIconName" :name="socialIconName" />
-		<i v-else-if="materialIconName" :class="{ filled }" :data-icon="materialIconName"></i>
+		<i v-else-if="materialIconName" :class="{ filled }" :data-icon="materialIconName" aria-hidden="true"></i>
 	</component>
 </template>
 

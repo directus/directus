@@ -148,6 +148,7 @@ function emitValue() {
 				v-tooltip.bottom="!active && !disabled && $t('search')"
 				name="search"
 				class="icon-search"
+				:aria-label="$t('search')"
 				:disabled
 				:clickable="!active"
 				@click="input?.focus()"
@@ -196,6 +197,7 @@ function emitValue() {
 						clickable
 						class="icon-filter"
 						name="filter_list"
+						:aria-label="$t('filter')"
 						:disabled
 						@click="toggleFilter"
 					/>

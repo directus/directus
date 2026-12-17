@@ -358,6 +358,7 @@ function useColor() {
 									? 'none'
 									: 'var(--theme--border-width) solid var(--theme--form--field--input--border-color)',
 						}"
+						:aria-label="$t('aria.pick_color')"
 						:disabled
 						@click="activateColorPicker"
 					>
@@ -369,7 +370,7 @@ function useColor() {
 					<div v-if="!nonEditable" class="item-actions">
 						<VRemove v-if="isValidColor" deselect :disabled @action="unsetColor" />
 
-						<VIcon v-else name="palette" clickable :disabled @click="toggle" />
+						<VIcon v-else name="palette" clickable :aria-label="$t('aria.pick_color')" :disabled @click="toggle" />
 					</div>
 				</template>
 			</VInput>

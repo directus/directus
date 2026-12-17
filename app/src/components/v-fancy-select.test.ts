@@ -2,9 +2,11 @@ import { mount } from '@vue/test-utils';
 import { expect, test } from 'vitest';
 import VFancySelect, { FancySelectItem } from './v-fancy-select.vue';
 import { GlobalMountOptions } from '@/__utils__/types';
+import { i18n } from '@/lang';
 
 const global: GlobalMountOptions = {
 	stubs: ['v-icon', 'v-divider'],
+	plugins: [i18n],
 };
 
 const items: FancySelectItem[] = [

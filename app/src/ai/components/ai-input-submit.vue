@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import type { AiStatus } from './ai-message-list.vue';
 import VButton from '@/components/v-button.vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
@@ -19,6 +20,14 @@ const emits = defineEmits<{
 
 const isBusy = computed(() => props.isProcessing || props.status === 'streaming' || props.status === 'submitted');
 const isStopAllowed = computed(() => props.canStop ?? true);
+
+const { t } = useI18n();
+
+const label = computed(() => {
+	if (isBusy.value) return t('aria.stop_response');
+	if (props.status === 'error') return t('retry');
+	return t('aria.send_message');
+});
 
 const icon = computed(() => {
 	if (isBusy.value) return 'stop_circle';
@@ -50,6 +59,7 @@ const handleClick = () => {
 		x-small
 		:danger="props.status === 'error'"
 		icon
+		:aria-label="label"
 		@click="handleClick"
 	>
 		<VIcon :name="icon" />

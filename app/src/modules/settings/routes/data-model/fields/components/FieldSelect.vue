@@ -316,6 +316,7 @@ const tFieldType = (type: string) => t(type === 'geometry' ? 'geometry.All' : ty
 
 						<RouterLink
 							v-if="showRelatedCollectionLink"
+							:aria-label="$t('aria.open_collection', { collection: relatedCollectionInfo!.relatedCollection })"
 							:to="{ name: 'settings-fields', params: { collection: relatedCollectionInfo!.relatedCollection } }"
 						>
 							<VIcon name="open_in_new" class="link-icon" small />

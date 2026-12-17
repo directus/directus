@@ -363,6 +363,7 @@ function useInlineWarning() {
 					:class="{ disabled: !isStepUpAllowed }"
 					name="keyboard_arrow_up"
 					class="step-up"
+					:aria-label="t('aria.increase_value')"
 					tabindex="-1"
 					clickable
 					:disabled="!isStepUpAllowed"
@@ -372,6 +373,7 @@ function useInlineWarning() {
 					:class="{ disabled: !isStepDownAllowed }"
 					name="keyboard_arrow_down"
 					class="step-down"
+					:aria-label="t('aria.decrease_value')"
 					tabindex="-1"
 					clickable
 					:disabled="!isStepDownAllowed"

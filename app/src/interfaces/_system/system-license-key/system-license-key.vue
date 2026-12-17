@@ -134,6 +134,7 @@ onMounted(() => {
 					:name="isLicenseKeyMasked ? 'lock' : 'lock_open'"
 					class="lock-icon"
 					:clickable="isLicenseKeyMasked"
+					:aria-label="isLicenseKeyMasked ? $t('edit') : undefined"
 					@click="unlock"
 				/>
 			</template>

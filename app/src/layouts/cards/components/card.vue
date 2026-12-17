@@ -106,7 +106,13 @@ function handleClick(event: MouseEvent | KeyboardEvent) {
 		@keydown.self.enter.prevent="handleClick($event)"
 		@keydown.self.space.prevent="handleClick($event)"
 	>
-		<VIcon class="selector" :name="selectionIcon" clickable @click.stop="toggleSelection" />
+		<VIcon
+			class="selector"
+			:name="selectionIcon"
+			clickable
+			:aria-label="$t('select_item')"
+			@click.stop="toggleSelection"
+		/>
 		<div class="header">
 			<div class="selection-fade"></div>
 			<VSkeletonLoader v-if="loading" />
