@@ -46,7 +46,7 @@ describe('resolveFilter', () => {
 		);
 
 		expect(resolveFilter(admin, 'articles', { rating: { _eq: '5' } } as Filter, 'user', '')).toMatchObject([
-			{ kind: 'condition', operator: '_eq', value: 5 },
+			{ kind: 'conditional', operator: '_eq', value: 5 },
 		]);
 	});
 
@@ -56,7 +56,7 @@ describe('resolveFilter', () => {
 		);
 
 		expect(resolveFilter(admin, 'articles', { title: { _neq: 'a', _nnull: true } }, 'user', '')).toEqual([
-			expect.objectContaining({ kind: 'condition', operator: '_neq' }),
+			expect.objectContaining({ kind: 'conditional', operator: '_neq' }),
 		]);
 	});
 
@@ -65,8 +65,12 @@ describe('resolveFilter', () => {
 			resolveFilter(admin, 'articles', { _or: [{ title: {} }, { author: { _and: [] } }] } as Filter, 'user', ''),
 		).toEqual([
 			{
-				kind: 'or',
-				children: [[{ kind: 'and', children: [] }], [{ kind: 'and', children: [] }]],
+				kind: 'logical',
+				operator: '_or',
+				filters: [
+					[{ kind: 'logical', operator: '_and', filters: [] }],
+					[{ kind: 'logical', operator: '_and', filters: [] }],
+				],
 			},
 		]);
 	});

@@ -189,11 +189,11 @@ function planKeyedFilter(scope: JoinScope, node: ASTNode, linkColumn: string): R
 		? planExpr(scope.source.alias, scope.source.collection, { field: info, fn: null })
 		: { kind: 'ref', ref: { table: scope.source.alias, column: linkColumn } };
 
-	const index = filter.findIndex((entry) => entry.kind === 'condition' && entry.path.parts[0] === linkColumn);
+	const index = filter.findIndex((entry) => entry.kind === 'conditional' && entry.path.parts[0] === linkColumn);
 
 	if (index === -1) return [...planFilter(scope, filter), { kind: 'keys', slot: 0, expr, merge: null }];
 
-	const entry = filter[index] as Extract<ResolvedFilterEntry, { kind: 'condition' }>;
+	const entry = filter[index] as Extract<ResolvedFilterEntry, { kind: 'conditional' }>;
 
 	// TODO the user's condition on the link column and the parent keys share one entry, so one of them is lost: a merged
 	// `_in` drops user values past the key count, and any other operator drops the keys. Both should be ANDed instead.

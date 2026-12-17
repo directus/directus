@@ -62,7 +62,9 @@ describe('buildFlagsNode', () => {
 			},
 		);
 
-		expect(node.query.filter).toEqual([expect.objectContaining({ kind: 'condition', operator: '_in', value: [1, 2] })]);
+		expect(node.query.filter).toEqual([
+			expect.objectContaining({ kind: 'conditional', operator: '_in', value: [1, 2] }),
+		]);
 
 		expect(node.query.limit).toBe(2);
 		expect(node.columns[0]!.guardedBy).toEqual([0]);

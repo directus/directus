@@ -202,8 +202,8 @@ describe('buildAst', () => {
 		);
 
 		expect(root.query.filter).toEqual([
-			expect.objectContaining({ kind: 'condition', operator: '_eq', value: 1 }),
-			expect.objectContaining({ kind: 'condition', operator: '_eq', value: 'a' }),
+			expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 1 }),
+			expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 'a' }),
 		]);
 
 		expect(() =>

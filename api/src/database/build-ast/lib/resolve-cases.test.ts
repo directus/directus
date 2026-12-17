@@ -135,7 +135,7 @@ describe('resolveCases', () => {
 				rule: { 'item:archive': { title: { _eq: 'a' } } },
 				filter: [
 					{
-						kind: 'condition',
+						kind: 'conditional',
 						path: expect.objectContaining({ parts: ['item:archive', 'title'] }),
 						operator: '_eq',
 						value: 'a',

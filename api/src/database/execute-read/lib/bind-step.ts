@@ -35,14 +35,14 @@ export function bindStep(step: ReadStep, keys: unknown[], batch: number): ReadPa
 	}
 }
 
-/** Finds the parent keys entry, which cases may have wrapped in an `and` group */
+/** Finds the parent keys entry, which cases may have wrapped in an `_and` group */
 function findKeys(where: ReadWhere): Extract<ReadWhereEntry, { kind: 'keys' }> | null {
 	for (const entry of where) {
 		if (entry.kind === 'keys') return entry;
 
-		if (entry.kind === 'and' || entry.kind === 'or') {
-			for (const child of entry.children) {
-				const found = findKeys(child);
+		if (entry.kind === 'logical') {
+			for (const subFilter of entry.filters) {
+				const found = findKeys(subFilter);
 				if (found) return found;
 			}
 		}

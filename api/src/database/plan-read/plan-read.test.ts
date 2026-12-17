@@ -81,7 +81,9 @@ describe('planRead', () => {
 			},
 		]);
 
-		expect(root.statement.where).toEqual([{ kind: 'condition', expr: column(alias, 'id'), operator: '_eq', value: 1 }]);
+		expect(root.statement.where).toEqual([
+			{ kind: 'conditional', expr: column(alias, 'id'), operator: '_eq', value: 1 },
+		]);
 	});
 
 	test('should join an a2o hop on its scope', () => {
@@ -118,7 +120,7 @@ describe('planRead', () => {
 		]);
 
 		expect(root.statement.where).toEqual([
-			{ kind: 'condition', expr: column(articles, 'author'), operator: '_eq', value: 1 },
+			{ kind: 'conditional', expr: column(articles, 'author'), operator: '_eq', value: 1 },
 		]);
 	});
 
@@ -130,13 +132,14 @@ describe('planRead', () => {
 
 		expect(root.statement.where).toEqual([
 			{
-				kind: 'or',
-				children: [
+				kind: 'logical',
+				operator: '_or',
+				filters: [
 					[
-						{ kind: 'condition', expr: column('articles', 'title'), operator: '_eq', value: 'a' },
-						{ kind: 'condition', expr: column('articles', 'rating'), operator: '_gt', value: 1 },
+						{ kind: 'conditional', expr: column('articles', 'title'), operator: '_eq', value: 'a' },
+						{ kind: 'conditional', expr: column('articles', 'rating'), operator: '_gt', value: 1 },
 					],
-					[{ kind: 'condition', expr: column('articles', 'status'), operator: '_null', value: true }],
+					[{ kind: 'conditional', expr: column('articles', 'status'), operator: '_null', value: true }],
 				],
 			},
 		]);
@@ -158,10 +161,11 @@ describe('planRead', () => {
 
 		expect(root.statement.where).toEqual([
 			{
-				kind: 'or',
-				children: [
-					[{ kind: 'and', children: [] }],
-					[{ kind: 'condition', expr: column('articles', 'status'), operator: '_eq', value: 'a' }],
+				kind: 'logical',
+				operator: '_or',
+				filters: [
+					[{ kind: 'logical', operator: '_and', filters: [] }],
+					[{ kind: 'conditional', expr: column('articles', 'status'), operator: '_eq', value: 'a' }],
 				],
 			},
 		]);
@@ -169,22 +173,29 @@ describe('planRead', () => {
 
 	test('should plan _some as an aliased subquery without a join', () => {
 		const { root } = plan('articles', { fields: ['id'], filter: { comments: { _some: { text: { _eq: 'a' } } } } });
-		const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'some' | 'none' }>;
+		const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
 		const { alias } = entry.statement.source;
 
 		expect(root.statement.joins).toEqual([]);
-		expect(entry).toMatchObject({ kind: 'some', key: { table: 'articles', column: 'id' }, cast: false });
+
+		expect(entry).toMatchObject({
+			kind: 'relational',
+			operator: '_some',
+			key: { table: 'articles', column: 'id' },
+			cast: false,
+		});
+
 		expect(entry.statement.source.collection).toBe('comments');
 		expect(alias).not.toBe('comments');
 
 		expect(entry.statement.where).toEqual([
 			{
-				kind: 'condition',
+				kind: 'conditional',
 				expr: { kind: 'ref', ref: { table: alias, column: 'article' } },
 				operator: '_nnull',
 				value: true,
 			},
-			{ kind: 'condition', expr: column(alias, 'text'), operator: '_eq', value: 'a' },
+			{ kind: 'conditional', expr: column(alias, 'text'), operator: '_eq', value: 'a' },
 		]);
 	});
 
@@ -194,18 +205,20 @@ describe('planRead', () => {
 			{ collection: 'comments', permissions: { text: { _neq: 'x' } } },
 		]);
 
-		const [and] = root.statement.where as [Extract<ReadWhereEntry, { kind: 'and' | 'or' }>];
-		const entry = and.children[0]![0] as Extract<ReadWhereEntry, { kind: 'some' | 'none' }>;
+		const [and] = root.statement.where as [Extract<ReadWhereEntry, { kind: 'logical' }>];
+		const entry = and.filters[0]![0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
 		const { alias } = entry.statement.source;
 
 		expect(entry.statement.where[1]).toEqual({
-			kind: 'and',
-			children: [
-				[{ kind: 'condition', expr: column(alias, 'text'), operator: '_eq', value: 'a' }],
+			kind: 'logical',
+			operator: '_and',
+			filters: [
+				[{ kind: 'conditional', expr: column(alias, 'text'), operator: '_eq', value: 'a' }],
 				[
 					{
-						kind: 'or',
-						children: [[{ kind: 'condition', expr: column(alias, 'text'), operator: '_neq', value: 'x' }]],
+						kind: 'logical',
+						operator: '_or',
+						filters: [[{ kind: 'conditional', expr: column(alias, 'text'), operator: '_neq', value: 'x' }]],
 					},
 				],
 			],
@@ -222,12 +235,17 @@ describe('planRead', () => {
 			filter: { '$FOLLOW(articles, item, collection)': { _some: { title: { _eq: 'a' } } } },
 		});
 
-		expect(root.statement.where[0]).toMatchObject({ kind: 'some', key: { table: 'pages', column: 'id' }, cast: true });
+		expect(root.statement.where[0]).toMatchObject({
+			kind: 'relational',
+			operator: '_some',
+			key: { table: 'pages', column: 'id' },
+			cast: true,
+		});
 	});
 
 	test('should alias _some on a self o2m apart from the root', () => {
 		const { root } = plan('categories', { fields: ['id'], filter: { children: { _some: { name: { _eq: 'a' } } } } });
-		const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'some' | 'none' }>;
+		const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
 
 		expect(entry.statement.source.alias).not.toBe('categories');
 	});
@@ -296,14 +314,16 @@ describe('planRead', () => {
 
 		expect(root.statement.where).toEqual([
 			{
-				kind: 'and',
-				children: [
-					[{ kind: 'condition', expr: column('articles', 'title'), operator: '_eq', value: 'a' }],
+				kind: 'logical',
+				operator: '_and',
+				filters: [
+					[{ kind: 'conditional', expr: column('articles', 'title'), operator: '_eq', value: 'a' }],
 					[
 						{
-							kind: 'or',
-							children: [
-								[{ kind: 'condition', expr: column('articles', 'status'), operator: '_eq', value: 'published' }],
+							kind: 'logical',
+							operator: '_or',
+							filters: [
+								[{ kind: 'conditional', expr: column('articles', 'status'), operator: '_eq', value: 'published' }],
 							],
 						},
 					],
@@ -343,7 +363,10 @@ describe('planRead', () => {
 			{ collection: 'users' },
 		]);
 
-		const when = { kind: 'when', where: [{ kind: 'or', children: [[expect.objectContaining({ operator: '_eq' })]] }] };
+		const when = {
+			kind: 'when',
+			where: [{ kind: 'logical', operator: '_or', filters: [[expect.objectContaining({ operator: '_eq' })]] }],
+		};
 
 		expect(root.statement.select).toEqual([
 			{ kind: 'expr', expr: { ...when, expr: column('articles', 'title') }, as: 'title' },
@@ -398,9 +421,10 @@ describe('planRead', () => {
 				expr: column('articles', 'title'),
 				when: [
 					{
-						kind: 'or',
-						children: [
-							[{ kind: 'condition', expr: column('articles', 'status'), operator: '_eq', value: 'published' }],
+						kind: 'logical',
+						operator: '_or',
+						filters: [
+							[{ kind: 'conditional', expr: column('articles', 'status'), operator: '_eq', value: 'published' }],
 						],
 					},
 				],
@@ -476,7 +500,7 @@ describe('planRead', () => {
 			'appended',
 			{ text: { _eq: 'a' } },
 			[
-				expect.objectContaining({ kind: 'condition' }),
+				expect.objectContaining({ kind: 'conditional' }),
 				{ kind: 'keys', slot: 0, expr: column('comments', 'article'), merge: null },
 			],
 		],
@@ -485,7 +509,7 @@ describe('planRead', () => {
 			{ article: { _in: [5, 6, 7] } },
 			[{ kind: 'keys', slot: 0, expr: column('comments', 'article'), merge: [5, 6, 7] }],
 		],
-		['left out', { article: { _eq: 5 } }, [expect.objectContaining({ kind: 'condition', operator: '_eq' })]],
+		['left out', { article: { _eq: 5 } }, [expect.objectContaining({ kind: 'conditional', operator: '_eq' })]],
 	])('should place the parent keys: %s', (_name, filter, where) => {
 		const { root } = plan('articles', { fields: ['comments.text'], deep: { comments: { _filter: filter } } });
 

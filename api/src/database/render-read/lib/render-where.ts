@@ -61,21 +61,19 @@ function renderEntry(
 	context: RenderContext,
 ): void {
 	switch (entry.kind) {
-		case 'and':
-		case 'or':
+		case 'logical':
 			builder[logical].where((group) => {
-				for (const child of entry.children) {
-					renderWhere(group, child, entry.kind, context);
+				for (const subFilter of entry.filters) {
+					renderWhere(group, subFilter, entry.operator === '_and' ? 'and' : 'or', context);
 				}
 			});
 
 			return;
-		case 'condition':
+		case 'conditional':
 			renderCondition(builder, entry, logical, context);
 			return;
 
-		case 'some':
-		case 'none':
+		case 'relational':
 			renderRelatedKeys(builder, entry, logical, context);
 			return;
 
@@ -225,7 +223,7 @@ export function renderWhen(
 /** `_some`/`_none`: whether the key is among the related keys */
 function renderRelatedKeys(
 	builder: Knex.QueryBuilder,
-	entry: Extract<ReadWhereEntry, { kind: 'some' | 'none' }>,
+	entry: Extract<ReadWhereEntry, { kind: 'relational' }>,
 	logical: 'and' | 'or',
 	context: RenderContext,
 ): void {
@@ -237,7 +235,7 @@ function renderRelatedKeys(
 		renderInto(subquery, entry.statement, null, context);
 	};
 
-	if (entry.kind === 'some') {
+	if (entry.operator === '_some') {
 		builder[logical].whereIn(key as string, relatedKeys);
 	} else {
 		builder[logical].whereNotIn(key as string, relatedKeys);
@@ -247,7 +245,7 @@ function renderRelatedKeys(
 /** A condition on the column, typed by the expression. The build has already cast numeric values. */
 function renderCondition(
 	builder: Knex.QueryBuilder,
-	{ expr, operator, value }: Extract<ReadWhereEntry, { kind: 'condition' }>,
+	{ expr, operator, value }: Extract<ReadWhereEntry, { kind: 'conditional' }>,
 	logical: 'and' | 'or',
 	context: RenderContext,
 ): void {
