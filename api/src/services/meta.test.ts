@@ -4,7 +4,6 @@ import type { Accountability, Query } from '@directus/types';
 import { knex } from 'knex';
 import { MockClient } from 'knex-mock-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, type MockedFunction, test, vi } from 'vitest';
-import type { SystemQuery } from '../database/build-ast/build-ast.js';
 import type { Rules } from '../permissions/modules/fetch-rules/fetch-rules.js';
 import { createDefaultAccountability } from '../permissions/utils/create-default-accountability.js';
 import { schema as readSchema, rulesFrom } from '../test-utils/build-ast.js';
@@ -86,7 +85,7 @@ describe('MetaService', () => {
 			const query = { meta: ['filter_count'], filter: { status: 'published' } };
 			const result = await service.getMetaForQuery('test_collection', query);
 
-			expect(service.filterCount).toHaveBeenCalledWith('test_collection', query, null);
+			expect(service.filterCount).toHaveBeenCalledWith('test_collection', query);
 			expect(result).toEqual({ filter_count: 50 });
 		});
 
@@ -202,16 +201,8 @@ describe('MetaService', () => {
 			current.rules = null;
 		});
 
-		const countArticles = (
-			query: Query,
-			accountability: Accountability | null = admin,
-			systemQuery: SystemQuery | null = null,
-		) =>
-			new MetaService({ knex: articlesDb, accountability, schema: readSchema }).filterCount(
-				'articles',
-				query,
-				systemQuery,
-			);
+		const countArticles = (query: Query, accountability: Accountability | null = admin) =>
+			new MetaService({ knex: articlesDb, accountability, schema: readSchema }).filterCount('articles', query);
 
 		const countFolders = (query: Query, accountability: Accountability | null) =>
 			new MetaService({ knex: foldersDb, accountability, schema: foldersSchema }).filterCount(
@@ -254,12 +245,6 @@ describe('MetaService', () => {
 			await expect(countArticles({ filter: published }, nonAdmin)).rejects.toThrow(ForbiddenError);
 		});
 
-		test("should apply the system query's filter without checking field access", async () => {
-			current.rules = rulesFrom([{ collection: 'articles', fields: ['id'] }]);
-
-			expect(await countArticles({}, nonAdmin, { filter: published })).toBe(1);
-		});
-
 		test('should fail when the collection is not readable', async () => {
 			current.denied = true;
 
@@ -279,10 +264,10 @@ describe('MetaService', () => {
 				expect(await countFolders({ filter: { name: { _eq: 'Automations' } } }, nonAdmin)).toBe(0);
 			});
 
-			test('should scope the count for a user who cannot read the type field', async () => {
+			test('should fail the count for a user who cannot read the type field', async () => {
 				current.rules = rulesFrom([{ collection: 'directus_folders', fields: ['id', 'name'] }]);
 
-				expect(await countFolders({}, nonAdmin)).toBe(1);
+				await expect(countFolders({}, nonAdmin)).rejects.toThrow(ForbiddenError);
 			});
 
 			test('should leave the admin folder count unscoped', async () => {

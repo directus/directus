@@ -515,7 +515,7 @@ describe('planRead', () => {
 
 	test('should select a flag per column for an item access check, and no nested steps', () => {
 		const node = buildFlagsNode(
-			{ collection: 'articles', fields: ['title', 'author'], systemQuery: null, limit: 1 },
+			{ collection: 'articles', fields: ['title', 'author'], keys: null, limit: 1 },
 			{ schema, rules: null },
 		);
 

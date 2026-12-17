@@ -1,7 +1,7 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldOverview, Query, Relation } from '@directus/types';
 import { getFunctionsForType, getRelationInfo, isCollectionActive, isImplicitRelation } from '@directus/utils';
-import { uniq } from 'lodash-es';
+import { isEmpty, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
@@ -13,8 +13,8 @@ import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
 import { findRelation } from '../utils/find-relation.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { isRelationTraversable } from '../utils/is-relation-traversable.js';
+import { childQuery } from './child-query.js';
 import { type ClassifiedField, classifyField } from './classify-field.js';
-import { childQuery } from './node-query.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,
@@ -110,7 +110,7 @@ type ColumnFieldNode = Extract<ClassifiedField, { type: 'field' | 'json' | 'coun
 export interface BuildNodeInput {
 	/** The collection the node reads */
 	collection: string;
-	/** The node's query, with its defaults (see `rootQuery` and `childQuery`) */
+	/** The node's query, with its defaults (see `buildAst` and `childQuery`) */
 	query: Query & { fields: string[] };
 	/** The node's full path, by field name rather than alias (e.g. `''` for the root, `author.comments`, `item:pages`) */
 	nodePath: string;
@@ -449,7 +449,7 @@ export function resolveColumns(
 		if (relation.meta?.sort_field) inject(relation.meta.sort_field);
 	}
 
-	const isAggregate = !!(query.group || (query.aggregate && Object.keys(query.aggregate).length > 0));
+	const isAggregate = !!query.group || !isEmpty(query.aggregate);
 
 	if (!isAggregate) inject(collectionOverview.primary);
 

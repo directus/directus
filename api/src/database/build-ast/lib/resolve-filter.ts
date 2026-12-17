@@ -2,7 +2,7 @@ import type { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@dir
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldFilterOperator, FieldFunction, Filter } from '@directus/types';
 import { getOutputTypeForFunction, isObject } from '@directus/utils';
-import type { BuildContext, SystemQuery } from '../build-ast.js';
+import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
 import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-cases.js';
 import { checkHopTarget, type PathMode, type ResolvedHop, type ResolvedPath, resolvePath } from './resolve-path.js';
@@ -89,18 +89,6 @@ export function resolveFilter(
 	}
 
 	return entries;
-}
-
-/** Appends the system query's filter, resolved without permission checks */
-export function withSystemFilter(
-	ctx: BuildContext,
-	collection: string,
-	filter: ResolvedFilter | null,
-	systemQuery: SystemQuery | null | undefined,
-): ResolvedFilter | null {
-	if (!systemQuery?.filter) return filter;
-
-	return [...(filter ?? []), ...resolveFilter(ctx, collection, systemQuery.filter, 'system', '')];
 }
 
 /** Resolves a field key through its nested keys, keeping only the first key at each level but checking them all */

@@ -6,10 +6,7 @@ import { rulesFrom, schema } from '../../test-utils/build-ast.js';
 import { buildFlagsNode } from './build-flags-node.js';
 
 const build = (rows: Partial<Permission>[] | null, fields: string[]) =>
-	buildFlagsNode(
-		{ collection: 'articles', fields, systemQuery: null, limit: 1 },
-		{ schema, rules: rows && rulesFrom(rows) },
-	);
+	buildFlagsNode({ collection: 'articles', fields, keys: null, limit: 1 }, { schema, rules: rows && rulesFrom(rows) });
 
 describe('buildFlagsNode', () => {
 	test('should take an o2m alias name as a plain column and inject the primary key', () => {
@@ -24,7 +21,7 @@ describe('buildFlagsNode', () => {
 	test('should refuse an inactive collection', () => {
 		expect(() =>
 			buildFlagsNode(
-				{ collection: 'archive', fields: ['title'], systemQuery: null, limit: 1 },
+				{ collection: 'archive', fields: ['title'], keys: null, limit: 1 },
 				{ schema, rules: rulesFrom([{ collection: 'archive' }]) },
 			),
 		).toThrow(CollectionInactiveError);
@@ -47,7 +44,7 @@ describe('buildFlagsNode', () => {
 	])('should refuse $name without rules like any other collection without rules', ({ collection, fields }) => {
 		expect(() =>
 			buildFlagsNode(
-				{ collection, fields, systemQuery: null, limit: 1 },
+				{ collection, fields, keys: null, limit: 1 },
 				{ schema, rules: rulesFrom([{ collection: 'users' }]) },
 			),
 		).toThrow(createCollectionForbiddenError('', collection));
@@ -63,9 +60,9 @@ describe('buildFlagsNode', () => {
 		expect(build(null, ['title']).cases).toEqual([]);
 	});
 
-	test('should resolve the system query without checking field access and set when-cases', () => {
+	test('should filter by the keys without checking access to the primary key and set when-cases', () => {
 		const node = buildFlagsNode(
-			{ collection: 'articles', fields: ['title'], systemQuery: { filter: { id: { _in: [1, 2] } } }, limit: 2 },
+			{ collection: 'articles', fields: ['title'], keys: [1, 2], limit: 2 },
 			{
 				schema,
 				rules: rulesFrom([

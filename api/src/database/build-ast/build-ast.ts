@@ -1,9 +1,9 @@
 import type { Query, SchemaOverview } from '@directus/types';
+import { isEmpty, uniq } from 'lodash-es';
 import type { Rules } from '../../permissions/modules/fetch-rules/fetch-rules.js';
 import { type ASTNode, buildNode } from './lib/build-node.js';
-import { rootQuery } from './lib/node-query.js';
-import { withSystemFilter } from './lib/resolve-filter.js';
 import { assertQueryable } from './utils/assert-queryable.js';
+import { getSort } from './utils/get-sort.js';
 
 export interface BuildContext {
 	schema: SchemaOverview;
@@ -11,31 +11,39 @@ export interface BuildContext {
 	rules: Rules<'read'> | null;
 }
 
-/** Query parts written by server code. They skip permission checks, so their values must never come from the request. */
-export type SystemQuery = Pick<Query, 'filter'>;
-
 export interface BuildAstOptions {
 	/** The collection the root node reads */
 	collection: string;
 	/** The request's query */
 	query: Query;
-	/** system-set query parts, applied without permission checks */
-	systemQuery?: SystemQuery | null;
 }
 
 /**
  * Resolves and checks a read query against the schema and read rules, without touching the database. Throws if the
- * query asks for something that doesn't exist or isn't allowed. The system query's filter is ANDed with the query's
- * filter.
+ * query asks for something that doesn't exist or isn't allowed.
  */
-export function buildAst({ collection, query, systemQuery }: BuildAstOptions, context: BuildContext): ASTNode {
+export function buildAst({ collection, query }: BuildAstOptions, context: BuildContext): ASTNode {
 	const ctx: BuildContext = { schema: context.schema, rules: context.rules };
 
 	assertQueryable({ collection, nodePath: '' }, ctx);
 
-	const node = buildNode(ctx, { collection, query: rootQuery(ctx, collection, query), nodePath: '' });
+	const isAggregate = !isEmpty(query.aggregate);
+	let fields = query.fields ?? ['*'];
 
-	node.query.filter = withSystemFilter(ctx, collection, node.query.filter, systemQuery);
+	// Aggregates can't be mixed with regular fields
+	if (isAggregate) fields = [];
 
-	return node;
+	// A grouped query can only select the columns it groups by, so it replaces the requested fields
+	if (query.group) fields = query.group;
+
+	const rootQuery: Query & { fields: string[] } = { ...query, fields: uniq(fields) };
+
+	// An aggregate without a group returns a single row, so the sort is ignored
+	if (isAggregate && !query.group) {
+		delete rootQuery.sort;
+	} else {
+		rootQuery.sort = getSort({ collection, sort: query.sort, group: query.group }, ctx);
+	}
+
+	return buildNode(ctx, { collection, query: rootQuery, nodePath: '' });
 }

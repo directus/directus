@@ -1,12 +1,12 @@
 import { InvalidPayloadError } from '@directus/errors';
-import type { AbstractServiceOptions, Folder, MutationOptions, PrimaryKey, Query } from '@directus/types';
+import type { AbstractServiceOptions, Folder, MutationOptions, PrimaryKey, Query, QueryOptions } from '@directus/types';
 import { mergeFilters } from '@directus/utils';
 import { useLogger } from '../logger/index.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { isAdmin } from '../utils/is-admin.js';
 import { transaction } from '../utils/transaction.js';
 import { NameDeduper } from './assets/name-deduper.js';
-import { ItemsService, type ReadOptions } from './items.js';
+import { ItemsService } from './items.js';
 
 const logger = useLogger();
 
@@ -123,12 +123,9 @@ export class FoldersService extends ItemsService<Folder> {
 		});
 	}
 
-	override async readByQuery(query: Query, opts?: ReadOptions): Promise<Folder[]> {
+	override async readByQuery(query: Query, opts?: QueryOptions): Promise<Folder[]> {
 		if (!isAdmin(this.accountability)) {
-			opts = {
-				...opts,
-				systemQuery: { filter: mergeFilters(opts?.systemQuery?.filter ?? null, { type: { _neq: 'flows' } }) },
-			};
+			query = { ...query, filter: mergeFilters(query.filter ?? null, { type: { _neq: 'flows' } }) };
 		}
 
 		return super.readByQuery(query, opts);
