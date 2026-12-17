@@ -14,7 +14,7 @@ export async function down(knex: Knex): Promise<void> {
 async function setDefaults(knex: Knex, value: boolean): Promise<void> {
 	const columns = ['mcp_oauth_enabled', 'mcp_oauth_cimd_enabled'];
 
-	// On Oracle, Knex's alter() restates NOT NULL (ORA-01442) and re-adds the boolean check constraint
+	// On Oracle, alter() re-adds the boolean check constraint on every run, and notNullable() fails with ORA-01442
 	if (getHelpers(knex).schema.isOneOfClients(['oracle'])) {
 		const defaults = columns.map((column) => knex.raw('?? DEFAULT ?', [column, value ? '1' : '0']).toQuery());
 
