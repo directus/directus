@@ -1371,6 +1371,9 @@ importers:
       chokidar:
         specifier: 'catalog:'
         version: 5.0.0
+      color:
+        specifier: 'catalog:'
+        version: 5.0.2
       commander:
         specifier: 'catalog:'
         version: 14.0.2

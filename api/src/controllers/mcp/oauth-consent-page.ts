@@ -7,6 +7,7 @@
  */
 
 import { join } from 'node:path';
+import Color from 'color';
 import { flatten } from 'flat';
 import { Liquid } from 'liquidjs';
 
@@ -402,31 +403,15 @@ interface ProjectColorInk {
  * hover background that keeps the text readable. Near-white colors can't get lighter, so they darken a little.
  */
 function projectColorInk(hex: string): ProjectColorInk {
-	const digits = hex.slice(1);
+	const color = Color(hex);
 
-	const rgb =
-		digits.length < 6 ? [...digits.slice(0, 3)].map((d) => d + d) : [0, 2, 4].map((i) => digits.slice(i, i + 2));
-
-	const luminance = relativeLuminance(rgb.map((pair) => parseInt(pair, 16)) as [number, number, number]);
-	const dark = relativeLuminance([0x17, 0x29, 0x40]);
-
-	// WCAG contrast ratios against white (luminance 1) and the dark text
-	if ((1 + 0.05) / (luminance + 0.05) >= (luminance + 0.05) / (dark + 0.05)) {
+	if (color.contrast(Color('#fff')) >= color.contrast(Color(DARK_TEXT))) {
 		return { text: '#fff', hover: 'var(--theme--primary-accent)' };
 	}
 
-	const mix = luminance > 0.8 ? `${DARK_TEXT} 8%` : '#fff 25%';
+	const mix = color.luminosity() > 0.8 ? `${DARK_TEXT} 8%` : '#fff 25%';
 
 	return { text: DARK_TEXT, hover: `color-mix(in srgb, var(--project-color), ${mix})` };
-}
-
-function relativeLuminance([r, g, b]: [number, number, number]): number {
-	const [lr, lg, lb] = [r, g, b].map((value) => {
-		const c = value / 255;
-		return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-	}) as [number, number, number];
-
-	return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
 }
 
 /**
