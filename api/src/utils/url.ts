@@ -85,3 +85,42 @@ export class Url {
 		return `${!rootRelative ? origin : ''}${path}${trailingSlash}${query}${hash}`;
 	}
 }
+
+/**
+ * Why a PUBLIC_URL can't be used as written for links handed to other apps (like MCP OAuth metadata and redirects),
+ * or null when it can. Paths get appended to it as is, so it must already be in the form `new URL()` produces.
+ */
+export function getPublicUrlProblem(value: unknown): string | null {
+	const url = String(value);
+	const authority = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1];
+
+	if (!authority) return 'must start with http:// or https:// and a host, like https://cms.example.com';
+
+	if (/[^\x21-\x7e]/.test(url))
+		return "can't have spaces or non-ASCII characters. Use punycode for international domains";
+
+	if (!URL.canParse(url) || authority.endsWith(':')) return 'has a host or port that is not valid';
+
+	if (/[?#]/.test(url)) return "can't have a query string (?) or fragment (#)";
+
+	const { protocol, host, port, pathname, username, password } = new URL(url);
+
+	if (username || password || authority.includes('@')) return "can't include a username or password";
+
+	if (!port && /:\d+$/.test(authority)) return "can't include the default port (:80 or :443)";
+
+	if (pathname.includes('//')) return "can't have empty path segments (//)";
+
+	// MCP clients lowercase the scheme and host before sending them back, and OAuth compares the resource URL exactly
+	const prefix = url.slice(0, protocol.length + 2 + authority.length);
+
+	if (prefix !== prefix.toLowerCase()) return 'must use lowercase letters in the scheme and host';
+
+	const canonical = `${protocol}//${host}${pathname}`;
+
+	if (url !== canonical && !(pathname === '/' && `${url}/` === canonical)) {
+		return "can't have backslashes, ../ segments, or other characters that get rewritten. Use the URL as a browser shows it";
+	}
+
+	return null;
+}
