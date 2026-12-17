@@ -106,8 +106,17 @@ const uid = useId();
 				/>
 			</div>
 
-			<VInput disabled :model-value="currentField" />
-			<VInput :model-value="relatedPrimaryKey" disabled :placeholder="$t('primary_key') + '...'" />
+			<VInput
+				disabled
+				:model-value="currentField"
+				:aria-label="$t('field_in_collection', { field: $t('foreign_key'), collection: $t('this_collection') })"
+			/>
+			<VInput
+				:model-value="relatedPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('related_collection') })"
+				disabled
+				:placeholder="$t('primary_key') + '...'"
+			/>
 			<VIcon class="arrow" name="arrow_back" />
 		</div>
 

@@ -112,10 +112,15 @@ const uid = useId();
 				/>
 			</div>
 
-			<VInput disabled :model-value="currentPrimaryKey" />
+			<VInput
+				disabled
+				:model-value="currentPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('this_collection') })"
+			/>
 
 			<RelatedFieldSelect
 				v-model="junctionFieldCurrent"
+				:aria-label="$t('foreign_key_to', { collection: $t('this_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
@@ -125,11 +130,17 @@ const uid = useId();
 
 			<RelatedFieldSelect
 				v-model="junctionFieldRelated"
+				:aria-label="$t('foreign_key_to', { collection: $t('related_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
 
-			<VInput v-model="relatedPrimaryKey" disabled :placeholder="$t('primary_key') + '...'" />
+			<VInput
+				v-model="relatedPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('related_collection') })"
+				disabled
+				:placeholder="$t('primary_key') + '...'"
+			/>
 
 			<div class="spacer" />
 
@@ -163,6 +174,7 @@ const uid = useId();
 			<VDivider large :inline-title="false">{{ $t('sort_field') }}</VDivider>
 			<RelatedFieldSelect
 				v-model="sortField"
+				:aria-label="$t('sort_field')"
 				:collection="junctionCollection"
 				:type-allow-list="['integer', 'bigInteger', 'float', 'decimal']"
 				:disabled-fields="unsortableJunctionFields"

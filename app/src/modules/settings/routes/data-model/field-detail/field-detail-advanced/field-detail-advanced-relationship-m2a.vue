@@ -100,13 +100,18 @@ const uid = useId();
 
 			<div class="primary-key">
 				<div class="field-wrapper">
-					<VInput disabled :model-value="currentPrimaryKey" />
+					<VInput
+						disabled
+						:model-value="currentPrimaryKey"
+						:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('this_collection') })"
+					/>
 					<VIcon class="arrow" name="arrow_forward" />
 				</div>
 			</div>
 
 			<RelatedFieldSelect
 				v-model="junctionFieldCurrent"
+				:aria-label="$t('foreign_key_to', { collection: $t('this_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
@@ -119,6 +124,9 @@ const uid = useId();
 				<div class="field-wrapper">
 					<RelatedFieldSelect
 						v-model="oneCollectionField"
+						:aria-label="
+							$t('field_in_collection', { field: $t('collection_key'), collection: $t('junction_collection') })
+						"
 						:collection="junctionCollection"
 						:placeholder="$t('collection_key') + '...'"
 						:disabled="autoGenerateJunctionRelation || isExisting"
@@ -130,11 +138,19 @@ const uid = useId();
 			<div class="spacer" />
 
 			<div class="field-wrapper">
-				<RelatedFieldSelect v-model="junctionFieldRelated" :disabled="autoGenerateJunctionRelation || isExisting" />
+				<RelatedFieldSelect
+					v-model="junctionFieldRelated"
+					:aria-label="$t('foreign_key_to', { collection: $t('related_collections') })"
+					:disabled="autoGenerateJunctionRelation || isExisting"
+				/>
 				<VIcon class="arrow" name="arrow_back" />
 			</div>
 
-			<VInput disabled :model-value="$t('primary_key')" />
+			<VInput
+				disabled
+				:model-value="$t('primary_key')"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('related_collections') })"
+			/>
 
 			<div class="spacer" />
 			<VCheckbox v-if="!isExisting" v-model="autoGenerateJunctionRelation" block :label="$t('auto_fill')" />
@@ -144,6 +160,7 @@ const uid = useId();
 			<VDivider large :inline-title="false">{{ $t('sort_field') }}</VDivider>
 			<RelatedFieldSelect
 				v-model="sortField"
+				:aria-label="$t('sort_field')"
 				:type-allow-list="['integer', 'bigInteger', 'float', 'decimal']"
 				:disabled-fields="unsortableJunctionFields"
 				:collection="junctionCollection"

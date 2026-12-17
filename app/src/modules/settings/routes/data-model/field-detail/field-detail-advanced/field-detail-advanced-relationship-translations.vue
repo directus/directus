@@ -61,9 +61,14 @@ const uid = useId();
 					:aria-labelledby="`${uid}-languages-collection`"
 				/>
 			</div>
-			<VInput disabled :model-value="currentPrimaryKey" />
+			<VInput
+				disabled
+				:model-value="currentPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('this_collection') })"
+			/>
 			<RelatedFieldSelect
 				v-model="junctionFieldCurrent"
+				:aria-label="$t('foreign_key_to', { collection: $t('this_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
@@ -71,10 +76,16 @@ const uid = useId();
 			<div class="spacer" />
 			<RelatedFieldSelect
 				v-model="junctionFieldRelated"
+				:aria-label="$t('foreign_key_to', { collection: $t('languages_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
-			<VInput v-model="relatedPrimaryKey" disabled :placeholder="$t('primary_key') + '...'" />
+			<VInput
+				v-model="relatedPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('languages_collection') })"
+				disabled
+				:placeholder="$t('primary_key') + '...'"
+			/>
 			<div class="spacer" />
 			<VCheckbox v-model="autoGenerateJunctionRelation" :disabled="isExisting" block :label="$t('auto_fill')" />
 			<VIcon class="arrow" name="arrow_forward" />

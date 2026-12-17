@@ -58,9 +58,17 @@ const uid = useId();
 				/>
 			</div>
 
-			<VInput disabled :model-value="currentPrimaryKey" />
+			<VInput
+				disabled
+				:model-value="currentPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('this_collection') })"
+			/>
 
-			<RelatedFieldSelect v-model="relatedField" :collection="relatedCollection" />
+			<RelatedFieldSelect
+				v-model="relatedField"
+				:aria-label="$t('field_in_collection', { field: $t('foreign_key'), collection: $t('related_collection') })"
+				:collection="relatedCollection"
+			/>
 
 			<VIcon class="arrow" name="arrow_forward" />
 		</div>
@@ -70,6 +78,7 @@ const uid = useId();
 
 			<RelatedFieldSelect
 				v-model="sortField"
+				:aria-label="$t('sort_field')"
 				:collection="relatedCollection"
 				:type-allow-list="['integer', 'bigInteger', 'float', 'decimal']"
 				:disabled-fields="unsortableJunctionFields"

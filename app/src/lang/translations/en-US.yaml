@@ -541,6 +541,7 @@ updated_on: Updated On
 updated_by: Updated By
 primary_key: Primary Key
 foreign_key: Foreign Key
+foreign_key_to: 'Foreign Key to {collection}'
 field_key: Field Key
 finish_setup: Finish Setup
 dismiss: Dismiss
