@@ -1,6 +1,6 @@
 export type TriggerType = 'event' | 'schedule' | 'operation' | 'webhook' | 'manual';
 
-type Status = 'active' | 'inactive';
+type Status = 'active' | 'inactive' | 'inactive-license';
 
 export interface Flow {
 	id: string;

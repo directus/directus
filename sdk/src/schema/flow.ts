@@ -12,7 +12,7 @@ export type DirectusFlow<Schema = any> = MergeCoreCollection<
 		icon: string | null;
 		color: string | null;
 		description: string | null;
-		status: StringLiteralUnion<'active' | 'inactive'>;
+		status: StringLiteralUnion<'active' | 'inactive' | 'inactive-license'>;
 		trigger: StringLiteralUnion<'event' | 'schedule' | 'operation' | 'webhook' | 'manual'> | null;
 		accountability: StringLiteralUnion<'all' | 'activity'> | null;
 		options: Record<string, any> | null;
