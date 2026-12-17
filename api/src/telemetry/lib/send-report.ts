@@ -18,7 +18,7 @@ export const sendReport = async (report: TelemetryReport | OwnerReport) => {
 		return;
 	}
 
-	const url = isOwnerReport ? new URL('/v1/owner', env.COMPLIANCE_URL) : new URL('/v1/metrics', env.TELEMETRY_URL);
+	const url = isOwnerReport ? new URL('/v1/owner', env.COMPLIANCE_URL) : new URL('/v2/events', env.TELEMETRY_URL);
 
 	const headers: ResponseInit['headers'] = {
 		'Content-Type': 'application/json',

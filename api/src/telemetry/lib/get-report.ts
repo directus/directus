@@ -1,90 +1,50 @@
-import { useEnv } from '@directus/env';
-import { version } from 'directus/version';
-import { getHelpers } from '../../database/helpers/index.js';
-import { getDatabase, getDatabaseClient } from '../../database/index.js';
-import { fetchUserCount } from '../../utils/fetch-user-count/fetch-user-count.js';
-import { useBufferedCounter } from '../counter/use-buffered-counter.js';
+import { getDatabase } from '../../database/index.js';
+import { getSchema } from '../../utils/get-schema.js';
+import { collectConfig } from '../collectors/config.js';
+import { collectFeatures } from '../collectors/features.js';
+import { collectLicense } from '../collectors/license.js';
+import { collectApiRequestMetrics } from '../collectors/metrics/api-requests.js';
+import { createExtensionsReader } from '../collectors/metrics/extensions.js';
+import { collectMetrics } from '../collectors/metrics/index.js';
+import { collectProject } from '../collectors/project.js';
 import type { TelemetryReport } from '../types/report.js';
-import { formatApiRequestCounts, TRACKED_KEYS } from '../utils/format-api-request-counts.js';
-import { getExtensionCount } from '../utils/get-extension-count.js';
-import { getFieldCount } from '../utils/get-field-count.js';
-import { getFilesizeSum } from '../utils/get-filesize-sum.js';
-import { getItemCount } from '../utils/get-item-count.js';
-import { getSettings } from '../utils/get-settings.js';
-import { getUserItemCount } from '../utils/get-user-item-count.js';
-
-const basicCountTasks = [
-	{ collection: 'directus_dashboards' },
-	{ collection: 'directus_files' },
-	{
-		collection: 'directus_flows',
-		where: ['status', '=', 'active'],
-	},
-	{ collection: 'directus_roles' },
-	{ collection: 'directus_shares' },
-] as const;
+import { safeCollect } from '../utils/safe-collect.js';
 
 /**
- * Create a telemetry report about the anonymous usage of the current installation
+ * Create a telemetry report about the anonymous usage of the current installation.
+ *
+ * @param trigger What triggered this report ("startup" or "scheduled").
  */
-export const getReport = async (): Promise<TelemetryReport> => {
+export const getReport = async (trigger: TelemetryReport['trigger'] = 'scheduled'): Promise<TelemetryReport> => {
 	const db = getDatabase();
-	const env = useEnv();
-	const requestCounter = useBufferedCounter('api-requests');
-	const helpers = getHelpers(db);
+	const schema = await getSchema({ database: db });
 
-	const [
-		basicCounts,
-		userCounts,
-		userItemCount,
-		fieldsCounts,
-		extensionsCounts,
-		databaseSize,
-		filesizes,
-		settings,
-		requestCounts,
-	] = await Promise.all([
-		getItemCount(db, basicCountTasks),
-		fetchUserCount({ knex: db }),
-		getUserItemCount(db),
-		getFieldCount(db),
-		getExtensionCount(db),
-		helpers.schema.getDatabaseSize(),
-		getFilesizeSum(db),
-		getSettings(db),
-		requestCounter.getAndResetAll([...TRACKED_KEYS]),
+	// The features and the extension metrics both need the installed extensions, so they share a single read
+	const readExtensions = createExtensionsReader(db, schema);
+
+	/*
+	 * Project holds the identity the report is keyed on, so it alone is allowed to fail the report. Every other
+	 * section is nulled when its collector fails instead, metrics per section since collectMetrics guards each of
+	 * its collectors itself.
+	 */
+	const [project, license, config, features, metrics, apiRequests] = await Promise.all([
+		collectProject(db, schema),
+		safeCollect('license', () => collectLicense(db)),
+		safeCollect('config', () => collectConfig(db)),
+		safeCollect('features', () => collectFeatures(db, schema, readExtensions)),
+		collectMetrics(db, schema, readExtensions),
+		safeCollect('metrics.api_requests', () => collectApiRequestMetrics()),
 	]);
 
 	return {
-		url: env.PUBLIC_URL,
-		version: version,
-		database: getDatabaseClient(),
-
-		dashboards: basicCounts.directus_dashboards,
-		files: basicCounts.directus_files,
-		flows: basicCounts.directus_flows,
-		roles: basicCounts.directus_roles,
-		shares: basicCounts.directus_shares,
-
-		admin_users: userCounts.admin,
-		app_users: userCounts.app,
-		api_users: userCounts.api,
-
-		collections: userItemCount.collections,
-		items: userItemCount.items,
-
-		fields_max: fieldsCounts.max,
-		fields_total: fieldsCounts.total,
-
-		extensions: extensionsCounts.totalEnabled,
-
-		database_size: databaseSize ?? 0,
-		files_size_total: filesizes.total,
-
-		websockets_enabled: env.WEBSOCKETS_ENABLED,
-
-		...settings,
-
-		...formatApiRequestCounts(requestCounts),
+		event: 'directus.telemetry.ping.v2',
+		revision: 1,
+		timestamp: new Date().toISOString(),
+		trigger,
+		project,
+		license,
+		config,
+		features,
+		metrics: { ...metrics, api_requests: apiRequests },
 	};
 };

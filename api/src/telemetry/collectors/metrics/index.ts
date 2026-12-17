@@ -1,0 +1,94 @@
+import type { SchemaOverview } from '@directus/types';
+import type { Knex } from 'knex';
+import type { TelemetryReport } from '../../types/report.js';
+import { safeCollect } from '../../utils/safe-collect.js';
+import { serviceCount } from '../../utils/service-count.js';
+import { collectCollectionMetrics } from './collections.js';
+import { collectDashboardMetrics } from './dashboards.js';
+import { collectDatabaseMetrics } from './database.js';
+import { collectDeploymentMetrics } from './deployments.js';
+import { collectExtensionMetrics, type ReadExtensions } from './extensions.js';
+import { collectFileMetrics } from './files.js';
+import { collectFlowMetrics } from './flows.js';
+import { collectOAuthClientMetrics } from './oauth-clients.js';
+import { collectOperationMetrics } from './operations.js';
+import { collectPresetMetrics } from './presets.js';
+import { collectRoleMetrics } from './roles.js';
+import { collectTranslationMetrics } from './translations.js';
+import { collectUserMetrics } from './users.js';
+
+type Metrics = Omit<TelemetryReport['metrics'], 'api_requests'>;
+
+export async function collectMetrics(
+	db: Knex,
+	schema: SchemaOverview,
+	readExtensions: ReadExtensions,
+): Promise<Metrics> {
+	const [
+		collectionMetrics,
+		fileMetrics,
+		flowMetrics,
+		roleMetrics,
+		translationMetrics,
+		userMetrics,
+		dashboardMetrics,
+		extensionMetrics,
+		operationMetrics,
+		presetMetrics,
+		deploymentMetrics,
+		oauthClientMetrics,
+		relations,
+		permissions,
+		folders,
+		comments,
+		versions,
+		policies,
+		databaseMetrics,
+	] = await Promise.all([
+		safeCollect('metrics.collections', () => collectCollectionMetrics(db, schema)),
+		safeCollect('metrics.files', () => collectFileMetrics(db, schema)),
+		safeCollect('metrics.flows', () => collectFlowMetrics(db, schema)),
+		safeCollect('metrics.roles', () => collectRoleMetrics(db, schema)),
+		safeCollect('metrics.translations', () => collectTranslationMetrics(db, schema)),
+		safeCollect('metrics.users', () => collectUserMetrics(db)),
+		safeCollect('metrics.dashboards', () => collectDashboardMetrics(db, schema)),
+		safeCollect('metrics.extensions', () => collectExtensionMetrics(readExtensions)),
+		safeCollect('metrics.operations', () => collectOperationMetrics(db, schema)),
+		safeCollect('metrics.presets', () => collectPresetMetrics(db, schema)),
+		safeCollect('metrics.deployments', () => collectDeploymentMetrics(db, schema)),
+		safeCollect('metrics.oauth_clients', () => collectOAuthClientMetrics(db, schema)),
+		safeCollect('metrics.relations', async () => ({ count: await serviceCount(db, schema, 'directus_relations') })),
+		safeCollect('metrics.permissions', async () => ({ count: await serviceCount(db, schema, 'directus_permissions') })),
+		safeCollect('metrics.folders', async () => ({ count: await serviceCount(db, schema, 'directus_folders') })),
+		safeCollect('metrics.comments', async () => ({ count: await serviceCount(db, schema, 'directus_comments') })),
+		safeCollect('metrics.versions', async () => ({ count: await serviceCount(db, schema, 'directus_versions') })),
+		safeCollect('metrics.policies', async () => ({ count: await serviceCount(db, schema, 'directus_policies') })),
+		safeCollect('metrics.database', () => collectDatabaseMetrics(db)),
+	]);
+
+	return {
+		collections: collectionMetrics?.collections ?? null,
+		shares: collectionMetrics ? { count: collectionMetrics.totals.shares } : null,
+		items: collectionMetrics ? { count: collectionMetrics.totals.items } : null,
+		files: fileMetrics,
+		users: userMetrics,
+		roles: roleMetrics,
+		policies,
+		fields: collectionMetrics ? { count: collectionMetrics.totals.fields } : null,
+		flows: flowMetrics,
+		operations: operationMetrics,
+		relations,
+		permissions,
+		folders,
+		comments,
+		versions,
+		presets: presetMetrics,
+		deployments: deploymentMetrics,
+		oauth_clients: oauthClientMetrics,
+		translations: translationMetrics,
+		dashboards: dashboardMetrics?.dashboards ?? null,
+		panels: dashboardMetrics ? { count: dashboardMetrics.totals.panels } : null,
+		extensions: extensionMetrics,
+		database: databaseMetrics,
+	};
+}
