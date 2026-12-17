@@ -50,7 +50,8 @@ export async function sanitizeQuery(
 	}
 
 	if (rawQuery['groupBy']) {
-		query.group = sanitizeFields(rawQuery['groupBy']);
+		const group = sanitizeFields(rawQuery['groupBy']);
+		if (group?.length) query.group = group;
 	}
 
 	if (rawQuery['aggregate']) {

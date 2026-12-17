@@ -37,7 +37,7 @@ export function buildAst({ collection, query }: BuildAstOptions, context: BuildC
 	const rootQuery: Query & { fields: string[] } = { ...query, fields: uniq(fields) };
 
 	// An aggregate without a group returns a single row, so the sort is ignored
-	if (isAggregate && !query.group?.[0]) {
+	if (isAggregate && !query.group) {
 		delete rootQuery.sort;
 	} else {
 		rootQuery.sort = getSort({ collection, sort: query.sort, group: query.group }, ctx);
