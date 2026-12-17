@@ -578,4 +578,30 @@ describe('useAiStore', () => {
 			expect(aiStore.chatOpen).toBe(false);
 		});
 	});
+
+	describe('transport URL', () => {
+		test('resolves chat endpoint against root path when hosted at origin root', () => {
+			const originalHref = window.location.href;
+
+			try {
+				window.location.href = 'https://example.com/admin/content';
+				useAiStore();
+				expect(lastTransportConfig.api).toBe('/ai/chat');
+			} finally {
+				window.location.href = originalHref;
+			}
+		});
+
+		test('resolves chat endpoint against subpath when hosted under a PUBLIC_URL subpath', () => {
+			const originalHref = window.location.href;
+
+			try {
+				window.location.href = 'https://example.com/api/admin/content';
+				useAiStore();
+				expect(lastTransportConfig.api).toBe('/api/ai/chat');
+			} finally {
+				window.location.href = originalHref;
+			}
+		});
+	});
 });

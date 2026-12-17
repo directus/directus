@@ -411,10 +411,62 @@ describe('useAiContextStore', () => {
 				},
 			});
 
-			const results = await store.uploadPendingFiles('openai');
+			const originalHref = window.location.href;
 
-			expect(results).toHaveLength(1);
-			expect(results[0]!.displayUrl).toBe('/assets/abc123');
+			try {
+				window.location.href = 'https://example.com/admin/content';
+
+				const results = await store.uploadPendingFiles('openai');
+
+				expect(results).toHaveLength(1);
+				expect(results[0]!.displayUrl).toBe('https://example.com/assets/abc123');
+			} finally {
+				window.location.href = originalHref;
+			}
+		});
+
+		test('preserves PUBLIC_URL subpath in Directus file displayUrl', async () => {
+			const store = useAiContextStore();
+
+			store.addPendingContext({
+				id: 'file',
+				type: 'file',
+				data: {
+					id: 'abc123',
+					filename_download: 'image.png',
+					type: 'image/png',
+					title: 'Image',
+				},
+				display: 'Image',
+			});
+
+			vi.mocked(api.get).mockResolvedValue({
+				data: new Blob(['png']),
+			});
+
+			vi.mocked(api.post).mockResolvedValue({
+				data: {
+					provider: 'openai',
+					fileId: 'file-3',
+					filename: 'image.png',
+					mimeType: 'image/png',
+					sizeBytes: 3,
+					expiresAt: null,
+				},
+			});
+
+			const originalHref = window.location.href;
+
+			try {
+				window.location.href = 'https://example.com/api/admin/content';
+
+				const results = await store.uploadPendingFiles('openai');
+
+				expect(results).toHaveLength(1);
+				expect(results[0]!.displayUrl).toBe('https://example.com/api/assets/abc123');
+			} finally {
+				window.location.href = originalHref;
+			}
 		});
 	});
 
