@@ -1,7 +1,7 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldOverview, Query, Relation } from '@directus/types';
 import { getFunctionsForType, getRelationInfo, isCollectionActive, isImplicitRelation } from '@directus/utils';
-import { uniq } from 'lodash-es';
+import { isEmpty, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
@@ -449,7 +449,7 @@ export function resolveColumns(
 		if (relation.meta?.sort_field) inject(relation.meta.sort_field);
 	}
 
-	const isAggregate = !!(query.group || (query.aggregate && Object.keys(query.aggregate).length > 0));
+	const isAggregate = !!query.group || !isEmpty(query.aggregate);
 
 	if (!isAggregate) inject(collectionOverview.primary);
 

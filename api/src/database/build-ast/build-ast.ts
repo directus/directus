@@ -1,5 +1,5 @@
 import type { Query, SchemaOverview } from '@directus/types';
-import { uniq } from 'lodash-es';
+import { isEmpty, uniq } from 'lodash-es';
 import type { Rules } from '../../permissions/modules/fetch-rules/fetch-rules.js';
 import { type ASTNode, buildNode } from './lib/build-node.js';
 import { assertQueryable } from './utils/assert-queryable.js';
@@ -27,7 +27,7 @@ export function buildAst({ collection, query }: BuildAstOptions, context: BuildC
 
 	assertQueryable({ collection, nodePath: '' }, ctx);
 
-	const isAggregate = Object.keys(query.aggregate || {}).length > 0;
+	const isAggregate = !isEmpty(query.aggregate);
 	let fields = query.fields ?? ['*'];
 
 	// Aggregates can't be mixed with regular fields, and a group replaces the requested fields
