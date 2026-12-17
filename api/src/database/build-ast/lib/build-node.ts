@@ -546,12 +546,13 @@ export function getDefaultSort(
 }
 
 /**
- * Expands wildcards: `*` becomes the allowed fields and aliases, and `*.*` becomes each traversable relation with the
- * rest of the path, followed by the other allowed fields and aliases.
+ * Expands wildcards against the read rules. `*` becomes the allowed fields, then the aliases of allowed fields. `*.rest`
+ * becomes each traversable relational field with the rest of the path, then the other allowed fields, then the aliases,
+ * an alias of a relational field taking the rest of the path. Allowed fields are in rule order, keeping only the
+ * traversable relations. When no rule allows a field, nothing is read, wildcard or not.
  */
 function expandWildcards(ctx: BuildContext, input: BuildNodeInput): string[] {
 	const { collection, query, parent } = input;
-	const fields = [...query.fields];
 	const fieldsInCollection = Object.keys(ctx.schema.collections[collection]!.fields);
 	const allowed = getAllowedFields(ctx, collection);
 
@@ -569,80 +570,45 @@ function expandWildcards(ctx: BuildContext, input: BuildNodeInput): string[] {
 		return isRelationTraversable(ctx.schema, collection, fieldKey, relation);
 	});
 
-	for (let index = 0; index < fields.length; index++) {
-		const fieldKey = fields[index]!;
+	const alias = query.alias ?? {};
+	const aliases = Object.keys(alias);
 
-		if (fieldKey.includes('*') === false) continue;
-
+	return query.fields.flatMap((fieldKey) => {
 		if (fieldKey === '*') {
-			const aliases = Object.keys(query.alias ?? {});
-
-			if (allowedFields.includes('*')) {
-				fields.splice(index, 1, ...fieldsInCollection, ...aliases);
-			} else {
-				const allowedAliases = aliases.filter((aliasKey) => {
-					const aliasValue = query.alias![aliasKey]!;
-
-					if (extractFunctionName(aliasValue) === 'json') {
-						try {
-							return allowedFields.includes(parseJsonFunction(aliasValue).field);
-						} catch {
-							return false;
-						}
-					}
-
-					return allowedFields.includes(parseFilterKey(aliasValue).fieldName);
-				});
-
-				fields.splice(index, 1, ...allowedFields, ...allowedAliases);
-			}
+			return [...allowedFields, ...aliases.filter((aliasKey) => isAllowedAlias(alias[aliasKey]!, allowedFields))];
 		}
 
-		if (fieldKey.includes('.') && fieldKey.split('.')[0] === '*') {
-			const parts = fieldKey.split('.');
-			const rest = parts.slice(1).join('.');
+		if (!fieldKey.includes('.') || fieldKey.split('.')[0] !== '*') return [fieldKey];
 
-			let relationalFields: string[] = [];
+		const rest = fieldKey.split('.').slice(1).join('.');
 
-			if (allowedFields.includes('*')) {
-				relationalFields = ctx.schema.relations.reduce<string[]>((acc, relation) => {
-					if (relation.collection === collection && !acc.includes(relation.field)) acc.push(relation.field);
+		const relationalFields = allowedFields.filter((field) => {
+			const relation = findRelation(ctx.schema, collection, field);
 
-					if (relation.related_collection === collection && !acc.includes(relation.meta!.one_field!)) {
-						acc.push(relation.meta!.one_field!);
-					}
+			if (!relation || (query.backlink === false && relation === parent?.relation)) return false;
 
-					return acc;
-				}, []);
-			} else {
-				relationalFields = allowedFields.filter((field) => findRelation(ctx.schema, collection, field) !== undefined);
-			}
+			return isRelationTraversable(ctx.schema, collection, field, relation);
+		});
 
-			relationalFields = relationalFields.filter((relationField) => {
-				const relation = findRelation(ctx.schema, collection, relationField);
+		return [
+			...relationalFields.map((field) => `${field}.${rest}`),
+			...allowedFields.filter((field) => !relationalFields.includes(field)),
+			...aliases.map((aliasKey) => (relationalFields.includes(alias[aliasKey]!) ? `${aliasKey}.${rest}` : aliasKey)),
+		];
+	});
+}
 
-				if (query.backlink === false && relation === parent?.relation) return false;
-
-				return isRelationTraversable(ctx.schema, collection, relationField, relation);
-			});
-
-			const nonRelationalFields = allowedFields.filter((field) => relationalFields.includes(field) === false);
-
-			const aliasFields = Object.keys(query.alias ?? {}).map((aliasKey) =>
-				relationalFields.includes(query.alias![aliasKey]!) ? `${aliasKey}.${rest}` : aliasKey,
-			);
-
-			fields.splice(
-				index,
-				1,
-				...relationalFields.map((relationalField) => `${relationalField}.${rest}`),
-				...nonRelationalFields,
-				...aliasFields,
-			);
+/** Whether an alias reads an allowed field. An alias with an invalid `json(...)` reads none */
+function isAllowedAlias(aliasValue: string, allowedFields: string[]): boolean {
+	if (extractFunctionName(aliasValue) === 'json') {
+		try {
+			return allowedFields.includes(parseJsonFunction(aliasValue).field);
+		} catch {
+			return false;
 		}
 	}
 
-	return fields;
+	return allowedFields.includes(parseFilterKey(aliasValue).fieldName);
 }
 
 /** A requested field's key in the result: an alias as written, any other key with its function applied */

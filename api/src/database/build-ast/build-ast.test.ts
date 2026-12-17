@@ -117,6 +117,33 @@ describe('buildAst', () => {
 		expect(Object.keys(root.relations[0]!.nodes)).toEqual(['pages']);
 	});
 
+	test('should expand * to the allowed fields, then the aliases of allowed fields', () => {
+		const rules = rulesFrom([{ collection: 'articles', fields: ['id', 'title', 'data'] }]);
+
+		const root = buildAst(
+			{
+				collection: 'articles',
+				query: {
+					fields: ['*'],
+					alias: { headline: 'title', secret: 'body', snippet: 'json(data, a)', broken: 'json(body)' },
+				},
+			},
+			{ schema, rules },
+		);
+
+		expect(root.outputPaths).toEqual([['id'], ['title'], ['data'], ['headline'], ['snippet']]);
+	});
+
+	test('should expand *.rest through an alias of a relational field', () => {
+		const root = buildAst(
+			{ collection: 'articles', query: { fields: ['*.id'], alias: { writer: 'author', headline: 'title' } } },
+			{ schema, rules: null },
+		);
+
+		expect(root.relations.map((relation) => relation.fieldKey)).toContain('writer');
+		expect(root.columns.find((column) => column.fieldKey === 'headline')).toMatchObject({ injected: false });
+	});
+
 	test('should require rules on the counted collection of a selected count', () => {
 		const rules = rulesFrom([{ collection: 'articles' }]);
 
