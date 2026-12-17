@@ -29,10 +29,11 @@ const Field = defineComponent({
 const Control = defineComponent({
 	props: {
 		required: { type: Boolean, default: true },
+		rendered: { type: Boolean, default: true },
 	},
 	setup(props) {
-		const fieldAria = useFormFieldAria({ required: props.required });
-		return () => h('input', fieldAria.value);
+		const fieldAria = useFormFieldAria({ required: props.required, rendered: () => props.rendered });
+		return () => (props.rendered ? h('input', fieldAria.value) : h('button'));
 	},
 });
 
@@ -118,6 +119,29 @@ describe('useFormFieldGroupAria', () => {
 		await wrapper.setProps({ show: false });
 		await nextTick();
 
+		expect(wrapper.get('.wrapper').attributes('role')).toBe('group');
+	});
+
+	test('labels the wrapper while the control is not rendered', async () => {
+		const wrapper = mount(
+			defineComponent({
+				props: { rendered: Boolean },
+				setup(props) {
+					return () => h(Field, { aria }, () => h(Control, { rendered: props.rendered }));
+				},
+			}),
+			{ props: { rendered: false } },
+		);
+
+		await nextTick();
+		expect(wrapper.get('.wrapper').attributes('role')).toBe('group');
+
+		await wrapper.setProps({ rendered: true });
+		await nextTick();
+		expect(wrapper.get('.wrapper').attributes('role')).toBeUndefined();
+
+		await wrapper.setProps({ rendered: false });
+		await nextTick();
 		expect(wrapper.get('.wrapper').attributes('role')).toBe('group');
 	});
 

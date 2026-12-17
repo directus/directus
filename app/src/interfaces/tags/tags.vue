@@ -131,13 +131,14 @@ function clearVariable() {
 	emit('input', null);
 }
 
-const fieldAria = useFormFieldAria();
+const hasInput = computed(() => isVariableMode.value || props.allowCustom);
+const fieldAria = useFormFieldAria({ rendered: hasInput });
 </script>
 
 <template>
 	<div class="interface-tags">
 		<VInput
-			v-if="isVariableMode || allowCustom"
+			v-if="hasInput"
 			v-bind="fieldAria"
 			:model-value="isVariableMode ? (value as string) : undefined"
 			:placeholder="placeholder || $t('interfaces.tags.add_tags')"

@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import { computed, defineComponent, h, nextTick } from 'vue';
 import Tags from './tags.vue';
 import type { GlobalMountOptions } from '@/__utils__/types';
 import VChip from '@/components/v-chip.vue';
+import { provideFormFieldAria, useFormFieldGroupAria } from '@/composables/use-form-field-aria';
 import { i18n } from '@/lang';
 
 const global: GlobalMountOptions = {
@@ -130,5 +132,41 @@ describe('Interface', () => {
 		wrapper.findAll('.v-chip.tag').forEach((chip) => {
 			expect(chip.attributes('disabled')).toBe('');
 		});
+	});
+});
+
+describe('Field label', () => {
+	const Group = defineComponent({
+		setup(_, { slots }) {
+			const groupAria = useFormFieldGroupAria();
+			return () => h('div', { class: 'group', ...groupAria.value }, slots.default?.());
+		},
+	});
+
+	const mountInField = (props: Record<string, unknown>) =>
+		mount(
+			defineComponent({
+				setup() {
+					provideFormFieldAria(computed(() => ({ label: 'Tags', labelledby: 'label-1' })));
+					return () => h(Group, () => h(Tags, { value: null, ...props }));
+				},
+			}),
+			{ global },
+		);
+
+	it('names the input when custom tags are allowed', async () => {
+		const wrapper = mountInField({ presets: ['a'] });
+		await nextTick();
+
+		expect(wrapper.get('input').attributes('aria-labelledby')).toBe('label-1');
+		expect(wrapper.get('.group').attributes('role')).toBeUndefined();
+	});
+
+	it('names the group when there is no input', async () => {
+		const wrapper = mountInField({ presets: ['a'], allowCustom: false });
+		await nextTick();
+
+		expect(wrapper.find('input').exists()).toBe(false);
+		expect(wrapper.get('.group').attributes()).toMatchObject({ role: 'group', 'aria-labelledby': 'label-1' });
 	});
 });

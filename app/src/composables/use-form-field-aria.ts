@@ -1,4 +1,16 @@
-import { computed, type ComputedRef, inject, type InjectionKey, onUnmounted, provide, type Ref, ref } from 'vue';
+import {
+	computed,
+	type ComputedRef,
+	inject,
+	type InjectionKey,
+	type MaybeRefOrGetter,
+	onUnmounted,
+	provide,
+	type Ref,
+	ref,
+	toValue,
+	watch,
+} from 'vue';
 
 export type FormFieldAria = {
 	label?: string;
@@ -36,13 +48,32 @@ export function isolateFormFieldAria() {
 	provide(formFieldAriaSymbol, null);
 }
 
-/** ARIA attributes for the one control that holds the field value; `required: false` for roles without `aria-required` */
-export function useFormFieldAria({ required = true } = {}): ComputedRef<ControlAria> {
+type FormFieldAriaOptions = {
+	required?: boolean;
+	rendered?: MaybeRefOrGetter<boolean>;
+};
+
+/**
+ * ARIA attributes for the one control that holds the field value; `required: false` for roles without `aria-required`,
+ * `rendered` for a control behind a condition, so the wrapper keeps the field label while the control is absent
+ */
+export function useFormFieldAria({
+	required = true,
+	rendered = true,
+}: FormFieldAriaOptions = {}): ComputedRef<ControlAria> {
 	const context = inject(formFieldAriaSymbol, null);
 
 	if (context) {
-		context.controlCount.value++;
-		onUnmounted(() => context.controlCount.value--);
+		let counted = false;
+
+		const setCounted = (value: boolean) => {
+			if (value === counted) return;
+			counted = value;
+			context.controlCount.value += value ? 1 : -1;
+		};
+
+		watch(() => toValue(rendered), setCounted, { immediate: true });
+		onUnmounted(() => setCounted(false));
 	}
 
 	return computed(() => {

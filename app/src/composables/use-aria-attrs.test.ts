@@ -31,11 +31,18 @@ describe('useAriaAttrs', () => {
 	});
 
 	test('should update when the attributes change', async () => {
-		const wrapper = mount(Control, { attrs: { 'aria-label': 'Title' } });
+		const Parent = defineComponent({
+			props: { label: { type: String, required: true } },
+			setup(props) {
+				return () => h(Control, { 'aria-label': props.label, id: props.label.toLowerCase() });
+			},
+		});
 
-		await wrapper.setProps({ 'aria-label': 'Subtitle', id: 'field' });
+		const wrapper = mount(Parent, { props: { label: 'Title' } });
+
+		await wrapper.setProps({ label: 'Subtitle' });
 
 		expect(wrapper.find('input').attributes()).toEqual({ 'aria-label': 'Subtitle' });
-		expect(wrapper.attributes()).toEqual({ id: 'field' });
+		expect(wrapper.attributes()).toEqual({ id: 'subtitle' });
 	});
 });
