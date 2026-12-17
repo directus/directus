@@ -76,21 +76,22 @@ describe('consent page account', () => {
 	});
 });
 
-describe('text on the project color', () => {
+describe('project color', () => {
 	test.each([
-		['#6644ff', '#6644ff', '#fff'],
-		['#000', '#000', '#fff'],
-		['#0000', '#000', '#fff'],
-		['#ffffff', '#ffffff', '#172940'],
-		['#ffffff00', '#ffffff', '#172940'],
-		['#fe0', '#fe0', '#172940'],
-		['#ffe066cc', '#ffe066', '#172940'],
-	])('%s normalizes to %s and gets %s text and logo', async (projectColor, expectedBg, expectedInk) => {
+		['#6644ff', '#6644ff'],
+		['#0000', '#000'],
+		['#ffffff00', '#ffffff'],
+		['#ffe066cc', '#ffe066'],
+	])('%s normalizes to %s', async (projectColor, expectedBg) => {
 		const html = await renderConsentPage(baseData, { ...baseOpts, projectColor });
 
 		expect(html).toContain(`--project-color: ${expectedBg};`);
-		expect(html).toContain(`--on-project-color: ${expectedInk};`);
-		expect(html).toContain(encodeURIComponent(`fill="${expectedInk}"`));
+	});
+
+	test.each(['#6644ff', '#ffffff', '#fe0'])('keeps the logo white on %s, like the Studio', async (projectColor) => {
+		const html = await renderConsentPage(baseData, { ...baseOpts, projectColor });
+
+		expect(html).toContain(encodeURIComponent('fill="#FFFFFF"'));
 	});
 });
 
