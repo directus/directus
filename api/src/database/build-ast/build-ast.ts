@@ -41,13 +41,6 @@ export function buildAst(
 	if (Object.keys(query.aggregate || {}).length > 0) fields = [];
 	if (query.group) fields = query.group;
 
-	fields = uniq(fields);
-
-	const deep = query.deep || {};
-
-	delete query.fields;
-	delete query.deep;
-
 	query.sort ??= getDefaultSort(ctx, collection, { group: query.group });
 
 	// An aggregate without a group returns a single row, so the sort is ignored
@@ -55,7 +48,7 @@ export function buildAst(
 		delete query.sort;
 	}
 
-	const node = buildNode(ctx, { collection, fields, query, deep, backlink: query.backlink, at: '' });
+	const node = buildNode(ctx, { collection, query: { ...query, fields: uniq(fields) }, at: '' });
 
 	node.query.filter = withSystemFilter(ctx, collection, node.query.filter, input.systemQuery);
 

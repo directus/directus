@@ -110,18 +110,14 @@ export type FieldNode =
 	  };
 
 export interface BuildNodeInput {
+	/** The collection the node reads */
 	collection: string;
-	fields: string[];
-	/** The node's query; `alias` and `backlink` are read from it */
-	query: Query;
-	deep: Record<string, any>;
-	backlink: boolean | undefined;
+	/** The node's query, with `fields` always set */
+	query: Query & { fields: string[] };
 	/** The node's path for error messages, using real field names and `field:collection` for a2o */
 	at: string;
-	/** The relation the node was reached through */
-	parentRelation?: Relation;
-	/** Set when the node is the related side of an o2m */
-	o2m?: Relation;
+	/** How the node was reached, if it's nested */
+	parent?: { relation: Relation; type: 'm2o' | 'o2m' | 'a2o' };
 }
 
 type CollectionScope = Record<string, string[]>;
@@ -173,6 +169,8 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 	const { collection, query, at } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
 	const alias = query.alias;
+	const deep: Record<string, any> = query.deep ?? {};
+	const backlink = query.backlink !== false;
 	const fields = expandWildcards(ctx, input);
 
 	const fieldNodes: FieldNode[] = [];
@@ -346,17 +344,20 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 			const nodes: Record<string, ASTNode> = {};
 
 			for (const scopedCollection of allowedCollections) {
-				const collectionDeep = input.deep?.[`${fieldKey}:${scopedCollection}`];
+				const collectionDeep = deep[`${fieldKey}:${scopedCollection}`];
 				const childQuery = getDeepQuery(collectionDeep || {});
 
 				nodes[scopedCollection] = buildNode(ctx, {
 					collection: scopedCollection,
-					fields: Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [],
-					query: { ...childQuery, alias: isEmpty(childQuery['alias']) ? {} : childQuery['alias'] },
-					deep: collectionDeep,
-					backlink: input.backlink,
+					query: {
+						...childQuery,
+						alias: isEmpty(childQuery['alias']) ? {} : childQuery['alias'],
+						fields: Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [],
+						deep: collectionDeep,
+						backlink,
+					},
 					at: `${childPath}:${scopedCollection}`,
-					parentRelation: relation,
+					parent: { relation, type: 'a2o' },
 				});
 			}
 
@@ -372,7 +373,8 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 		checkField(ctx, collection, relationType === 'o2m' ? relation.meta!.one_field! : relation.field, at);
 		assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
 
-		const childQuery: Query = getDeepQuery(input.deep?.[fieldKey] || {});
+		const childDeep = deep[fieldKey] || {};
+		const childQuery: Query = getDeepQuery(childDeep);
 
 		if (relationType === 'o2m' && !childQuery.sort) {
 			childQuery.sort = getDefaultSort(ctx, relation.collection, { relation });
@@ -385,13 +387,9 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 
 		const node = buildNode(ctx, {
 			collection: relatedCollection,
-			fields: nestedFields as string[],
-			query: childQuery,
-			deep: input.deep?.[fieldKey] || {},
-			backlink: input.backlink,
+			query: { ...childQuery, fields: nestedFields as string[], deep: childDeep, backlink },
 			at: childPath,
-			parentRelation: relation,
-			...(relationType === 'o2m' && { o2m: relation }),
+			parent: { relation, type: relationType },
 		});
 
 		fieldNodes[trackRootFieldOrder(fieldKey)] = {
@@ -437,7 +435,7 @@ export function resolveNodeCases(ctx: BuildContext, collection: string, fieldNod
  */
 export function resolveColumns(
 	ctx: BuildContext,
-	input: Pick<BuildNodeInput, 'collection' | 'query' | 'o2m'>,
+	input: Pick<BuildNodeInput, 'collection' | 'query' | 'parent'>,
 	fieldNodes: FieldNode[],
 ): ResolvedColumn[] {
 	const { collection, query } = input;
@@ -489,9 +487,10 @@ export function resolveColumns(
 		}
 	}
 
-	if (input.o2m) {
-		inject(input.o2m.field);
-		if (input.o2m.meta?.sort_field) inject(input.o2m.meta.sort_field);
+	if (input.parent?.type === 'o2m') {
+		const { relation } = input.parent;
+		inject(relation.field);
+		if (relation.meta?.sort_field) inject(relation.meta.sort_field);
 	}
 
 	const isAggregate = !!(query.group || (query.aggregate && Object.keys(query.aggregate).length > 0));
@@ -551,8 +550,8 @@ export function getDefaultSort(
  * rest of the path, followed by the other allowed fields and aliases.
  */
 function expandWildcards(ctx: BuildContext, input: BuildNodeInput): string[] {
-	const { collection, query, backlink, parentRelation } = input;
-	const fields = [...input.fields];
+	const { collection, query, parent } = input;
+	const fields = [...query.fields];
 	const fieldsInCollection = Object.keys(ctx.schema.collections[collection]!.fields);
 	const allowed = getAllowedFields(ctx, collection);
 
@@ -622,7 +621,7 @@ function expandWildcards(ctx: BuildContext, input: BuildNodeInput): string[] {
 			relationalFields = relationalFields.filter((relationField) => {
 				const relation = findRelation(ctx.schema, collection, relationField);
 
-				if (backlink === false && relation === parentRelation) return false;
+				if (query.backlink === false && relation === parent?.relation) return false;
 
 				return isRelationTraversable(ctx.schema, collection, relationField, relation);
 			});

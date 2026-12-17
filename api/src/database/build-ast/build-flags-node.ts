@@ -44,7 +44,7 @@ export function buildFlagsNode(
 	return {
 		collection,
 		keyColumns: [collectionOverview.primary],
-		columns: resolveColumns(ctx, { collection, query: {} }, fieldNodes),
+		columns: resolveColumns(ctx, { collection, query: { fields } }, fieldNodes),
 		relations: [],
 		query: {
 			filter: withSystemFilter(ctx, collection, null, systemQuery),
