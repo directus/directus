@@ -30,8 +30,10 @@ export function buildAst({ collection, query }: BuildAstOptions, context: BuildC
 	const isAggregate = !isEmpty(query.aggregate);
 	let fields = query.fields ?? ['*'];
 
-	// Aggregates can't be mixed with regular fields, and a group replaces the requested fields
+	// Aggregates can't be mixed with regular fields
 	if (isAggregate) fields = [];
+
+	// A grouped query can only select the columns it groups by, so it replaces the requested fields
 	if (query.group) fields = query.group;
 
 	const rootQuery: Query & { fields: string[] } = { ...query, fields: uniq(fields) };
