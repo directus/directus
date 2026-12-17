@@ -28,22 +28,26 @@ export interface ResolvedHop {
 	collectionField: string | null;
 }
 
+/** A field path resolved hop by hop from its collection (e.g. `title`, `author.name`, `year(date)`) */
 export interface ResolvedPath {
-	/** As written once aliases are applied, `:scope` included */
+	/** The parts as written, aliases applied and `:scope` included (e.g. `['item:pages', 'title']`) */
 	parts: string[];
+	/** The joins that lead to the table holding `field`, in order */
 	hops: ResolvedHop[];
-	/** The leaf field, or the related primary key when the path ends on an alias field */
+	/** The field read, or the related primary key when the path ends on an alias field or `$FOLLOW` */
 	field: FieldOverview;
+	/** The function (e.g. `year`, a json path, `count(o2m)`) to apply to the field, if any */
 	fn: ResolvedFunction | null;
 	/** The join the SQL adds for an m2o or scoped a2o leaf on a multi-part path; nothing reads it */
 	leafJoin: ResolvedHop | null;
 }
 
 export type ResolvedFunction =
-	/** `year`, `month` and the like, plus `count` on a json array */
+	/** A column function (e.g. `year`, `month`, `count` on a json array) */
 	| { kind: 'column'; name: string }
+	/** A value inside a json field (e.g. `.a` for `json(data, a)`) */
 	| { kind: 'json'; path: string }
-	/** `count(o2m)`, read under the counted collection's cases, which a system path leaves empty */
+	/** A count of related rows (e.g. `count(comments)`), under the counted collection's cases; `[]` for full access */
 	| { kind: 'relationalCount'; hop: ResolvedHop; cases: ResolvedCase[] };
 
 /**

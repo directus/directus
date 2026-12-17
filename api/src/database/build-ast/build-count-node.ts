@@ -1,6 +1,6 @@
 import type { Filter } from '@directus/types';
 import type { BuildContext, SystemQuery } from './build-ast.js';
-import type { ResolvedNode } from './lib/build-node.js';
+import type { ASTNode } from './lib/build-node.js';
 import { assertCasesResolve, resolveCases } from './lib/resolve-cases.js';
 import { resolveFilter, withSystemFilter } from './lib/resolve-filter.js';
 import { resolveSearch } from './lib/resolve-search.js';
@@ -13,7 +13,7 @@ import { resolveSearch } from './lib/resolve-search.js';
 export function buildCountNode(
 	input: { collection: string; filter: Filter | null; systemQuery?: SystemQuery | null; search: string | null },
 	ctx: BuildContext,
-): ResolvedNode {
+): ASTNode {
 	const { collection, filter, systemQuery, search } = input;
 	const cases = ctx.rules ? resolveCases(ctx, collection, []).cases : [];
 

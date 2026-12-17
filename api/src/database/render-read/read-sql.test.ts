@@ -3,7 +3,7 @@ import knex, { type Knex } from 'knex';
 import { describe, expect, test } from 'vitest';
 import { corpus, rulesFrom, schema } from '../../test-utils/build-ast.js';
 import { buildAst } from '../build-ast/build-ast.js';
-import type { ResolvedNode } from '../build-ast/lib/build-node.js';
+import type { ASTNode } from '../build-ast/lib/build-node.js';
 import { bindStep, mergeUserKeys } from '../execute-read/lib/bind-step.js';
 import { linkParents } from '../execute-read/lib/link-parents.js';
 import { getAccessFlag } from '../plan-read/lib/plan-statement.js';
@@ -489,7 +489,7 @@ function compile(builder: Knex.QueryBuilder): Compiled {
  * Two parent rows with keys 1 and 2; an a2o key is a string, pointing at each related collection in turn. Every access
  * flag is on.
  */
-function parentRows(node: ResolvedNode): Item[] {
+function parentRows(node: ASTNode): Item[] {
 	const { collection } = node;
 
 	const a2o = schema.relations.filter(

@@ -1,14 +1,14 @@
 import type { Item } from '@directus/types';
 import { pick } from 'lodash-es';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
-import type { ResolvedNode, ResolvedRelation } from '../../build-ast/lib/build-node.js';
+import type { ASTNode, ResolvedRelation } from '../../build-ast/lib/build-node.js';
 
 /**
  * Keeps what each row of a node outputs (the requested fields, then the aliased ones) and drops the injected columns.
  * A node with nothing to output collapses each row to its `collapseKey` value. `a2o` marks a node reached through an
  * a2o child. Builds new rows and leaves the merged rows untouched.
  */
-export function stripRows(node: ResolvedNode, rows: unknown, collapseKey: string, a2o = false): unknown {
+export function stripRows(node: ASTNode, rows: unknown, collapseKey: string, a2o = false): unknown {
 	if (rows === null || rows === undefined) return rows;
 
 	const { fields, aliases } = keptFields(node, a2o);
@@ -28,7 +28,7 @@ export function stripRows(node: ResolvedNode, rows: unknown, collapseKey: string
 	return Array.isArray(rows) ? rows.map(strip) : strip(rows as Item);
 }
 
-function keptFields(node: ResolvedNode, a2o: boolean): { fields: string[]; aliases: string[] } {
+function keptFields(node: ASTNode, a2o: boolean): { fields: string[]; aliases: string[] } {
 	if (a2o) {
 		// TODO a2o nodes keep fields by name rather than field key, so aliased fields on a2o children are dropped, and
 		// so are their aggregates
@@ -47,7 +47,7 @@ function keptFields(node: ResolvedNode, a2o: boolean): { fields: string[]; alias
 	return { fields, aliases };
 }
 
-function stripChild(node: ResolvedNode, child: ResolvedRelation, row: Item, a2o: boolean): unknown {
+function stripChild(node: ASTNode, child: ResolvedRelation, row: Item, a2o: boolean): unknown {
 	const value = row[child.fieldKey];
 
 	if (child.type === 'a2o') {
@@ -58,7 +58,7 @@ function stripChild(node: ResolvedNode, child: ResolvedRelation, row: Item, a2o:
 		return stripRows(child.nodes[row[child.collectionField!]]!, value, node.keyColumns[0]!, true);
 	}
 
-	const [related] = Object.values(child.nodes) as [ResolvedNode];
+	const [related] = Object.values(child.nodes) as [ASTNode];
 
 	// TODO under an a2o node, an m2o with no requested fields collapses using the a2o node's primary key name rather
 	// than its own

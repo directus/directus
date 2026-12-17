@@ -1,7 +1,7 @@
 import type { Query } from '@directus/types';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
-import type { ResolvedColumn, ResolvedNode, ResolvedRelation } from '../../build-ast/lib/build-node.js';
+import type { ASTNode, ResolvedColumn, ResolvedRelation } from '../../build-ast/lib/build-node.js';
 import type { ResolvedFilterEntry } from '../../build-ast/lib/resolve-filter.js';
 import type { ResolvedSort } from '../../build-ast/lib/resolve-query.js';
 import { generateQueryAlias } from './generate-alias.js';
@@ -128,7 +128,7 @@ export function getAccessFlag(relation: ResolvedRelation): string {
 }
 
 /** Plans the statement that reads a node. `linkColumn` is the column the parent keys match, `null` at the root. */
-export function planStatement(node: ResolvedNode, linkColumn: string | null, options: PlanOptions = {}): ReadStatement {
+export function planStatement(node: ASTNode, linkColumn: string | null, options: PlanOptions = {}): ReadStatement {
 	const source: ReadSource = { collection: node.collection, alias: node.collection };
 	const scope = createJoinScope(source);
 	const { query } = node;
@@ -182,7 +182,7 @@ export function planStatement(node: ResolvedNode, linkColumn: string | null, opt
 }
 
 /** The node filter with the parent keys in slot 0, replacing a user `_in` on the link column or appended last */
-function planKeyedFilter(scope: JoinScope, node: ResolvedNode, linkColumn: string): ReadWhere {
+function planKeyedFilter(scope: JoinScope, node: ASTNode, linkColumn: string): ReadWhere {
 	const filter = node.query.filter ?? [];
 	const info = node.columns.find(({ fieldKey }) => fieldKey === linkColumn)?.field;
 
@@ -212,7 +212,7 @@ function planKeyedFilter(scope: JoinScope, node: ResolvedNode, linkColumn: strin
  * counted.
  */
 function planAggregateStatement(
-	node: ResolvedNode,
+	node: ASTNode,
 	scope: JoinScope,
 	sorts: PlannedSort[],
 	where: ReadWhere,
@@ -268,7 +268,7 @@ function planAggregateStatement(
 }
 
 /** The count for `filterCount`: distinct row keys whenever there's a join, unlike the `countAll` aggregate */
-function planCountStatement(node: ResolvedNode, scope: JoinScope, where: ReadWhere): ReadStatement {
+function planCountStatement(node: ASTNode, scope: JoinScope, where: ReadWhere): ReadStatement {
 	const { source } = scope;
 
 	if (node.query.search) where.push(planSearch(scope, node.query.search));
@@ -299,7 +299,7 @@ function planCountStatement(node: ResolvedNode, scope: JoinScope, where: ReadWhe
 }
 
 /** The aggregate selects, each under the alias its result is read by */
-function planAggregates(node: ResolvedNode, source: ReadSource, hasJoins: boolean, dedupe: boolean): ReadSelect[] {
+function planAggregates(node: ASTNode, source: ReadSource, hasJoins: boolean, dedupe: boolean): ReadSelect[] {
 	const keyColumn: ReadRef = { table: source.alias, column: node.keyColumns[0]! };
 	const selects: ReadSelect[] = [];
 	let countAll = false;
@@ -338,7 +338,7 @@ function planAggregates(node: ResolvedNode, source: ReadSource, hasJoins: boolea
 	return selects;
 }
 
-function planColumns(scope: JoinScope, node: ResolvedNode, flagsOnly: boolean): PlannedColumn[] {
+function planColumns(scope: JoinScope, node: ASTNode, flagsOnly: boolean): PlannedColumn[] {
 	return node.columns.map((column) => ({
 		expr: flagsOnly ? { kind: 'one' } : columnExpr(scope.source, column),
 		as: column.aliased ? column.fieldKey : applyFunctionToColumnName(column.fieldKey),
@@ -353,7 +353,7 @@ function planColumns(scope: JoinScope, node: ResolvedNode, flagsOnly: boolean): 
  */
 function planInnerQuery(
 	statement: ReadStatement,
-	node: ResolvedNode,
+	node: ASTNode,
 	sorts: PlannedSort[],
 	columns: PlannedColumn[],
 	flags: PlannedColumn[],

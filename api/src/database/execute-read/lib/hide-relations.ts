@@ -1,9 +1,9 @@
 import type { Item } from '@directus/types';
-import type { ResolvedNode } from '../../build-ast/lib/build-node.js';
+import type { ASTNode } from '../../build-ast/lib/build-node.js';
 import { getAccessFlag } from '../../plan-read/lib/plan-statement.js';
 
 /** Whether any node of the tree has an m2o or a2o behind an access flag */
-export function hasHiddenRelations(node: ResolvedNode): boolean {
+export function hasHiddenRelations(node: ASTNode): boolean {
 	return node.relations.some(
 		(relation) =>
 			(relation.type !== 'o2m' && relation.guardedBy.length > 0) ||
@@ -16,7 +16,7 @@ export function hasHiddenRelations(node: ResolvedNode): boolean {
  * done, since an o2m merge still reads the foreign key the hidden relation holds. A row several parents share, as an
  * m2o's often is, is visited once.
  */
-export function hideRelations(node: ResolvedNode, rows: Item[], visited = new WeakSet<Item>()): void {
+export function hideRelations(node: ASTNode, rows: Item[], visited = new WeakSet<Item>()): void {
 	for (const row of rows) {
 		if (visited.has(row)) continue;
 
@@ -38,7 +38,7 @@ export function hideRelations(node: ResolvedNode, rows: Item[], visited = new We
 			const related =
 				relation.type === 'a2o'
 					? relation.nodes[row[relation.collectionField!]]
-					: (Object.values(relation.nodes)[0] as ResolvedNode);
+					: (Object.values(relation.nodes)[0] as ASTNode);
 
 			if (!related) continue;
 

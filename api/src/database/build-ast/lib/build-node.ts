@@ -31,20 +31,29 @@ import {
 import { type ResolvedFunction, resolvePath } from './resolve-path.js';
 import { type ResolvedQuery, resolveQuery } from './resolve-query.js';
 
-export interface ResolvedNode {
+/**
+ * One collection's read AST, validated against the schema and read rules.
+ * Its properties describe this node only, with nested nodes under `relations`.
+ */
+export interface ASTNode {
+	/** The collection the node reads */
 	collection: string;
-	/** The columns that identify a row: the primary key */
+	/** The columns that identify a row (e.g. primary key) */
 	keyColumns: string[];
-	/** In select order, injected columns marked */
+	/** The columns to select, plus `injected` ones the read needs but the query didn't request (e.g. foreign keys) */
 	columns: ResolvedColumn[];
-	/** In output order */
+	/** The requested relational fields */
 	relations: ResolvedRelation[];
+	/** The query (e.g. filter, sort, limit) */
 	query: ResolvedQuery;
-	/** `[]` for admins */
+	/** The read rules that govern row readability (i.e. item rules). `[]` for full access (e.g. admin) */
 	cases: ResolvedCase[];
 	/** What each row keeps, in output order: the requested fields, then the query's aggregate functions */
 	output: ResolvedOutput[];
-	/** Alias map for `PayloadService`: the query's `alias` plus generated names for selected `json(...)` columns */
+	/**
+	 * What each alias stands for, so `PayloadService` can process its values: the field for a query `alias`, the
+	 * expression for a `json(...)` column (e.g. `headline` → `title`, `data_a_json` → `json(data, a)`)
+	 */
 	aliasMap: Record<string, string>;
 }
 
@@ -62,26 +71,29 @@ export interface ResolvedColumn {
 	fieldKey: string;
 	/** Where the value lands in the output row: the field key */
 	outputPath: string[];
-	/** The underlying field, with alias and function parsed out */
+	/** The schema overview of the field this column selects */
 	field: FieldOverview;
+	/** The function (e.g. `year`, a json path, `count(o2m)`) to apply to the field, if any */
 	fn: ResolvedFunction | null;
 	/** The field key comes from `alias` */
 	aliased: boolean;
+	/** True when the read needs the column but the query didn't request it (e.g. a foreign key) */
 	injected: boolean;
-	/** The node's cases that let a row read the value, any one being enough; `[]` when unguarded */
+	/** Indexes of the `cases` that grant this field; rows matching none get `null` for it. `[]` always returns it */
 	guardedBy: number[];
 }
 
 export interface ResolvedRelation {
+	/** The requested key, alias included, under which each row holds the related value */
 	fieldKey: string;
 	type: 'm2o' | 'o2m' | 'a2o';
-	/** On the parent for m2o and a2o, on the child for o2m */
+	/** The foreign key column, on the parent for m2o and a2o, on the child for o2m */
 	foreignKey: string;
 	/** a2o only */
 	collectionField: string | null;
-	/** Keyed by related collection; a single entry unless a2o */
-	nodes: Record<string, ResolvedNode>;
-	/** The node's cases that let a row read the relation, any one being enough; `[]` when unguarded */
+	/** Each related collection, keyed by its name: one for m2o and o2m, one per collection for a2o */
+	nodes: Record<string, ASTNode>;
+	/** Indexes of the `cases` that grant this field; rows matching none get `null` for it. `[]` always returns it */
 	guardedBy: number[];
 }
 
@@ -119,7 +131,7 @@ type CollectionScope = Record<string, string[]>;
  * Walks a node's fields once, in order: expands wildcards, checks each field and builds its children. Returns the
  * resolved node along with its field nodes.
  */
-export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: ResolvedNode; children: FieldTreeNode[] } {
+export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: ASTNode; children: FieldTreeNode[] } {
 	const { collection, query } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
 
@@ -130,7 +142,7 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): { node: Res
 
 	const cases = ctx.rules ? resolveNodeCases(ctx, collection, fieldNodes) : [];
 
-	const node: ResolvedNode = {
+	const node: ASTNode = {
 		collection,
 		keyColumns: [collectionOverview.primary],
 		columns: resolveColumns(ctx, input, fieldNodes),
@@ -188,9 +200,9 @@ function walkFields(
 	input: BuildNodeInput,
 	options: {
 		check: boolean;
-		descend: (input: BuildNodeInput) => { children: FieldTreeNode[]; node: ResolvedNode | null };
+		descend: (input: BuildNodeInput) => { children: FieldTreeNode[]; node: ASTNode | null };
 	},
-): { children: FieldTreeNode[]; nodes: Map<FieldTreeNode, Record<string, ResolvedNode>> } {
+): { children: FieldTreeNode[]; nodes: Map<FieldTreeNode, Record<string, ASTNode>> } {
 	const { check, descend } = options;
 	const { collection, query, at } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
@@ -198,7 +210,7 @@ function walkFields(
 	const fields = expandWildcards(ctx, input);
 
 	const children: FieldTreeNode[] = [];
-	const nodes = new Map<FieldTreeNode, Record<string, ResolvedNode>>();
+	const nodes = new Map<FieldTreeNode, Record<string, ASTNode>>();
 	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
 	const rootFieldIndex = new Map<string, number>();
 
@@ -379,7 +391,7 @@ function walkFields(
 			// TODO a2o nodes keep fields by name rather than field key, so aliased fields on a2o children are dropped
 			// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
 			// it's `undefined` when the two collections name their primary keys differently
-			const childNodes: Record<string, ResolvedNode> = {};
+			const childNodes: Record<string, ASTNode> = {};
 
 			for (const scopedCollection of allowedCollections) {
 				const collectionDeep = input.deep?.[`${fieldKey}:${scopedCollection}`];

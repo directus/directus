@@ -1,4 +1,4 @@
-import type { ResolvedNode, ResolvedRelation } from '../build-ast/lib/build-node.js';
+import type { ASTNode, ResolvedRelation } from '../build-ast/lib/build-node.js';
 import { type PlanOptions, planStatement, type ReadPerParent, type ReadStatement } from './lib/plan-statement.js';
 
 export interface ReadPlan {
@@ -7,7 +7,7 @@ export interface ReadPlan {
 
 export interface ReadStep {
 	/** The node the statement reads; for a2o, one related collection's node */
-	node: ResolvedNode;
+	node: ASTNode;
 	/** The parent relation these rows merge into; null at the root */
 	child: ResolvedRelation | null;
 	statement: ReadStatement;
@@ -19,7 +19,7 @@ export interface ReadStep {
  * Plans the SQL statements of a resolved read as plain data, one step per node. `flagsOnly` and `count` plan only the
  * root statement, which the caller renders and runs.
  */
-export function planRead(node: ResolvedNode, options?: PlanOptions): ReadPlan {
+export function planRead(node: ASTNode, options?: PlanOptions): ReadPlan {
 	if (options?.flagsOnly || options?.count) {
 		return { root: { node, child: null, statement: planStatement(node, null, options), nested: [] } };
 	}
@@ -27,7 +27,7 @@ export function planRead(node: ResolvedNode, options?: PlanOptions): ReadPlan {
 	return { root: planStep(node, null) };
 }
 
-function planStep(node: ResolvedNode, child: ResolvedRelation | null): ReadStep {
+function planStep(node: ASTNode, child: ResolvedRelation | null): ReadStep {
 	let linkColumn: string | null = null;
 
 	if (child) linkColumn = child.type === 'o2m' ? child.foreignKey : node.keyColumns[0]!;
@@ -49,7 +49,7 @@ function planStep(node: ResolvedNode, child: ResolvedRelation | null): ReadStep 
  * when the merge has to slice instead: without a limit, for aggregates, and for a json or csv foreign key, whose rows
  * go to every parent.
  */
-function planPerParent(node: ResolvedNode, child: ResolvedRelation, statement: ReadStatement): ReadPerParent | null {
+function planPerParent(node: ASTNode, child: ResolvedRelation, statement: ReadStatement): ReadPerParent | null {
 	const { limit, offset, page } = node.query;
 	const foreignKey = node.columns.find(({ fieldKey }) => fieldKey === child.foreignKey);
 

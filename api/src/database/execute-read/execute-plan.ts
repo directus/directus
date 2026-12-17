@@ -3,7 +3,7 @@ import type { Accountability, Aggregate, Item, SchemaOverview } from '@directus/
 import type { Knex } from 'knex';
 import { chunk } from 'lodash-es';
 import { PayloadService } from '../../services/payload.js';
-import type { ResolvedNode } from '../build-ast/lib/build-node.js';
+import type { ASTNode } from '../build-ast/lib/build-node.js';
 import { getHelpers } from '../helpers/index.js';
 import type { ReadPlan, ReadStep } from '../plan-read/plan-read.js';
 import { type ReadParams, renderStatement } from '../render-read/render-statement.js';
@@ -145,7 +145,7 @@ function chunkKeys(step: ReadStep, keys: unknown[], context: ExecuteContext): un
 }
 
 /** The node's aggregate as the query wrote it, for processing aggregate results */
-function aggregateOf(node: ResolvedNode): Aggregate {
+function aggregateOf(node: ASTNode): Aggregate {
 	const aggregate: Record<string, string[]> = {};
 
 	for (const { fn, path } of node.query.aggregates ?? []) {

@@ -1,6 +1,6 @@
 import type { Item } from '@directus/types';
 import { isNil } from 'lodash-es';
-import type { ResolvedNode, ResolvedRelation } from '../../build-ast/lib/build-node.js';
+import type { ASTNode, ResolvedRelation } from '../../build-ast/lib/build-node.js';
 import { getAccessFlag } from '../../plan-read/lib/plan-statement.js';
 import type { ReadStep } from '../../plan-read/plan-read.js';
 import type { ParentLink } from './link-parents.js';
@@ -10,7 +10,7 @@ import type { ParentLink } from './link-parents.js';
  * and limit to each parent's rows. An m2o or a2o leaves the rows whose access flag is off to `hideRelations`.
  */
 export function mergeRows(
-	parent: ResolvedNode,
+	parent: ASTNode,
 	step: ReadStep,
 	link: ParentLink,
 	rows: Item[],
@@ -31,7 +31,7 @@ export function mergeRows(
 	}
 }
 
-function mergeM2O(child: ResolvedRelation, node: ResolvedNode, link: ParentLink, rows: Item[], parentRows: Item[]) {
+function mergeM2O(child: ResolvedRelation, node: ASTNode, link: ParentLink, rows: Item[], parentRows: Item[]) {
 	const keyColumn = node.keyColumns[0]!;
 	const hidden = isHidden(child);
 
@@ -48,9 +48,9 @@ function mergeM2O(child: ResolvedRelation, node: ResolvedNode, link: ParentLink,
 }
 
 function mergeO2M(
-	parent: ResolvedNode,
+	parent: ASTNode,
 	child: ResolvedRelation,
-	node: ResolvedNode,
+	node: ASTNode,
 	link: ParentLink,
 	rows: Item[],
 	parentRows: Item[],
@@ -140,7 +140,7 @@ function compareBy(sort: string): (a: Item, b: Item) => number {
  * Puts the step's rows under the parents that point at its collection. Parents pointing at a collection without a step
  * get null.
  */
-function mergeA2O(child: ResolvedRelation, node: ResolvedNode, rows: Item[], parentRows: Item[]) {
+function mergeA2O(child: ResolvedRelation, node: ASTNode, rows: Item[], parentRows: Item[]) {
 	const keyColumn = node.keyColumns[0]!;
 	const byKey = new Map<string, Item>();
 

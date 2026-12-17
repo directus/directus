@@ -5,9 +5,19 @@ import type { BuildContext } from '../build-ast.js';
 import { assertCaseResolves, resolveCases, type ResolvedCase } from './resolve-cases.js';
 
 export interface ResolvedSearch {
+	/** The original/raw search term (e.g. `draft`) */
 	query: string;
-	fields: { field: FieldOverview; guardedBy: number[] }[];
-	/** Every rule on the collection, unpruned */
+	/** Fields to search (e.g. text fields, numeric if numeric value etc) */
+	fields: {
+		/** The field's schema info */
+		field: FieldOverview;
+		/** Indexes of the `cases` that grant this field. `[]` means unrestricted */
+		guardedBy: number[];
+	}[];
+	/**
+	 * The collection's read rules, including those for unrequested fields. The search reads every searchable field, so
+	 * each must stay limited to the rows its rules allow. `[]` for full access.
+	 */
 	cases: ResolvedCase[];
 }
 

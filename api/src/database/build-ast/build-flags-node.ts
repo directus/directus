@@ -2,7 +2,7 @@ import { uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../permissions/utils/create-error.js';
 import type { BuildContext, SystemQuery } from './build-ast.js';
-import { type FieldTreeNode, resolveColumns, type ResolvedNode, resolveNodeCases } from './lib/build-node.js';
+import { type ASTNode, type FieldTreeNode, resolveColumns, resolveNodeCases } from './lib/build-node.js';
 import { getAllowedFields } from './lib/get-allowed-fields.js';
 import { withSystemFilter } from './lib/resolve-filter.js';
 
@@ -13,7 +13,7 @@ import { withSystemFilter } from './lib/resolve-filter.js';
 export function buildFlagsNode(
 	input: { collection: string; fields: string[]; systemQuery: SystemQuery | null; limit: number },
 	ctx: BuildContext,
-): ResolvedNode {
+): ASTNode {
 	const { collection, systemQuery, limit } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
 	const fields = uniq(input.fields);

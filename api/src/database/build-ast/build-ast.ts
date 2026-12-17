@@ -3,7 +3,7 @@ import { cloneDeep, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import type { Rules } from '../../permissions/modules/fetch-rules/fetch-rules.js';
 import { createCollectionForbiddenError } from '../../permissions/utils/create-error.js';
-import { buildNode, getDefaultSort, type ResolvedNode } from './lib/build-node.js';
+import { type ASTNode, buildNode, getDefaultSort } from './lib/build-node.js';
 import { withSystemFilter } from './lib/resolve-filter.js';
 
 export interface BuildContext {
@@ -23,7 +23,7 @@ export type SystemQuery = Pick<Query, 'filter'>;
 export function buildAst(
 	input: { collection: string; query: Query; systemQuery?: SystemQuery | null },
 	context: BuildContext,
-): ResolvedNode {
+): ASTNode {
 	const ctx: BuildContext = { schema: context.schema, rules: context.rules };
 	const { collection } = input;
 
