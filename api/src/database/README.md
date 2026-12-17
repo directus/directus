@@ -294,9 +294,8 @@ GET /items/articles?fields=id,title,author.name
   (`CASE WHEN … THEN 1 END`) and is only returned where it's set. Admins have no cases.
 - **Paths.** `resolvePath` resolves each filter, sort, group and aggregate path hop by hop, so the plan gets its joins
   without the schema. A `user` path (from the request) checks every part, and its `count(o2m)` reads under the counted
-  collection's cases. A `system` path (from a rule or system query) skips the checks, and its count reads every row.
-- **System query.** `systemQuery` holds query parts from server code (e.g. folder scoping, the history timeframe, an
-  access check's keys). Its filter is ANDed in unchecked, so it must never hold request values.
+  collection's cases. A `system` path (from a rule or an access check's keys) skips the checks, and its count reads
+  every row.
 
 Two smaller builders serve other callers:
 

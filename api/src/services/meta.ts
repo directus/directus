@@ -2,7 +2,6 @@ import type { AbstractServiceOptions, Accountability, Query, SchemaOverview } fr
 import { mergeFilters } from '@directus/utils';
 import type { Knex } from 'knex';
 import { isArray } from 'lodash-es';
-import type { SystemQuery } from '../database/build-ast/build-ast.js';
 import { buildCountNode } from '../database/build-ast/build-count-node.js';
 import getDatabase from '../database/index.js';
 import { planRead } from '../database/plan-read/plan-read.js';
@@ -22,18 +21,13 @@ export class MetaService {
 		this.schema = options.schema;
 	}
 
-	/** `systemQuery` narrows `filter_count` like `ReadOptions.systemQuery` narrows the read */
-	async getMetaForQuery(
-		collection: string,
-		query: any,
-		systemQuery: SystemQuery | null = null,
-	): Promise<Record<string, any> | undefined> {
+	async getMetaForQuery(collection: string, query: any): Promise<Record<string, any> | undefined> {
 		if (!query || !query.meta) return;
 
 		const results = await Promise.all(
 			query.meta.map((metaVal: string) => {
 				if (metaVal === 'total_count') return this.totalCount(collection);
-				if (metaVal === 'filter_count') return this.filterCount(collection, query, systemQuery);
+				if (metaVal === 'filter_count') return this.filterCount(collection, query);
 				return undefined;
 			}),
 		);
@@ -50,9 +44,10 @@ export class MetaService {
 		return this.filterCount(collection, {});
 	}
 
-	/** The system query's filter is ANDed with the query's filter, like in `ReadOptions.systemQuery` */
-	async filterCount(collection: string, query: Query, systemQuery: SystemQuery | null = null): Promise<number> {
+	async filterCount(collection: string, query: Query): Promise<number> {
 		const context = { knex: this.knex, schema: this.schema };
+
+		let filter = query.filter ?? null;
 
 		if (!isAdmin(this.accountability)) {
 			await validateAccess(
@@ -65,16 +60,13 @@ export class MetaService {
 			);
 
 			if (collection === 'directus_folders') {
-				systemQuery = { filter: mergeFilters(systemQuery?.filter ?? null, { type: { _neq: 'flows' } }) };
+				filter = mergeFilters(filter, { type: { _neq: 'flows' } });
 			}
 		}
 
 		const rules = await fetchRules({ accountability: this.accountability, action: 'read' }, context);
 
-		const node = buildCountNode(
-			{ collection, filter: query.filter ?? null, systemQuery, search: query.search ?? null },
-			{ schema: this.schema, rules },
-		);
+		const node = buildCountNode({ collection, filter, search: query.search ?? null }, { schema: this.schema, rules });
 
 		const { statement } = planRead(node, { count: true }).root;
 		const records = await renderStatement(statement, { keys: [], pagination: null }, context);

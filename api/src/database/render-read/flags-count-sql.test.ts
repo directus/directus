@@ -139,7 +139,7 @@ function flags(db: Knex, { collection, fields, keys, rows }: (typeof flagCases)[
 		{
 			collection,
 			fields,
-			systemQuery: keys.length > 0 ? { filter: { id: { _in: keys } } } : null,
+			keys: keys.length > 0 ? keys : null,
 			limit: keys.length > 0 ? keys.length : 1,
 		},
 		{ schema, rules: rows && rulesFrom(rows) },

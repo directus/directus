@@ -72,8 +72,7 @@ export async function validateItemAccess(
 	const input = {
 		collection: options.collection,
 		fields: options.fields ?? [],
-		// Needs no access to the primary key
-		systemQuery: hasPrimaryKeys ? { filter: { [primaryKeyField]: { _in: primaryKeys! } } } : null,
+		keys: hasPrimaryKeys ? primaryKeys! : null,
 		limit: isSingleton && !hasPrimaryKeys ? 1 : primaryKeys!.length,
 	};
 

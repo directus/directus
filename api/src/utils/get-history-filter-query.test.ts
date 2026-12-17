@@ -25,33 +25,26 @@ describe('getHistoryFilterQuery', () => {
 		entitlements.getEntitlementLimit.mockReturnValue(-1);
 		const query = { filter: { collection: { _eq: 'articles' } } };
 
-		const result = getHistoryFilterQuery(query, 'activity_historical_timeframe', byTimestamp);
-
-		expect(result.query).toBe(query);
-		expect(result.systemQuery).toBeNull();
+		expect(getHistoryFilterQuery(query, 'activity_historical_timeframe', byTimestamp)).toBe(query);
 	});
 
 	test('a zero timeframe returns no rows', () => {
 		entitlements.getEntitlementLimit.mockReturnValue(0);
 
-		expect(getHistoryFilterQuery({}, 'activity_historical_timeframe', byTimestamp)).toEqual({
-			query: { limit: 0 },
-			systemQuery: null,
-		});
+		expect(getHistoryFilterQuery({}, 'activity_historical_timeframe', byTimestamp)).toEqual({ limit: 0 });
 	});
 
 	test('a limited timeframe filters from exactly the limit ago', () => {
 		entitlements.getEntitlementLimit.mockReturnValue(7 * DAY_S);
 
 		expect(getHistoryFilterQuery({}, 'revision_historical_timeframe', byTimestamp)).toEqual({
-			query: {},
-			systemQuery: { filter: { timestamp: { _gte: '2026-09-18T12:00:00.000Z' } } },
+			filter: { timestamp: { _gte: '2026-09-18T12:00:00.000Z' } },
 		});
 
 		expect(entitlements.getEntitlementLimit).toHaveBeenCalledWith('revision_historical_timeframe');
 	});
 
-	test("the timeframe filter comes back apart from the caller's filter, so the caller cannot widen it", () => {
+	test('the caller filter is kept alongside the timeframe filter, so it cannot widen it', () => {
 		entitlements.getEntitlementLimit.mockReturnValue(7 * DAY_S);
 
 		const result = getHistoryFilterQuery(
@@ -61,8 +54,12 @@ describe('getHistoryFilterQuery', () => {
 		);
 
 		expect(result).toEqual({
-			query: { filter: { timestamp: { _gte: '2020-01-01T00:00:00.000Z' } } },
-			systemQuery: { filter: { timestamp: { _gte: '2026-09-18T12:00:00.000Z' } } },
+			filter: {
+				_and: [
+					{ timestamp: { _gte: '2026-09-18T12:00:00.000Z' } },
+					{ timestamp: { _gte: '2020-01-01T00:00:00.000Z' } },
+				],
+			},
 		});
 	});
 });

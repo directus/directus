@@ -23,9 +23,9 @@ const readHandler = asyncHandler(async (req, res, next) => {
 
 	const records = await service.readByQuery(req.sanitizedQuery);
 
-	const history = service.getLimitedHistoryQuery(req.sanitizedQuery);
+	const historyQuery = service.getLimitedHistoryQuery(req.sanitizedQuery);
 
-	const meta = await metaService.getMetaForQuery('directus_revisions', history.query, history.systemQuery);
+	const meta = await metaService.getMetaForQuery('directus_revisions', historyQuery);
 
 	res.locals['payload'] = { data: records || null, meta };
 	return next();

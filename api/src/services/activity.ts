@@ -1,25 +1,22 @@
-import type { AbstractServiceOptions, Query } from '@directus/types';
-import { mergeFilters } from '@directus/utils';
-import type { SystemQuery } from '../database/build-ast/build-ast.js';
+import type { AbstractServiceOptions, Query, QueryOptions } from '@directus/types';
 import { getHistoryFilterQuery } from '../utils/get-history-filter-query.js';
-import { ItemsService, type ReadOptions } from './items.js';
+import { ItemsService } from './items.js';
 
 export class ActivityService extends ItemsService {
-	private queryCache = new WeakMap<Query, { query: Query; systemQuery: SystemQuery | null }>();
+	private queryCache = new WeakMap<Query, Query>();
 
 	constructor(options: AbstractServiceOptions) {
 		super('directus_activity', options);
 	}
 
-	override async readByQuery(query: Query, opts?: ReadOptions) {
+	override async readByQuery(query: Query, opts?: QueryOptions) {
 		if (this.accountability === null) {
 			return super.readByQuery(query, opts);
 		}
 
-		const history = this.getLimitedHistoryQuery(query);
-		const filter = mergeFilters(opts?.systemQuery?.filter ?? null, history.systemQuery?.filter ?? null);
+		const historyQuery = this.getLimitedHistoryQuery(query);
 
-		return super.readByQuery(history.query, { ...opts, systemQuery: { filter } });
+		return super.readByQuery(historyQuery, opts);
 	}
 
 	getLimitedHistoryQuery(query: Query) {

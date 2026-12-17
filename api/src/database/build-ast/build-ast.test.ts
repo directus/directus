@@ -302,28 +302,6 @@ describe('buildAst', () => {
 		).toThrow(InvalidQueryError);
 	});
 
-	test("should append the system query's filter without checking field access", () => {
-		const rules = rulesFrom([{ collection: 'articles', fields: ['id'] }]);
-
-		const root = buildAst(
-			{
-				collection: 'articles',
-				query: { filter: { id: { _eq: 1 } } },
-				systemQuery: { filter: { title: { _eq: 'a' } } },
-			},
-			{ schema, rules },
-		);
-
-		expect(root.query.filter).toEqual([
-			expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 1 }),
-			expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 'a' }),
-		]);
-
-		expect(() =>
-			buildAst({ collection: 'articles', query: { filter: { title: { _eq: 'a' } } } }, { schema, rules }),
-		).toThrow(createFieldsForbiddenError('', 'articles', ['title']));
-	});
-
 	test('should resolve the search of a node, nested ones included', () => {
 		const root = buildAst(
 			{

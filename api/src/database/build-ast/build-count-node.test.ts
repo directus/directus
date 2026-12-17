@@ -33,25 +33,6 @@ describe('buildCountNode', () => {
 		).toThrow(ForbiddenError);
 	});
 
-	test("should append the system query's filter without checking field access", () => {
-		const rules = rulesFrom([{ collection: 'articles', fields: ['id'] }]);
-
-		const node = buildCountNode(
-			{
-				collection: 'articles',
-				filter: { id: { _eq: 1 } },
-				systemQuery: { filter: { title: { _eq: 'a' } } },
-				search: null,
-			},
-			{ schema, rules },
-		);
-
-		expect(node.query.filter).toEqual([
-			expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 1 }),
-			expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 'a' }),
-		]);
-	});
-
 	test('should fail a path through a field that is not a relation', () => {
 		expect(() =>
 			buildCountNode(

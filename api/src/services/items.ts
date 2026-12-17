@@ -21,7 +21,7 @@ import type Keyv from 'keyv';
 import type { Knex } from 'knex';
 import { assign, clone, cloneDeep, difference, omit, pick, without } from 'lodash-es';
 import { getCache } from '../cache.js';
-import { buildAst, type SystemQuery } from '../database/build-ast/build-ast.js';
+import { buildAst } from '../database/build-ast/build-ast.js';
 import { translateDatabaseError } from '../database/errors/translate.js';
 import { executePlan } from '../database/execute-read/execute-plan.js';
 import { getHelpers } from '../database/helpers/index.js';
@@ -40,10 +40,6 @@ import { validateKeys } from '../utils/validate-keys.js';
 import { captureSeatCount, validateUserCountIntegrity } from '../utils/validate-user-count-integrity.js';
 import { handleVersion } from '../utils/versioning/handle-version.js';
 import { PayloadService } from './payload.js';
-
-export type ReadOptions = QueryOptions & {
-	systemQuery?: SystemQuery | null;
-};
 
 export class ItemsService<Item extends AnyItem = AnyItem, Collection extends string = string>
 	implements AbstractService<Item>
@@ -517,7 +513,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 	/**
 	 * Get items by query.
 	 */
-	async readByQuery(query: Query, opts?: ReadOptions): Promise<Item[]> {
+	async readByQuery(query: Query, opts?: QueryOptions): Promise<Item[]> {
 		await this.assertCollectionActive('read');
 
 		if (query.version && !isPublishedVersionKey(query.version)) {
@@ -547,10 +543,7 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 			{ knex: this.knex, schema: this.schema },
 		);
 
-		const ast = buildAst(
-			{ collection: this.collection, query: updatedQuery, systemQuery: opts?.systemQuery ?? null },
-			{ schema: this.schema, rules },
-		);
+		const ast = buildAst({ collection: this.collection, query: updatedQuery }, { schema: this.schema, rules });
 
 		const plan = planRead(ast);
 
