@@ -17,6 +17,4 @@ export interface MCPOptions {
 	project?: MCPProject;
 	promptsCollection?: string;
 	allowDeletes?: boolean;
-	systemPromptEnabled?: boolean;
-	systemPrompt?: string | null;
 }
