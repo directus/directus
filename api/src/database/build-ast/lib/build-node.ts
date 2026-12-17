@@ -95,8 +95,10 @@ export type ResolvedRelation = {
 	  }
 );
 
-/** A field as the walk finds it, before its node is resolved */
-export type FieldTreeNode =
+/**
+ * A requested field of a node, checked and classified (e.g. `title`, `json(data, a)`, an m2o with its nested nodes).
+ */
+export type FieldNode =
 	| { type: 'field'; name: string; fieldKey: string; guardedBy: number[] }
 	| { type: 'functionField'; name: string; fieldKey: string; guardedBy: number[] }
 	| {
@@ -139,24 +141,24 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
 		relations: [],
 		query: resolveQuery(ctx, collection, query, input.at, jsonAliases(fieldNodes)),
 		cases,
-		outputPaths: [...fieldNodes.map((child) => outputPathOf(child, query)), ...aggregatePaths(query)],
+		outputPaths: [...fieldNodes.map((fieldNode) => outputPathOf(fieldNode, query)), ...aggregatePaths(query)],
 		aliasMap: { ...query.alias, ...jsonAliases(fieldNodes) },
 	};
 
-	for (const child of fieldNodes) {
-		if (child.type === 'field' || child.type === 'functionField') continue;
+	for (const fieldNode of fieldNodes) {
+		if (fieldNode.type === 'field' || fieldNode.type === 'functionField') continue;
 
 		const relation = {
-			fieldKey: child.fieldKey,
-			foreignKey: child.relation.field,
-			nodes: child.nodes,
-			guardedBy: child.guardedBy,
+			fieldKey: fieldNode.fieldKey,
+			foreignKey: fieldNode.relation.field,
+			nodes: fieldNode.nodes,
+			guardedBy: fieldNode.guardedBy,
 		};
 
 		node.relations.push(
-			child.type === 'a2o'
-				? { ...relation, type: 'a2o', collectionField: child.relation.meta!.one_collection_field! }
-				: { ...relation, type: child.type, collectionField: null },
+			fieldNode.type === 'a2o'
+				? { ...relation, type: 'a2o', collectionField: fieldNode.relation.meta!.one_collection_field! }
+				: { ...relation, type: fieldNode.type, collectionField: null },
 		);
 	}
 
@@ -167,13 +169,13 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
  * Turns a node's fields into field nodes, in order: expands wildcards, checks and classifies each field, and builds the
  * nested nodes of each relation.
  */
-function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
+function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 	const { collection, query, at } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
 	const alias = query.alias;
 	const fields = expandWildcards(ctx, input);
 
-	const children: FieldTreeNode[] = [];
+	const fieldNodes: FieldNode[] = [];
 	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
 	const rootFieldIndex = new Map<string, number>();
 
@@ -217,7 +219,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
 						throw createCollectionForbiddenError(joinPath(at, columnName), foundRelation.collection);
 					}
 
-					children[trackRootFieldOrder(fieldKey)] = {
+					fieldNodes[trackRootFieldOrder(fieldKey)] = {
 						type: 'functionField',
 						name,
 						fieldKey,
@@ -233,7 +235,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
 				checkField(ctx, collection, field, at);
 				checkFunction(collectionOverview.fields[field]!, 'json');
 
-				children[trackRootFieldOrder(fieldKey)] = {
+				fieldNodes[trackRootFieldOrder(fieldKey)] = {
 					type: 'functionField',
 					name,
 					fieldKey,
@@ -302,7 +304,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
 		checkField(ctx, collection, fieldName, at);
 		if (functionName) checkFunction(collectionOverview.fields[fieldName]!, functionName);
 
-		children[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [] };
+		fieldNodes[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [] };
 	}
 
 	for (const [fieldKey, nestedFields] of Object.entries(relationalStructure)) {
@@ -358,7 +360,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
 				});
 			}
 
-			children[trackRootFieldOrder(fieldKey)] = { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] };
+			fieldNodes[trackRootFieldOrder(fieldKey)] = { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] };
 			continue;
 		}
 
@@ -392,7 +394,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
 			...(relationType === 'o2m' && { o2m: relation }),
 		});
 
-		children[trackRootFieldOrder(fieldKey)] = {
+		fieldNodes[trackRootFieldOrder(fieldKey)] = {
 			type: relationType,
 			fieldKey,
 			relation,
@@ -402,24 +404,26 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldTreeNode[] {
 	}
 
 	// Drop plain fields that are also requested as relations
-	const nestedKeys = new Set(children.filter((child) => child.type !== 'field').map((child) => child.fieldKey));
+	const nestedKeys = new Set(
+		fieldNodes.filter((fieldNode) => fieldNode.type !== 'field').map((fieldNode) => fieldNode.fieldKey),
+	);
 
-	return children.filter((child) => child.type !== 'field' || !nestedKeys.has(child.fieldKey));
+	return fieldNodes.filter((fieldNode) => fieldNode.type !== 'field' || !nestedKeys.has(fieldNode.fieldKey));
 }
 
 /**
  * Resolves the node's cases and sets `guardedBy` on each field node. Throws if a rule the SQL needs doesn't resolve.
  */
-export function resolveNodeCases(ctx: BuildContext, collection: string, children: FieldTreeNode[]): ResolvedCase[] {
+export function resolveNodeCases(ctx: BuildContext, collection: string, fieldNodes: FieldNode[]): ResolvedCase[] {
 	// Aliases and functions can name the same field more than once
-	const access = resolveCases(ctx, collection, uniq(children.map(getUnaliasedFieldKey)));
+	const access = resolveCases(ctx, collection, uniq(fieldNodes.map(getUnaliasedFieldKey)));
 
 	assertCasesResolve(collection, access.cases);
 
-	for (const child of children) {
-		child.guardedBy = getGuardedBy(access, collection, getUnaliasedFieldKey(child));
+	for (const fieldNode of fieldNodes) {
+		fieldNode.guardedBy = getGuardedBy(access, collection, getUnaliasedFieldKey(fieldNode));
 
-		for (const index of child.guardedBy) {
+		for (const index of fieldNode.guardedBy) {
 			assertCaseResolves(collection, access.cases[index]!);
 		}
 	}
@@ -428,13 +432,13 @@ export function resolveNodeCases(ctx: BuildContext, collection: string, children
 }
 
 /**
- * The columns a node selects, in order: its children's fields and keys, the o2m foreign key and sort field, then the
+ * The columns a node selects, in order: its fields and relation keys, the o2m foreign key and sort field, then the
  * primary key.
  */
 export function resolveColumns(
 	ctx: BuildContext,
 	input: Pick<BuildNodeInput, 'collection' | 'query' | 'o2m'>,
-	children: FieldTreeNode[],
+	fieldNodes: FieldNode[],
 ): ResolvedColumn[] {
 	const { collection, query } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
@@ -453,35 +457,35 @@ export function resolveColumns(
 		});
 	};
 
-	for (const child of children) {
-		if (child.type === 'field' || child.type === 'functionField') {
-			// A requested field takes the place of a key an earlier child injected
-			if (columns.has(child.fieldKey) && !columns.get(child.fieldKey)!.injected) continue;
+	for (const fieldNode of fieldNodes) {
+		if (fieldNode.type === 'field' || fieldNode.type === 'functionField') {
+			// A requested field takes the place of a key an earlier relation injected
+			if (columns.has(fieldNode.fieldKey) && !columns.get(fieldNode.fieldKey)!.injected) continue;
 
-			const isJson = child.type === 'functionField' && extractFunctionName(child.name) === 'json';
-			const { fieldName, functionName } = parseFilterKey(child.name);
-			const json = isJson ? parseJsonFunction(child.name) : null;
+			const isJson = fieldNode.type === 'functionField' && extractFunctionName(fieldNode.name) === 'json';
+			const { fieldName, functionName } = parseFilterKey(fieldNode.name);
+			const json = isJson ? parseJsonFunction(fieldNode.name) : null;
 			const info = collectionOverview.fields[json ? json.field : fieldName];
 
 			if (!info) continue;
 
-			columns.set(child.fieldKey, {
-				fieldKey: child.fieldKey,
+			columns.set(fieldNode.fieldKey, {
+				fieldKey: fieldNode.fieldKey,
 				field: info,
-				fn: resolveColumnFunction(ctx, collection, child, functionName, json),
-				as: getResultKey(child.fieldKey, query),
+				fn: resolveColumnFunction(ctx, collection, fieldNode, functionName, json),
+				as: getResultKey(fieldNode.fieldKey, query),
 				injected: false,
-				guardedBy: child.guardedBy,
+				guardedBy: fieldNode.guardedBy,
 			});
 
 			continue;
 		}
 
-		if (child.type === 'm2o') inject(child.relation.field);
+		if (fieldNode.type === 'm2o') inject(fieldNode.relation.field);
 
-		if (child.type === 'a2o') {
-			inject(child.relation.field);
-			inject(child.relation.meta!.one_collection_field!);
+		if (fieldNode.type === 'a2o') {
+			inject(fieldNode.relation.field);
+			inject(fieldNode.relation.meta!.one_collection_field!);
 		}
 	}
 
@@ -500,7 +504,7 @@ export function resolveColumns(
 function resolveColumnFunction(
 	ctx: BuildContext,
 	collection: string,
-	child: Extract<FieldTreeNode, { type: 'field' | 'functionField' }>,
+	fieldNode: Extract<FieldNode, { type: 'field' | 'functionField' }>,
 	functionName: string | undefined,
 	json: { path: string } | null,
 ): ResolvedFunction | null {
@@ -508,7 +512,7 @@ function resolveColumnFunction(
 	if (!functionName) return null;
 
 	// A selected count(o2m) resolves its hop like a user path, so it reads under the counted collection's cases
-	if (child.type === 'functionField') return resolvePath(ctx, collection, [child.name], 'user', '').fn;
+	if (fieldNode.type === 'functionField') return resolvePath(ctx, collection, [fieldNode.name], 'user', '').fn;
 
 	return { kind: 'column', name: functionName };
 }
@@ -647,9 +651,10 @@ function getResultKey(fieldKey: string, query: Query): string {
 	return query.alias && fieldKey in query.alias ? fieldKey : applyFunctionToColumnName(fieldKey);
 }
 
-function outputPathOf(child: FieldTreeNode, query: Query): string[] {
-	if (child.type === 'field' || child.type === 'functionField') return [getResultKey(child.fieldKey, query)];
-	return [child.fieldKey];
+function outputPathOf(fieldNode: FieldNode, query: Query): string[] {
+	if (fieldNode.type === 'field' || fieldNode.type === 'functionField')
+		return [getResultKey(fieldNode.fieldKey, query)];
+	return [fieldNode.fieldKey];
 }
 
 /** Aggregate rows hold only the requested functions, so each is kept whole, even an empty one */
@@ -658,12 +663,12 @@ function aggregatePaths(query: Query): string[][] {
 }
 
 /** Generated names of the selected json columns, so a sort can refer to them */
-function jsonAliases(children: FieldTreeNode[]): Record<string, string> {
+function jsonAliases(fieldNodes: FieldNode[]): Record<string, string> {
 	const aliases: Record<string, string> = {};
 
-	for (const child of children) {
-		if (child.type === 'functionField' && extractFunctionName(child.name) === 'json') {
-			aliases[applyFunctionToColumnName(child.fieldKey)] = child.name;
+	for (const fieldNode of fieldNodes) {
+		if (fieldNode.type === 'functionField' && extractFunctionName(fieldNode.name) === 'json') {
+			aliases[applyFunctionToColumnName(fieldNode.fieldKey)] = fieldNode.name;
 		}
 	}
 
@@ -699,7 +704,7 @@ function joinPath(at: string, field: string): string {
 }
 
 /** The field a field node reads, without its alias or function */
-function getUnaliasedFieldKey(fieldNode: FieldTreeNode): string {
+function getUnaliasedFieldKey(fieldNode: FieldNode): string {
 	switch (fieldNode.type) {
 		case 'o2m':
 			return fieldNode.relation.meta!.one_field!;

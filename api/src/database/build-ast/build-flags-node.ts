@@ -2,7 +2,7 @@ import { uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../permissions/utils/create-error.js';
 import type { BuildContext, SystemQuery } from './build-ast.js';
-import { type ASTNode, type FieldTreeNode, resolveColumns, resolveNodeCases } from './lib/build-node.js';
+import { type ASTNode, type FieldNode, resolveColumns, resolveNodeCases } from './lib/build-node.js';
 import { getAllowedFields } from './lib/get-allowed-fields.js';
 import { withSystemFilter } from './lib/resolve-filter.js';
 
@@ -32,19 +32,19 @@ export function buildFlagsNode(
 		if (forbidden.length > 0) throw createFieldsForbiddenError('', collection, forbidden);
 	}
 
-	const children: FieldTreeNode[] = fields.map((field) => ({
+	const fieldNodes: FieldNode[] = fields.map((field) => ({
 		type: 'field',
 		name: field,
 		fieldKey: field,
 		guardedBy: [],
 	}));
 
-	const cases = ctx.rules ? resolveNodeCases(ctx, collection, children) : [];
+	const cases = ctx.rules ? resolveNodeCases(ctx, collection, fieldNodes) : [];
 
 	return {
 		collection,
 		keyColumns: [collectionOverview.primary],
-		columns: resolveColumns(ctx, { collection, query: {} }, children),
+		columns: resolveColumns(ctx, { collection, query: {} }, fieldNodes),
 		relations: [],
 		query: {
 			filter: withSystemFilter(ctx, collection, null, systemQuery),
