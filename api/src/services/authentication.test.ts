@@ -456,6 +456,19 @@ describe('Integration Tests', () => {
 				});
 			});
 
+			it.each([[42], [['token']], [{ token: 'value' }]])(
+				'should reject the non-string refresh token %j without querying the database',
+				async (refreshToken) => {
+					await expect(service.refresh(refreshToken as unknown as string)).rejects.toBeInstanceOf(
+						InvalidCredentialsError,
+					);
+
+					expect(tracker.history.select).toHaveLength(0);
+					expect(tracker.history.update).toHaveLength(0);
+					expect(tracker.history.delete).toHaveLength(0);
+				},
+			);
+
 			it('should return the existing next token when a concurrent refresh already rotated the session', async () => {
 				tracker.on.select('directus_sessions').responseOnce([{ ...mockSessionRecord, oauth_client: null }]);
 				tracker.on.update('directus_sessions').responseOnce(0);
@@ -532,6 +545,19 @@ describe('Integration Tests', () => {
 
 				expect(mockLogoutProvider.logout).toHaveBeenCalledOnce();
 			});
+
+			it.each([[42], [['token']], [{ token: 'value' }]])(
+				'should reject the non-string refresh token %j without querying the database',
+				async (refreshToken) => {
+					await expect(service.logout(refreshToken as unknown as string)).rejects.toBeInstanceOf(
+						InvalidCredentialsError,
+					);
+
+					expect(mockLogoutProvider.logout).not.toHaveBeenCalled();
+					expect(tracker.history.select).toHaveLength(0);
+					expect(tracker.history.delete).toHaveLength(0);
+				},
+			);
 
 			it('should ignore logout requests for OAuth sessions', async () => {
 				tracker.on.select('directus_sessions').responseOnce([]);

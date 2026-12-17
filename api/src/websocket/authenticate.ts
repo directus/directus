@@ -26,14 +26,14 @@ export async function authenticateConnection(
 			refresh_token = refreshToken;
 		}
 
-		if ('refresh_token' in message) {
+		if (typeof message.refresh_token === 'string') {
 			const authenticationService = new AuthenticationService({ schema: await getSchema() });
 			const { accessToken, refreshToken } = await authenticationService.refresh(message.refresh_token);
 			access_token = accessToken;
 			refresh_token = refreshToken;
 		}
 
-		if ('access_token' in message) {
+		if (typeof message.access_token === 'string') {
 			access_token = message.access_token;
 		}
 
