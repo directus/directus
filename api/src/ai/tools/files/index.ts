@@ -68,7 +68,7 @@ export const files = defineTool<z.infer<typeof FilesValidateSchema>, z.infer<typ
 		title: 'Directus - Files',
 		readOnlyHint: false,
 		destructiveHint: true,
-		openWorldHint: false,
+		openWorldHint: true,
 	},
 	inputSchema: FilesInputSchema,
 	validateSchema: FilesValidateSchema,
