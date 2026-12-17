@@ -2,7 +2,7 @@
 '@directus/api': major
 '@directus/types': major
 '@directus/sdk': major
-'@directus/system-data': patch
+'@directus/system-data': major
 '@directus/app': patch
 ---
 
