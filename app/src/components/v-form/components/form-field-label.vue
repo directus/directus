@@ -63,7 +63,15 @@ const isPromotableField = computed(() => {
 			:is="disabledMenu ? 'div' : 'button'"
 			class="field-name"
 			v-bind="
-				!disabledMenu ? { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': active, onClick: toggle } : {}
+				!disabledMenu
+					? {
+							type: 'button',
+							'aria-label': $t('field_options_for', { field: field.name }),
+							'aria-haspopup': 'menu',
+							'aria-expanded': active,
+							onClick: toggle,
+						}
+					: {}
 			"
 		>
 			<span v-if="edited" v-tooltip="$t('edited')" class="edit-dot" />

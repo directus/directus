@@ -88,6 +88,12 @@ describe('FormField', () => {
 		expect(wrapper.get('.field-label .required').attributes('aria-hidden')).toBe('true');
 	});
 
+	it('gives the field menu button its own name', () => {
+		const wrapper = mount(FormField, { props: { field: baseField }, global });
+
+		expect(wrapper.get('button.field-name').attributes('aria-label')).toBe('Field options for Test Field');
+	});
+
 	it('names the input by the field label and describes it by the note', async () => {
 		const wrapper = mount(FormField, {
 			props: {
