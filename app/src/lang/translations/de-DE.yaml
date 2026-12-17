@@ -1816,11 +1816,6 @@ fields:
       - Kann Datenverlust verursachen.</strong> standardmäßig deaktiviert für Sicherheit.'
     mcp_prompts_collection: KI Prompts Sammlung
     mcp_prompts_collection_note: 'Wählen Sie eine Sammlung für die Speicherung von <a href="https://directus.com/docs/guides/ai/mcp/prompts" target="_blank">wiederverwendbaren Eingabeaufforderungsvorlagen</a> für KI-Interaktionen.'
-    mcp_system_prompt_divider: Konfiguration der Systemnachfrage
-    mcp_system_prompt_enabled: Systemanfrage verwenden
-    mcp_system_prompt_enabled_note: "Verwenden Sie die <a href='https://directus.com/docs/guides/ai/mcp#system-prompt' target='_blank'>Standard-System-Eingabeaufforderung</a> um das LLM-Verhalten anzuleiten. Deaktivieren, um Ihre eigene Eingabeaufforderung unten zu entfernen oder zu überschreiben."
-    mcp_system_prompt: Benutzerdefinierter System-Prompt
-    mcp_system_prompt_note: 'Benutzerdefinierte System-Promt, um die Standardeinstellung zu ersetzen. Leer lassen um die Standardeinstellung zu verwenden (wenn oben aktiviert).'
     mcp_oauth_enabled: 'OAuth aktiviert'
     mcp_oauth_enabled_note: 'MCP-Clients erlauben, sich über OAuth 2.1 zu authentifizieren'
     mcp_oauth_dcr_enabled: 'Dynamische Client-Registrierung'
