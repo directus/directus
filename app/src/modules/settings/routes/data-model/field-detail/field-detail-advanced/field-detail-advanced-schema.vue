@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Type } from '@directus/types';
 import { storeToRefs } from 'pinia';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { TranslateResult, useI18n } from 'vue-i18n';
 import { syncFieldDetailStoreProperty, useFieldDetailStore } from '../store';
 import VCheckbox from '@/components/v-checkbox.vue';
@@ -321,15 +321,17 @@ function useOnUpdate() {
 
 	return { onUpdateSpecials, onUpdateOptions, onUpdateValue };
 }
+
+const uid = useId();
 </script>
 
 <template>
 	<div>
 		<div class="form">
 			<div class="field">
-				<div class="label type-label">
+				<div :id="`${uid}-key`" class="label type-label">
 					{{ $t('key') }}
-					<VIcon class="required" sup name="star" filled />
+					<VIcon class="required" sup name="star" filled aria-hidden="true" />
 				</div>
 
 				<VInput
@@ -340,79 +342,105 @@ function useOnUpdate() {
 					:nullable="false"
 					db-safe
 					:placeholder="$t('a_unique_column_name')"
+					:aria-labelledby="`${uid}-key`"
+					:aria-describedby="`${uid}-key-note`"
+					aria-required="true"
 				/>
 
-				<small class="type-note">{{ $t('schema_setup_key') }}</small>
+				<small :id="`${uid}-key-note`" class="type-note">{{ $t('schema_setup_key') }}</small>
 			</div>
 
 			<div class="field half">
-				<div class="label type-label">
+				<div :id="`${uid}-type`" class="label type-label">
 					{{ $t('type') }}
-					<VIcon class="required" sup name="star" filled />
+					<VIcon class="required" sup name="star" filled aria-hidden="true" />
 				</div>
-				<VInput v-if="isAlias" :model-value="$t('alias')" disabled />
+				<VInput
+					v-if="isAlias"
+					:model-value="$t('alias')"
+					disabled
+					:aria-labelledby="`${uid}-type`"
+					aria-required="true"
+				/>
 				<VSelect
 					v-else
 					v-model="type"
 					:disabled="typeDisabled || isExisting"
 					:items="typesWithLabels"
 					:placeholder="typePlaceholder"
+					:aria-labelledby="`${uid}-type`"
+					aria-required="true"
 				/>
 			</div>
 
 			<template v-if="['decimal', 'float'].includes(type) === false">
 				<div v-if="!isAlias" class="field half">
-					<div class="label type-label">{{ $t('length') }}</div>
+					<div :id="`${uid}-length`" class="label type-label">{{ $t('length') }}</div>
 					<VInput
 						v-model="maxLength"
 						type="number"
 						:min="1"
 						:placeholder="type !== 'string' ? $t('not_available_for_type') : '255'"
 						:disabled="isExisting || type !== 'string'"
+						:aria-labelledby="`${uid}-length`"
 					/>
 				</div>
 			</template>
 
 			<template v-else>
 				<div v-if="!isAlias" class="field half">
-					<div class="label type-label">{{ $t('precision_scale') }}</div>
-					<div class="precision-scale">
-						<VInput v-model="numericPrecision" type="number" :placeholder="10" />
-						<VInput v-model="numericScale" type="number" :placeholder="5" />
+					<div :id="`${uid}-precision-scale`" class="label type-label">{{ $t('precision_scale') }}</div>
+					<div class="precision-scale" role="group" :aria-labelledby="`${uid}-precision-scale`">
+						<VInput v-model="numericPrecision" type="number" :placeholder="10" :aria-label="$t('precision')" />
+						<VInput v-model="numericScale" type="number" :placeholder="5" :aria-label="$t('scale')" />
 					</div>
 				</div>
 			</template>
 
 			<template v-if="hasCreateUpdateTriggers">
 				<div class="field half-left">
-					<div class="label type-label">{{ $t('on_create') }}</div>
-					<VSelect v-model="onCreateValue" :items="onCreateOptions" />
+					<div :id="`${uid}-on-create`" class="label type-label">{{ $t('on_create') }}</div>
+					<VSelect v-model="onCreateValue" :items="onCreateOptions" :aria-labelledby="`${uid}-on-create`" />
 				</div>
 
 				<div class="field half-right">
-					<div class="label type-label">{{ $t('on_update') }}</div>
-					<VSelect v-model="onUpdateValue" :items="onUpdateOptions" />
+					<div :id="`${uid}-on-update`" class="label type-label">{{ $t('on_update') }}</div>
+					<VSelect v-model="onUpdateValue" :items="onUpdateOptions" :aria-labelledby="`${uid}-on-update`" />
 				</div>
 			</template>
 
 			<div v-if="!isAlias && !isPrimaryKey && !isGenerated" class="field full">
-				<div class="label type-label">{{ $t('default_value') }}</div>
+				<div :id="`${uid}-default-value`" class="label type-label">{{ $t('default_value') }}</div>
 
-				<VInput v-if="['string', 'uuid'].includes(type)" v-model="defaultValue" class="monospace" placeholder="NULL" />
+				<VInput
+					v-if="['string', 'uuid'].includes(type)"
+					v-model="defaultValue"
+					class="monospace"
+					placeholder="NULL"
+					:aria-labelledby="`${uid}-default-value`"
+				/>
 
-				<VTextarea v-else-if="['text'].includes(type)" v-model="defaultValue" class="monospace" placeholder="NULL" />
+				<VTextarea
+					v-else-if="['text'].includes(type)"
+					v-model="defaultValue"
+					class="monospace"
+					placeholder="NULL"
+					:aria-labelledby="`${uid}-default-value`"
+				/>
 				<VInput
 					v-else-if="['integer', 'bigInteger', 'float', 'decimal'].includes(type)"
 					v-model="defaultValue"
 					type="number"
 					class="monospace"
 					placeholder="NULL"
+					:aria-labelledby="`${uid}-default-value`"
 				/>
 				<VInput
 					v-else-if="['timestamp', 'dateTime', 'date', 'time'].includes(type)"
 					v-model="defaultValue"
 					class="monospace"
 					placeholder="NULL"
+					:aria-labelledby="`${uid}-default-value`"
 				/>
 				<VSelect
 					v-else-if="type === 'boolean'"
@@ -432,16 +460,26 @@ function useOnUpdate() {
 							value: null,
 						},
 					]"
+					:aria-labelledby="`${uid}-default-value`"
 				/>
 				<InterfaceInputCode
 					v-else-if="type === 'json'"
+					role="group"
+					:aria-labelledby="`${uid}-default-value`"
 					:value="defaultValue"
 					language="JSON"
 					placeholder="NULL"
 					type="json"
 					@input="defaultValue = $event"
 				/>
-				<VInput v-else v-model="defaultValue" class="monospace" disabled placeholder="NULL" />
+				<VInput
+					v-else
+					v-model="defaultValue"
+					class="monospace"
+					disabled
+					placeholder="NULL"
+					:aria-labelledby="`${uid}-default-value`"
+				/>
 			</div>
 
 			<div v-if="!isAlias" class="field half-left">

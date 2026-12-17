@@ -10,6 +10,7 @@ import VListItemIcon from '@/components/v-list-item-icon.vue';
 import VListItem from '@/components/v-list-item.vue';
 import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
+import { useAriaAttrs } from '@/composables/use-aria-attrs';
 import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import type { Translation } from '@/stores/translations';
 import { useTranslationsStore } from '@/stores/translations';
@@ -149,11 +150,15 @@ const newTranslationDefaults = computed(() => {
 	return defaults;
 });
 
-const fieldAria = useFormFieldAria();
+defineOptions({ inheritAttrs: false });
+
+const { ariaAttrs, rootAttrs } = useAriaAttrs();
+const formFieldAria = useFormFieldAria();
+const fieldAria = computed(() => ({ ...formFieldAria.value, ...ariaAttrs.value }));
 </script>
 
 <template>
-	<div class="input-translated-string">
+	<div v-bind="rootAttrs" class="input-translated-string">
 		<VMenu ref="menuEl" :disabled="disabled" :close-on-content-click="false" attached>
 			<template #activator="{ toggle, active }">
 				<VInput

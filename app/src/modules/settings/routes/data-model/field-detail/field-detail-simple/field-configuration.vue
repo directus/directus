@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nanoid } from 'nanoid/non-secure';
 import { storeToRefs } from 'pinia';
-import { computed, watch } from 'vue';
+import { computed, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ExtensionOptions from '../shared/extension-options.vue';
 import { syncFieldDetailStoreProperty, useFieldDetailStore } from '../store/';
@@ -87,6 +87,8 @@ const options = computed({
 		});
 	},
 });
+
+const uid = useId();
 </script>
 
 <template>
@@ -95,29 +97,43 @@ const options = computed({
 			<template v-if="chosenInterface && !chosenInterfaceConfig.autoKey">
 				<div class="schema">
 					<div class="field half-left">
-						<div class="label type-label">
+						<div :id="`${uid}-key`" class="label type-label">
 							{{ $t('key') }}
-							<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled />
+							<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled aria-hidden="true" />
 						</div>
 
-						<VInput v-model="key" autofocus class="monospace" db-safe :placeholder="$t('a_unique_column_name')" />
+						<VInput
+							v-model="key"
+							autofocus
+							class="monospace"
+							db-safe
+							:placeholder="$t('a_unique_column_name')"
+							:aria-labelledby="`${uid}-key`"
+							aria-required="true"
+						/>
 					</div>
 
 					<div class="field half-right">
-						<div class="label type-label">
+						<div :id="`${uid}-type`" class="label type-label">
 							{{ $t('type') }}
 						</div>
 
-						<VSelect v-model="type" :items="typeOptions" :disabled="typeDisabled" />
+						<VSelect v-model="type" :items="typeOptions" :disabled="typeDisabled" :aria-labelledby="`${uid}-type`" />
 					</div>
 
 					<div class="field half-left">
-						<div class="label type-label">
+						<div :id="`${uid}-default-value`" class="label type-label">
 							{{ $t('default_value') }}
 						</div>
 
 						<VCheckbox v-if="type === 'boolean'" v-model="defaultValue" block :label="$t('enabled')" />
-						<VInput v-else v-model="defaultValue" class="monospace" placeholder="NULL" />
+						<VInput
+							v-else
+							v-model="defaultValue"
+							class="monospace"
+							placeholder="NULL"
+							:aria-labelledby="`${uid}-default-value`"
+						/>
 					</div>
 
 					<div class="field half-right">

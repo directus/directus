@@ -446,6 +446,7 @@ translation_key_placeholder: Enter a key...
 datetime: DateTime
 dateTime: DateTime
 precision: Precision
+scale: Scale
 decimal: Decimal
 float: Float
 integer: Integer

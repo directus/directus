@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Role } from '@directus/types';
-import { ref, watch } from 'vue';
+import { ref, useId, watch } from 'vue';
 import api from '@/api';
 import VButton from '@/components/v-button.vue';
 import VCardActions from '@/components/v-card-actions.vue';
@@ -89,6 +89,8 @@ async function loadRoles() {
 		roleSelected.value = roles.value[0]?.value;
 	}
 }
+
+const uid = useId();
 </script>
 
 <template>
@@ -104,12 +106,17 @@ async function loadRoles() {
 			<VCardText>
 				<div class="grid">
 					<div class="field">
-						<div class="type-label">{{ $t('emails') }}</div>
-						<VTextarea v-model="emails" :nullable="false" placeholder="admin@example.com, user@example.com..." />
+						<div :id="`${uid}-emails`" class="type-label">{{ $t('emails') }}</div>
+						<VTextarea
+							v-model="emails"
+							:nullable="false"
+							placeholder="admin@example.com, user@example.com..."
+							:aria-labelledby="`${uid}-emails`"
+						/>
 					</div>
 					<div v-if="!role" class="field">
-						<div class="type-label">{{ $t('role') }}</div>
-						<VSelect v-model="roleSelected" :items="roles" />
+						<div :id="`${uid}-role`" class="type-label">{{ $t('role') }}</div>
+						<VSelect v-model="roleSelected" :items="roles" :aria-labelledby="`${uid}-role`" />
 					</div>
 					<VNotice v-if="uniqueValidationErrors.length > 0" class="field" type="danger">
 						<div v-for="(err, i) in uniqueValidationErrors" :key="i">

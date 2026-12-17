@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import RelatedCollectionSelect from '../shared/related-collection-select.vue';
 import { syncFieldDetailStoreProperty, useFieldDetailStore } from '../store';
@@ -84,20 +84,26 @@ const onDeleteOptions = computed(() =>
 		},
 	].filter((o) => !(o.value === 'SET NULL' && field.value.schema?.is_nullable === false)),
 );
+
+const uid = useId();
 </script>
 
 <template>
 	<div>
 		<div class="grid">
 			<div class="field">
-				<div class="type-label">{{ $t('this_collection') }}</div>
-				<VInput disabled :model-value="collection" />
+				<div :id="`${uid}-this-collection`" class="type-label">{{ $t('this_collection') }}</div>
+				<VInput disabled :model-value="collection" :aria-labelledby="`${uid}-this-collection`" />
 			</div>
 
 			<div class="field">
-				<div class="type-label">{{ $t('related_collection') }}</div>
+				<div :id="`${uid}-related-collection`" class="type-label">{{ $t('related_collection') }}</div>
 
-				<RelatedCollectionSelect v-model="relatedCollection" :disabled="isExisting" />
+				<RelatedCollectionSelect
+					v-model="relatedCollection"
+					:disabled="isExisting"
+					:aria-labelledby="`${uid}-related-collection`"
+				/>
 			</div>
 
 			<VInput disabled :model-value="currentField" />
@@ -113,12 +119,13 @@ const onDeleteOptions = computed(() =>
 				<VCheckbox v-model="hasCorresponding" block :label="correspondingLabel" />
 			</div>
 			<div class="field">
-				<div class="type-label">{{ $t('field_name') }}</div>
+				<div :id="`${uid}-field-name`" class="type-label">{{ $t('field_name') }}</div>
 				<VInput
 					v-model="correspondingFieldKey"
 					:disabled="hasCorresponding === false"
 					:placeholder="$t('field_name') + '...'"
 					db-safe
+					:aria-labelledby="`${uid}-field-name`"
 				/>
 			</div>
 			<VIcon name="arrow_forward" class="arrow" />
@@ -128,7 +135,7 @@ const onDeleteOptions = computed(() =>
 			<VDivider class="field full" large :inline-title="false">{{ $t('relational_triggers') }}</VDivider>
 
 			<div class="field">
-				<div class="type-label">
+				<div :id="`${uid}-referential-action-field-label-m2o`" class="type-label">
 					{{
 						$t('referential_action_field_label_m2o', {
 							collection: relatedCollection || 'related',
@@ -140,6 +147,7 @@ const onDeleteOptions = computed(() =>
 					:disabled="collection === relatedCollection"
 					:placeholder="$t('choose_action') + '...'"
 					:items="onDeleteOptions"
+					:aria-labelledby="`${uid}-referential-action-field-label-m2o`"
 				/>
 			</div>
 		</div>
