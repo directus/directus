@@ -144,6 +144,15 @@ describe('buildAst', () => {
 		expect(root.columns.find((column) => column.fieldKey === 'headline')).toMatchObject({ injected: false });
 	});
 
+	test('should leave the input query unchanged', () => {
+		const query: Query = { fields: ['title', 'comments.text'], deep: { comments: { _group: ['text'] } } };
+		const before = structuredClone(query);
+
+		buildAst({ collection: 'articles', query }, { schema, rules: null });
+
+		expect(query).toEqual(before);
+	});
+
 	test('should require rules on the counted collection of a selected count', () => {
 		const rules = rulesFrom([{ collection: 'articles' }]);
 

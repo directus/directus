@@ -8,7 +8,7 @@ import {
 	isImplicitRelation,
 	parseFilterFunctionPath,
 } from '@directus/utils';
-import { isEmpty, uniq } from 'lodash-es';
+import { uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
@@ -19,8 +19,8 @@ import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
 import { findRelation } from '../utils/find-relation.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
-import { getDeepQuery } from '../utils/get-deep-query.js';
 import { isRelationTraversable } from '../utils/is-relation-traversable.js';
+import { childQuery } from './node-query.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,
@@ -114,7 +114,7 @@ export type FieldNode =
 export interface BuildNodeInput {
 	/** The collection the node reads */
 	collection: string;
-	/** The node's query, with `fields` always set */
+	/** The node's query, with its defaults (see `rootQuery` and `childQuery`) */
 	query: Query & { fields: string[] };
 	/** The node's full path, by field name rather than alias (e.g. `''` for the root, `author.comments`, `item:pages`) */
 	nodePath: string;
@@ -169,8 +169,6 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 	const { collection, query, nodePath } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
 	const alias = query.alias;
-	const deep: Record<string, any> = query.deep ?? {};
-	const backlink = query.backlink !== false;
 	const fields = expandWildcards(ctx, input);
 
 	const fieldNodes: FieldNode[] = [];
@@ -338,22 +336,16 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 			// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
 			// it's `undefined` when the two collections name their primary keys differently
 			const nodes: Record<string, ASTNode> = {};
+			const parent = { relation, type: 'a2o' as const };
 
 			for (const scopedCollection of allowedCollections) {
-				const collectionDeep = deep[`${fieldKey}:${scopedCollection}`];
-				const childQuery = getDeepQuery(collectionDeep || {});
+				const fields = Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [];
 
 				nodes[scopedCollection] = buildNode(ctx, {
 					collection: scopedCollection,
-					query: {
-						...childQuery,
-						alias: isEmpty(childQuery['alias']) ? {} : childQuery['alias'],
-						fields: Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [],
-						deep: collectionDeep,
-						backlink,
-					},
+					query: childQuery(ctx, query, `${fieldKey}:${scopedCollection}`, parent, fields),
 					nodePath: `${childPath}:${scopedCollection}`,
-					parent: { relation, type: 'a2o' },
+					parent,
 				});
 			}
 
@@ -373,23 +365,13 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 
 		assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
 
-		const childDeep = deep[fieldKey] || {};
-		const childQuery: Query = getDeepQuery(childDeep);
-
-		if (relationType === 'o2m' && !childQuery.sort) {
-			childQuery.sort = getDefaultSort(ctx, relation.collection, { relation });
-		}
-
-		if (relationType === 'o2m' && childQuery.group && childQuery.group[0] !== relation.field) {
-			// Group by the foreign key first so grouped rows can be nested under their parent
-			childQuery.group.unshift(relation.field);
-		}
+		const parent = { relation, type: relationType };
 
 		const node = buildNode(ctx, {
 			collection: relatedCollection,
-			query: { ...childQuery, fields: nestedFields as string[], deep: childDeep, backlink },
+			query: childQuery(ctx, query, fieldKey, parent, nestedFields as string[]),
 			nodePath: childPath,
-			parent: { relation, type: relationType },
+			parent,
 		});
 
 		fieldNodes[trackRootFieldOrder(fieldKey)] = {
@@ -514,35 +496,6 @@ function resolveColumnFunction(
 	if (fieldNode.type === 'functionField') return resolvePath(ctx, collection, [fieldNode.name], 'user', '').fn;
 
 	return { kind: 'column', name: functionName };
-}
-
-/**
- * The default sort: the relation's sort field, else the collection's sort field, else its primary key. Falls back to
- * the first allowed field when that one isn't allowed, and uses the first group field when grouping.
- */
-export function getDefaultSort(
-	ctx: BuildContext,
-	collection: string,
-	{ relation, group }: { relation?: Relation; group?: Query['group'] },
-): string[] | null {
-	const collectionOverview = ctx.schema.collections[collection]!;
-	let sortField: string | null = collectionOverview.sortField ?? collectionOverview.primary;
-
-	if (relation?.meta?.sort_field) sortField = relation.meta.sort_field;
-
-	const allowedFields = getAllowedFields(ctx, collection);
-
-	if (allowedFields) {
-		if (allowedFields.size === 0) {
-			sortField = null;
-		} else if (!allowedFields.has('*') && !allowedFields.has(sortField)) {
-			sortField = allowedFields.values().next().value!;
-		}
-	}
-
-	if (group?.[0]) sortField = group[0];
-
-	return sortField ? [sortField] : null;
 }
 
 /**

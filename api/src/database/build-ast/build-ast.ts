@@ -1,7 +1,7 @@
 import type { Query, SchemaOverview } from '@directus/types';
-import { cloneDeep, uniq } from 'lodash-es';
 import type { Rules } from '../../permissions/modules/fetch-rules/fetch-rules.js';
-import { type ASTNode, buildNode, getDefaultSort } from './lib/build-node.js';
+import { type ASTNode, buildNode } from './lib/build-node.js';
+import { rootQuery } from './lib/node-query.js';
 import { withSystemFilter } from './lib/resolve-filter.js';
 import { assertQueryable } from './utils/assert-queryable.js';
 
@@ -28,22 +28,7 @@ export function buildAst(
 
 	assertQueryable({ collection, nodePath: '' }, ctx);
 
-	const query = cloneDeep(input.query);
-
-	let fields = query.fields ?? ['*'];
-
-	// Aggregates can't be mixed with regular fields, and a group replaces the requested fields
-	if (Object.keys(query.aggregate || {}).length > 0) fields = [];
-	if (query.group) fields = query.group;
-
-	query.sort ??= getDefaultSort(ctx, collection, { group: query.group });
-
-	// An aggregate without a group returns a single row, so the sort is ignored
-	if (query.aggregate && Object.keys(query.aggregate).length && !query.group?.[0]) {
-		delete query.sort;
-	}
-
-	const node = buildNode(ctx, { collection, query: { ...query, fields: uniq(fields) }, nodePath: '' });
+	const node = buildNode(ctx, { collection, query: rootQuery(ctx, collection, input.query), nodePath: '' });
 
 	node.query.filter = withSystemFilter(ctx, collection, node.query.filter, input.systemQuery);
 
