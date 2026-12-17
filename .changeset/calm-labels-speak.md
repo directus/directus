@@ -2,4 +2,4 @@
 '@directus/app': patch
 ---
 
-Fixed form inputs having no accessible name by linking them to their field label
+Fixed inputs in item forms, auth pages and data model settings having no accessible name
