@@ -380,7 +380,7 @@ function validateProjectColor(color: string): string {
 		return DEFAULT_PROJECT_COLOR;
 	}
 
-	// Strip alpha so the rendered background matches the opaque contrast calculation
+	// Strip alpha so a transparent color can't render an invisible logo tile or Approve button
 	const digits = color.slice(1);
 	if (digits.length === 4) return `#${digits.slice(0, 3)}`;
 	if (digits.length === 8) return `#${digits.slice(0, 6)}`;
