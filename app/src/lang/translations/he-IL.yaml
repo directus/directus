@@ -1759,10 +1759,6 @@ fields:
     mcp_allow_deletes_note:
       - עלול לגרום לאובדן נתונים.</strong> מושבת כברירת מחדל מטעמי בטיחות.'
     mcp_prompts_collection: אוסף הנחיות AI
-    mcp_system_prompt_divider: הגדרת הנחיית מערכת
-    mcp_system_prompt_enabled: השתמש בהנחיית מערכת
-    mcp_system_prompt: הנחיית מערכת מותאמת אישית
-    mcp_system_prompt_note: 'הנחיית מערכת מותאמת אישית שתחליף את ברירת המחדל. השאר ריק כדי להשתמש בברירת המחדל (אם הופעלה למעלה).'
     mcp_oauth_enabled: 'OAuth מופעל'
     mcp_oauth_enabled_note: 'אפשר ללקוחות MCP לבצע אימות באמצעות OAuth 2.1'
     mcp_oauth_dcr_enabled: 'רישום לקוח דינמי'
