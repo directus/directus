@@ -1,14 +1,13 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldOverview, Relation } from '@directus/types';
 import { getFunctionsForType, getRelationInfo, isImplicitRelation } from '@directus/utils';
-import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
+import { assertQueryable } from '../utils/assert-queryable.js';
 import { findRelation } from '../utils/find-relation.js';
-import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-cases.js';
 
 /**
@@ -99,7 +98,7 @@ export function resolvePath(
 		const info = ctx.schema.collections[current]!.fields[fieldName];
 
 		if (!isLast) {
-			if (mode === 'user') checkField(ctx, current, fieldName, info, pathAt(index));
+			if (mode === 'user') assertQueryable({ collection: current, field: fieldName, nodePath: pathAt(index) }, ctx);
 
 			const hop = followRelation(ctx, current, fieldName, scope);
 
@@ -118,7 +117,7 @@ export function resolvePath(
 			throw new InvalidQueryError({ reason: `Invalid filter key "${fieldPart}" on "${current}"` });
 		}
 
-		if (mode === 'user') checkField(ctx, current, fieldName, info, pathAt(index));
+		if (mode === 'user') assertQueryable({ collection: current, field: fieldName, nodePath: pathAt(index) }, ctx);
 
 		if (functionName) {
 			if (!(getFunctionsForType(info.type) as string[]).includes(functionName)) {
@@ -325,26 +324,7 @@ export function checkHopTarget(ctx: BuildContext, collection: string, mode: Path
 		return;
 	}
 
-	assertCollectionActiveWithRules({ collection, rules: ctx.rules }, ctx);
-
-	if (ctx.rules && !ctx.rules.read.has(collection)) {
-		throw createCollectionForbiddenError(targetAt, collection);
-	}
-}
-
-/** Checks that a field exists, then that the read rules allow it */
-function checkField(
-	ctx: BuildContext,
-	collection: string,
-	field: string,
-	info: FieldOverview | undefined,
-	fieldAt: string,
-): void {
-	const allowed = getAllowedFields(ctx, collection);
-
-	if (!info || (allowed && !allowed.has('*') && !allowed.has(field))) {
-		throw createFieldsForbiddenError(fieldAt, collection, [field]);
-	}
+	assertQueryable({ collection, nodePath: targetAt }, ctx);
 }
 
 function primaryKeyInfo(ctx: BuildContext, collection: string): FieldOverview {

@@ -10,13 +10,13 @@ import {
 } from '@directus/utils';
 import { isEmpty, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
-import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
+import { assertQueryable } from '../utils/assert-queryable.js';
 import { findRelation } from '../utils/find-relation.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { getDeepQuery } from '../utils/get-deep-query.js';
@@ -210,12 +210,8 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 				);
 
 				if (foundRelation) {
-					checkField(ctx, collection, columnName, nodePath);
-					assertCollectionActiveWithRules({ collection: foundRelation.collection, rules: ctx.rules }, ctx);
-
-					if (ctx.rules && !ctx.rules.read.has(foundRelation.collection)) {
-						throw createCollectionForbiddenError(joinPath(nodePath, columnName), foundRelation.collection);
-					}
+					assertQueryable({ collection, field: columnName, nodePath }, ctx);
+					assertQueryable({ collection: foundRelation.collection, nodePath: joinPath(nodePath, columnName) }, ctx);
 
 					fieldNodes[trackRootFieldOrder(fieldKey)] = {
 						type: 'functionField',
@@ -230,7 +226,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 
 			if (functionName === 'json') {
 				const { field } = parseJsonFunction(name);
-				checkField(ctx, collection, field, nodePath);
+				assertQueryable({ collection, field, nodePath }, ctx);
 				checkFunction(collectionOverview.fields[field]!, 'json');
 
 				fieldNodes[trackRootFieldOrder(fieldKey)] = {
@@ -299,7 +295,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 		}
 
 		const { fieldName, functionName } = parseFilterKey(name);
-		checkField(ctx, collection, fieldName, nodePath);
+		assertQueryable({ collection, field: fieldName, nodePath }, ctx);
 		if (functionName) checkFunction(collectionOverview.fields[fieldName]!, functionName);
 
 		fieldNodes[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [] };
@@ -337,7 +333,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 					isCollectionActive(ctx.schema.collections[allowed]) && (ctx.rules === null || ctx.rules.read.has(allowed)),
 			);
 
-			checkField(ctx, collection, relation.field, nodePath);
+			assertQueryable({ collection, field: relation.field, nodePath }, ctx);
 
 			// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
 			// it's `undefined` when the two collections name their primary keys differently
@@ -370,7 +366,11 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 		// Skip related collections the user can't read
 		if (ctx.rules && !ctx.rules.read.has(relatedCollection)) continue;
 
-		checkField(ctx, collection, relationType === 'o2m' ? relation.meta!.one_field! : relation.field, nodePath);
+		assertQueryable(
+			{ collection, field: relationType === 'o2m' ? relation.meta!.one_field! : relation.field, nodePath },
+			ctx,
+		);
+
 		assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
 
 		const childDeep = deep[fieldKey] || {};
@@ -677,19 +677,6 @@ function jsonAliases(fieldNodes: FieldNode[]): Record<string, string> {
 function isO2MField(ctx: BuildContext, collection: string, field: string): boolean {
 	const relation = findRelation(ctx.schema, collection, field);
 	return !!relation && relation.related_collection === collection && relation.meta?.one_field === field;
-}
-
-/** Checks that a field exists, then that the read rules allow it */
-function checkField(ctx: BuildContext, collection: string, field: string, nodePath: string): void {
-	if (!ctx.schema.collections[collection]!.fields[field]) {
-		throw createFieldsForbiddenError(nodePath, collection, [field]);
-	}
-
-	const allowed = getAllowedFields(ctx, collection);
-
-	if (allowed && !allowed.has('*') && !allowed.has(field)) {
-		throw createFieldsForbiddenError(nodePath, collection, [field]);
-	}
 }
 
 function checkFunction(info: FieldOverview, functionName: string): void {

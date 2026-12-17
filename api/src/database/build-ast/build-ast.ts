@@ -1,10 +1,9 @@
 import type { Query, SchemaOverview } from '@directus/types';
 import { cloneDeep, uniq } from 'lodash-es';
-import { assertCollectionActiveWithRules } from '../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import type { Rules } from '../../permissions/modules/fetch-rules/fetch-rules.js';
-import { createCollectionForbiddenError } from '../../permissions/utils/create-error.js';
 import { type ASTNode, buildNode, getDefaultSort } from './lib/build-node.js';
 import { withSystemFilter } from './lib/resolve-filter.js';
+import { assertQueryable } from './utils/assert-queryable.js';
 
 export interface BuildContext {
 	schema: SchemaOverview;
@@ -27,11 +26,7 @@ export function buildAst(
 	const ctx: BuildContext = { schema: context.schema, rules: context.rules };
 	const { collection } = input;
 
-	assertCollectionActiveWithRules({ collection, rules: ctx.rules }, ctx);
-
-	if (ctx.rules && !ctx.rules.read.has(collection)) {
-		throw createCollectionForbiddenError('', collection);
-	}
+	assertQueryable({ collection, nodePath: '' }, ctx);
 
 	const query = cloneDeep(input.query);
 
