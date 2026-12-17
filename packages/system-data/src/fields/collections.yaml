@@ -32,6 +32,8 @@ fields:
           value: active
         - text: $t:inactive
           value: inactive
+        - text: $t:inactive_license
+          value: inactive-license
     width: half
 
   - field: icon

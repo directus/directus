@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Url } from './url.js';
+import { getPublicUrlProblem, Url } from './url.js';
 
 describe('relative URL handling', () => {
 	test('parse and serialize a relative path', () => {
@@ -192,5 +192,45 @@ describe('trailing slash handling', () => {
 		const testUrl3 = new Url('https://example.com/path');
 		testUrl3.addPath('../');
 		expect(testUrl3.toString()).toStrictEqual('https://example.com/');
+	});
+});
+
+describe('getPublicUrlProblem', () => {
+	test.each([
+		'http://localhost:8055/directus',
+		'https://cms.example.com',
+		'https://cms.example.com/',
+		'https://cms.example.com:8443/Cms/',
+		'https://[::1]:8055',
+		'https://xn--r8jz45g.test',
+	])('accepts %j', (url) => {
+		expect(getPublicUrlProblem(url)).toBeNull();
+	});
+
+	test.each([
+		['/', 'must start with http'],
+		['', 'must start with http'],
+		['cms.example.com', 'must start with http'],
+		['ftp://cms.example.com', 'must start with http'],
+		['https:cms.example.com', 'must start with http'],
+		['https:///cms.example.com', 'must start with http'],
+		['https://cms.example.com/?x=1', 'query string'],
+		['https://cms.example.com#', 'query string'],
+		['https://user:secret@cms.example.com', 'username or password'],
+		['https://@cms.example.com', 'username or password'],
+		['https://\\cms.example.com', 'rewritten'],
+		['https://cms.example.com/a/../b', 'rewritten'],
+		['https://cms.example.com ', 'non-ASCII'],
+		['https://例え.test', 'non-ASCII'],
+		['https://\u212A.example.com', 'non-ASCII'],
+		['https://cms.example.com/team//cms', 'empty path segments'],
+		['https://CMS.Example.com:8443/cms/', 'lowercase'],
+		['HTTP://localhost:8055', 'lowercase'],
+		['https://cms.example.com:443', 'default port'],
+		['http://localhost:80', 'default port'],
+		['https://cms.example.com:65536', 'not valid'],
+		['https://cms.example.com:', 'not valid'],
+	])('names the problem with %j', (url, problem) => {
+		expect(getPublicUrlProblem(url)).toContain(problem);
 	});
 });

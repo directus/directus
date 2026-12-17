@@ -41,10 +41,6 @@ export function validateQuery(query: Query): Query {
 		validateFilter(query.filter);
 	}
 
-	if (query.alias) {
-		validateAlias(query.alias);
-	}
-
 	if (query.sort) {
 		validateSort(query.sort);
 	}
@@ -217,33 +213,6 @@ function validateJsonFilter(value: unknown) {
 		}
 
 		validateFilter(innerFilter as Filter);
-	}
-}
-
-function validateAlias(alias: any) {
-	if (isPlainObject(alias) === false) {
-		throw new InvalidQueryError({ reason: `"alias" has to be an object` });
-	}
-
-	for (const [key, value] of Object.entries(alias)) {
-		if (typeof key !== 'string') {
-			throw new InvalidQueryError({ reason: `"alias" key has to be a string. "${typeof key}" given` });
-		}
-
-		if (typeof value !== 'string') {
-			throw new InvalidQueryError({ reason: `"alias" value has to be a string. "${typeof key}" given` });
-		}
-
-		if (key.includes('.')) {
-			throw new InvalidQueryError({ reason: `"alias" key can't contain a period character \`.\`` });
-		}
-
-		if (extractFunctionName(value) === 'json') {
-			// throws InvalidQueryError on invalid json() syntax
-			parseJsonFunction(value);
-		} else if (value.includes('.')) {
-			throw new InvalidQueryError({ reason: `"alias" value can't contain a period character \`.\`` });
-		}
 	}
 }
 
