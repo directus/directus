@@ -17,26 +17,19 @@ describe('resolvePath', () => {
 			{ type: 'm2o', from: 'articles', to: 'users', fromKey: 'author', toKey: 'id', collectionField: null },
 		]);
 
-		expect(path).toMatchObject({ field: { field: 'name' }, parts: ['author', 'name'], leafJoin: null });
+		expect(path).toMatchObject({ field: { field: 'name' }, parts: ['author', 'name'] });
 	});
 
-	test('should record the join a relational leaf of a longer path still gets', () => {
+	test('should read a relational leaf from the table before it', () => {
 		expect(resolvePath(admin, 'comments', ['article', 'author'], 'user', '')).toMatchObject({
 			hops: [expect.objectContaining({ type: 'm2o', to: 'articles' })],
 			field: { field: 'author' },
-			leafJoin: { type: 'm2o', from: 'articles', to: 'users', fromKey: 'author', toKey: 'id', collectionField: null },
 		});
 
-		expect(resolvePath(admin, 'comments', ['article', 'item:pages'], 'user', '').leafJoin).toEqual({
-			type: 'a2o',
-			from: 'articles',
-			to: 'pages',
-			fromKey: 'item',
-			toKey: 'id',
-			collectionField: 'collection',
+		expect(resolvePath(admin, 'comments', ['article', 'item:pages'], 'user', '')).toMatchObject({
+			hops: [expect.objectContaining({ type: 'm2o', to: 'articles' })],
+			field: { field: 'item' },
 		});
-
-		expect(resolvePath(admin, 'articles', ['author'], 'user', '').leafJoin).toBeNull();
 	});
 
 	test('should append the related primary key to an alias leaf', () => {

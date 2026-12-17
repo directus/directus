@@ -33,21 +33,13 @@ export function createJoinScope(source: ReadSource): JoinScope {
 	return { source, joins: [], aliases: new Map(), toMany: 0 };
 }
 
-/**
- * Joins the hops of a path and returns the alias of the table holding the leaf. The leaf join is added too, though
- * nothing reads it.
- */
-export function joinPath(
-	scope: JoinScope,
-	path: Pick<ResolvedPath, 'parts' | 'hops'> & { leafJoin?: ResolvedHop | null },
-): string {
+/** Joins the hops of a path and returns the alias of the table holding the leaf */
+export function joinPath(scope: JoinScope, path: Pick<ResolvedPath, 'parts' | 'hops'>): string {
 	let table = scope.source.alias;
 
 	path.hops.forEach((hop, index) => {
 		table = joinHop(scope, path.parts, index, hop, table);
 	});
-
-	if (path.leafJoin) joinHop(scope, path.parts, path.hops.length, path.leafJoin, table);
 
 	return table;
 }

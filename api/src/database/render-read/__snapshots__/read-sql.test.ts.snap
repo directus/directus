@@ -3713,7 +3713,7 @@ exports[`read SQL on cockroachdb > should render the SQL for 'relational leaf' 1
       1,
       100,
     ],
-    "sql": "select "comments"."id", "comments"."text", "comments"."data", "comments"."article" from "comments" left join "articles" as "hekfd" on "comments"."article" = "hekfd"."id" left join "users" as "ouqvf" on "hekfd"."author" = "ouqvf"."id" where "hekfd"."author" = ? order by "hekfd"."author" asc limit ?",
+    "sql": "select "comments"."id", "comments"."text", "comments"."data", "comments"."article" from "comments" left join "articles" as "hekfd" on "comments"."article" = "hekfd"."id" where "hekfd"."author" = ? order by "hekfd"."author" asc limit ?",
   },
 ]
 `;
@@ -8263,7 +8263,7 @@ exports[`read SQL on mssql > should render the SQL for 'relational leaf' 1`] = `
       100,
       1,
     ],
-    "sql": "select top (?) [comments].[id], [comments].[text], [comments].[data], [comments].[article] from [comments] left join [articles] as [hekfd] on [comments].[article] = [hekfd].[id] left join [users] as [ouqvf] on [hekfd].[author] = [ouqvf].[id] where [hekfd].[author] = ? order by [hekfd].[author] asc",
+    "sql": "select top (?) [comments].[id], [comments].[text], [comments].[data], [comments].[article] from [comments] left join [articles] as [hekfd] on [comments].[article] = [hekfd].[id] where [hekfd].[author] = ? order by [hekfd].[author] asc",
   },
 ]
 `;
@@ -12775,7 +12775,7 @@ exports[`read SQL on mysql2 > should render the SQL for 'relational leaf' 1`] = 
       1,
       100,
     ],
-    "sql": "select \`comments\`.\`id\`, \`comments\`.\`text\`, \`comments\`.\`data\`, \`comments\`.\`article\` from \`comments\` left join \`articles\` as \`hekfd\` on \`comments\`.\`article\` = \`hekfd\`.\`id\` left join \`users\` as \`ouqvf\` on \`hekfd\`.\`author\` = \`ouqvf\`.\`id\` where \`hekfd\`.\`author\` = ? order by \`hekfd\`.\`author\` asc limit ?",
+    "sql": "select \`comments\`.\`id\`, \`comments\`.\`text\`, \`comments\`.\`data\`, \`comments\`.\`article\` from \`comments\` left join \`articles\` as \`hekfd\` on \`comments\`.\`article\` = \`hekfd\`.\`id\` where \`hekfd\`.\`author\` = ? order by \`hekfd\`.\`author\` asc limit ?",
   },
 ]
 `;
@@ -17291,7 +17291,7 @@ exports[`read SQL on oracledb > should render the SQL for 'relational leaf' 1`] 
       1,
       100,
     ],
-    "sql": "select * from (select "comments"."id", "comments"."text", "comments"."data", "comments"."article" from "comments" left join "articles" "hekfd" on "comments"."article" = "hekfd"."id" left join "users" "ouqvf" on "hekfd"."author" = "ouqvf"."id" where "hekfd"."author" = ? order by "hekfd"."author" asc) where rownum <= ?",
+    "sql": "select * from (select "comments"."id", "comments"."text", "comments"."data", "comments"."article" from "comments" left join "articles" "hekfd" on "comments"."article" = "hekfd"."id" where "hekfd"."author" = ? order by "hekfd"."author" asc) where rownum <= ?",
   },
 ]
 `;
@@ -21802,7 +21802,7 @@ exports[`read SQL on pg > should render the SQL for 'relational leaf' 1`] = `
       1,
       100,
     ],
-    "sql": "select "comments"."id", "comments"."text", "comments"."data", "comments"."article" from "comments" left join "articles" as "hekfd" on "comments"."article" = "hekfd"."id" left join "users" as "ouqvf" on "hekfd"."author" = "ouqvf"."id" where "hekfd"."author" = ? order by "hekfd"."author" asc limit ?",
+    "sql": "select "comments"."id", "comments"."text", "comments"."data", "comments"."article" from "comments" left join "articles" as "hekfd" on "comments"."article" = "hekfd"."id" where "hekfd"."author" = ? order by "hekfd"."author" asc limit ?",
   },
 ]
 `;
@@ -26321,7 +26321,7 @@ exports[`read SQL on sqlite3 > should render the SQL for 'relational leaf' 1`] =
       1,
       100,
     ],
-    "sql": "select \`comments\`.\`id\`, \`comments\`.\`text\`, \`comments\`.\`data\`, \`comments\`.\`article\` from \`comments\` left join \`articles\` as \`hekfd\` on \`comments\`.\`article\` = \`hekfd\`.\`id\` left join \`users\` as \`ouqvf\` on \`hekfd\`.\`author\` = \`ouqvf\`.\`id\` where \`hekfd\`.\`author\` = ? order by \`hekfd\`.\`author\` asc limit ?",
+    "sql": "select \`comments\`.\`id\`, \`comments\`.\`text\`, \`comments\`.\`data\`, \`comments\`.\`article\` from \`comments\` left join \`articles\` as \`hekfd\` on \`comments\`.\`article\` = \`hekfd\`.\`id\` where \`hekfd\`.\`author\` = ? order by \`hekfd\`.\`author\` asc limit ?",
   },
 ]
 `;

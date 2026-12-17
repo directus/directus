@@ -202,6 +202,10 @@ function collectJoins(ctx: BuildContext, collection: string, filter: Filter): Pi
 		if (!isRelationalFilter(ctx.schema, collection, path)) continue;
 
 		const hops = resolveJoinHops(ctx, collection, path);
+		const leaf = hops.length === path.length ? hops.at(-1) : undefined;
+
+		// The leaf is read from the table before it, so an m2o or a2o leaf needs no join
+		if (leaf?.type === 'm2o' || leaf?.type === 'a2o') hops.pop();
 
 		if (hops.length > 0) joins.push({ parts: path, hops });
 	}

@@ -46,8 +46,6 @@ export interface ResolvedPath {
 	field: FieldOverview;
 	/** The function (e.g. `year`, a json path, `count(o2m)`) to apply to the field, if any */
 	fn: ResolvedFunction | null;
-	/** The join the SQL adds for an m2o or scoped a2o leaf on a multi-part path; nothing reads it */
-	leafJoin: ResolvedHop | null;
 }
 
 export type ResolvedFunction =
@@ -86,7 +84,7 @@ export function resolvePath(
 			hops.push(hop);
 			current = hop.to;
 
-			if (isLast) return { parts: [...path], hops, field: primaryKeyInfo(ctx, current), fn: null, leafJoin: null };
+			if (isLast) return { parts: [...path], hops, field: primaryKeyInfo(ctx, current), fn: null };
 
 			continue;
 		}
@@ -134,7 +132,7 @@ export function resolvePath(
 					throw new InvalidQueryError({ reason: `Invalid filter key "${fieldPart}" on "${current}"` });
 				}
 
-				return { parts: [...path], hops, field: info, fn: { kind: 'json', path: json.path }, leafJoin: null };
+				return { parts: [...path], hops, field: info, fn: { kind: 'json', path: json.path } };
 			}
 
 			const countHop =
@@ -154,11 +152,10 @@ export function resolvePath(
 					hops,
 					field: info,
 					fn: { kind: 'relationalCount', hop: withKeys(ctx, countHop), cases },
-					leafJoin: null,
 				};
 			}
 
-			return { parts: [...path], hops, field: info, fn: { kind: 'column', name: functionName }, leafJoin: null };
+			return { parts: [...path], hops, field: info, fn: { kind: 'column', name: functionName } };
 		}
 
 		if (info.type === 'alias') {
@@ -169,15 +166,11 @@ export function resolvePath(
 				checkHopTarget(ctx, hop.to, 'system', pathAt(index + 1));
 				hops.push(withKeys(ctx, hop));
 
-				return { parts: [...path], hops, field: primaryKeyInfo(ctx, hop.to), fn: null, leafJoin: null };
+				return { parts: [...path], hops, field: primaryKeyInfo(ctx, hop.to), fn: null };
 			}
 		}
 
-		// A relational leaf still gets joined, though nothing reads it
-		const leafHop = path.length > 1 ? followRelation(ctx, current, fieldName, scope, true) : null;
-		const leafJoin = leafHop && ctx.schema.collections[leafHop.to] ? withKeys(ctx, leafHop) : null;
-
-		return { parts: [...path], hops, field: info, fn: null, leafJoin };
+		return { parts: [...path], hops, field: info, fn: null };
 	}
 
 	throw new InvalidQueryError({ reason: 'Empty field path' });

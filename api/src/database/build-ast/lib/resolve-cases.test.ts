@@ -86,6 +86,19 @@ describe('resolveCases', () => {
 		});
 	});
 
+	test('should not join the relational leaf of a stale rule', () => {
+		const rules = rulesFrom([
+			{ collection: 'comments', permissions: { article: { author: { _eq: 1 } }, owner: { _eq: 1 } } },
+			{ collection: 'comments', permissions: {} },
+		]);
+
+		const root = buildAst({ collection: 'comments', query: {} }, { schema, rules });
+
+		expect(root.cases[0]).toMatchObject({
+			joins: [{ parts: ['article', 'author'], hops: [expect.objectContaining({ type: 'm2o', to: 'articles' })] }],
+		});
+	});
+
 	test('should deny a stale rule on the collection a _some filter reads', () => {
 		const rules = rulesFrom([
 			{ collection: 'articles' },

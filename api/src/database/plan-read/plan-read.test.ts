@@ -110,14 +110,11 @@ describe('planRead', () => {
 		});
 	});
 
-	test('should join the relational leaf of a longer path, and keep the condition on its parent', () => {
+	test('should read a relational leaf from its parent without joining it', () => {
 		const { root } = plan('comments', { fields: ['id'], filter: { article: { author: { _eq: 1 } } } });
 		const articles = generateJoinAlias('comments', ['article', 'author'], 'm2o');
 
-		expect(root.statement.joins.map((join) => join.source)).toEqual([
-			{ collection: 'articles', alias: articles },
-			{ collection: 'users', alias: generateJoinAlias('articles', ['author'], 'm2o', 'article') },
-		]);
+		expect(root.statement.joins.map((join) => join.source)).toEqual([{ collection: 'articles', alias: articles }]);
 
 		expect(root.statement.where).toEqual([
 			{ kind: 'conditional', expr: column(articles, 'author'), operator: '_eq', value: 1 },
