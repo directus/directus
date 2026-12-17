@@ -103,6 +103,7 @@ function onBlurCustomInput(otherVal: OtherValue) {
 				:key="otherValue.key"
 				block
 				custom-value
+				:label="$t('other')"
 				:autofocus-custom-input="otherValue.focus"
 				:value="otherValue.value"
 				:disabled="disabled"
