@@ -1467,7 +1467,6 @@ settings_appearance: מראה
 ai_assistant: עוזר AI
 ai_disabled_by_env: תכונות AI Assistant הושבתו באמצעות משתנה סביבה.
 mcp_disabled_by_env: תכונות MCP הושבתו באמצעות משתנה סביבה.
-mcp_oauth_disabled_by_env: MCP OAuth מושבת על ידי משתנה הסביבה MCP_OAUTH_ENABLED.
 mcp_oauth_dcr_disabled_by_env: Dynamic Client Registration מושבת על ידי משתנה הסביבה MCP_OAUTH_DCR_ENABLED.
 mcp_oauth_cimd_disabled_by_env: Client ID Metadata Documents מושבתים על ידי משתנה הסביבה MCP_OAUTH_CIMD_ENABLED.
 mcp_oauth_clients: 'לקוחות MCP OAuth'
