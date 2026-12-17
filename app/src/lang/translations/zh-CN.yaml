@@ -1598,7 +1598,6 @@ ai_assistant: AI助手
 ai_disabled_by_env: AI 助理功能已被环境变量禁用。
 ai_allowed_models_default_note: 使用推荐模型，这些模型会随 Directus 新版本的发布而更新。更改此列表将保存您的个人选择。
 mcp_disabled_by_env: MCP 功能已被环境变量禁用。
-mcp_oauth_disabled_by_env: MCP OAuth 被MCP_OOUTH_ENABLED 环境变量禁用。
 mcp_oauth_dcr_disabled_by_env: 动态客户端注册被MCP_OAUTH_DCR_ENABLED 环境变量禁用。
 mcp_oauth_cimd_disabled_by_env: 客户端ID 元数据文档被MCP_OAUTH_CIMD_ENABLED 环境变量禁用。
 mcp_oauth_clients: 'MCP OAuth 客户端'
