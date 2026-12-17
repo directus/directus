@@ -169,7 +169,11 @@ describe('buildAst', () => {
 		const root = buildAst({ collection: 'articles', query: {} }, { schema, rules: null });
 
 		expect(root.query.sort).toEqual([
-			{ raw: 'id', path: expect.objectContaining({ field: expect.objectContaining({ field: 'id' }), hops: [] }) },
+			{
+				raw: 'id',
+				order: 'asc',
+				path: expect.objectContaining({ field: expect.objectContaining({ field: 'id' }), hops: [] }),
+			},
 		]);
 	});
 

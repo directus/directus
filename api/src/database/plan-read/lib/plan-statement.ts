@@ -241,8 +241,10 @@ function planAggregateStatement(
 
 		group = { by, sortFields: null };
 
+		const sort = query.sort?.length === 1 ? query.sort[0]! : null;
+
 		// The sort the group adds, using the group's own expression
-		if (hasCaseWhen && query.sort?.length === 1 && query.sort[0]!.raw === query.group[0]!.parts.join('.')) {
+		if (hasCaseWhen && sort?.order === 'asc' && sort.raw === query.group[0]!.parts.join('.')) {
 			order = [{ expr: by[0]!, order: 'asc', as: null }];
 		}
 	}
@@ -360,7 +362,10 @@ function planInnerQuery(
 ): ReadStatement {
 	const { source } = statement;
 	const keyColumn: ReadRef = { table: source.alias, column: node.keyColumns[0]! };
-	const aliasQuery: Query = node.query.sort ? { sort: node.query.sort.map(({ raw }) => raw) } : {};
+
+	const aliasQuery: Query = node.query.sort
+		? { sort: node.query.sort.map(({ raw, order }) => (order === 'desc' ? `-${raw}` : raw)) }
+		: {};
 
 	const sortOrder: ReadOrder[] = sorts.map(({ expr, order, text }, index) => ({
 		expr,
@@ -429,11 +434,9 @@ function selectColumn({ expr, as, when }: PlannedColumn): ReadSelect {
 }
 
 /** Plans a sort and claims its joins. A node's own json columns sort as text. */
-function planSort(scope: JoinScope, { raw, path }: ResolvedSort): PlannedSort {
-	const order = raw.startsWith('-') ? 'desc' : 'asc';
-
+function planSort(scope: JoinScope, { raw, order, path }: ResolvedSort): PlannedSort {
 	if (path === null) {
-		const [fn, field] = splitFieldPath(order === 'desc' ? raw.slice(1) : raw) as [string, string | undefined];
+		const [fn, field] = splitFieldPath(raw) as [string, string | undefined];
 		const name = fn === 'countAll' || (fn === 'count' && (!field || field === '*')) ? fn : `${fn}->${field}`;
 
 		return { expr: { kind: 'name', name }, order, text: name };

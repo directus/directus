@@ -1,6 +1,7 @@
 import type { Item } from '@directus/types';
 import { isNil } from 'lodash-es';
 import type { ASTNode, ResolvedRelation } from '../../build-ast/lib/build-node.js';
+import type { ResolvedSort } from '../../build-ast/lib/resolve-sort.js';
 import { getAccessFlag } from '../../plan-read/lib/plan-statement.js';
 import type { ReadStep } from '../../plan-read/plan-read.js';
 import type { ParentLink } from './link-parents.js';
@@ -98,7 +99,7 @@ function mergeO2M(
 	}
 
 	const { limit, offset, page, sort } = node.query;
-	const compare = sort?.[0] ? compareBy(sort[0].raw) : null;
+	const compare = sort?.[0] ? compareBy(sort[0]) : null;
 
 	parentRows.forEach((row, index) => {
 		if (!allowed[index]) {
@@ -121,10 +122,7 @@ function mergeO2M(
 }
 
 /** Re-sorts in JS by the node's first sort as written, nulls last */
-function compareBy(sort: string): (a: Item, b: Item) => number {
-	const order = sort.startsWith('-') ? 'desc' : 'asc';
-	const column = order === 'desc' ? sort.substring(1) : sort;
-
+function compareBy({ raw: column, order }: ResolvedSort): (a: Item, b: Item) => number {
 	return (a, b) => {
 		if (a[column] === b[column]) return 0;
 		if (a[column] === null) return 1;
