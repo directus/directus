@@ -19,7 +19,7 @@ export interface GetSortOptions {
  * 1. The requested sort.
  * 2. The first field of the requested group.
  * 3. The relation's sort field, else the collection's sort field, else its primary key, when the read rules allow it.
- * 4. The first field the read rules allow.
+ * 4. The first field the read rules allow that isn't an alias, as alias fields have no column to sort by.
  *
  * @returns The sort, or `null` when the read rules allow no field to sort by
  */
@@ -27,13 +27,13 @@ export function getSort({ collection, sort, relation, group }: GetSortOptions, c
 	if (sort) return sort;
 	if (group?.[0]) return [group[0]];
 
-	const { sortField, primary } = ctx.schema.collections[collection]!;
+	const { sortField, primary, fields } = ctx.schema.collections[collection]!;
 	const field = relation?.meta?.sort_field || sortField || primary;
 	const allowedFields = getAllowedFields(ctx, collection);
 
 	if (!allowedFields || allowedFields.has('*') || allowedFields.has(field)) return [field];
 
-	const [firstAllowed] = allowedFields;
+	const firstColumn = [...allowedFields].find((name) => fields[name]?.type !== 'alias');
 
-	return firstAllowed ? [firstAllowed] : null;
+	return firstColumn ? [firstColumn] : null;
 }

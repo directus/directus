@@ -40,9 +40,9 @@ describe('getSort', () => {
 			expected: ['id'],
 		},
 		{
-			name: 'the first allowed field when the rules hide the default',
+			name: 'the first allowed field that is not an alias when the rules hide the default',
 			options: { collection: 'articles' },
-			rules: rulesFrom([{ collection: 'articles', fields: ['title'] }]),
+			rules: rulesFrom([{ collection: 'articles', fields: ['comments', 'tags', 'title'] }]),
 			expected: ['title'],
 		},
 		{
@@ -50,6 +50,12 @@ describe('getSort', () => {
 			options: { collection: 'comments', relation: sortedComments },
 			rules: rulesFrom([{ collection: 'comments', fields: ['id', 'article'] }]),
 			expected: ['id'],
+		},
+		{
+			name: 'null when the rules allow only alias fields',
+			options: { collection: 'articles' },
+			rules: rulesFrom([{ collection: 'articles', fields: ['comments', 'tags'] }]),
+			expected: null,
 		},
 		{
 			name: 'null when the collection has no rules',
