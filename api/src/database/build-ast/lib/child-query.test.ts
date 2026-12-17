@@ -1,7 +1,7 @@
 import type { Query } from '@directus/types';
 import { describe, expect, test } from 'vitest';
 import { schema } from '../../../test-utils/build-ast.js';
-import { childQuery } from './node-query.js';
+import { childQuery } from './child-query.js';
 
 const ctx = { schema, rules: null };
 const comments = schema.relations.find((relation) => relation.collection === 'comments')!;

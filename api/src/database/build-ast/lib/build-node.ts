@@ -13,8 +13,8 @@ import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
 import { findRelation } from '../utils/find-relation.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { isRelationTraversable } from '../utils/is-relation-traversable.js';
+import { childQuery } from './child-query.js';
 import { type ClassifiedField, classifyField } from './classify-field.js';
-import { childQuery } from './node-query.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,
