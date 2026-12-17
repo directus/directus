@@ -31,6 +31,8 @@ import {
 import { type ResolvedFunction, resolvePath } from './resolve-path.js';
 import { type ResolvedQuery, resolveQuery } from './resolve-query.js';
 
+type CollectionScope = Record<string, string[]>;
+
 /**
  * One collection's read AST, validated against the schema and read rules.
  * Its properties describe this node only, with nested nodes under `relations`.
@@ -102,7 +104,7 @@ export type FieldNode =
 	| { type: 'field'; name: string; fieldKey: string; guardedBy: number[] }
 	| { type: 'functionField'; name: string; fieldKey: string; guardedBy: number[] }
 	| {
-			type: 'm2o' | 'o2m' | 'a2o';
+			type: ResolvedRelation['type'];
 			fieldKey: string;
 			relation: Relation;
 			nodes: Record<string, ASTNode>;
@@ -117,10 +119,8 @@ export interface BuildNodeInput {
 	/** The node's full path, by field name rather than alias (e.g. `''` for the root, `author.comments`, `item:pages`) */
 	nodePath: string;
 	/** How the node was reached, if it's nested */
-	parent?: { relation: Relation; type: 'm2o' | 'o2m' | 'a2o' };
+	parent?: { relation: Relation; type: ResolvedRelation['type'] };
 }
-
-type CollectionScope = Record<string, string[]>;
 
 /** Builds a node and its nested nodes, walking its fields once, in order */
 export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
@@ -202,9 +202,9 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 		if (isFunctionCall) {
 			const functionName = name.split('(')[0]!;
 			const columnName = name.match(REGEX_BETWEEN_PARENS)![1]!;
-			const foundField = collectionOverview.fields[columnName];
+			const info = collectionOverview.fields[columnName];
 
-			if (functionName === 'count' && foundField && foundField.type === 'alias') {
+			if (functionName === 'count' && info && info.type === 'alias') {
 				const foundRelation = ctx.schema.relations.find(
 					(relation) => relation.related_collection === collection && relation.meta?.one_field === columnName,
 				);
@@ -414,12 +414,12 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
  */
 export function resolveNodeCases(ctx: BuildContext, collection: string, fieldNodes: FieldNode[]): ResolvedCase[] {
 	// Aliases and functions can name the same field more than once
-	const access = resolveCases(ctx, collection, uniq(fieldNodes.map(getUnaliasedFieldKey)));
+	const access = resolveCases(ctx, collection, uniq(fieldNodes.map(getFieldName)));
 
 	assertCasesResolve(collection, access.cases);
 
 	for (const fieldNode of fieldNodes) {
-		fieldNode.guardedBy = getGuardedBy(access, collection, getUnaliasedFieldKey(fieldNode));
+		fieldNode.guardedBy = getGuardedBy(access, collection, getFieldName(fieldNode));
 
 		for (const index of fieldNode.guardedBy) {
 			assertCaseResolves(collection, access.cases[index]!);
@@ -523,7 +523,7 @@ function resolveColumnFunction(
 export function getDefaultSort(
 	ctx: BuildContext,
 	collection: string,
-	{ relation, group }: { relation?: Relation; group?: string[] | null | undefined },
+	{ relation, group }: { relation?: Relation; group?: Query['group'] },
 ): string[] | null {
 	const collectionOverview = ctx.schema.collections[collection]!;
 	let sortField: string | null = collectionOverview.sortField ?? collectionOverview.primary;
@@ -703,7 +703,7 @@ function joinPath(nodePath: string, field: string): string {
 }
 
 /** The field a field node reads, without its alias or function */
-function getUnaliasedFieldKey(fieldNode: FieldNode): string {
+function getFieldName(fieldNode: FieldNode): string {
 	switch (fieldNode.type) {
 		case 'o2m':
 			return fieldNode.relation.meta!.one_field!;

@@ -70,20 +70,20 @@ export function resolveCases(ctx: BuildContext, collection: string, requestedKey
 }
 
 /**
- * Indexes of the cases that let a row read the field, any one being enough, or `[]` when every readable row may read it,
- * so the query needs no CASE WHEN.
+ * Indexes of the cases that grant the field, any one being enough, or `[]` when every readable row may read it, so the
+ * query needs no CASE WHEN.
  */
-export function getGuardedBy(access: Access, collection: string, fieldKey: string): number[] {
+export function getGuardedBy(access: Access, collection: string, field: string): number[] {
 	const { caseMap, unconditional } = access;
 
 	// The field checks only let through fields that some rule allows
-	if (!caseMap['*'] && !caseMap[fieldKey]) {
-		throw new Error(`Cannot extract access permissions for field "${fieldKey}" in collection "${collection}"`);
+	if (!caseMap['*'] && !caseMap[field]) {
+		throw new Error(`Cannot extract access permissions for field "${field}" in collection "${collection}"`);
 	}
 
-	if (unconditional.has('*') || unconditional.has(fieldKey)) return [];
+	if (unconditional.has('*') || unconditional.has(field)) return [];
 
-	return [...(caseMap['*'] ?? []), ...(caseMap[fieldKey] ?? [])];
+	return [...(caseMap['*'] ?? []), ...(caseMap[field] ?? [])];
 }
 
 /**
