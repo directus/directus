@@ -55,7 +55,9 @@ export const collections = defineTool<
 	keywords: ['data model', 'content model', 'tables', 'schema folders', 'collection metadata'],
 	annotations: {
 		title: 'Directus - Collections',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: CollectionsInputSchema,
 	validateSchema: CollectionsValidateSchema,

@@ -25,15 +25,11 @@ type McpToolMode = 'legacy' | 'registry';
 export class DirectusMCP {
 	project: MCPProject;
 	promptsCollection?: string | null;
-	systemPrompt?: string | null;
-	systemPromptEnabled?: boolean;
 	allowDeletes?: boolean;
 
 	constructor(options: MCPOptions = {}) {
 		this.project = options.project ?? {};
 		this.promptsCollection = options.promptsCollection ?? null;
-		this.systemPromptEnabled = options.systemPromptEnabled ?? true;
-		this.systemPrompt = options.systemPrompt ?? null;
 		this.allowDeletes = options.allowDeletes ?? false;
 	}
 
@@ -217,8 +213,6 @@ export class DirectusMCP {
 			allowDeletes: this.allowDeletes,
 			isToolCallApproved: () => true,
 			schema: req.schema,
-			systemPrompt: this.systemPrompt,
-			systemPromptEnabled: this.systemPromptEnabled,
 		});
 
 		const toolMode: McpToolMode = req.query?.['tool_mode'] === 'registry' ? 'registry' : 'legacy';
@@ -236,7 +230,7 @@ export class DirectusMCP {
 				if (toolMode === 'legacy') {
 					const tool = ALL_TOOLS.find(({ name }) => name === request.params.name);
 
-					if (!tool || (tool.name === 'system-prompt' && this.systemPromptEnabled === false)) {
+					if (!tool) {
 						throw new InvalidPayloadError({ reason: `"${request.params.name}" doesn't exist in the toolset` });
 					}
 

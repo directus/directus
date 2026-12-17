@@ -15,6 +15,9 @@ export const triggerFlow = defineTool<z.infer<typeof TriggerFlowValidateSchema>>
 	keywords: ['run flow', 'execute flow', 'manual flow', 'trigger automation', 'webhook flow'],
 	annotations: {
 		title: 'Directus - Trigger Flow',
+		readOnlyHint: false,
+		destructiveHint: true,
+		openWorldHint: true,
 	},
 	inputSchema: TriggerFlowInputSchema,
 	validateSchema: TriggerFlowValidateSchema,

@@ -67,7 +67,6 @@ describe('chat request tool mapping', () => {
 			chatRequestTools: ['directus.test'],
 			accountability,
 			schema,
-			systemPrompt: 'System',
 		});
 
 		expect(mockToolRegistryConstructor).toHaveBeenCalledWith(ALL_TOOLS);
@@ -75,7 +74,6 @@ describe('chat request tool mapping', () => {
 		expect(mockMount).toHaveBeenCalledWith({
 			accountability,
 			schema,
-			systemPrompt: 'System',
 			toolNames: ['directus.test'],
 			isToolCallApproved: expect.any(Function),
 		});
