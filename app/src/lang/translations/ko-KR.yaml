@@ -1598,7 +1598,6 @@ ai_assistant: AI 도우미
 ai_disabled_by_env: 환경 변수에 의해 AI 도우미 기능이 비활성화되었습니다.
 ai_allowed_models_default_note: 새 Directus 릴리스에 맞춰 업데이트되는 권장 모델을 사용 중입니다. 이 목록을 변경하면 직접 선택한 모델이 저장됩니다.
 mcp_disabled_by_env: 환경 변수에 의해 MCP 기능이 비활성화되었습니다.
-mcp_oauth_disabled_by_env: MCP_OAUTH_ENABLED 환경 변수에 의해 MCP OAuth가 비활성화되어 있습니다.
 mcp_oauth_dcr_disabled_by_env: MCP_OAUTH_DCR_ENABLED 환경 변수에 의해 동적 클라이언트 등록이 비활성화되어 있습니다.
 mcp_oauth_cimd_disabled_by_env: MCP_OAUTH_CIMD_ENABLED 환경 변수에 의해 클라이언트 ID 메타데이터 문서가 비활성화되어 있습니다.
 mcp_oauth_clients: 'MCP OAuth 클라이언트'
