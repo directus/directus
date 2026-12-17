@@ -612,7 +612,8 @@ export class VersionsService extends ItemsService<ContentVersion> {
 	private mapDelta(version: ContentVersion) {
 		const delta = version.delta ?? {};
 		const collectionInfo = getCollectionFromSchema(this.schema, version.collection);
-		delta[collectionInfo.primary] = version.item;
+		// Item-less versions keep a manually entered primary key from their delta
+		delta[collectionInfo.primary] = version.item ?? delta[collectionInfo.primary] ?? null;
 
 		return deepMapWithSchema(
 			delta,
