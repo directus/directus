@@ -30,8 +30,10 @@ export function buildFlagsNode(
 
 	const fieldNodes: FieldNode[] = fields.map((field) => ({
 		type: 'field',
-		name: field,
 		fieldKey: field,
+		field,
+		fn: null,
+		resultKey: field,
 		guardedBy: [],
 	}));
 

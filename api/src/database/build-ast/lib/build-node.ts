@@ -1,25 +1,18 @@
-import { REGEX_BETWEEN_PARENS } from '@directus/constants';
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldOverview, Query, Relation } from '@directus/types';
-import {
-	getFunctionsForType,
-	getRelationInfo,
-	isCollectionActive,
-	isImplicitRelation,
-	parseFilterFunctionPath,
-} from '@directus/utils';
+import { getFunctionsForType, getRelationInfo, isCollectionActive, isImplicitRelation } from '@directus/utils';
 import { uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
-import { splitFieldPath } from '../../../utils/split-field-path.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
 import { findRelation } from '../utils/find-relation.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { isRelationTraversable } from '../utils/is-relation-traversable.js';
+import { type ClassifiedField, classifyField } from './classify-field.js';
 import { childQuery } from './node-query.js';
 import {
 	assertCaseResolves,
@@ -101,8 +94,7 @@ export type ResolvedRelation = {
  * A requested field of a node, checked and classified (e.g. `title`, `json(data, a)`, an m2o with its nested nodes).
  */
 export type FieldNode =
-	| { type: 'field'; name: string; fieldKey: string; guardedBy: number[] }
-	| { type: 'functionField'; name: string; fieldKey: string; guardedBy: number[] }
+	| ColumnFieldNode
 	| {
 			type: ResolvedRelation['type'];
 			fieldKey: string;
@@ -110,6 +102,9 @@ export type FieldNode =
 			nodes: Record<string, ASTNode>;
 			guardedBy: number[];
 	  };
+
+/** A field read as a column: its classified key, with the cases that grant it */
+type ColumnFieldNode = Extract<ClassifiedField, { type: 'field' | 'json' | 'count' }> & { guardedBy: number[] };
 
 export interface BuildNodeInput {
 	/** The collection the node reads */
@@ -122,7 +117,7 @@ export interface BuildNodeInput {
 	parent?: { relation: Relation; type: ResolvedRelation['type'] };
 }
 
-/** Builds a node and its nested nodes, walking its fields once, in order */
+/** Builds a node and its nested nodes, with its fields in requested order */
 export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
 	const { collection, query } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
@@ -137,12 +132,12 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
 		relations: [],
 		query: resolveQuery(ctx, collection, query, input.nodePath, jsonAliases(fieldNodes)),
 		cases,
-		outputPaths: [...fieldNodes.map((fieldNode) => outputPathOf(fieldNode, query)), ...aggregatePaths(query)],
+		outputPaths: [...fieldNodes.map(outputPathOf), ...aggregatePaths(query)],
 		aliasMap: { ...query.alias, ...jsonAliases(fieldNodes) },
 	};
 
 	for (const fieldNode of fieldNodes) {
-		if (fieldNode.type === 'field' || fieldNode.type === 'functionField') continue;
+		if (isColumnFieldNode(fieldNode)) continue;
 
 		const relation = {
 			fieldKey: fieldNode.fieldKey,
@@ -162,144 +157,17 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
 }
 
 /**
- * Turns a node's fields into field nodes, in order: expands wildcards, checks and classifies each field, and builds the
- * nested nodes of each relation.
+ * Turns a node's fields into field nodes, in order: expands wildcards, then reads every key, then builds each relation
+ * with its nested nodes. A relation that resolves takes the place of a column under the same key.
  */
 function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 	const { collection, query, nodePath } = input;
-	const collectionOverview = ctx.schema.collections[collection]!;
 	const alias = query.alias;
-	const fields = expandWildcards(ctx, input);
+	const { keys, relations } = readFields(ctx, input);
+	const built = new Map<string, FieldNode>();
 
-	const fieldNodes: FieldNode[] = [];
-	const relationalStructure: Record<string, string[] | CollectionScope> = Object.create(null);
-	const rootFieldIndex = new Map<string, number>();
-
-	const trackRootFieldOrder = (key: string): number => {
-		let index = rootFieldIndex.get(key);
-
-		if (index === undefined) {
-			index = rootFieldIndex.size;
-			rootFieldIndex.set(key, index);
-		}
-
-		return index;
-	};
-
-	for (const fieldKey of fields) {
-		let name = fieldKey;
-
-		if (alias && name in alias) {
-			name = alias[fieldKey]!;
-		}
-
-		name = parseFilterFunctionPath(name);
-
-		const isFunctionCall = name.includes('(') && name.includes(')');
-
-		if (isFunctionCall) {
-			const functionName = name.split('(')[0]!;
-			const columnName = name.match(REGEX_BETWEEN_PARENS)![1]!;
-			const info = collectionOverview.fields[columnName];
-
-			if (functionName === 'count' && info && info.type === 'alias') {
-				const foundRelation = ctx.schema.relations.find(
-					(relation) => relation.related_collection === collection && relation.meta?.one_field === columnName,
-				);
-
-				if (foundRelation) {
-					assertQueryable({ collection, field: columnName, nodePath }, ctx);
-					assertQueryable({ collection: foundRelation.collection, nodePath: joinPath(nodePath, columnName) }, ctx);
-
-					fieldNodes[trackRootFieldOrder(fieldKey)] = {
-						type: 'functionField',
-						name,
-						fieldKey,
-						guardedBy: [],
-					};
-
-					continue;
-				}
-			}
-
-			if (functionName === 'json') {
-				const { field } = parseJsonFunction(name);
-				assertQueryable({ collection, field, nodePath }, ctx);
-				checkFunction(collectionOverview.fields[field]!, 'json');
-
-				fieldNodes[trackRootFieldOrder(fieldKey)] = {
-					type: 'functionField',
-					name,
-					fieldKey,
-					guardedBy: [],
-				};
-
-				continue;
-			}
-		}
-
-		const isRelationalFunctionCall = isFunctionCall && name.includes('.') && name.indexOf('.') < name.indexOf('(');
-
-		const isRelational =
-			(!isFunctionCall || isRelationalFunctionCall) && (name.includes('.') || isO2MField(ctx, collection, name));
-
-		if (isRelational) {
-			const parts = splitFieldPath(isFunctionCall ? name : fieldKey);
-
-			let rootField = parts[0]!;
-			let collectionScope: string | null = null;
-
-			if (rootField.includes(':')) {
-				const [key, scope] = rootField.split(':');
-				rootField = key!;
-				collectionScope = scope!;
-			}
-
-			trackRootFieldOrder(rootField);
-
-			if (rootField in relationalStructure === false) {
-				relationalStructure[rootField] = collectionScope ? { [collectionScope]: [] } : [];
-			}
-
-			if (parts.length > 1) {
-				const childKey = parts.slice(1).join('.');
-
-				if (collectionScope) {
-					if (collectionScope in relationalStructure[rootField]! === false) {
-						(relationalStructure[rootField] as CollectionScope)[collectionScope] = [];
-					}
-
-					(relationalStructure[rootField] as CollectionScope)[collectionScope]!.push(childKey);
-				} else {
-					(relationalStructure[rootField] as string[]).push(childKey);
-				}
-			}
-
-			continue;
-		}
-
-		if (name.includes(':')) {
-			const [key, scope] = name.split(':') as [string, string];
-
-			trackRootFieldOrder(key);
-
-			if (key in relationalStructure === false) {
-				relationalStructure[key] = { [scope]: [] };
-			} else if (scope in (relationalStructure[key] as CollectionScope) === false) {
-				(relationalStructure[key] as CollectionScope)[scope] = [];
-			}
-
-			continue;
-		}
-
-		const { fieldName, functionName } = parseFilterKey(name);
-		assertQueryable({ collection, field: fieldName, nodePath }, ctx);
-		if (functionName) checkFunction(collectionOverview.fields[fieldName]!, functionName);
-
-		fieldNodes[trackRootFieldOrder(fieldKey)] = { type: 'field', name, fieldKey, guardedBy: [] };
-	}
-
-	for (const [fieldKey, nestedFields] of Object.entries(relationalStructure)) {
+	// Relations build in order of their first relational key, integer-like names first, which decides the error thrown
+	for (const [fieldKey, nestedFields] of Object.entries(relations)) {
 		const fieldName = alias && fieldKey in alias ? alias[fieldKey]! : fieldKey;
 
 		// Implicit $FOLLOW relations are only supported in filters, not as queryable fields
@@ -349,7 +217,7 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 				});
 			}
 
-			fieldNodes[trackRootFieldOrder(fieldKey)] = { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] };
+			built.set(fieldKey, { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] });
 			continue;
 		}
 
@@ -374,21 +242,101 @@ function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
 			parent,
 		});
 
-		fieldNodes[trackRootFieldOrder(fieldKey)] = {
+		built.set(fieldKey, {
 			type: relationType,
 			fieldKey,
 			relation,
 			nodes: { [relatedCollection]: node },
 			guardedBy: [],
-		};
+		});
 	}
 
-	// Drop plain fields that are also requested as relations
-	const nestedKeys = new Set(
-		fieldNodes.filter((fieldNode) => fieldNode.type !== 'field').map((fieldNode) => fieldNode.fieldKey),
-	);
+	const fieldNodes: FieldNode[] = [];
 
-	return fieldNodes.filter((fieldNode) => fieldNode.type !== 'field' || !nestedKeys.has(fieldNode.fieldKey));
+	for (const [fieldKey, column] of keys) {
+		const fieldNode = built.get(fieldKey) ?? column;
+
+		if (fieldNode) fieldNodes.push(fieldNode);
+	}
+
+	return fieldNodes;
+}
+
+/**
+ * Classifies each expanded key and checks each column as it goes. Returns the keys in order of first appearance, each
+ * with its column if requested as one, and the relational keys' nested fields grouped under their root: one list, or one
+ * per a2o collection scope.
+ */
+function readFields(
+	ctx: BuildContext,
+	input: BuildNodeInput,
+): { keys: Map<string, ColumnFieldNode | null>; relations: Record<string, string[] | CollectionScope> } {
+	const { collection, query, nodePath } = input;
+	const collectionOverview = ctx.schema.collections[collection]!;
+	const keys = new Map<string, ColumnFieldNode | null>();
+	const relations: Record<string, string[] | CollectionScope> = Object.create(null);
+
+	for (const fieldKey of expandWildcards(ctx, input)) {
+		const classified = classifyField(ctx, collection, fieldKey, query.alias);
+
+		switch (classified.type) {
+			case 'relational': {
+				const { root, scope, rest } = classified;
+				if (!keys.has(root)) keys.set(root, null);
+
+				const nestedFields = (relations[root] ??= scope ? { [scope]: [] } : []);
+
+				if (rest !== null) {
+					if (scope) {
+						if (scope in nestedFields === false) (nestedFields as CollectionScope)[scope] = [];
+
+						(nestedFields as CollectionScope)[scope]!.push(rest);
+					} else {
+						(nestedFields as string[]).push(rest);
+					}
+				}
+
+				continue;
+			}
+
+			case 'scope': {
+				const { root, scope } = classified;
+				if (!keys.has(root)) keys.set(root, null);
+
+				if (root in relations === false) {
+					relations[root] = { [scope]: [] };
+				} else if (scope in relations[root]! === false) {
+					(relations[root] as CollectionScope)[scope] = [];
+				}
+
+				continue;
+			}
+
+			case 'count':
+				assertQueryable({ collection, field: classified.counted.field, nodePath }, ctx);
+
+				assertQueryable(
+					{ collection: classified.counted.collection, nodePath: joinPath(nodePath, classified.counted.field) },
+					ctx,
+				);
+
+				break;
+
+			case 'json':
+				assertQueryable({ collection, field: classified.field, nodePath }, ctx);
+				checkFunction(collectionOverview.fields[classified.field]!, 'json');
+				break;
+
+			case 'field':
+				assertQueryable({ collection, field: classified.field, nodePath }, ctx);
+				if (classified.fn) checkFunction(collectionOverview.fields[classified.field]!, classified.fn);
+				break;
+		}
+
+		keys.set(fieldKey, { ...classified, guardedBy: [] });
+	}
+
+	return { keys, relations };
 }
 
 /**
@@ -438,22 +386,19 @@ export function resolveColumns(
 	};
 
 	for (const fieldNode of fieldNodes) {
-		if (fieldNode.type === 'field' || fieldNode.type === 'functionField') {
+		if (isColumnFieldNode(fieldNode)) {
 			// A requested field takes the place of a key an earlier relation injected
 			if (columns.has(fieldNode.fieldKey) && !columns.get(fieldNode.fieldKey)!.injected) continue;
 
-			const isJson = fieldNode.type === 'functionField' && extractFunctionName(fieldNode.name) === 'json';
-			const { fieldName, functionName } = parseFilterKey(fieldNode.name);
-			const json = isJson ? parseJsonFunction(fieldNode.name) : null;
-			const info = collectionOverview.fields[json ? json.field : fieldName];
+			const info = collectionOverview.fields[fieldNode.field];
 
 			if (!info) continue;
 
 			columns.set(fieldNode.fieldKey, {
 				fieldKey: fieldNode.fieldKey,
 				field: info,
-				fn: resolveColumnFunction(ctx, collection, fieldNode, functionName, json),
-				as: getResultKey(fieldNode.fieldKey, query),
+				fn: resolveColumnFunction(ctx, collection, fieldNode),
+				as: fieldNode.resultKey,
 				injected: false,
 				guardedBy: fieldNode.guardedBy,
 			});
@@ -485,17 +430,17 @@ export function resolveColumns(
 function resolveColumnFunction(
 	ctx: BuildContext,
 	collection: string,
-	fieldNode: Extract<FieldNode, { type: 'field' | 'functionField' }>,
-	functionName: string | undefined,
-	json: { path: string } | null,
+	fieldNode: ColumnFieldNode,
 ): ResolvedFunction | null {
-	if (json) return { kind: 'json', path: json.path };
-	if (!functionName) return null;
-
-	// A selected count(o2m) resolves its hop like a user path, so it reads under the counted collection's cases
-	if (fieldNode.type === 'functionField') return resolvePath(ctx, collection, [fieldNode.name], 'user', '').fn;
-
-	return { kind: 'column', name: functionName };
+	switch (fieldNode.type) {
+		case 'json':
+			return { kind: 'json', path: fieldNode.path };
+		case 'count':
+			// A selected count(o2m) resolves its hop like a user path, so it reads under the counted collection's cases
+			return resolvePath(ctx, collection, [fieldNode.name], 'user', '').fn;
+		case 'field':
+			return fieldNode.fn ? { kind: 'column', name: fieldNode.fn } : null;
+	}
 }
 
 /**
@@ -564,15 +509,12 @@ function isAllowedAlias(aliasValue: string, allowedFields: string[]): boolean {
 	return allowedFields.includes(parseFilterKey(aliasValue).fieldName);
 }
 
-/** A requested field's key in the result: an alias as written, any other key with its function applied */
-function getResultKey(fieldKey: string, query: Query): string {
-	return query.alias && fieldKey in query.alias ? fieldKey : applyFunctionToColumnName(fieldKey);
+function outputPathOf(fieldNode: FieldNode): string[] {
+	return [isColumnFieldNode(fieldNode) ? fieldNode.resultKey : fieldNode.fieldKey];
 }
 
-function outputPathOf(fieldNode: FieldNode, query: Query): string[] {
-	if (fieldNode.type === 'field' || fieldNode.type === 'functionField')
-		return [getResultKey(fieldNode.fieldKey, query)];
-	return [fieldNode.fieldKey];
+function isColumnFieldNode(fieldNode: FieldNode): fieldNode is ColumnFieldNode {
+	return fieldNode.type === 'field' || fieldNode.type === 'json' || fieldNode.type === 'count';
 }
 
 /** Aggregate rows hold only the requested functions, so each is kept whole, even an empty one */
@@ -585,17 +527,12 @@ function jsonAliases(fieldNodes: FieldNode[]): Record<string, string> {
 	const aliases: Record<string, string> = {};
 
 	for (const fieldNode of fieldNodes) {
-		if (fieldNode.type === 'functionField' && extractFunctionName(fieldNode.name) === 'json') {
+		if (fieldNode.type === 'json') {
 			aliases[applyFunctionToColumnName(fieldNode.fieldKey)] = fieldNode.name;
 		}
 	}
 
 	return aliases;
-}
-
-function isO2MField(ctx: BuildContext, collection: string, field: string): boolean {
-	const relation = findRelation(ctx.schema, collection, field);
-	return !!relation && relation.related_collection === collection && relation.meta?.one_field === field;
 }
 
 function checkFunction(info: FieldOverview, functionName: string): void {
@@ -616,11 +553,7 @@ function getFieldName(fieldNode: FieldNode): string {
 		case 'a2o':
 		case 'm2o':
 			return fieldNode.relation.field;
-		case 'field':
-			return parseFilterKey(fieldNode.name).fieldName;
-		case 'functionField':
-			return extractFunctionName(fieldNode.name) === 'json'
-				? parseJsonFunction(fieldNode.name).field
-				: parseFilterKey(fieldNode.name).fieldName;
+		default:
+			return fieldNode.field;
 	}
 }

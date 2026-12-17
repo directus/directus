@@ -153,6 +153,15 @@ describe('buildAst', () => {
 		expect(query).toEqual(before);
 	});
 
+	test('should not select a count whose argument nests parentheses', () => {
+		const root = buildAst(
+			{ collection: 'articles', query: { fields: ['count((comments))'] } },
+			{ schema, rules: null },
+		);
+
+		expect(root.columns.map((column) => column.fieldKey)).toEqual(['id']);
+	});
+
 	test('should require rules on the counted collection of a selected count', () => {
 		const rules = rulesFrom([{ collection: 'articles' }]);
 
