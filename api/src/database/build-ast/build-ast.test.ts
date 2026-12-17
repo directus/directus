@@ -153,6 +153,29 @@ describe('buildAst', () => {
 		expect(query).toEqual(before);
 	});
 
+	test('should check every requested column before any relation', () => {
+		const rules = rulesFrom([{ collection: 'articles', fields: ['id', 'title'] }, { collection: 'users' }]);
+
+		expect(() =>
+			buildAst({ collection: 'articles', query: { fields: ['author.name', 'body'] } }, { schema, rules }),
+		).toThrow(createFieldsForbiddenError('', 'articles', ['body']));
+	});
+
+	test('should build relations in the order of their first relational key', () => {
+		const rules = rulesFrom([
+			{ collection: 'articles' },
+			{ collection: 'comments', fields: ['id'] },
+			{ collection: 'users', fields: ['id'] },
+		]);
+
+		expect(() =>
+			buildAst(
+				{ collection: 'articles', query: { fields: ['author', 'comments.text', 'author.name'] } },
+				{ schema, rules },
+			),
+		).toThrow(createFieldsForbiddenError('comments', 'comments', ['text']));
+	});
+
 	test('should not select a count whose argument nests parentheses', () => {
 		const root = buildAst(
 			{ collection: 'articles', query: { fields: ['count((comments))'] } },

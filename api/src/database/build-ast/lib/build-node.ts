@@ -161,94 +161,12 @@ export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
  * with its nested nodes. A relation that resolves takes the place of a column under the same key.
  */
 function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
-	const { collection, query, nodePath } = input;
-	const alias = query.alias;
 	const { keys, relations } = readFields(ctx, input);
-	const built = new Map<string, FieldNode>();
+	const built = new Map<string, FieldNode | null>();
 
 	// Relations build in order of their first relational key, integer-like names first, which decides the error thrown
-	for (const [fieldKey, nestedFields] of Object.entries(relations)) {
-		const fieldName = alias && fieldKey in alias ? alias[fieldKey]! : fieldKey;
-
-		// Implicit $FOLLOW relations are only supported in filters, not as queryable fields
-		if (isImplicitRelation(fieldName)) continue;
-
-		const knownRelation = findRelation(ctx.schema, collection, fieldName);
-		if (!knownRelation) continue;
-
-		const {
-			relation,
-			relationType,
-			oppositeCollection: relatedCollection,
-		} = getRelationInfo([knownRelation], collection, fieldName);
-
-		if (!relation || !relationType || relationType === 'o2a') continue;
-
-		const childPath = joinPath(nodePath, relationType === 'o2m' ? relation.meta!.one_field! : relation.field);
-
-		if (relationType === 'a2o') {
-			if (!Array.isArray(nestedFields)) {
-				for (const scopedCollection of Object.keys(nestedFields)) {
-					if (scopedCollection in ctx.schema.collections === false) continue;
-					assertCollectionActiveWithRules({ collection: scopedCollection, rules: ctx.rules }, ctx);
-				}
-			}
-
-			const allowedCollections = relation.meta!.one_allowed_collections!.filter(
-				(allowed) =>
-					isCollectionActive(ctx.schema.collections[allowed]) && (ctx.rules === null || ctx.rules.read.has(allowed)),
-			);
-
-			assertQueryable({ collection, field: relation.field, nodePath }, ctx);
-
-			// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
-			// it's `undefined` when the two collections name their primary keys differently
-			const nodes: Record<string, ASTNode> = {};
-			const parent = { relation, type: 'a2o' as const };
-
-			for (const scopedCollection of allowedCollections) {
-				const fields = Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [];
-
-				nodes[scopedCollection] = buildNode(ctx, {
-					collection: scopedCollection,
-					query: childQuery(ctx, query, `${fieldKey}:${scopedCollection}`, parent, fields),
-					nodePath: `${childPath}:${scopedCollection}`,
-					parent,
-				});
-			}
-
-			built.set(fieldKey, { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] });
-			continue;
-		}
-
-		if (!relatedCollection) continue;
-
-		// Skip related collections the user can't read
-		if (ctx.rules && !ctx.rules.read.has(relatedCollection)) continue;
-
-		assertQueryable(
-			{ collection, field: relationType === 'o2m' ? relation.meta!.one_field! : relation.field, nodePath },
-			ctx,
-		);
-
-		assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
-
-		const parent = { relation, type: relationType };
-
-		const node = buildNode(ctx, {
-			collection: relatedCollection,
-			query: childQuery(ctx, query, fieldKey, parent, nestedFields as string[]),
-			nodePath: childPath,
-			parent,
-		});
-
-		built.set(fieldKey, {
-			type: relationType,
-			fieldKey,
-			relation,
-			nodes: { [relatedCollection]: node },
-			guardedBy: [],
-		});
+	for (const [root, nestedFields] of Object.entries(relations)) {
+		built.set(root, buildRelationField(ctx, input, root, nestedFields));
 	}
 
 	const fieldNodes: FieldNode[] = [];
@@ -337,6 +255,110 @@ function readFields(
 	}
 
 	return { keys, relations };
+}
+
+/**
+ * Builds a relational field and its nested nodes. Returns null, without an error, for a field that isn't a relation, an
+ * implicit `$FOLLOW`, an o2a, and an m2o or o2m whose related collection the user can't read.
+ */
+function buildRelationField(
+	ctx: BuildContext,
+	input: BuildNodeInput,
+	fieldKey: string,
+	nestedFields: string[] | CollectionScope,
+): FieldNode | null {
+	const { collection, query } = input;
+	const fieldName = query.alias && fieldKey in query.alias ? query.alias[fieldKey]! : fieldKey;
+
+	// Implicit $FOLLOW relations are only supported in filters, not as queryable fields
+	if (isImplicitRelation(fieldName)) return null;
+
+	const knownRelation = findRelation(ctx.schema, collection, fieldName);
+	if (!knownRelation) return null;
+
+	const { relation, relationType, oppositeCollection } = getRelationInfo([knownRelation], collection, fieldName);
+
+	if (!relation || !relationType || relationType === 'o2a') return null;
+
+	if (relationType === 'a2o') return buildA2oField(ctx, input, fieldKey, relation, nestedFields);
+
+	if (!oppositeCollection) return null;
+
+	return buildRelatedField(ctx, input, fieldKey, relation, relationType, oppositeCollection, nestedFields as string[]);
+}
+
+/** Builds an m2o or o2m field and its related collection's node */
+function buildRelatedField(
+	ctx: BuildContext,
+	input: BuildNodeInput,
+	fieldKey: string,
+	relation: Relation,
+	relationType: 'm2o' | 'o2m',
+	relatedCollection: string,
+	nestedFields: string[],
+): FieldNode | null {
+	const { collection, query, nodePath } = input;
+	const field = relationType === 'o2m' ? relation.meta!.one_field! : relation.field;
+
+	// Skip related collections the user can't read
+	if (ctx.rules && !ctx.rules.read.has(relatedCollection)) return null;
+
+	assertQueryable({ collection, field, nodePath }, ctx);
+	assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
+
+	const parent = { relation, type: relationType };
+
+	const node = buildNode(ctx, {
+		collection: relatedCollection,
+		query: childQuery(ctx, query, fieldKey, parent, nestedFields),
+		nodePath: joinPath(nodePath, field),
+		parent,
+	});
+
+	return { type: relationType, fieldKey, relation, nodes: { [relatedCollection]: node }, guardedBy: [] };
+}
+
+/** Builds an a2o field and a node per active, readable allowed collection, requested or not */
+function buildA2oField(
+	ctx: BuildContext,
+	input: BuildNodeInput,
+	fieldKey: string,
+	relation: Relation,
+	nestedFields: string[] | CollectionScope,
+): FieldNode {
+	const { collection, query, nodePath } = input;
+	const parent = { relation, type: 'a2o' as const };
+
+	if (!Array.isArray(nestedFields)) {
+		for (const scopedCollection of Object.keys(nestedFields)) {
+			if (scopedCollection in ctx.schema.collections === false) continue;
+			assertCollectionActiveWithRules({ collection: scopedCollection, rules: ctx.rules }, ctx);
+		}
+	}
+
+	const allowedCollections = relation.meta!.one_allowed_collections!.filter(
+		(allowed) =>
+			isCollectionActive(ctx.schema.collections[allowed]) && (ctx.rules === null || ctx.rules.read.has(allowed)),
+	);
+
+	assertQueryable({ collection, field: relation.field, nodePath }, ctx);
+
+	// TODO an a2o node with no requested fields collapses using the parent's primary key name (strip-rows.ts), so
+	// it's `undefined` when the two collections name their primary keys differently
+	const nodes: Record<string, ASTNode> = {};
+
+	for (const scopedCollection of allowedCollections) {
+		const fields = Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [];
+
+		nodes[scopedCollection] = buildNode(ctx, {
+			collection: scopedCollection,
+			query: childQuery(ctx, query, `${fieldKey}:${scopedCollection}`, parent, fields),
+			nodePath: `${joinPath(nodePath, relation.field)}:${scopedCollection}`,
+			parent,
+		});
+	}
+
+	return { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] };
 }
 
 /**
