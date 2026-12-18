@@ -170,6 +170,37 @@ describe('executePlan', () => {
 		expect(await ids('articles', { search: 'alpha' }, rows)).toEqual([1]);
 	});
 
+	test('should only filter and count through related rows the rules allow', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles' },
+			{ collection: 'users', permissions: { name: { _eq: 'ada' } } },
+			{ collection: 'comments', permissions: { text: { _eq: 'x' } } },
+		];
+
+		expect(await ids('articles', { filter: { author: { name: { _eq: 'bob' } } } }, rows)).toEqual([]);
+		expect(await ids('articles', { filter: { author: { name: { _eq: 'ada' } } } }, rows)).toEqual([1, 2, 8]);
+		expect(await ids('articles', { filter: { comments: { _nnull: true } } }, rows)).toEqual([2]);
+	});
+
+	test('should only sort by related rows the rules allow', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles' },
+			{ collection: 'users', permissions: { name: { _eq: 'ada' } } },
+			{ collection: 'comments', permissions: { text: { _eq: 'x' } } },
+		];
+
+		expect(await ids('articles', { sort: ['-author.name', 'id'] }, rows)).toEqual([1, 2, 8, 3, 4, 5, 6, 7]);
+		expect(await ids('articles', { sort: ['-comments.text', 'id'] }, rows)).toEqual([2, 1, 3, 4, 5, 6, 7, 8]);
+	});
+
+	test('should only follow $FOLLOW to related rows the rules allow', async () => {
+		const rows: Partial<Permission>[] = [{ collection: 'users' }, { collection: 'articles', permissions: itemRule }];
+		const query = (title: string) => ({ filter: { '$FOLLOW(articles, author)': { title: { _eq: title } } } });
+
+		expect(await ids('users', query('beta'), rows)).toEqual([]);
+		expect(await ids('users', query('alpha'), rows)).toEqual([1]);
+	});
+
 	test('should AND a deep filter on the link column with the parent keys', async () => {
 		const rows: Partial<Permission>[] = [
 			{ collection: 'articles' },

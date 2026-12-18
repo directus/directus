@@ -4,8 +4,8 @@ import type { FieldFilterOperator, FieldFunction, Filter } from '@directus/types
 import { getOutputTypeForFunction, isObject } from '@directus/utils';
 import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
-import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-cases.js';
-import { checkHopTarget, type PathMode, type ResolvedHop, type ResolvedPath, resolvePath } from './resolve-path.js';
+import { assertCasesResolve, type ResolvedCase } from './resolve-cases.js';
+import { getHopCases, type PathMode, type ResolvedHop, type ResolvedPath, resolvePath } from './resolve-path.js';
 
 export type ResolvedFilter = ResolvedFilterEntry[];
 
@@ -45,7 +45,9 @@ export type ResolvedFilterEntry =
 			hop: ResolvedHop;
 			/** The filter on the related rows */
 			filter: ResolvedFilter;
-			/** The related collection's read rules, which limit the rows that can match; `[]` for full access */
+			/**
+			 * The related collection's cases that limit the rows that can match. `[]` for full access
+			 */
 			cases: ResolvedCase[];
 	  };
 
@@ -145,17 +147,14 @@ function resolveRelationalEntry(
 
 	if (path.length > 1) throw placementError;
 
-	const { hops } = resolvePath(ctx, collection, path, mode, nodePath);
+	const { hops } = resolvePath(ctx, collection, path, mode, nodePath, 'related');
 	const hop = hops[0];
 
 	if (!hop || (hop.type !== 'o2m' && hop.type !== 'o2a')) throw placementError;
 
 	const hopNodePath = [nodePath, path[0]].filter(Boolean).join('.');
-
-	checkHopTarget(ctx, hop.to, mode, hopNodePath);
-
 	const filter = resolveFilter(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
-	const cases = ctx.rules ? resolveCases(ctx, hop.to, []).cases : [];
+	const cases = ctx.rules ? getHopCases(ctx, hop) : [];
 
 	// An empty sub-filter adds no SQL, so its cases don't need to resolve
 	if (!isObject(subFilter) || Object.keys(subFilter).length > 0) assertCasesResolve(hop.to, cases);

@@ -388,11 +388,13 @@ describe('buildAst', () => {
 		expect(root.relations[0]!.nodes['comments']!.query.search).toMatchObject({ query: 'b' });
 	});
 
-	test('should not require rules on the collection an alias leaf points to', () => {
+	test('should require rules on the collection an alias leaf points to', () => {
 		const rules = rulesFrom([{ collection: 'articles' }]);
 		const query: Query = { fields: ['id'], filter: { comments: { _null: true } } };
 
-		expect(() => buildAst({ collection: 'articles', query }, { schema, rules })).not.toThrow();
+		expect(() => buildAst({ collection: 'articles', query }, { schema, rules })).toThrow(
+			createCollectionForbiddenError('comments', 'comments'),
+		);
 	});
 
 	test('should throw the scope error for an unscoped a2o hop and the function error for a sort function', () => {

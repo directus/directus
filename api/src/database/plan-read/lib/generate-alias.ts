@@ -42,12 +42,19 @@ export function generateRelationalQueryAlias(
 }
 
 // Create a deterministic alias for join contexts
-export function generateJoinAlias(collection: string, path: string[], relationType: string | null, parentFields = '') {
+export function generateJoinAlias(
+	collection: string,
+	path: string[],
+	relationType: string | null,
+	parentFields = '',
+	limited = false,
+) {
 	const context = JSON.stringify({
 		collection,
 		path: path.join('.'),
 		relationType,
 		parentFields,
+		...(limited && { limited }),
 	});
 
 	return generateDeterministicAlias(context);

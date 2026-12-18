@@ -8,7 +8,7 @@ export interface AssertQueryableOptions {
 	/** The collection to check */
 	collection: string;
 	/** A field of `collection` to check */
-	field?: string;
+	field?: string | undefined;
 	/** Dotted path in the query where `collection` or `field` is used, shown as "Queried in" in errors; `''` is root */
 	nodePath: string;
 }

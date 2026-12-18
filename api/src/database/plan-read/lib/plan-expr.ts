@@ -36,8 +36,7 @@ export type ReadExpr =
 	| { kind: 'name'; name: string };
 
 /**
- * The expression for a path's leaf, read from `table`. `selected` marks a column of the node, whose count is read
- * under the counted collection's rules.
+ * The expression for a path's leaf, read from `table`. `selected` marks a column of the node.
  */
 export function planExpr(
 	table: string,
@@ -66,9 +65,11 @@ function planCount(
 	table: string,
 	collection: string,
 	info: FieldOverview,
-	{ hop, cases }: Extract<ResolvedFunction, { kind: 'relationalCount' }>,
+	{ hop }: Extract<ResolvedFunction, { kind: 'relationalCount' }>,
 	selected: boolean,
 ): ReadStatement {
+	const { cases } = hop;
+
 	// A count hashes its cases into its alias; without any, a selected count hashes `null` and a filter's count nothing
 	let filter: Filter | null | undefined;
 	if (cases.length > 0) filter = { _or: cases.map(({ rule }) => rule) };

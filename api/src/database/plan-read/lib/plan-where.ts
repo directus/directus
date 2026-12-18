@@ -119,9 +119,12 @@ function planRelatedKeys(
 	scope: JoinScope,
 	{ operator, hop, filter, cases }: Extract<ResolvedFilterEntry, { kind: 'relational' }>,
 ): ReadStatement {
+	// Named by how the hop joins; the rows it matches are limited by the entry's cases
+	const { keyColumns: _keyColumns, cases: _cases, ...join } = hop;
+
 	const source: ReadSource = {
 		collection: hop.to,
-		alias: generateAlias(JSON.stringify({ parent: scope.source.alias, hop, operator })),
+		alias: generateAlias(JSON.stringify({ parent: scope.source.alias, hop: join, operator })),
 	};
 
 	const sub = createJoinScope(source);
@@ -144,6 +147,33 @@ function planRelatedKeys(
 		joins: sub.joins,
 		where,
 		select: [{ kind: 'expr', expr: selected, as: hop.toKey }],
+		distinct: false,
+		group: null,
+		order: [],
+		pagination: null,
+		aggregate: false,
+		wrapper: null,
+		perParent: null,
+	};
+}
+
+/**
+ * The keys of the rows of a collection that any of the cases allows, read under an alias named by `name`
+ */
+export function planAllowedKeys(
+	{ collection, key }: { collection: string; key: string },
+	cases: ResolvedCase[],
+	name: Record<string, string>,
+): ReadStatement {
+	const source: ReadSource = { collection, alias: generateAlias(JSON.stringify(name)) };
+	const sub = createJoinScope(source);
+	const where = planCases(sub, cases) ?? [];
+
+	return {
+		source,
+		joins: sub.joins,
+		where,
+		select: [{ kind: 'expr', expr: { kind: 'ref', ref: { table: source.alias, column: key } }, as: key }],
 		distinct: false,
 		group: null,
 		order: [],

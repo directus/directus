@@ -33,6 +33,13 @@ export function renderJoin(builder: Knex.QueryBuilder, { source, on }: ReadJoin,
 				return;
 			}
 
+			if (condition.kind === 'readable') {
+				const keys = renderInto(context.knex.queryBuilder(), condition.statement, null, context);
+				// Knex renders a builder as a subquery, though its types only take values or a raw
+				clause[index === 0 ? 'onIn' : 'andOnIn'](ref(condition.key), keys as unknown as Knex.Raw);
+				return;
+			}
+
 			const method = index === 0 ? 'on' : 'andOn';
 			const cast = context.helpers.schema.castA2oPrimaryKey();
 

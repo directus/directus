@@ -13,7 +13,7 @@ import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-c
 
 /**
  * Who wrote a path. A `user` path comes from the request and is checked part by part. A `system` path comes from server
- * code or a permission rule and skips the checks, and a count in it reads every row.
+ * code or a permission rule and skips the checks.
  */
 export type PathMode = 'user' | 'system';
 
@@ -27,6 +27,12 @@ export type ResolvedHop = {
 	fromKey: string;
 	/** The column on `to` it matches */
 	toKey: string;
+	/** The columns that identify a row of `to` (e.g. primary key) */
+	keyColumns: string[];
+	/**
+	 * The read rules of `to`; `[]` for full access, a `system` path, or a `_some`/`_none`
+	 */
+	cases: ResolvedCase[];
 } & (
 	| { type: 'm2o' | 'o2m'; collectionField: null }
 	| {
@@ -58,13 +64,13 @@ export type ResolvedFunction =
 	| { kind: 'column'; name: string }
 	/** A value inside a json field (e.g. `.a` for `json(data, a)`) */
 	| { kind: 'json'; path: string }
-	/** A count of related rows (e.g. `count(comments)`), under the counted collection's cases; `[]` for full access */
-	| { kind: 'relationalCount'; hop: ResolvedHop; cases: ResolvedCase[] };
+	/** A count of related rows (e.g. `count(comments)`) */
+	| { kind: 'relationalCount'; hop: ResolvedHop };
 
 /**
- * Resolves a field path hop by hop, checking every part. `nodePath` is the full path of the node it starts from. In
- * `user` mode, a missing part and an unreadable one throw the same Forbidden error, before any other check. `usage`
- * picks the error for a function that doesn't fit its field: an invalid filter key for filters, an invalid function
+ * Resolves a field path hop by hop, checking every part. `nodePath` is the full path of the node it starts from.
+ * `usage` is what the path is for: a filter, a column (e.g. a sort), or the related rows of a `_some`/`_none`. It
+ * picks the error for a function that doesn't fit its field: an invalid function for a column, an invalid filter key
  * otherwise.
  */
 export function resolvePath(
@@ -73,12 +79,21 @@ export function resolvePath(
 	path: string[],
 	mode: PathMode,
 	nodePath: string,
-	usage: 'filter' | 'column' = 'filter',
+	usage: 'filter' | 'column' | 'related' = 'filter',
 ): ResolvedPath {
 	const hops: ResolvedHop[] = [];
 	let current = collection;
 
 	const pathAt = (length: number) => [nodePath, ...path.slice(0, length)].filter(Boolean).join('.');
+
+	const limit = (hop: ResolvedHop): ResolvedHop => {
+		if (mode !== 'user' || !ctx.rules) return hop;
+
+		const cases = getHopCases(ctx, hop);
+		assertCasesResolve(hop.to, cases);
+
+		return { ...hop, cases };
+	};
 
 	for (let index = 0; index < path.length; index++) {
 		const part = path[index]!;
@@ -86,10 +101,17 @@ export function resolvePath(
 
 		if (isImplicitRelation(part)) {
 			const hop = followImplicitRelation(ctx, current, part, mode, pathAt(index + 1));
-			hops.push(hop);
+			hops.push(isLast && usage === 'related' ? hop : limit(hop));
 			current = hop.to;
 
-			if (isLast) return { parts: [...path], hops, field: primaryKeyInfo(ctx, current), fn: null };
+			if (isLast) {
+				if (usage === 'column' && mode === 'user') {
+					const field = ctx.schema.collections[current]?.primary;
+					assertQueryable({ collection: current, field, nodePath: pathAt(index + 1) }, ctx);
+				}
+
+				return { parts: [...path], hops, field: primaryKeyInfo(ctx, current), fn: null };
+			}
 
 			continue;
 		}
@@ -118,7 +140,7 @@ export function resolvePath(
 			}
 
 			checkHopTarget(ctx, hop.to, mode, pathAt(index + 1));
-			hops.push(withKeys(ctx, hop));
+			hops.push(limit(withKeys(ctx, hop)));
 			current = hop.to;
 			continue;
 		}
@@ -138,7 +160,7 @@ export function resolvePath(
 
 			if (json) {
 				// Filters don't support json()
-				if (usage === 'filter') {
+				if (usage !== 'column') {
 					throw new InvalidQueryError({ reason: `Invalid filter key "${fieldPart}" on "${current}"` });
 				}
 
@@ -151,18 +173,11 @@ export function resolvePath(
 			if (countHop) {
 				checkHopTarget(ctx, countHop.to, mode, [pathAt(index), fieldName].filter(Boolean).join('.'));
 
-				let cases: ResolvedCase[] = [];
-
-				if (mode === 'user' && ctx.rules) {
-					cases = resolveCases(ctx, countHop.to, []).cases;
-					assertCasesResolve(countHop.to, cases);
-				}
-
 				return {
 					parts: [...path],
 					hops,
 					field: info,
-					fn: { kind: 'relationalCount', hop: withKeys(ctx, countHop), cases },
+					fn: { kind: 'relationalCount', hop: limit(withKeys(ctx, countHop)) },
 				};
 			}
 
@@ -173,9 +188,14 @@ export function resolvePath(
 			const hop = followRelation(ctx, current, fieldName);
 
 			if (hop) {
-				// Only the primary key is appended, so its collection skips the active and rules checks
-				checkHopTarget(ctx, hop.to, 'system', pathAt(index + 1));
-				hops.push(withKeys(ctx, hop));
+				if (usage === 'column' && mode === 'user') {
+					const field = ctx.schema.collections[hop.to]?.primary;
+					assertQueryable({ collection: hop.to, field, nodePath: pathAt(index + 1) }, ctx);
+				} else {
+					checkHopTarget(ctx, hop.to, mode, pathAt(index + 1));
+				}
+
+				hops.push(usage === 'related' ? withKeys(ctx, hop) : limit(withKeys(ctx, hop)));
 
 				return { parts: [...path], hops, field: primaryKeyInfo(ctx, hop.to), fn: null };
 			}
@@ -190,7 +210,7 @@ export function resolvePath(
 /** A hop before its keys are read, one variant per relation type */
 type UnkeyedHop = ResolvedHop extends infer Hop
 	? Hop extends unknown
-		? Omit<Hop, 'fromKey' | 'toKey'> & { relation: Relation }
+		? Omit<Hop, 'fromKey' | 'toKey' | 'keyColumns' | 'cases'> & { relation: Relation }
 		: never
 	: never;
 
@@ -230,14 +250,23 @@ function followRelation(ctx: BuildContext, collection: string, field: string, sc
 	}
 }
 
+/** Adds the hop's keys */
 function withKeys(ctx: BuildContext, { relation, ...hop }: UnkeyedHop): ResolvedHop {
 	const primary = (collection: string) => ctx.schema.collections[collection]!.primary;
+	const target = { keyColumns: [primary(hop.to)], cases: [] };
 
 	if (hop.type === 'm2o' || hop.type === 'a2o') {
-		return { ...hop, fromKey: relation.field, toKey: primary(hop.to) };
+		return { ...hop, fromKey: relation.field, toKey: primary(hop.to), ...target };
 	}
 
-	return { ...hop, fromKey: primary(hop.from), toKey: relation.field };
+	return { ...hop, fromKey: primary(hop.from), toKey: relation.field, ...target };
+}
+
+/**
+ * The cases of the collection a user path's hop reaches.
+ */
+export function getHopCases(ctx: BuildContext, hop: ResolvedHop): ResolvedCase[] {
+	return resolveCases(ctx, hop.to, []).cases;
 }
 
 /**
@@ -271,6 +300,8 @@ function followImplicitRelation(
 		to: target,
 		fromKey: ctx.schema.collections[collection]!.primary,
 		toKey: relation!.field,
+		keyColumns: [ctx.schema.collections[target]!.primary],
+		cases: [],
 	};
 
 	if (!collectionField) return { type: 'o2m', ...keys, collectionField: null };

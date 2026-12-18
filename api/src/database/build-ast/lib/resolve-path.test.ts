@@ -14,10 +14,37 @@ describe('resolvePath', () => {
 		const path = resolvePath(admin, 'articles', ['author', 'name'], 'user', '');
 
 		expect(path.hops).toEqual([
-			{ type: 'm2o', from: 'articles', to: 'users', fromKey: 'author', toKey: 'id', collectionField: null },
+			{
+				type: 'm2o',
+				from: 'articles',
+				to: 'users',
+				fromKey: 'author',
+				toKey: 'id',
+				keyColumns: ['id'],
+				cases: [],
+				collectionField: null,
+			},
 		]);
 
 		expect(path).toMatchObject({ field: { field: 'name' }, parts: ['author', 'name'] });
+	});
+
+	test('should limit each hop of a user path to the rows its rules allow', () => {
+		const ctx = context(
+			rulesFrom([
+				{ collection: 'articles' },
+				{ collection: 'users', permissions: { name: { _eq: 'ada' } } },
+				{ collection: 'comments', permissions: { text: { _nnull: true } } },
+			]),
+		);
+
+		const rules = (path: string[], mode: 'user' | 'system', usage?: 'filter' | 'related') =>
+			resolvePath(ctx, 'articles', path, mode, '', usage).hops.map(({ cases }) => cases.map(({ rule }) => rule));
+
+		expect(rules(['author', 'name'], 'user')).toEqual([[{ name: { _eq: 'ada' } }]]);
+		expect(rules(['comments'], 'user')).toEqual([[{ text: { _nnull: true } }]]);
+		expect(rules(['author', 'name'], 'system')).toEqual([[]]);
+		expect(rules(['comments'], 'user', 'related')).toEqual([[]]);
 	});
 
 	test('should read a relational leaf from the table before it', () => {
