@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ToastClose, ToastRoot, ToastTitle, ToastDescription, ToastAction } from 'reka-ui';
-import type { ToastActionItem, ToastType } from './types';
+import { ToastAction, ToastClose, ToastDescription, ToastRoot, ToastTitle } from 'reka-ui';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { computed } from 'vue';
+import type { ToastActionItem, ToastType } from './types';
 import VIcon from '@/components/v-icon/v-icon.vue';
+import VProgressCircular from '@/components/v-progress-circular.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -14,9 +15,16 @@ const props = withDefaults(
 		actions?: ToastActionItem[];
 		/** Time in milliseconds before the toast closes. `Infinity` keeps it open. */
 		duration?: number;
+		/** Shows a spinner in place of the icon */
+		loading?: boolean;
+		/** A value from 0 to 100. The bar shows it in place of the time that is left. */
+		progress?: number;
+		/** `false` keeps the toast open until the caller removes it: no close button, no timer, no Esc, no swipe */
+		closeable?: boolean;
 	}>(),
 	{
 		type: 'info',
+		closeable: true,
 	},
 );
 
@@ -25,6 +33,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
 const defaultIcons: Record<ToastType, string> = {
 	info: 'info',
 	success: 'check_circle',
@@ -33,19 +42,44 @@ const defaultIcons: Record<ToastType, string> = {
 };
 
 const iconName = computed(() => props.icon ?? defaultIcons[props.type]);
+
+// Reka maps foreground to aria-live="assertive", which stops the speech in progress.
+const sensitivity = computed(() => (props.type === 'error' || props.type === 'warning' ? 'foreground' : 'background'));
+
+const open = ref(true);
+
+// preventDefault() on Esc is not an option: all toasts get the same event, so the other toasts would stay open too.
+function onOpenChange(value: boolean) {
+	if (props.closeable) open.value = value;
+}
+
+function keepOpen(event: Event) {
+	if (!props.closeable) event.preventDefault();
+}
 </script>
 
 <template>
-	<ToastRoot v-slot="{ remaining, duration: total }" as-child :duration="duration">
+	<ToastRoot
+		v-slot="{ remaining, duration: total }"
+		as-child
+		:type="sensitivity"
+		:open="open"
+		:duration="closeable ? duration : Infinity"
+		@update:open="onOpenChange"
+		@swipe-start="keepOpen"
+		@swipe-move="keepOpen"
+		@swipe-end="keepOpen"
+	>
 		<li class="v-toast" :class="type" @vue:unmounted="emit('closed')">
-			<span v-if="Number.isFinite(total)" class="track">
-				<span class="accent" :style="{ inlineSize: `${(remaining / total) * 100}%` }" />
+			<span v-if="progress !== undefined || Number.isFinite(total)" class="track">
+				<span class="accent" :style="{ inlineSize: `${progress ?? (remaining / total) * 100}%` }" />
 			</span>
 
 			<div class="content">
 				<div class="header">
 					<span class="icon">
-						<VIcon :name="iconName" />
+						<VProgressCircular v-if="loading" indeterminate x-small />
+						<VIcon v-else :name="iconName" />
 					</span>
 
 					<div class="text">
@@ -67,7 +101,7 @@ const iconName = computed(() => props.icon ?? defaultIcons[props.type]);
 				</div>
 			</div>
 
-			<ToastClose class="close" :aria-label="t('dismiss')">
+			<ToastClose v-if="closeable" class="close" :aria-label="t('dismiss')">
 				<VIcon name="close" small />
 			</ToastClose>
 		</li>
@@ -198,6 +232,7 @@ const iconName = computed(() => props.icon ?? defaultIcons[props.type]);
 .icon {
 	--v-icon-size: 1rem;
 	--v-icon-color: var(--v-toast-accent);
+	--v-progress-circular-color: var(--v-toast-accent);
 
 	display: flex;
 	flex-shrink: 0;
@@ -264,6 +299,7 @@ const iconName = computed(() => props.icon ?? defaultIcons[props.type]);
 	border-radius: 0.3rem;
 }
 
+.v-toast:focus-visible,
 .action:focus-visible,
 .close:focus-visible {
 	outline: var(--theme--border-width) solid var(--theme--primary);
