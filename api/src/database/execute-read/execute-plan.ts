@@ -7,7 +7,7 @@ import type { ASTNode } from '../build-ast/lib/build-node.js';
 import { getHelpers } from '../helpers/index.js';
 import type { ReadPlan, ReadStep } from '../plan-read/plan-read.js';
 import { type ReadParams, renderStatement } from '../render-read/render-statement.js';
-import { bindStep, mergeUserKeys } from './lib/bind-step.js';
+import { bindStep } from './lib/bind-step.js';
 import { hasHiddenRelations, hideRelations } from './lib/hide-relations.js';
 import { linkParents } from './lib/link-parents.js';
 import { mergeRows } from './lib/merge-rows.js';
@@ -117,14 +117,12 @@ async function fetchRows(step: ReadStep, params: ReadParams, context: ExecuteCon
 }
 
 /**
- * Splits the key list (already merged into the user's `_in`) into lists that fit the database's binding cap alongside
- * the statement's other bindings, or the cap alone where it limits a single list. Returns one list when the keys fit,
- * or when the other bindings already fill the cap, in which case the query fails.
+ * Splits the key list into lists that fit the database's binding cap alongside the statement's other bindings, or the
+ * cap alone where it limits a single list. Returns one list when the keys fit, or when the other bindings already fill
+ * the cap, in which case the query fails.
  */
 function chunkKeys(step: ReadStep, keys: unknown[], context: ExecuteContext): unknown[][] {
 	if (keys.length === 0) return [];
-
-	keys = mergeUserKeys(step, keys);
 
 	const { capabilities } = getHelpers(context.knex);
 	const cap = capabilities.getMaxBindings();

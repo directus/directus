@@ -100,10 +100,7 @@ function renderEntry(
 	}
 }
 
-/**
- * The parent keys as an `_in` on the link column, cast to its type. `mergeUserKeys` has already merged them into the
- * user's values.
- */
+/** The parent keys as an `_in` on the link column, cast to its type */
 function renderKeys(
 	builder: Knex.QueryBuilder,
 	{ slot, expr }: Extract<ReadWhereEntry, { kind: 'keys' }>,

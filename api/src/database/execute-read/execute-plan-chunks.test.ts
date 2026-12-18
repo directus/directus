@@ -35,7 +35,7 @@ const cases: { name: string; query: Query }[] = [
 	{ name: 'an o2m without a limit', query: { fields: ['id', 'comments.text'], deep: { comments: { _limit: -1 } } } },
 	{ name: 'an a2o', query: { fields: ['id', 'item:pages.title', 'item:headings.title'] } },
 	{
-		name: "the keys merged into the user's _in",
+		name: "the keys next to the user's _in on the link column",
 		query: { fields: ['id', 'comments.text'], deep: { comments: { _filter: { article: { _in: [1, 2, 3] } } } } },
 	},
 ];

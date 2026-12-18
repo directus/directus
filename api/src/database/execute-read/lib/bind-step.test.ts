@@ -1,9 +1,9 @@
 import { useEnv } from '@directus/env';
 import { describe, expect, test } from 'vitest';
-import { rulesFrom, schema } from '../../../test-utils/build-ast.js';
+import { schema } from '../../../test-utils/build-ast.js';
 import { buildAst } from '../../build-ast/build-ast.js';
 import { planRead } from '../../plan-read/plan-read.js';
-import { bindStep, mergeUserKeys } from './bind-step.js';
+import { bindStep } from './bind-step.js';
 import { linkParents } from './link-parents.js';
 
 const RELATIONAL_BATCH_SIZE = Number(useEnv()['RELATIONAL_BATCH_SIZE']);
@@ -56,28 +56,5 @@ describe('bindStep', () => {
 			keys: [['1', '3']],
 			pagination: { limit: 2, offset: null, page: null },
 		});
-	});
-
-	test("should merge the keys into the user's _in without changing the plan", () => {
-		const query = { fields: ['comments.text'], deep: { comments: { _filter: { article: { _in: [5, 6, 7] } } } } };
-		const { root } = planRead(buildAst({ collection: 'articles', query }, { schema, rules: null }));
-		const step = root.nested[0]!;
-
-		expect(mergeUserKeys(step, [1, 2])).toEqual([1, 2, 7]);
-		expect(mergeUserKeys(step, [9])).toEqual([9, 6, 7]);
-		expect(JSON.stringify(step.statement.where)).toContain('[5,6,7]');
-	});
-
-	test("should find the user's _in under the cases", () => {
-		const query = { fields: ['comments.text'], deep: { comments: { _filter: { article: { _in: [5, 6, 7] } } } } };
-
-		const rules = rulesFrom([
-			{ collection: 'articles' },
-			{ collection: 'comments', permissions: { text: { _nnull: true } } },
-		]);
-
-		const { root } = planRead(buildAst({ collection: 'articles', query }, { schema, rules }));
-
-		expect(mergeUserKeys(root.nested[0]!, [1])).toEqual([1, 6, 7]);
 	});
 });

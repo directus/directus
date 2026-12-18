@@ -493,24 +493,16 @@ describe('planRead', () => {
 	});
 
 	test.each([
-		[
-			'appended',
-			{ text: { _eq: 'a' } },
-			[
-				expect.objectContaining({ kind: 'conditional' }),
-				{ kind: 'keys', slot: 0, expr: column('comments', 'article'), merge: null },
-			],
-		],
-		[
-			'merged',
-			{ article: { _in: [5, 6, 7] } },
-			[{ kind: 'keys', slot: 0, expr: column('comments', 'article'), merge: [5, 6, 7] }],
-		],
-		['left out', { article: { _eq: 5 } }, [expect.objectContaining({ kind: 'conditional', operator: '_eq' })]],
-	])('should place the parent keys: %s', (_name, filter, where) => {
+		['another field', { text: { _eq: 'a' } }, '_eq'],
+		['the link column', { article: { _in: [5, 6, 7] } }, '_in'],
+		['the link column with another operator', { article: { _eq: 5 } }, '_eq'],
+	])('should AND the parent keys with a filter on %s', (_name, filter, operator) => {
 		const { root } = plan('articles', { fields: ['comments.text'], deep: { comments: { _filter: filter } } });
 
-		expect(root.nested[0]!.statement.where).toEqual(where);
+		expect(root.nested[0]!.statement.where).toEqual([
+			expect.objectContaining({ kind: 'conditional', operator }),
+			{ kind: 'keys', slot: 0, expr: column('comments', 'article') },
+		]);
 	});
 
 	test('should select a flag per column for an item access check, and no nested steps', () => {

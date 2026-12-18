@@ -23,8 +23,8 @@ export type ReadWhereEntry =
 	  }
 	/** Relational count: `<count alias>.<fk> = <outer>.<pk>` */
 	| { kind: 'link'; left: ReadRef; right: ReadRef }
-	/** Parent keys, rendered as `_in`. `merge` holds the user's `_in` values, which the keys merge into by position. */
-	| { kind: 'keys'; slot: number; expr: ReadExpr; merge: unknown[] | null }
+	/** Parent keys, rendered as `_in` */
+	| { kind: 'keys'; slot: number; expr: ReadExpr }
 	| { kind: 'search'; query: string; fields: { expr: ReadExpr; when: ReadWhere | null }[] };
 
 /**

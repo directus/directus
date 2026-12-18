@@ -1,7 +1,6 @@
 import type { Query } from '@directus/types';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import type { ASTNode, ResolvedColumn, ResolvedRelation } from '../../build-ast/lib/build-node.js';
-import type { ResolvedFilterEntry } from '../../build-ast/lib/resolve-filter.js';
 import type { ResolvedSort } from '../../build-ast/lib/resolve-sort.js';
 import { generateQueryAlias } from './generate-alias.js';
 import {
@@ -180,30 +179,15 @@ export function planStatement(node: ASTNode, linkColumn: string | null, options:
 	return planInnerQuery(statement, node, sorts, columns, flags, multiRelationalSort);
 }
 
-/** The node filter with the parent keys in slot 0, replacing a user `_in` on the link column or appended last */
+/** The node filter ANDed with the parent keys in slot 0 */
 function planKeyedFilter(scope: JoinScope, node: ASTNode, linkColumn: string): ReadWhere {
-	const filter = node.query.filter ?? [];
 	const info = node.columns.find(({ fieldKey }) => fieldKey === linkColumn)?.field;
 
 	const expr: ReadExpr = info
 		? planExpr(scope.source.alias, scope.source.collection, { field: info, fn: null })
 		: { kind: 'ref', ref: { table: scope.source.alias, column: linkColumn } };
 
-	const index = filter.findIndex((entry) => entry.kind === 'conditional' && entry.path.parts[0] === linkColumn);
-
-	if (index === -1) return [...planFilter(scope, filter), { kind: 'keys', slot: 0, expr, merge: null }];
-
-	const entry = filter[index] as Extract<ResolvedFilterEntry, { kind: 'conditional' }>;
-
-	// TODO the user's condition on the link column and the parent keys share one entry, so one of them is lost: a merged
-	// `_in` drops user values past the key count, and any other operator drops the keys. Both should be ANDed instead.
-	if (entry.path.parts.length > 1 || entry.operator !== '_in') return planFilter(scope, filter);
-
-	return filter.flatMap((resolved, position) =>
-		position === index
-			? [{ kind: 'keys', slot: 0, expr, merge: entry.value as unknown[] }]
-			: planFilter(scope, [resolved]),
-	);
+	return [...planFilter(scope, node.query.filter ?? []), { kind: 'keys', slot: 0, expr }];
 }
 
 /**

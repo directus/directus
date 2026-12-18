@@ -160,6 +160,45 @@ describe('executePlan', () => {
 		return result.map(({ id }) => id);
 	};
 
+	test('should AND a deep filter on the link column with the parent keys', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles' },
+			{ collection: 'users' },
+			{ collection: 'comments' },
+			{ collection: 'pages' },
+		];
+
+		const o2m: Query = {
+			fields: ['id', 'comments.id'],
+			filter: { id: { _in: [1, 2] } },
+			deep: { comments: { _filter: { article: { _in: [2] } } } },
+		};
+
+		const m2o: Query = {
+			fields: ['id', 'author.name'],
+			filter: { id: { _in: [1, 5] } },
+			deep: { author: { _filter: { id: { _in: [1] } } } },
+		};
+
+		const a2o: Query = {
+			fields: ['id', 'item:pages.title'],
+			filter: { id: { _in: [5] } },
+			deep: { 'item:pages': { _filter: { id: { _neq: 99 } } } },
+		};
+
+		expect(await read('articles', o2m, rows)).toEqual([
+			{ id: 1, comments: [] },
+			{ id: 2, comments: [{ id: 6 }, { id: 7 }, { id: 8 }] },
+		]);
+
+		expect(await read('articles', m2o, rows)).toEqual([
+			{ id: 1, author: { name: 'ada' } },
+			{ id: 5, author: null },
+		]);
+
+		expect(await read('articles', a2o, rows)).toEqual([{ id: 5, item: { title: 'other' } }]);
+	});
+
 	describe('field rules', () => {
 		test('should null a field on the rows its rules hide', async () => {
 			expect(await read('articles', { fields: ['id', 'title'] }, fieldSplits)).toEqual([
