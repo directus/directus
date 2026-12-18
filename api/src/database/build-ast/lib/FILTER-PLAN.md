@@ -206,9 +206,14 @@ type ResolvedFilterEntry =
    last joined table's key, wrapped in `CASE WHEN` where a link field is guarded. The subquery's alias is seeded with
    the table it hangs from, so the same relation reached from two tables gets two subqueries. Until Phase 4, `_none`
    doesn't match an item whose m2o is empty or unreadable (`NULL NOT IN (…)`).
-2. For `usage: 'filter'`, refuse o2m/o2a hops inside a conditional path. Once normalization has run, reaching one is an
-   internal error.
-3. Refuse a function on any part that isn't the last (`count(tags).tag`), with a test.
+2. ✅ For `usage: 'filter'`, refuse o2m/o2a hops inside a conditional path. Once normalization has run, reaching one is
+   an internal error (`resolveCondition`). Decided: an operator written directly on a Many Relation field maps onto
+   `_some`/`_none` in `normalizeFilter`: `_null`/`_empty` (and `_eq: null`) become `_none: {}`, `_nnull`/`_nempty`
+   `_some: {}`, any other operator compares the related primary key inside `_some`. An empty `_some`/`_none` sub-filter
+   now plans a subquery that asks for related items (before, it added no condition, also in permission rules). The
+   repeated-rows wrapper for filters is removed; the wrapper is only planned for a sort through an o2m, so `firstRow` is
+   gone.
+3. ✅ Refuse a function on any part that isn't the last (`count(tags).tag`), with a test.
 4. 2-argument `$FOLLOW(coll, field)`: look up the real relation in `ctx.schema.relations` (in `getRelationInfo` or
    `followImplicitRelation`). If it's an a2o, produce an o2a hop and take `collectionField` from
    `relation.meta.one_collection_field`. Decide whether the 3-argument form stays.

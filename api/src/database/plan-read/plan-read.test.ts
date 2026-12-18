@@ -235,8 +235,31 @@ describe('planRead', () => {
 		});
 	});
 
-	test('should skip _some with an empty subfilter', () => {
-		expect(plan('articles', { fields: ['id'], filter: { comments: { _some: {} } } }).root.statement.where).toEqual([]);
+	test('should plan _some with an empty sub-filter as a subquery of the related keys', () => {
+		const { where } = plan('articles', { fields: ['id'], filter: { comments: { _some: {} } } }).root.statement;
+		const entry = where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
+
+		expect(where).toHaveLength(1);
+		expect(entry).toMatchObject({ kind: 'relational', operator: '_some' });
+		expect(entry.statement.where).toEqual([expect.objectContaining({ kind: 'conditional', operator: '_nnull' })]);
+	});
+
+	test('should read an operator on an o2m field as _some or _none, without a join', () => {
+		const { statement } = plan('articles', { fields: ['id'], filter: { comments: { _null: true } } }).root;
+
+		expect(statement.joins).toEqual([]);
+		expect(statement.where).toEqual([expect.objectContaining({ kind: 'relational', operator: '_none' })]);
+	});
+
+	test('should ask a rule with an empty _some for related items', () => {
+		const { where } = plan('articles', { fields: ['id'] }, [
+			{ collection: 'articles', permissions: { comments: { _some: {} } }, fields: ['*'] },
+			{ collection: 'comments', fields: ['*'] },
+		]).root.statement;
+
+		expect(where).toMatchObject([
+			{ kind: 'logical', operator: '_or', filters: [[{ kind: 'relational', operator: '_some' }]] },
+		]);
 	});
 
 	test('should join the m2o before a _some and match the joined key', () => {
@@ -364,7 +387,6 @@ describe('planRead', () => {
 
 		expect(root.statement.wrapper).toMatchObject({
 			order: [{ expr: { kind: 'name', name: `inner.${sortAlias}` }, order: 'asc' }],
-			firstRow: true,
 		});
 	});
 

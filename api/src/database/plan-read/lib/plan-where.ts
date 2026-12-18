@@ -101,9 +101,6 @@ function planRelational(
 	entry: Extract<ResolvedFilterEntry, { kind: 'relational' }>,
 	operator: (typeof RELATIONAL_FILTER_OPERATORS)[number],
 ): ReadWhere {
-	// An empty subfilter is a no-op
-	if (entry.filter.length === 0) return [];
-
 	const { prefix, hop, guards } = entry;
 	const tables = joinTables(scope, prefix);
 	const ref: ReadRef = { table: tables.at(-1)!, column: hop.fromKey };

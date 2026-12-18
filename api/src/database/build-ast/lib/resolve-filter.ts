@@ -201,8 +201,7 @@ function resolveRelationalEntry(
 	const isFollow = mode === 'user' && isImplicitRelation(path.at(-1)!);
 	const cases = ctx.rules ? getHopCases(ctx, hop, isFollow ? hopNodePath : undefined) : [];
 
-	// An empty sub-filter adds no SQL, so its cases don't need to resolve
-	if (!isObject(subFilter) || Object.keys(subFilter).length > 0) assertCasesResolve(hop.to, cases);
+	assertCasesResolve(hop.to, cases);
 
 	// The relational field sits on the table the last hop leaves; the prefix's link fields on the tables before it
 	const allGuards = mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [];
@@ -233,6 +232,11 @@ function resolveCondition(
 ): ResolvedFilterEntry {
 	const resolvedPath = resolvePath(ctx, collection, path, mode, nodePath);
 	const { fn, field: info } = resolvedPath;
+
+	// Normalizing reads every o2m or o2a in a filter as `_some` or `_none`, whose related rows are a subquery
+	if (resolvedPath.hops.some(({ type }) => type === 'o2m' || type === 'o2a')) {
+		throw new Error(`Unexpected o2m or o2a in the filter path "${path.join('.')}"`);
+	}
 
 	let type = info.type;
 

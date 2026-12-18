@@ -126,6 +126,12 @@ export function resolvePath(
 		const info = ctx.schema.collections[current]!.fields[fieldName];
 
 		if (!isLast) {
+			// `count(tags).tag` would otherwise be read as `tags.tag`
+			if (functionName) {
+				if (usage === 'column') throw new InvalidQueryError({ reason: `Invalid function specified "${functionName}"` });
+				throw new InvalidQueryError({ reason: `Invalid filter key "${fieldPart}" on "${current}"` });
+			}
+
 			if (mode === 'user') assertQueryable({ collection: current, field: fieldName, nodePath: pathAt(index) }, ctx);
 
 			const hop = followRelation(ctx, current, fieldName, scope);

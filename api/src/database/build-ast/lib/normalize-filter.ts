@@ -60,7 +60,10 @@ function applyImplicitSomeToField(ctx: BuildContext, collection: string, key: st
 	const relation = followKey(ctx, collection, key);
 
 	// A plain field, a function, or a key that doesn't resolve, which `resolveFilter` reports
-	if (!relation || !isObject(value)) return value;
+	if (!relation) return value;
+
+	// Only `null` is left unexpanded, from a permission rule like `{ comments: null }`
+	if (!isObject(value)) return relation.many ? mapManyOperator(primaryOf(ctx, relation.to), '_eq', value) : value;
 
 	if (!relation.many) return applyImplicitSome(ctx, relation.to, value);
 
@@ -71,15 +74,32 @@ function applyImplicitSomeToField(ctx: BuildContext, collection: string, key: st
 		return { [operator]: applyImplicitSome(ctx, relation.to, subFilter) };
 	}
 
-	// Implicit Eq on a Many Relation compares the related primary key
-	if (keys.length === 1 && keys[0] === '_eq') {
-		return { _some: { [ctx.schema.collections[relation.to]!.primary]: value } };
+	if (keys.length === 1 && keys[0]!.startsWith('_') && !LOGICAL.includes(keys[0]!)) {
+		return mapManyOperator(primaryOf(ctx, relation.to), keys[0]!, value[keys[0]!]);
 	}
 
-	// Any other operator on the field itself is left for `resolveFilter` to check
-	if (keys.every((childKey) => childKey.startsWith('_') && !LOGICAL.includes(childKey))) return value;
-
 	return { _some: applyImplicitSome(ctx, relation.to, value) };
+}
+
+/**
+ * An operator on a Many Relation field itself: whether it has related items for `_null`/`_empty` (and `_eq: null`),
+ * otherwise the related primary key compared inside `_some`, as Implicit Eq does
+ */
+function mapManyOperator(primary: string, operator: string, operand: unknown): Node {
+	const isNull = operator === '_null' || operator === '_empty';
+	const isNotNull = operator === '_nnull' || operator === '_nempty';
+	const nullValue = operand === null;
+
+	if ((isNull && operand !== false) || (isNotNull && operand === false)) return { _none: {} };
+	if (isNull || isNotNull) return { _some: {} };
+	if (nullValue && (operator === '_eq' || operator === '_ieq')) return { _none: {} };
+	if (nullValue && (operator === '_neq' || operator === '_nieq')) return { _some: {} };
+
+	return { _some: { [primary]: { [operator]: operand } } };
+}
+
+function primaryOf(ctx: BuildContext, collection: string): string {
+	return ctx.schema.collections[collection]!.primary;
 }
 
 /** The collection a key leads to, and whether it's a Many Relation; `null` for a field that isn't relational */
@@ -124,14 +144,8 @@ function simplify(node: unknown, mode: PathMode): unknown {
 		return simplifyLogical(key as '_and' | '_or', value, mode);
 	}
 
-	if (RELATIONAL.includes(key)) {
-		const subFilter = simplify(value, mode);
-
-		// An empty sub-filter adds no condition (only a permission rule can hold one)
-		if (mode === 'system' && isEmpty(subFilter)) return {};
-
-		return { [key]: subFilter };
-	}
+	// An empty sub-filter still asks whether there are related items
+	if (RELATIONAL.includes(key)) return { [key]: simplify(value, mode) };
 
 	if (key.startsWith('_')) return node;
 

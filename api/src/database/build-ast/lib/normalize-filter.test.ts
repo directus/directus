@@ -34,6 +34,23 @@ describe('Implicit Some', () => {
 		expect(normalize({ comments: { _eq: 3 } })).toEqual({ comments: { _some: { id: { _eq: 3 } } } });
 	});
 
+	test.each<[Filter, Filter]>([
+		[{ comments: { _null: true } }, { comments: { _none: {} } }],
+		[{ comments: { _empty: true } }, { comments: { _none: {} } }],
+		[{ comments: { _nnull: false } }, { comments: { _none: {} } }],
+		[{ comments: { _eq: null } }, { comments: { _none: {} } }],
+		[{ comments: null } as unknown as Filter, { comments: { _none: {} } }],
+		[{ comments: { _nnull: true } }, { comments: { _some: {} } }],
+		[{ comments: { _nempty: true } }, { comments: { _some: {} } }],
+		[{ comments: { _null: false } }, { comments: { _some: {} } }],
+		[{ comments: { _neq: null } }, { comments: { _some: {} } }],
+		[{ comments: { _in: [1, 2] } }, { comments: { _some: { id: { _in: [1, 2] } } } }],
+		[{ comments: { _neq: 1 } }, { comments: { _some: { id: { _neq: 1 } } } }],
+		[{ '$FOLLOW(comments, article)': { _gt: 5 } }, { '$FOLLOW(comments, article)': { _some: { id: { _gt: 5 } } } }],
+	])('should map %j onto _some or _none', (filter, expected) => {
+		expect(normalize(filter)).toEqual(expected);
+	});
+
 	test('should leave an m2o compared to its key alone', () => {
 		expect(normalize({ author: { _eq: 1 } })).toEqual({ author: { _eq: 1 } });
 	});
@@ -169,10 +186,11 @@ describe('empty filters in a permission rule', () => {
 		).toEqual({ title: { _contains: 'A' } });
 	});
 
-	test.each([{}, { _and: [] }, { _or: [{}] }, { title: {} }, { comments: { _some: {} } }])(
-		'should turn %j into {}',
-		(filter) => {
-			expect(normalize(filter, 'system')).toEqual({});
-		},
-	);
+	test.each([{}, { _and: [] }, { _or: [{}] }, { title: {} }])('should turn %j into {}', (filter) => {
+		expect(normalize(filter, 'system')).toEqual({});
+	});
+
+	test('should keep a _some with an empty sub-filter, which asks for related items', () => {
+		expect(normalize({ _and: [{ comments: { _some: {} } }, {}] }, 'system')).toEqual({ comments: { _some: {} } });
+	});
 });
