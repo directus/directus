@@ -21,6 +21,8 @@ const config: CacheConfig = localOnly
 			},
 			local: {
 				maxKeys: 100,
+				// Upper bound on how long a local copy can be used after a clear this process hasn't heard about yet
+				ttl: 1000,
 			},
 		};
 
