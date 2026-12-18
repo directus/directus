@@ -381,27 +381,18 @@ describe('planRead', () => {
 		]);
 	});
 
-	test('should keep the joins of rules next to {} and drop their WHERE', () => {
+	test.each([
+		{ name: 'a rule', permissions: { author: { name: { _eq: 'a' } } } },
+		{ name: 'a stale rule', permissions: { author: { org: { _eq: 1 } } } },
+	])('should drop the WHERE and joins of $name next to {}', ({ permissions }) => {
 		const { root } = plan('articles', { fields: ['id'] }, [
-			{ collection: 'articles', permissions: { author: { name: { _eq: 'a' } } }, fields: ['id'] },
+			{ collection: 'articles', permissions, fields: ['id'] },
 			{ collection: 'articles', permissions: {}, fields: ['id'] },
 			{ collection: 'users' },
 		]);
 
-		expect(root.statement.joins).toHaveLength(1);
+		expect(root.statement.joins).toEqual([]);
 		expect(root.statement.where).toEqual([]);
-	});
-
-	test('should keep the joins a stale rule still makes next to {}', () => {
-		const { root } = plan('articles', { fields: ['id'] }, [
-			{ collection: 'articles', permissions: { author: { org: { _eq: 1 } } } },
-			{ collection: 'articles', permissions: {} },
-		]);
-
-		expect(root.statement.joins[0]!.source).toEqual({
-			collection: 'users',
-			alias: generateJoinAlias('articles', ['author', 'org'], 'm2o'),
-		});
 	});
 
 	test('should select each field and relation under its rules', () => {

@@ -71,7 +71,7 @@ describe('resolveCases', () => {
 		);
 	});
 
-	test('should keep the joins a stale rule still makes next to a {} rule', () => {
+	test('should keep a stale rule next to a {} rule as its error', () => {
 		const rules = rulesFrom([
 			{ collection: 'articles', permissions: { author: { org: { _eq: 1 } }, owner: { _eq: 1 } } },
 			{ collection: 'articles', permissions: {} },
@@ -81,20 +81,6 @@ describe('resolveCases', () => {
 
 		expect(root.cases[0]).toMatchObject({
 			error: new InvalidQueryError({ reason: 'Invalid filter key "org" on "users"' }),
-			joins: [{ parts: ['author', 'org'], hops: [expect.objectContaining({ type: 'm2o', to: 'users' })] }],
-		});
-	});
-
-	test('should not join the relational leaf of a stale rule', () => {
-		const rules = rulesFrom([
-			{ collection: 'comments', permissions: { article: { author: { _eq: 1 } }, owner: { _eq: 1 } } },
-			{ collection: 'comments', permissions: {} },
-		]);
-
-		const root = buildAst({ collection: 'comments', query: {} }, { schema, rules });
-
-		expect(root.cases[0]).toMatchObject({
-			joins: [{ parts: ['article', 'author'], hops: [expect.objectContaining({ type: 'm2o', to: 'articles' })] }],
 		});
 	});
 

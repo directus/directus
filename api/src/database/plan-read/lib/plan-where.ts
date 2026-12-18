@@ -75,23 +75,12 @@ export function planFilter(scope: JoinScope, filter: ResolvedFilter): ReadWhere 
 }
 
 /**
- * A statement's cases as a single `_or`, or `null` without cases. A `{}` case matches every row, so the others add no
- * WHERE, but they keep their joins for the CASE WHEN.
+ * A statement's cases as a single `_or`, or `null` without cases. A `{}` case matches every row, so the cases add no
+ * WHERE; a CASE WHEN that needs their joins claims them itself.
  */
 export function planCases(scope: JoinScope, cases: ResolvedCase[]): ReadWhere | null {
 	if (cases.length === 0) return null;
-
-	if (cases.some(({ rule }) => Object.keys(rule).length === 0)) {
-		for (const resolved of cases) {
-			if ('error' in resolved) {
-				for (const path of resolved.joins) joinPath(scope, path);
-			} else {
-				planFilter(scope, resolved.filter);
-			}
-		}
-
-		return [];
-	}
+	if (cases.some(({ rule }) => Object.keys(rule).length === 0)) return [];
 
 	return [
 		{ kind: 'logical', operator: '_or', filters: cases.map((resolved) => planFilter(scope, caseFilter(resolved))) },

@@ -1,14 +1,10 @@
 import { type DirectusError, ForbiddenError, isDirectusError } from '@directus/errors';
 import type { Filter, Permission } from '@directus/types';
-import { isObject } from '@directus/utils';
 import hash from 'object-hash';
 import { useLogger } from '../../../logger/index.js';
 import { hasItemPermissions } from '../../../permissions/utils/has-item-permissions.js';
 import type { BuildContext } from '../build-ast.js';
-import { getFilterPath } from '../utils/get-filter-path.js';
-import { isRelationalFilter } from '../utils/is-relational-filter.js';
 import { type ResolvedFilter, resolveFilter } from './resolve-filter.js';
-import { type ResolvedPath, resolveJoinHops } from './resolve-path.js';
 
 export type ResolvedCase =
 	| { rule: Filter; filter: ResolvedFilter }
@@ -18,7 +14,6 @@ export type ResolvedCase =
 			error: DirectusError<unknown>;
 			/** The rule's first permission row, named in the log */
 			permission: Permission;
-			joins: Pick<ResolvedPath, 'parts' | 'hops'>[];
 	  };
 
 export interface Access {
@@ -48,7 +43,7 @@ const cache = new WeakMap<
 
 /**
  * The cases of a collection for the requested fields, one per distinct rule, each resolved as a system filter. A case
- * that doesn't resolve keeps its error and the joins it still makes, so the caller can fail or keep it.
+ * that doesn't resolve keeps its error, so the caller can fail or keep it.
  */
 export function resolveCases(ctx: BuildContext, collection: string, requestedKeys: string[]): Access {
 	const { deduped, unconditional } = getCollectionRules(ctx, collection);
@@ -87,7 +82,7 @@ export function getGuardedBy(access: Access, collection: string, field: string):
 }
 
 /**
- * When every case's rule ends up in the SQL, each must resolve. Next to a `{}` case the others only add joins, so none
+ * When every case's rule ends up in the SQL, each must resolve. Next to a `{}` case none ends up in the WHERE, so none
  * has to.
  */
 export function assertCasesResolve(collection: string, cases: ResolvedCase[]): void {
@@ -166,49 +161,10 @@ function resolveCase(ctx: BuildContext, collection: string, rule: Filter, permis
 	} catch (error) {
 		if (!isDirectusError(error)) throw error;
 
-		resolvedCase = { rule, error, permission, joins: collectJoins(ctx, collection, rule) };
+		resolvedCase = { rule, error, permission };
 	}
 
 	resolved.set(rule, resolvedCase);
 
 	return resolvedCase;
-}
-
-/**
- * The joins a rule still makes next to a `{}` case: each relational path, in walk order, with the hops that resolve
- * from its start. `_some`/`_none` add none, and neither does a nested `_or` holding `{}`.
- */
-function collectJoins(ctx: BuildContext, collection: string, filter: Filter): Pick<ResolvedPath, 'parts' | 'hops'>[] {
-	const joins: Pick<ResolvedPath, 'parts' | 'hops'>[] = [];
-
-	for (const [key, value] of Object.entries(filter)) {
-		if (key === '_and' || key === '_or') {
-			if (!Array.isArray(value)) continue;
-
-			const subFilters = value as Filter[];
-
-			if (key === '_or' && subFilters.some((subFilter) => Object.keys(subFilter).length === 0)) continue;
-
-			for (const subFilter of subFilters) {
-				joins.push(...collectJoins(ctx, collection, subFilter));
-			}
-
-			continue;
-		}
-
-		const path = isObject(value) ? getFilterPath(key, value) : [key];
-
-		if (path.includes('_some') || path.includes('_none')) continue;
-		if (!isRelationalFilter(ctx.schema, collection, path)) continue;
-
-		const hops = resolveJoinHops(ctx, collection, path);
-		const leaf = hops.length === path.length ? hops.at(-1) : undefined;
-
-		// The leaf is read from the table before it, so an m2o or a2o leaf needs no join
-		if (leaf?.type === 'm2o' || leaf?.type === 'a2o') hops.pop();
-
-		if (hops.length > 0) joins.push({ parts: path, hops });
-	}
-
-	return joins;
 }

@@ -194,59 +194,10 @@ type UnkeyedHop = ResolvedHop extends infer Hop
 	: never;
 
 /**
- * The hops a path joins from its start, unchecked. They stop at the first part that isn't a relation or leads to an
- * unknown collection.
- */
-export function resolveJoinHops(ctx: BuildContext, collection: string, path: string[]): ResolvedHop[] {
-	const hops: ResolvedHop[] = [];
-	let current = collection;
-
-	for (const part of path) {
-		let hop: ResolvedHop | null = null;
-
-		if (isImplicitRelation(part)) {
-			const { relation, relationType } = getRelationInfo(ctx.schema.relations, current, part);
-			const target = relation && ctx.schema.collections[relation.collection];
-			const collectionField = relationType === 'o2a' ? relation!.meta!.one_collection_field! : null;
-
-			if (target && target.fields[relation.field] && (!collectionField || target.fields[collectionField])) {
-				const keys = {
-					from: current,
-					to: relation.collection,
-					fromKey: ctx.schema.collections[current]!.primary,
-					toKey: relation.field,
-				};
-
-				hop = collectionField
-					? { type: 'o2a', ...keys, collectionField, textKey: isTextField(ctx, relation.collection, relation.field) }
-					: { type: 'o2m', ...keys, collectionField: null };
-			}
-		} else {
-			const [fieldPart, scope] = part.split(':') as [string, string | undefined];
-			const unkeyed = followRelation(ctx, current, fieldPart, scope, true);
-			if (unkeyed && ctx.schema.collections[unkeyed.to]) hop = withKeys(ctx, unkeyed);
-		}
-
-		if (!hop) break;
-
-		hops.push(hop);
-		current = hop.to;
-	}
-
-	return hops;
-}
-
-/**
  * The hop through a relational field, without its keys, or null if the field isn't relational. An unscoped a2o field
- * throws, or returns null when `lenient`.
+ * throws.
  */
-function followRelation(
-	ctx: BuildContext,
-	collection: string,
-	field: string,
-	scope?: string,
-	lenient = false,
-): UnkeyedHop | null {
+function followRelation(ctx: BuildContext, collection: string, field: string, scope?: string): UnkeyedHop | null {
 	const knownRelation = findRelation(ctx.schema, collection, field);
 	if (!knownRelation) return null;
 
@@ -260,8 +211,6 @@ function followRelation(
 			return { type: 'o2m', from: collection, to: relation.collection, collectionField: null, relation };
 		case 'a2o':
 			if (!scope) {
-				if (lenient) return null;
-
 				throw new InvalidQueryError({
 					reason: 'You have to provide a collection scope when sorting or filtering on a many-to-any item',
 				});
