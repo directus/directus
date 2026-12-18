@@ -3,25 +3,15 @@ import type { FieldOverview, Query, Relation } from '@directus/types';
 import { getRelation, getRelationInfo, isCollectionActive } from '@directus/utils';
 import { isEmpty, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
-import { createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
-import { extractFunctionName } from '../../../utils/extract-function-name.js';
-import { parseFilterKey } from '../../../utils/parse-filter-key.js';
-import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
 import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
-import { getAllowedFields } from '../utils/get-allowed-fields.js';
-import { isRelationTraversable } from '../utils/is-relation-traversable.js';
 import { childQuery } from './child-query.js';
 import { type ClassifiedField, classifyField } from './classify-field.js';
-import {
-	assertCaseResolves,
-	assertCasesResolve,
-	getGuardedByAll,
-	resolveCases,
-	type ResolvedCase,
-} from './resolve-cases.js';
+import { expandWildcards } from './expand-wildcards.js';
+import type { ResolvedCase } from './resolve-cases.js';
+import { type GuardedField, resolveNodeCases } from './resolve-node-cases.js';
 import { type ResolvedFunction, resolvePath } from './resolve-path.js';
 import { assertAggregateQuery, type ResolvedQuery, resolveQuery } from './resolve-query.js';
 
@@ -421,130 +411,6 @@ function buildA2oField(options: BuildA2oFieldOptions, ctx: BuildContext): Relati
 			collectionField: relation.meta!.one_collection_field!,
 		},
 	};
-}
-
-/**
- * A requested or aggregated field, with the column or relation that takes its `guardedBy`, or `null` when none was
- * added
- */
-interface GuardedField {
-	name: string;
-	/** Other fields it's read with (e.g. an a2o's collection field) */
-	reads: string[];
-	target: { guardedBy: number[] } | null;
-}
-
-/**
- * Resolves the node's cases and sets `guardedBy` on each requested field's column or relation. Throws if a rule the SQL
- * needs doesn't resolve.
- */
-export function resolveNodeCases(
-	ctx: BuildContext,
-	collection: string,
-	fields: GuardedField[],
-	nodePath: string,
-): ResolvedCase[] {
-	// Aliases and functions can name the same field more than once
-	const access = resolveCases(ctx, collection, uniq(fields.map(({ name }) => name)));
-
-	assertCasesResolve(collection, access.cases);
-
-	for (const { name, reads, target } of fields) {
-		const guardedBy = getGuardedByAll(access, [name, ...reads]);
-
-		if (!guardedBy) throw createFieldsForbiddenError(nodePath, collection, reads);
-
-		for (const index of guardedBy) {
-			assertCaseResolves(collection, access.cases[index]!);
-		}
-
-		if (target) target.guardedBy = guardedBy;
-	}
-
-	return access.cases;
-}
-
-/**
- * Expands wildcards against the read rules. `*` becomes the allowed fields, then the aliases of allowed fields.
- * `*.rest` becomes each traversable relational field with the rest of the path, then the other allowed fields, then
- * the same aliases, an alias of a relational field taking the rest of the path. Allowed fields are in schema order,
- * without an o2m that can't be followed, which has no column. When no rule allows a field, nothing is read, wildcard
- * or not.
- */
-function expandWildcards(
-	options: Pick<BuildNodeInput, 'collection' | 'query' | 'parent'>,
-	ctx: BuildContext,
-): string[] {
-	const { collection, query, parent } = options;
-	const fieldsInCollection = Object.keys(ctx.schema.collections[collection]!.fields);
-	const allowed = getAllowedFields(ctx, collection);
-
-	const allowedFields =
-		allowed === null || allowed.has('*')
-			? fieldsInCollection
-			: fieldsInCollection.filter((field) => allowed.has(field));
-
-	if (allowedFields.length === 0) return [];
-
-	if (!query.fields.some((fieldKey) => fieldKey === '*' || fieldKey.startsWith('*.'))) return query.fields;
-
-	// The fields `*` expands to, and the relations among them `*.rest` nests into
-	const readableFields: string[] = [];
-	const traversedRelations = new Set<string>();
-
-	for (const field of allowedFields) {
-		const relation = getRelation(ctx.schema.relations, collection, field);
-
-		if (!relation) {
-			readableFields.push(field);
-			continue;
-		}
-
-		const isTraversable = isRelationTraversable(ctx.schema, collection, field, relation);
-		// An m2o or a2o is a column too, so its foreign key stays when its relation can't be followed
-		const isForeignKey = relation.collection === collection && relation.field === field;
-		const shouldSkipBacklink = query.backlink === false && relation === parent?.relation;
-
-		if (isTraversable || isForeignKey) readableFields.push(field);
-		if (isTraversable && !shouldSkipBacklink) traversedRelations.add(field);
-	}
-
-	const alias = query.alias ?? {};
-
-	// An alias is kept when it reads a field `*` expands to; one with an invalid `json(...)` reads none
-	const readableAliases = Object.keys(alias).filter((aliasKey) => {
-		const aliasValue = alias[aliasKey]!;
-
-		if (extractFunctionName(aliasValue) !== 'json') {
-			return readableFields.includes(parseFilterKey(aliasValue).fieldName);
-		}
-
-		try {
-			return readableFields.includes(parseJsonFunction(aliasValue).field);
-		} catch {
-			return false;
-		}
-	});
-
-	// Built once, however many wildcards are requested
-	const readableKeys = [...readableFields, ...readableAliases];
-	const leafFields = readableFields.filter((field) => !traversedRelations.has(field));
-
-	return query.fields.flatMap((fieldKey) => {
-		if (fieldKey === '*') return readableKeys;
-
-		if (!fieldKey.startsWith('*.')) return [fieldKey];
-
-		const rest = fieldKey.slice('*.'.length);
-
-		return [
-			...Array.from(traversedRelations, (field) => `${field}.${rest}`),
-			...leafFields,
-			...readableAliases.map((aliasKey) =>
-				traversedRelations.has(alias[aliasKey]!) ? `${aliasKey}.${rest}` : aliasKey,
-			),
-		];
-	});
 }
 
 function getChildNodePath(nodePath: string, field: string): string {

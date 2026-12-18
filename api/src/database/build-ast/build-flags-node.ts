@@ -2,8 +2,9 @@ import type { PrimaryKey } from '@directus/types';
 import { uniq } from 'lodash-es';
 import { createFieldsForbiddenError } from '../../permissions/utils/create-error.js';
 import type { BuildContext } from './build-ast.js';
-import { type ASTNode, type ResolvedColumn, resolveNodeCases } from './lib/build-node.js';
+import type { ASTNode, ResolvedColumn } from './lib/build-node.js';
 import { resolveFilter } from './lib/resolve-filter.js';
+import { resolveNodeCases } from './lib/resolve-node-cases.js';
 import { assertQueryable } from './utils/assert-queryable.js';
 import { getAllowedFields } from './utils/get-allowed-fields.js';
 
