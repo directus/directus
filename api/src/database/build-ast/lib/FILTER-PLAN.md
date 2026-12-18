@@ -269,6 +269,14 @@ changes they disagree with SQL on:
 
 Permission validation rules go through `generateJoi`, so align these, or document the difference as an accepted gap.
 
+✅ Done for the operators, in `generateJoi`, which `validatePayload` and both `filterItems` use: the negated string
+operators and `_nbetween` accept `null`, `_empty`/`_nempty` treat `null` as empty, `false` flips the `_null`/`_empty`
+family, and `_nbetween` no longer rejects every value. `_neq`, `_nin` and `_nieq` already accepted `null`.
+
+Accepted gap: `generateJoi` checks a payload or an item, not the database, so it has no relations. A nested key reads
+the nested object the payload or item carries, and `_some`/`_none`, Implicit Some and `_some` after an m2o don't apply.
+Validation rules keep `shiftLogicalOperatorsUp`, as `generateJoi` reads a single key per level.
+
 ## Phase 6: Tests and release notes
 
 - Unit tests for `normalizeFilter`: one test per README example, input → output exactly as written.

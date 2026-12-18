@@ -377,7 +377,8 @@ describe(`generateJoi`, () => {
 				.pattern(new RegExp(`^${escapeRegExp('field')}.*`), {
 					name: 'nstarts_with',
 					invert: true,
-				}),
+				})
+				.allow(null),
 		})
 			.unknown()
 			.describe();
@@ -434,7 +435,8 @@ describe(`generateJoi`, () => {
 				.pattern(new RegExp(`^${escapeRegExp('field')}.*`, 'i'), {
 					name: 'nistarts_with',
 					invert: true,
-				}),
+				})
+				.allow(null),
 		})
 			.unknown()
 			.describe();
@@ -484,10 +486,13 @@ describe(`generateJoi`, () => {
 		const mockFieldFilter = { field: { _nends_with: 'field' } } as FieldFilter;
 
 		const mockSchema = Joi.object({
-			field: Joi.string().min(0).pattern(new RegExp(`field$`), {
-				name: 'nends_with',
-				invert: true,
-			}),
+			field: Joi.string()
+				.min(0)
+				.pattern(new RegExp(`field$`), {
+					name: 'nends_with',
+					invert: true,
+				})
+				.allow(null),
 		})
 			.unknown()
 			.describe();
@@ -537,10 +542,13 @@ describe(`generateJoi`, () => {
 		const mockFieldFilter = { field: { _niends_with: 'field' } } as FieldFilter;
 
 		const mockSchema = Joi.object({
-			field: Joi.string().min(0).pattern(new RegExp(`field$`, 'i'), {
-				name: 'niends_with',
-				invert: true,
-			}),
+			field: Joi.string()
+				.min(0)
+				.pattern(new RegExp(`field$`, 'i'), {
+					name: 'niends_with',
+					invert: true,
+				})
+				.allow(null),
 		})
 			.unknown()
 			.describe();
@@ -804,7 +812,7 @@ describe(`generateJoi`, () => {
 		const mockFieldFilter = { field: { _empty: '' } } as FieldFilter;
 
 		const mockSchema = Joi.object({
-			field: Joi.any().valid(''),
+			field: Joi.any().valid(null, ''),
 		})
 			.unknown()
 			.describe();
@@ -816,7 +824,7 @@ describe(`generateJoi`, () => {
 		const mockFieldFilter = { field: { _nempty: '' } } as FieldFilter;
 
 		const mockSchema = Joi.object({
-			field: Joi.any().invalid(''),
+			field: Joi.any().invalid(null, ''),
 		})
 			.unknown()
 			.describe();
@@ -864,7 +872,7 @@ describe(`generateJoi`, () => {
 		const mockFieldFilter = { field: { _nbetween: [1, 3] } } as FieldFilter;
 
 		const mockSchema = Joi.object({
-			field: Joi.number().less(1).greater(3),
+			field: Joi.alternatives().try(Joi.number().less(1), Joi.number().greater(3)).allow(null),
 		})
 			.unknown()
 			.describe();
@@ -876,7 +884,7 @@ describe(`generateJoi`, () => {
 		const mockFieldFilter = { field: { _nbetween: [1.111, 3.333] } } as FieldFilter;
 
 		const mockSchema = Joi.object({
-			field: Joi.number().less(1.111).greater(3.333),
+			field: Joi.alternatives().try(Joi.number().less(1.111), Joi.number().greater(3.333)).allow(null),
 		})
 			.unknown()
 			.describe();
@@ -888,7 +896,7 @@ describe(`generateJoi`, () => {
 		const mockFieldFilter = { field: { _nbetween: [date, compareDate] } } as FieldFilter;
 
 		const mockSchema = Joi.object({
-			field: Joi.date().less(date).greater(compareDate),
+			field: Joi.alternatives().try(Joi.date().less(date), Joi.date().greater(compareDate)).allow(null),
 		})
 			.unknown()
 			.describe();
@@ -979,5 +987,51 @@ describe(`generateJoi`, () => {
 			// rather than on a measured duration.
 			expect(accepts({ field: { _ends_with: 'field' } } as FieldFilter, 'a'.repeat(200_000))).toBe(false);
 		});
+	});
+});
+
+describe(`generateJoi matching like SQL`, () => {
+	const accepts = (filter: Record<string, unknown>, value: unknown) =>
+		generateJoi({ field: filter } as FieldFilter).validate({ field: value }).error === undefined;
+
+	it.each<[Record<string, unknown>, unknown, boolean]>([
+		[{ _nbetween: [1, 3] }, 0, true],
+		[{ _nbetween: [1, 3] }, 4, true],
+		[{ _nbetween: [1, 3] }, 2, false],
+		[{ _nbetween: ['2020-01-01', '2021-01-01'] }, '2019-06-01', true],
+		[{ _nbetween: ['2020-01-01', '2021-01-01'] }, '2020-06-01', false],
+	])(`should read %j as outside the range for %j: %s`, (filter, value, expected) => {
+		expect(accepts(filter, value)).toBe(expected);
+	});
+
+	it.each([
+		{ _neq: 'a' },
+		{ _nin: ['a'] },
+		{ _nieq: 'a' },
+		{ _ncontains: 'a' },
+		{ _nicontains: 'a' },
+		{ _nstarts_with: 'a' },
+		{ _nistarts_with: 'a' },
+		{ _nends_with: 'a' },
+		{ _niends_with: 'a' },
+		{ _nbetween: [1, 3] },
+	])(`should accept null for %j`, (filter) => {
+		expect(accepts(filter, null)).toBe(true);
+	});
+
+	it.each<[Record<string, unknown>, unknown, boolean]>([
+		[{ _empty: true }, null, true],
+		[{ _empty: true }, '', true],
+		[{ _empty: true }, 'a', false],
+		[{ _nempty: true }, null, false],
+		[{ _nempty: true }, '', false],
+		[{ _nempty: true }, 'a', true],
+		[{ _empty: false }, null, false],
+		[{ _nempty: false }, '', true],
+		[{ _null: false }, null, false],
+		[{ _null: false }, 'a', true],
+		[{ _nnull: false }, null, true],
+	])(`should read %j for %j as %s`, (filter, value, expected) => {
+		expect(accepts(filter, value)).toBe(expected);
 	});
 });
