@@ -405,7 +405,7 @@ function planInnerQuery(
 		group,
 		order,
 		wrapper: {
-			on: [{ kind: 'columns', left: keyColumn, right: { table: 'inner', column: keyColumn.column }, cast: false }],
+			on: [{ kind: 'columns', left: keyColumn, right: { table: 'inner', column: keyColumn.column }, cast: null }],
 			select: wrapperSelect,
 			order: sortOrder.map(({ order, as }) => ({ expr: { kind: 'name', name: `inner.${as}` }, order, as: null })),
 			firstRow: multiRelationalSort,

@@ -21,7 +21,7 @@ export function renderJoin(builder: Knex.QueryBuilder, { source, on }: ReadJoin,
 	const table = { [source.alias]: source.collection };
 	const first = on[0]!;
 
-	if (on.length === 1 && first.kind === 'columns' && !first.cast) {
+	if (on.length === 1 && first.kind === 'columns' && first.cast === null) {
 		builder.leftJoin(table, ref(first.left), ref(first.right));
 		return;
 	}
@@ -33,11 +33,17 @@ export function renderJoin(builder: Knex.QueryBuilder, { source, on }: ReadJoin,
 				return;
 			}
 
-			const right = condition.cast
-				? context.knex.raw(context.helpers.schema.castA2oPrimaryKey(), [ref(condition.right)])
-				: ref(condition.right);
+			const method = index === 0 ? 'on' : 'andOn';
+			const cast = context.helpers.schema.castA2oPrimaryKey();
 
-			clause[index === 0 ? 'on' : 'andOn'](ref(condition.left), '=', right);
+			if (condition.cast === 'both') {
+				clause[method](context.knex.raw(`${cast} = ${cast}`, [ref(condition.left), ref(condition.right)]));
+				return;
+			}
+
+			const right = condition.cast ? context.knex.raw(cast, [ref(condition.right)]) : ref(condition.right);
+
+			clause[method](ref(condition.left), '=', right);
 		});
 	});
 }

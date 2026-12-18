@@ -23,6 +23,8 @@ export type ReadExpr =
 	| { kind: 'geometry'; table: string; field: FieldOverview }
 	/** A key column referenced without its field, for row keys and `_some`/`_none` subqueries */
 	| { kind: 'ref'; ref: ReadRef }
+	/** A key column cast with `castA2oPrimaryKey`, to compare with keys of any collection */
+	| { kind: 'castKey'; ref: ReadRef }
 	/** A relational count subquery */
 	| { kind: 'count'; statement: ReadStatement }
 	| { kind: 'one' }

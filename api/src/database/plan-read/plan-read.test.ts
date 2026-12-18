@@ -75,7 +75,7 @@ describe('planRead', () => {
 						kind: 'columns',
 						left: { table: 'articles', column: 'author' },
 						right: { table: alias, column: 'id' },
-						cast: false,
+						cast: null,
 					},
 				],
 			},
@@ -96,7 +96,7 @@ describe('planRead', () => {
 				kind: 'columns',
 				left: { table: 'articles', column: 'item' },
 				right: { table: alias, column: 'id' },
-				cast: true,
+				cast: 'right',
 			},
 		]);
 	});
@@ -237,6 +237,58 @@ describe('planRead', () => {
 			operator: '_some',
 			key: { table: 'pages', column: 'id' },
 			cast: true,
+			statement: { select: [{ kind: 'expr', expr: { kind: 'ref' }, as: 'item' }] },
+		});
+	});
+
+	describe('an a2o key column without a text type', () => {
+		const uuidSchema = structuredClone(schema);
+		uuidSchema.collections['articles']!.fields['item']!.type = 'uuid';
+
+		const planUuid = (collection: string, query: Query) =>
+			planRead(buildAst({ collection, query }, { schema: uuidSchema, rules: null }));
+
+		test('should cast both keys of an a2o join', () => {
+			const { root } = planUuid('articles', { fields: ['id'], filter: { 'item:pages': { title: { _eq: 'a' } } } });
+
+			expect(root.statement.joins[0]!.on[1]).toMatchObject({
+				kind: 'columns',
+				left: { table: 'articles', column: 'item' },
+				cast: 'both',
+			});
+		});
+
+		test('should cast both keys of an o2a join', () => {
+			const { root } = planUuid('pages', {
+				fields: ['id'],
+				filter: { '$FOLLOW(articles, item, collection)': { title: { _eq: 'a' } } },
+			});
+
+			expect(root.statement.joins[0]!.on[1]).toMatchObject({
+				kind: 'columns',
+				left: { column: 'item' },
+				right: { table: 'pages', column: 'id' },
+				cast: 'both',
+			});
+		});
+
+		test('should cast the related key an o2a _some selects', () => {
+			const { root } = planUuid('pages', {
+				fields: ['id'],
+				filter: { '$FOLLOW(articles, item, collection)': { _some: { title: { _eq: 'a' } } } },
+			});
+
+			const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
+
+			expect(entry.cast).toBe(true);
+
+			expect(entry.statement.select).toEqual([
+				{
+					kind: 'expr',
+					expr: { kind: 'castKey', ref: { table: entry.statement.source.alias, column: 'item' } },
+					as: 'item',
+				},
+			]);
 		});
 	});
 
@@ -264,7 +316,7 @@ describe('planRead', () => {
 						kind: 'columns',
 						left: { table: 'articles', column: 'id' },
 						right: { table: 'inner', column: 'id' },
-						cast: false,
+						cast: null,
 					},
 				],
 				select: [

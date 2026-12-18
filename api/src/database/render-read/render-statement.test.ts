@@ -1,3 +1,4 @@
+import type { Filter } from '@directus/types';
 import createKnex from 'knex';
 import { describe, expect, test } from 'vitest';
 import { schema } from '../../test-utils/build-ast.js';
@@ -16,6 +17,32 @@ describe('renderStatement', () => {
 		const params = { keys: [['1', '3']], pagination: null };
 
 		expect(renderStatement(root.nested[0]!.statement, params, { knex, schema }).toSQL().bindings).toContain(1);
+	});
+
+	describe('an a2o key column without a text type', () => {
+		const uuidSchema = structuredClone(schema);
+		uuidSchema.collections['articles']!.fields['item']!.type = 'uuid';
+
+		const render = (collection: string, filter: Filter) => {
+			const ast = buildAst({ collection, query: { fields: ['id'], filter } }, { schema: uuidSchema, rules: null });
+			const params = { keys: [], pagination: null };
+
+			return renderStatement(planRead(ast).root.statement, params, { knex, schema: uuidSchema }).toSQL().sql;
+		};
+
+		test('should join on both keys cast', () => {
+			expect(render('articles', { 'item:pages': { title: { _eq: 'a' } } })).toMatch(
+				/and CAST\(`articles`\.`item` AS CHAR\(255\)\) = CAST\(`\w+`\.`id` AS CHAR\(255\)\)/,
+			);
+		});
+
+		test('should select the related key cast in an o2a _some', () => {
+			const filter = { '$FOLLOW(articles, item, collection)': { _some: { title: { _eq: 'a' } } } };
+
+			expect(render('pages', filter)).toMatch(
+				/CAST\(`pages`\.`id` AS CHAR\(255\)\) in \(select CAST\(`\w+`\.`item` AS CHAR\(255\)\) AS `item` from/,
+			);
+		});
 	});
 
 	describe('per parent', () => {

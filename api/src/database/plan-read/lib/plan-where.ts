@@ -136,7 +136,10 @@ function planRelatedKeys(
 	};
 
 	const sub = createJoinScope(source);
-	const key: ReadExpr = { kind: 'ref', ref: { table: source.alias, column: hop.toKey } };
+	const keyRef: ReadRef = { table: source.alias, column: hop.toKey };
+	const key: ReadExpr = { kind: 'ref', ref: keyRef };
+	// The outer key is cast for an o2a hop, so a key column without a text type is cast to match
+	const selected: ReadExpr = hop.type === 'o2a' && !hop.textKey ? { kind: 'castKey', ref: keyRef } : key;
 
 	const where: ReadWhere = [{ kind: 'conditional', expr: key, operator: '_nnull', value: true }];
 
@@ -151,7 +154,7 @@ function planRelatedKeys(
 		source,
 		joins: sub.joins,
 		where,
-		select: [{ kind: 'expr', expr: key, as: hop.toKey }],
+		select: [{ kind: 'expr', expr: selected, as: hop.toKey }],
 		distinct: false,
 		group: null,
 		order: [],

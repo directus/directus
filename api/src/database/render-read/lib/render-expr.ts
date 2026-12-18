@@ -35,6 +35,13 @@ export function renderExpr(expr: ReadExpr, as: string | false, context: RenderCo
 			return as && as !== expr.ref.column ? ref.as(as) : ref;
 		}
 
+		case 'castKey': {
+			const cast = context.helpers.schema.castA2oPrimaryKey();
+			const column = `${expr.ref.table}.${expr.ref.column}`;
+
+			return as ? knex.raw(`${cast} AS ??`, [column, as]) : knex.raw(cast, [column]);
+		}
+
 		case 'name':
 			return knex.ref(expr.name);
 

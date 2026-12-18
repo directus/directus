@@ -33,6 +33,11 @@ export type ResolvedHop = {
 			type: 'a2o' | 'o2a';
 			/** The a2o side's column holding each item's related collection */
 			collectionField: string;
+			/**
+			 * Whether the a2o side's key column has a text type. The primary key it matches is cast to text, so a key column
+			 * of another type (e.g. uuid) has to be cast too
+			 */
+			textKey: boolean;
 	  }
 );
 
@@ -213,7 +218,7 @@ export function resolveJoinHops(ctx: BuildContext, collection: string, path: str
 				};
 
 				hop = collectionField
-					? { type: 'o2a', ...keys, collectionField }
+					? { type: 'o2a', ...keys, collectionField, textKey: isTextField(ctx, relation.collection, relation.field) }
 					: { type: 'o2m', ...keys, collectionField: null };
 			}
 		} else {
@@ -267,6 +272,7 @@ function followRelation(
 				from: collection,
 				to: scope,
 				collectionField: relation.meta!.one_collection_field!,
+				textKey: isTextField(ctx, collection, relation.field),
 				relation,
 			};
 		default:
@@ -317,7 +323,14 @@ function followImplicitRelation(
 		toKey: relation!.field,
 	};
 
-	return collectionField ? { type: 'o2a', ...keys, collectionField } : { type: 'o2m', ...keys, collectionField: null };
+	if (!collectionField) return { type: 'o2m', ...keys, collectionField: null };
+
+	return { type: 'o2a', ...keys, collectionField, textKey: isTextField(ctx, target, relation!.field) };
+}
+
+function isTextField(ctx: BuildContext, collection: string, field: string): boolean {
+	const type = ctx.schema.collections[collection]!.fields[field]!.type;
+	return type === 'string' || type === 'text';
 }
 
 /**

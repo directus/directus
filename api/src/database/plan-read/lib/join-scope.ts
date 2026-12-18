@@ -13,8 +13,9 @@ export interface ReadJoin {
 }
 
 export type ReadJoinCondition =
-	/** `cast` applies `castA2oPrimaryKey` to the right side */
-	{ kind: 'columns'; left: ReadRef; right: ReadRef; cast: boolean } | { kind: 'value'; column: ReadRef; value: string };
+	/** `cast` applies `castA2oPrimaryKey` to the right side, or to both */
+	| { kind: 'columns'; left: ReadRef; right: ReadRef; cast: 'right' | 'both' | null }
+	| { kind: 'value'; column: ReadRef; value: string };
 
 /**
  * The joins of one statement. A hop reached by the same path is joined once, under the alias of the first path that
@@ -72,7 +73,7 @@ function joinConditions(hop: ResolvedHop, parent: string, alias: string): ReadJo
 					kind: 'columns',
 					left: { table: parent, column: hop.fromKey },
 					right: { table: alias, column: hop.toKey },
-					cast: false,
+					cast: null,
 				},
 			];
 		case 'a2o':
@@ -82,7 +83,7 @@ function joinConditions(hop: ResolvedHop, parent: string, alias: string): ReadJo
 					kind: 'columns',
 					left: { table: parent, column: hop.fromKey },
 					right: { table: alias, column: hop.toKey },
-					cast: true,
+					cast: hop.textKey ? 'right' : 'both',
 				},
 			];
 		case 'o2a':
@@ -92,7 +93,7 @@ function joinConditions(hop: ResolvedHop, parent: string, alias: string): ReadJo
 					kind: 'columns',
 					left: { table: alias, column: hop.toKey },
 					right: { table: parent, column: hop.fromKey },
-					cast: true,
+					cast: hop.textKey ? 'right' : 'both',
 				},
 			];
 	}
