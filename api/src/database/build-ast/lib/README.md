@@ -1,11 +1,5 @@
 # AST Building
 
-## Naming
-
-- **buildAst()** turns a user Query into a validated ASTNode
-- **planRead()** turns an ASTNode into a ReadPlan
-- **executePlan()** turns the ReadPlan into a KnexQuery and then executes it. Also processes the returned data
-
 ## Filter
 
 ### Filter levels
