@@ -427,6 +427,7 @@ schema_setup_key: This field's database column name and API key
 create_field: Create Field
 creating_new_field: 'New Field ({collection})'
 field_in_collection: '{field} ({collection})'
+field_options_for: 'Field options for {field}'
 reset_page_preferences: Reset Page Preferences
 hidden_field: Hidden Field
 hidden_on_detail: Hidden on Detail
@@ -445,6 +446,7 @@ translation_key_placeholder: Enter a key...
 datetime: DateTime
 dateTime: DateTime
 precision: Precision
+scale: Scale
 decimal: Decimal
 float: Float
 integer: Integer
@@ -539,6 +541,7 @@ updated_on: Updated On
 updated_by: Updated By
 primary_key: Primary Key
 foreign_key: Foreign Key
+foreign_key_to: 'Foreign Key to {collection}'
 field_key: Field Key
 finish_setup: Finish Setup
 dismiss: Dismiss

@@ -64,11 +64,12 @@ useHead({
 		<h1 class="type-display type-display-public">{{ $t('create_account') }}</h1>
 
 		<form @submit.prevent="onSubmit">
-			<VInput :model-value="email" disabled />
+			<VInput :model-value="email" disabled :aria-label="$t('email')" />
 
 			<VInput
 				v-model="password"
 				:placeholder="$t('password')"
+				:aria-label="$t('password')"
 				autofocus
 				autocomplete="password"
 				type="password"

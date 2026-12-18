@@ -94,9 +94,15 @@ async function onSubmit() {
 			autocomplete="username"
 			type="email"
 			:placeholder="$t('email')"
+			:aria-label="$t('email')"
 			:disabled="isLoading"
 		/>
-		<InterfaceSystemInputPassword :value="password" :disabled="isLoading" @input="password = $event" />
+		<InterfaceSystemInputPassword
+			:value="password"
+			:disabled="isLoading"
+			:aria-label="$t('password')"
+			@input="password = $event"
+		/>
 
 		<VNotice v-if="error" type="warning">
 			{{ errorFormatted }}

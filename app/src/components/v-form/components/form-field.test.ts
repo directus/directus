@@ -7,12 +7,17 @@ import { Md } from '@/__utils__/md';
 import { Tooltip } from '@/__utils__/tooltip';
 import FormField from '@/components/v-form/components/form-field.vue';
 import VMenu from '@/components/v-menu.vue';
+import InterfaceInput from '@/interfaces/input/input.vue';
 import { i18n } from '@/lang';
 
 const { collectionInactive } = vi.hoisted(() => ({ collectionInactive: { value: false } }));
 
 vi.mock('@/utils/collection-status', () => ({
 	isFieldCollectionInactive: () => collectionInactive.value,
+}));
+
+vi.mock('@/composables/use-extension', () => ({
+	useExtension: () => ({ value: {} }),
 }));
 
 beforeEach(() => {
@@ -66,6 +71,63 @@ const global = {
 };
 
 describe('FormField', () => {
+	it('gives the label and the note an id and hides the required star from assistive technology', () => {
+		const wrapper = mount(FormField, {
+			props: {
+				field: { ...baseField, meta: { ...baseField.meta, interface: 'input', note: 'A note', required: true } },
+			},
+			global,
+		});
+
+		const labelId = wrapper.get('.field-label .v-text-overflow').attributes('id');
+		const noteId = wrapper.get('small.type-note').attributes('id');
+
+		expect(labelId).toBeTruthy();
+		expect(noteId).toBeTruthy();
+		expect(noteId).not.toBe(labelId);
+		expect(wrapper.get('.field-label .required').attributes('aria-hidden')).toBe('true');
+	});
+
+	it('gives the field menu button its own name', () => {
+		const wrapper = mount(FormField, { props: { field: baseField }, global });
+
+		expect(wrapper.get('button.field-name').attributes('aria-label')).toBe('Field options for Test Field');
+	});
+
+	it('names the input by the field label and describes it by the note', async () => {
+		const wrapper = mount(FormField, {
+			props: {
+				field: { ...baseField, meta: { ...baseField.meta, interface: 'input', note: 'A note', required: true } },
+			},
+			global: { ...global, components: { ...global.components, InterfaceInput } },
+		});
+
+		await wrapper.vm.$nextTick();
+
+		const input = wrapper.get('.interface input');
+
+		expect(input.attributes('aria-labelledby')).toBe(wrapper.get('.field-label .v-text-overflow').attributes('id'));
+		expect(input.attributes('aria-describedby')).toBe(wrapper.get('small.type-note').attributes('id'));
+		expect(input.attributes('aria-required')).toBe('true');
+		expect(wrapper.get('.interface').attributes('role')).toBeUndefined();
+	});
+
+	it('labels the interface wrapper as a group when the interface names no control', async () => {
+		const InterfaceCustom = { template: '<div><input /><input /></div>' };
+
+		const wrapper = mount(FormField, {
+			props: { field: { ...baseField, meta: { ...baseField.meta, interface: 'custom' } } },
+			global: { ...global, components: { ...global.components, InterfaceCustom } },
+		});
+
+		await wrapper.vm.$nextTick();
+
+		const group = wrapper.get('.interface');
+
+		expect(group.attributes('role')).toBe('group');
+		expect(group.attributes('aria-labelledby')).toBe(wrapper.get('.field-label .v-text-overflow').attributes('id'));
+	});
+
 	it('shows a note when the field relates to an inactive collection', async () => {
 		collectionInactive.value = true;
 

@@ -36,7 +36,14 @@ const items = computed(() => filteredChoices.value.map((choice) => ({ ...choice,
 
 <template>
 	<div class="card-select-interface content" :class="`size-${size}`">
-		<VInput v-if="showSearch" v-model="searchQuery" :placeholder="t('search')" small type="search">
+		<VInput
+			v-if="showSearch"
+			v-model="searchQuery"
+			:placeholder="t('search')"
+			:aria-label="t('search')"
+			small
+			type="search"
+		>
 			<template #prepend>
 				<VIcon name="search" />
 			</template>
