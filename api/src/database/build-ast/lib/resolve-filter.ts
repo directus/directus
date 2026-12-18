@@ -1,10 +1,11 @@
 import type { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@directus/constants';
 import { InvalidQueryError } from '@directus/errors';
-import type { FieldFilterOperator, FieldFunction, Filter } from '@directus/types';
+import type { FieldFunction, Filter } from '@directus/types';
 import { getOutputTypeForFunction, isImplicitRelation, isObject } from '@directus/utils';
 import { uniq } from 'lodash-es';
 import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
+import { type ConditionOperator, mapOperator, type MappedOperator } from './map-operator.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,
@@ -24,8 +25,8 @@ import {
 export type ResolvedFilter = ResolvedFilterEntry[];
 
 /**
- * One key of a filter object: a logical group, a condition on a field, or a check on related rows. Checked against the
- * schema and, for a user filter, the read rules.
+ * One key of a filter object: a logical group, a negation, a condition on a field, or a check on related rows. Checked
+ * against the schema and, for a user filter, the read rules.
  */
 export type ResolvedFilterEntry =
 	| {
@@ -37,6 +38,11 @@ export type ResolvedFilterEntry =
 			filters: ResolvedFilter[];
 	  }
 	| {
+			/** Every row the filter doesn't match (e.g. `_neq`, `_nin`, `_none`) */
+			kind: 'not';
+			filter: ResolvedFilterEntry;
+	  }
+	| {
 			/** A condition on a field (e.g. `{ title: { _eq: 'a' } }`) */
 			kind: 'conditional';
 			/**
@@ -45,9 +51,11 @@ export type ResolvedFilterEntry =
 			 * allowing the field or its function result to be compared against `value`.
 			 */
 			path: ResolvedPath;
-			/** The comparison (e.g. `_eq`, `_in`, `_null`) */
-			operator: keyof FieldFilterOperator;
-			/** The value to compare with, cast when relevant (e.g. for numeric `'5'` to `5`) */
+			/** The comparison (e.g. `_eq`, `_in`, `_null`), one of the plan operators */
+			operator: ConditionOperator;
+			/** Whether both sides are compared in lower case (e.g. for `_icontains`) */
+			insensitive: boolean;
+			/** The value to compare with, cast when relevant (e.g. for numeric `'5'` to `5`). `null` for `_null`/`_empty` */
 			value: unknown;
 			/**
 			 * One per table of the path whose field only some of its rows can read. `[]` for a system filter and under full
@@ -56,10 +64,11 @@ export type ResolvedFilterEntry =
 			guards: ResolvedGuard[];
 	  }
 	| {
-			/** A check on an o2m or o2a field's related rows (e.g. `{ comments: { _some: { text: { _eq: 'a' } } } }`) */
+			/**
+			 * Whether some of an o2m or o2a field's related rows match (e.g. `{ comments: { _some: { text: { _eq: 'a' } } } }`).
+			 * `_none` is this inside a `not`
+			 */
 			kind: 'relational';
-			/** Whether a row needs some related row to match (`_some`) or none (`_none`) */
-			operator: (typeof RELATIONAL_FILTER_OPERATORS)[number];
 			/** The hop (e.g. join) to the related rows */
 			hop: ResolvedHop;
 			/** The filter on the related rows */
@@ -194,8 +203,9 @@ function resolveRelationalEntry(
 
 	// The path's only guardable field is the relational field, on the filtered collection
 	const guard = mode === 'user' && ctx.rules ? (resolveGuards(ctx, collection, resolvedPath)[0]?.cases ?? []) : [];
+	const entry: ResolvedFilterEntry = { kind: 'relational', hop, filter, cases, guard };
 
-	return { kind: 'relational', operator, hop, filter, cases, guard };
+	return operator === '_none' ? { kind: 'not', filter: entry } : entry;
 }
 
 function resolveCondition(
@@ -217,14 +227,18 @@ function resolveCondition(
 
 	validateOperator(type, operator, fn ? undefined : info.special);
 
-	return {
+	const mapped = mapOperator(operator, value);
+
+	const entry: ResolvedFilterEntry = {
 		kind: 'conditional',
 		path: resolvedPath,
-		// `validateOperator` has checked it
-		operator: operator as keyof FieldFilterOperator,
-		value: castValue(type, operator, value),
+		operator: mapped.operator,
+		insensitive: mapped.insensitive,
+		value: castValue(type, mapped),
 		guards: mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [],
 	};
+
+	return mapped.negated ? { kind: 'not', filter: entry } : entry;
 }
 
 /**
@@ -248,10 +262,8 @@ function resolveGuards(ctx: BuildContext, collection: string, path: ResolvedPath
 }
 
 /** Casts the value to numbers when the field or function is numeric. Operators without a value are skipped */
-function castValue(type: string, operator: string, value: unknown): unknown {
-	if (value === undefined || operator === '_json') return value;
-	if (['_null', '_nnull', '_empty', '_nempty'].includes(operator)) return value;
-	if (value === null && ['_eq', '_ieq', '_neq', '_nieq'].includes(operator)) return value;
+function castValue(type: string, { operator, value }: MappedOperator): unknown {
+	if (value === undefined || operator === '_json' || operator === '_null' || operator === '_empty') return value;
 
 	const compareValue = Array.isArray(value) ? value.filter((entry) => entry !== undefined) : value;
 

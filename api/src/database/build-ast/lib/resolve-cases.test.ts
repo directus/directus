@@ -136,6 +136,7 @@ describe('resolveCases', () => {
 						kind: 'conditional',
 						path: expect.objectContaining({ parts: ['item:archive', 'title'] }),
 						operator: '_eq',
+						insensitive: false,
 						value: 'a',
 						guards: [],
 					},

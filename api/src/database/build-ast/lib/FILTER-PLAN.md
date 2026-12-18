@@ -170,6 +170,12 @@ Steps:
 
 ## Phase 2: The `ResolvedFilter` shape
 
+Status: done, with the SQL kept byte for byte. `mapOperator` and `toQueryOperator` live in `map-operator.ts`.
+`planFilter` turns a `not` back into the negated query operator (`_neq`, `_none`, …), so `ReadWhere`, the render step
+and every SQL test stayed the same. A `not` entry in `ReadWhere`, with its NULL handling, comes in Phase 4. `_regex` and
+`_submitted` were already refused by `validateOperator`, so `mapOperator` only throws an internal error for an operator
+that slipped past it.
+
 Change `resolve-filter.ts`:
 
 ```ts
@@ -264,7 +270,7 @@ Permission validation rules go through `generateJoi`, so align these, or documen
 
 1. ✅ Phase 0 decision and Phase 0b stage split.
 2. ✅ Phase 1: write and test `normalizeFilter` (`normalize-filter.ts`), not wired in yet. No behavior change.
-3. Phase 2: the new `ResolvedFilter` shape with `mapOperator`. No behavior change; independent of step 2.
+3. ✅ Phase 2: the new `ResolvedFilter` shape with `mapOperator`. No behavior change; independent of step 2.
 4. Phase 3 step 1: relational entries with a prefix path (`_some` after m2o, a2o or `$FOLLOW`).
 5. Wire `normalizeFilter` into `resolveFilter` and remove the logical operator movement from the build-ast input
    (`sanitizeFilter`, and permission rules in `process-permissions`; validation rules keep it for `generateJoi`). This

@@ -56,7 +56,7 @@ describe('resolveFilter', () => {
 		);
 
 		expect(resolveFilter(admin, 'articles', { title: { _neq: 'a', _nnull: true } }, 'user', '')).toEqual([
-			expect.objectContaining({ kind: 'conditional', operator: '_neq' }),
+			{ kind: 'not', filter: expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 'a' }) },
 		]);
 	});
 
@@ -79,5 +79,28 @@ describe('resolveFilter', () => {
 		expect(() => resolveFilter(admin, 'underscored', { _id: { _eq: 1 } }, 'user', '')).toThrow(
 			new InvalidQueryError({ reason: '"integer" field type does not contain the "_id" filter operator' }),
 		);
+	});
+
+	test('should map operators onto plan operators', () => {
+		expect(resolveFilter(admin, 'articles', { title: { _nicontains: 'A' } }, 'user', '')).toEqual([
+			{
+				kind: 'not',
+				filter: expect.objectContaining({ kind: 'conditional', operator: '_contains', insensitive: true, value: 'A' }),
+			},
+		]);
+
+		expect(resolveFilter(admin, 'articles', { title: { _eq: null } } as Filter, 'user', '')).toEqual([
+			expect.objectContaining({ kind: 'conditional', operator: '_null', value: null }),
+		]);
+
+		expect(resolveFilter(admin, 'articles', { rating: { _nin: ['1', '2'] } } as Filter, 'user', '')).toEqual([
+			{ kind: 'not', filter: expect.objectContaining({ kind: 'conditional', operator: '_in', value: [1, 2] }) },
+		]);
+	});
+
+	test('should resolve _none as a negated relational entry', () => {
+		expect(resolveFilter(admin, 'articles', { comments: { _none: { text: { _eq: 'a' } } } }, 'user', '')).toEqual([
+			{ kind: 'not', filter: expect.objectContaining({ kind: 'relational' }) },
+		]);
 	});
 });
