@@ -11,13 +11,11 @@ export const chatRequestToolsToAiSdkTools = ({
 	chatRequestTools,
 	accountability,
 	schema,
-	systemPrompt,
 	toolApprovals,
 }: {
 	chatRequestTools: ChatRequestTool[];
 	accountability: Accountability;
 	schema: SchemaOverview;
-	systemPrompt?: string | null;
 	toolApprovals?: Record<string, ToolApprovalMode>;
 }): Record<string, Tool> => {
 	const requestedToolNames = chatRequestTools.flatMap((chatRequestTool) => {
@@ -30,7 +28,6 @@ export const chatRequestToolsToAiSdkTools = ({
 	const mountedRegistry = new ToolRegistry(ALL_TOOLS).mount({
 		accountability,
 		schema,
-		systemPrompt,
 		toolNames: requestedToolNames,
 		isToolCallApproved: () => true,
 	});

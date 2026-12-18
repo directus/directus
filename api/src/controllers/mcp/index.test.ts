@@ -67,8 +67,6 @@ function mockSettings(overrides: Record<string, unknown> = {}) {
 		mcp_oauth_enabled: true,
 		mcp_allow_deletes: false,
 		mcp_prompts_collection: null,
-		mcp_system_prompt: null,
-		mcp_system_prompt_enabled: false,
 		...overrides,
 	});
 }
@@ -189,8 +187,6 @@ describe('mcp controller', () => {
 		expect(DirectusMCP).toHaveBeenCalledWith({
 			promptsCollection: null,
 			allowDeletes: false,
-			systemPromptEnabled: false,
-			systemPrompt: null,
 			project: { name: undefined, descriptor: undefined, url: undefined, icon: expect.any(Buffer) },
 		});
 
@@ -294,8 +290,6 @@ describe('mcp controller', () => {
 		expect(DirectusMCP).toHaveBeenCalledWith({
 			promptsCollection: null,
 			allowDeletes: false,
-			systemPromptEnabled: false,
-			systemPrompt: null,
 			project: { name: undefined, descriptor: undefined, url: undefined, icon: undefined },
 		});
 
