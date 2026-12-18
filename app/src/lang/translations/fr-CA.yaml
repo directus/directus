@@ -31,7 +31,11 @@ setup_launch: Lancer Directus
 setup_license_title: Configurez votre licence
 license_onboarding_title: Vous avez une clé de licence ?
 project_usage: Pour quoi utilisez-vous Directus ?
+project_usage_personal: Projet personnel / parallèle
+project_usage_commercial: Entreprise / Commercial
+project_usage_community: Code source ouvert / Communautaire
 org_name: Nom de l’organisation
+org_name_placeholder: Acme Inc.
 license_key_option: J’ai une clé de licence
 core_option: J'utilise le plan de base
 core_option_desc: Gratuit, aucune clé requise
@@ -157,6 +161,7 @@ github: GitHub
 beta: Bêta
 collab_collision: L'élément a été modifié pendant que vous étiez en cours d'édition. Sélectionnez les changements à garder.
 collab_disconnected: Édition collaborative déconnectée
+collab_editing_field: Modification en cours du champ "{field}"
 collab_currently_viewing: En train de consulter
 you: vous
 n_downloads: '{n} Téléchargements'
@@ -178,7 +183,7 @@ keep_setup: Garder la configuration
 cancel_setup: Annuler la configuration
 add_field: Ajouter un champ
 role_name: Nom de rôle
-policy_name: Nom de la Règle
+policy_name: Nom de la règle
 branch: Branche
 leaf: Feuille
 indeterminate: Indéterminé
@@ -196,7 +201,7 @@ requires_value: La valeur est obligatoire
 create_preset: Créer un préréglage
 create_panel: Créer un panneau
 create_role: Créer un rôle
-create_policy: Créer une Règle
+create_policy: Créer une règle
 create_user: Créer un utilisateur
 message: Message
 delete_panel: Supprimer le panneau
@@ -233,14 +238,17 @@ reserved_version_key: 'L''identifiant de version "{key}" est réservé et ne peu
 compare_version: Comparer la version
 save_version: Enregistrer la version
 publish: Publier
+version_create_item_less: Les versions ne peuvent être créées qu'une fois la version brouillon publiée
 apply: Appliquer
 discard: Abandonner
 select_all_differences: Sélectionner toutes les différences
 show_differences_only: Afficher uniquement les différences
+published_updated_notice: L'élément publié a été mis à jour depuis la création de cette version.
 delete_version: Supprimer la version
 delete_version_copy: >-
   Êtes-vous sûr de vouloir supprimer la version "{version}"? Cette action est irréversible.
 auto_save_failed: Échec de l’enregistrement automatique
+auto_save_failed_copy: Gardez cette page ouverte pendant que nous réessayons !
 auto_save_enabled: Sauvegarde automatique activée
 content_edited: Contenu modifié
 reset_bookmark: Réinitialiser le favori
@@ -268,13 +276,18 @@ archive_confirm_count: >-
 reset_system_permissions_to: 'Réinitialiser les autorisations système:'
 reset_system_permissions_copy: Cette action écrasera toutes les autorisations personnalisées que vous avez peut-être appliquées aux collections du système. Êtes-vous sûr ?
 the_following_are_minimum_permissions: Les autorisations minimales suivantes sont automatiquement appliquées lorsque "Accès à l'application" est activé. Vous pouvez accorder des autorisations supplémentaires si nécessaire, mais vous ne pouvez pas réduire les permissions en dessous de ce niveau.
+admin_only_action: Restreint aux administrateurs, indépendamment de la règle configurée.
 app_access_minimum: Autorisation minimale requise pour accéder à l'application
 recommended_defaults: Valeurs par défaut recommandées
 unarchive: Restaurer
 unarchive_confirm: Êtes-vous sûr de vouloir restaurer cet élément ?
 nested_files_folders_will_be_moved: Le contenu du dossier sera déplacé vers le dossier parent.
 delete_folder_dialog:
+  move_content: Monter le contenu d'un niveau
   delete_content: Supprimer tout le contenu
+delete_flow_folder_dialog:
+  move_content: Supprimer ce dossier uniquement
+  delete_content: Supprimer ce dossier et ses sous-dossiers
 validation_errors_notice: 'Les champs suivants contiennent des valeurs invalides:'
 validation_value_is_invalid: La valeur est invalide
 validationError:
@@ -439,7 +452,7 @@ no_collections_found: Aucune collection trouvée.
 new_data_alert: 'Les éléments suivants seront créés dans votre Modèle de données :'
 search_collection: Rechercher une collection...
 search_role: Recherche de Rôle...
-search_policy: Rechercher une Règle...
+search_policy: Rechercher une règle...
 search_field: Champ de recherche...
 new_field: 'Nouveau Champ'
 new_collection: 'Nouvelle Collection'
@@ -1096,10 +1109,12 @@ deployment:
   deployment: Déploiement
   provider:
     settings:
+      delete: Supprimer la configuration
       delete_confirm: Cette action est définitive et ne peut pas être annulée. Êtes-vous sûr de vouloir continuer ?
     vercel:
       name: Vercel
       account_type:
+        label: Type de compte
         team: Équipe
     run:
       currently_deploying: En cours de déploiement...
@@ -1551,6 +1566,9 @@ fields:
     public_registration_email_filter_note: Seules les adresses e-mail correspondant à ce filtre peuvent s'inscrire.
     public_registration_verify_email: Vérifier l'adresse e-mail
     public_registration_verify_email_note: Envoie un e-mail à l'utilisateur qui vient de s'inscrire, lui demandant de cliquer sur un lien de vérification avant de pouvoir se connecter.
+    live_preview: Aperçu en direct
+    preview_base_url: URL de base pour l'aperçu
+    visual_editor_urls: URL pour l'éditeur visuel
     collaborative_editing: Édition collaborative
     collaborative_editing_enabled: Activer l'édition collaborative
     collaborative_editing_note: Les WebSockets sont nécessaires pour que l'édition collaborative puisse fonctionner.
@@ -1618,6 +1636,7 @@ field_options:
     overrides_divider_title: Personnalisations de l'application
   directus_activity:
     login: Identifiant
+    logout: Déconnexion
     create: Créer
     update: Mettre à jour
     delete: Supprimer
@@ -1647,6 +1666,8 @@ field_options:
     preview_divider: Prévisualiser
     content_versioning_divider: Versionnement du contenu
     enable_versioning: Activer la gestion des versions
+    interval_default: 'Par défaut ({minutes} Minutes)'
+    interval_default_seconds: 'Par défaut ({seconds} secondes)'
   directus_files:
     title: Un titre unique...
     description: Une description optionnelle...
@@ -1707,12 +1728,18 @@ live_preview:
   new_window: Ouvrir dans une nouvelle fenêtre
   close_window: Ouvrir en mode écran partagé
   toggle_3d: Alterner 3D
+  iframe_title: Aperçu du site web en direct
   display_options: Options d’affichage
+  exit_full_width: Quitter la pleine largeur
+  open_in_visual_editor: Ouvrir dans l'éditeur visuel
 shares: Partages
 unlimited_usage: Utilisation illimitée
 uses_left: Pas d'utilisation restante | Une utilisation restante | {n} utilisations restantes
 no_shares: Aucun partage pour l'instant
 new_share: Nouveau partage
+show_more: Afficher plus
+show_less: Afficher moins
+retry: Réessayer
 ai:
   input: Texte simple
   unknown: Inconnu
@@ -1766,7 +1793,7 @@ continue_label: Continuer
 continue_as: >-
   {name} est actuellement authentifié. Si vous reconnaissez ce compte, cliquez sur continuer.
 editing_role: 'Rôle {role}'
-editing_policy: 'Police {policy}'
+editing_policy: 'Règle {policy}'
 no_permissions: Aucune Permission
 permission_add_collection: Ajouter une collection
 default_label: Défaut
