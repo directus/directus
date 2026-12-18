@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { omit, snakeCase } from 'lodash-es';
-import { computed, ref, unref, watch } from 'vue';
+import { computed, ref, unref, useId, watch } from 'vue';
 import CustomTranslationsTooltip from './custom-translations-tooltip.vue';
 import VHighlight from '@/components/v-highlight.vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
@@ -154,7 +154,20 @@ defineOptions({ inheritAttrs: false });
 
 const { ariaAttrs, rootAttrs } = useAriaAttrs();
 const formFieldAria = useFormFieldAria();
-const fieldAria = computed(() => ({ ...formFieldAria.value, ...ariaAttrs.value }));
+const fieldAria = computed<Record<string, unknown>>(() => ({ ...formFieldAria.value, ...ariaAttrs.value }));
+const selectedTranslationId = useId();
+
+const selectedTranslationAria = computed(() => {
+	const aria = omit(fieldAria.value, 'aria-required');
+	const fieldLabelId = aria['aria-labelledby'];
+	const fieldLabel = aria['aria-label'];
+
+	// the button references itself, so its name is the field label followed by the translation key
+	if (fieldLabelId) return { ...aria, 'aria-labelledby': `${fieldLabelId} ${selectedTranslationId}` };
+	if (fieldLabel) return { ...aria, 'aria-label': `${fieldLabel} ${localValueWithoutPrefix.value}` };
+
+	return aria;
+});
 </script>
 
 <template>
@@ -176,7 +189,8 @@ const fieldAria = computed(() => ({ ...formFieldAria.value, ...ariaAttrs.value }
 				>
 					<template v-if="hasValidKey" #input>
 						<button
-							v-bind="omit(fieldAria, 'aria-required')"
+							:id="selectedTranslationId"
+							v-bind="selectedTranslationAria"
 							class="selected-translation"
 							:disabled="disabled"
 							@click.stop="setValue(null)"
