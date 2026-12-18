@@ -828,6 +828,7 @@ copy: 复制
 copy_to: 复制到...
 no_other_dashboards_copy: 您还没有任何其他工作台。
 inactive: 非活跃
+inactive_license: 未激活（超出许可限制）
 users: 用户
 roles: 角色
 activity: 操作记录
@@ -1541,7 +1542,6 @@ licensing:
   resolve_acknowledge: 承认
   resolve_submit: 停用选中的条目
   resolve_show_n_more: '显示更多 {count}'
-  resolve_available: 可用
   resolve_section_collections: 数据集合
   resolve_section_seats: 用户席位
   resolve_section_flows: 流程
@@ -1598,7 +1598,6 @@ ai_assistant: AI助手
 ai_disabled_by_env: AI 助理功能已被环境变量禁用。
 ai_allowed_models_default_note: 使用推荐模型，这些模型会随 Directus 新版本的发布而更新。更改此列表将保存您的个人选择。
 mcp_disabled_by_env: MCP 功能已被环境变量禁用。
-mcp_oauth_disabled_by_env: MCP OAuth 被MCP_OOUTH_ENABLED 环境变量禁用。
 mcp_oauth_dcr_disabled_by_env: 动态客户端注册被MCP_OAUTH_DCR_ENABLED 环境变量禁用。
 mcp_oauth_cimd_disabled_by_env: 客户端ID 元数据文档被MCP_OAUTH_CIMD_ENABLED 环境变量禁用。
 mcp_oauth_clients: 'MCP OAuth 客户端'
@@ -1922,11 +1921,6 @@ fields:
       - 允许通过MCP工具删除条目、文件、流程、字段、关系以及模型。<strong>注意：这可能导致数据丢失。</strong>出于安全考虑，默认为禁用。
     mcp_prompts_collection: AI 提示词集合
     mcp_prompts_collection_note: '选择一个集合，用于存储可供 AI 交互使用的<a href="https://directus.com/docs/guides/ai/mcp/prompts" target="_blank">提示词模板</a>。'
-    mcp_system_prompt_divider: 系统提示配置
-    mcp_system_prompt_enabled: 使用系统提示
-    mcp_system_prompt_enabled_note: "使用<a href='https://directus.com/docs/guides/ai/mcp#system-prompt' target='_blank'>默认系统提示词</a>来指导大型语言模型LLM的行为。禁用后可以移除或使用下方您自己的提示词覆盖。"
-    mcp_system_prompt: 自定义系统提示
-    mcp_system_prompt_note: '自定义系统提示替换默认值。留空则使用默认值(如果已启用)。'
     mcp_oauth_enabled: 'OAuth 已启用'
     mcp_oauth_enabled_note: '允许 MCP 客户端通过 OAuth 2.1 验证'
     mcp_oauth_dcr_enabled: '动态客户端注册'

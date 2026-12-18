@@ -1503,10 +1503,6 @@ fields:
     mcp_allow_deletes_note:
       - Puede provocar pérdida de datos.</strong> Desactivado de forma predeterminada por seguridad.'
     mcp_prompts_collection: Colección de prompts de IA
-    mcp_system_prompt_divider: Configuración del prompt del sistema
-    mcp_system_prompt_enabled: Usar prompt del sistema
-    mcp_system_prompt: Prompt de sistema personalizado
-    mcp_system_prompt_note: 'Prompt de sistema personalizado para reemplazar el predeterminado. Déjalo vacío para usar el predeterminado (si está habilitado arriba).'
     ai_header_name: Cabecera
   directus_shares:
     name: Nombre

@@ -1022,7 +1022,6 @@ licensing:
   resolve_title_no_resolution: Lisens inaktiv
   resolve_continue: Fortsett
   resolve_show_n_more: 'Vis {count} flere'
-  resolve_available: Tilgjengelig
   resolve_sso_admin_email: E-postadresse
   resolve_sso_admin_password: Passord
   resolve_sso_admin_password_placeholder: Angi et passord...

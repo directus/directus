@@ -1439,10 +1439,6 @@ fields:
     mcp_allow_deletes_note:
       - <strong>データが失われる可能性があります。</strong>安全のため、デフォルトでは無効になっています。
     mcp_prompts_collection: AI プロンプトコレクション
-    mcp_system_prompt_divider: システムプロンプト設定
-    mcp_system_prompt_enabled: システムプロンプトを使用
-    mcp_system_prompt: カスタムシステムプロンプト
-    mcp_system_prompt_note: 'デフォルトを置き換えるカスタムシステムプロンプトです。デフォルトを使用する場合は（上記で有効にしている場合）、空のままにしてください。'
     ai_system_prompt: AI システムプロンプト
     ai_system_prompt_note: 'AI アシスタントとの対話における LLM の動作を規定するカスタムシステムプロンプトです。デフォルトを使用する場合は、空のままにしてください。'
     ai_openai_api_key: OpenAI API キー
