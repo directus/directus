@@ -1,8 +1,10 @@
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { createTestingPinia } from '@pinia/testing';
 import { flushPromises, mount } from '@vue/test-utils';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import type { DirectiveBinding, ObjectDirective } from 'vue';
 import VIcon from './v-icon.vue';
+import Tooltip, { FALLBACK_LABEL_ATTRIBUTE } from '@/directives/tooltip';
 
 test('Mount component', () => {
 	expect(VIcon).toBeTruthy();
@@ -263,3 +265,57 @@ test.each(['lorem ipsum', '<details open ontoggle=alert(1)>', 'not_an_icon'])(
 		expect(wrapper.text()).toBe('');
 	},
 );
+
+describe('accessible name', () => {
+	const global = { plugins: [createTestingPinia({ createSpy: vi.fn })] };
+
+	test('hides the glyph from the accessibility tree', () => {
+		const wrapper = mount(VIcon, { props: { name: 'close' }, global });
+
+		expect(wrapper.find('i').attributes('aria-hidden')).toBe('true');
+	});
+
+	test('does not name an icon that is not clickable', () => {
+		const wrapper = mount(VIcon, { props: { name: 'more_vert' }, global });
+
+		expect(wrapper.attributes('aria-label')).toBeUndefined();
+		expect(wrapper.attributes(FALLBACK_LABEL_ATTRIBUTE)).toBeUndefined();
+	});
+
+	test('falls back to the icon name for a clickable icon', () => {
+		const wrapper = mount(VIcon, { props: { name: 'more_vert', clickable: true }, global });
+
+		expect(wrapper.attributes('aria-label')).toBe('more vert');
+		expect(wrapper.attributes(FALLBACK_LABEL_ATTRIBUTE)).toBe('');
+	});
+
+	test('keeps the aria-label it is given', () => {
+		const wrapper = mount(VIcon, {
+			props: { name: 'more_vert', clickable: true },
+			attrs: { 'aria-label': 'Field options' },
+			global,
+		});
+
+		expect(wrapper.attributes('aria-label')).toBe('Field options');
+		expect(wrapper.attributes(FALLBACK_LABEL_ATTRIBUTE)).toBeUndefined();
+	});
+
+	test('takes its name from a tooltip', () => {
+		const wrapper = mount(VIcon, {
+			props: { name: 'more_vert', clickable: true },
+			global,
+		});
+
+		const element = wrapper.element as HTMLElement;
+		const directive = Tooltip as ObjectDirective<HTMLElement>;
+		directive.beforeMount!(element, { value: 'Field options', modifiers: {} } as DirectiveBinding, null!, null);
+
+		expect(element.getAttribute('aria-label')).toBe('Field options');
+		expect(element.hasAttribute(FALLBACK_LABEL_ATTRIBUTE)).toBe(false);
+
+		directive.unmounted!(element, { modifiers: {} } as DirectiveBinding, null!, null);
+
+		expect(element.getAttribute('aria-label')).toBe('more vert');
+		expect(element.hasAttribute(FALLBACK_LABEL_ATTRIBUTE)).toBe(true);
+	});
+});

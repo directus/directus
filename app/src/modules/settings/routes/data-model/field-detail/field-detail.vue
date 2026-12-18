@@ -124,7 +124,14 @@ async function save() {
 					<VIcon name="search" outline />
 				</template>
 				<template #append>
-					<VIcon v-if="search" clickable class="clear" name="close" @click.stop="search = null" />
+					<VIcon
+						v-if="search"
+						clickable
+						class="clear"
+						name="close"
+						:aria-label="$t('clear_value')"
+						@click.stop="search = null"
+					/>
 				</template>
 			</VInput>
 		</template>

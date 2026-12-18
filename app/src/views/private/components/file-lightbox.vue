@@ -27,7 +27,7 @@ const internalModelValue = useSync(props, 'modelValue', emit);
 
 		<FilePreview :file="file" :src="src" :preset="null" in-modal @click="internalModelValue = false" />
 
-		<VButton class="close" icon small @click="internalModelValue = false">
+		<VButton class="close" icon small :aria-label="$t('aria.close')" @click="internalModelValue = false">
 			<VIcon name="close" />
 		</VButton>
 	</VDialog>

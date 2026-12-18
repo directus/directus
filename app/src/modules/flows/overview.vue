@@ -637,7 +637,13 @@ function onFlowDrawerCompletion(id: string) {
 				<template #item-append="{ item }">
 					<VMenu placement="left-start" show-arrow>
 						<template #activator="{ toggle }">
-							<VIcon name="more_vert" class="ctx-toggle" clickable @click="toggle" />
+							<VIcon
+								name="more_vert"
+								class="ctx-toggle"
+								clickable
+								:aria-label="$t('aria.more_options')"
+								@click="toggle"
+							/>
 						</template>
 
 						<VList>

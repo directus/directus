@@ -90,6 +90,7 @@ const customIcon = computed(() => {
 				class="radio-icon"
 				:disabled="disabled"
 				clickable
+				:aria-label="$t('aria.select_custom_value')"
 				@click="otherValue ? $emit('input', otherValue) : ($refs.customInput as HTMLInputElement).focus()"
 			/>
 			<input

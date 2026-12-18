@@ -23,6 +23,7 @@ const { isCopySupported, copyToClipboard } = useClipboard();
 					small
 					clickable
 					class="clipboard-icon"
+					:aria-label="$t('copy_id')"
 					@click="copyToClipboard(policy.id)"
 				/>
 			</div>

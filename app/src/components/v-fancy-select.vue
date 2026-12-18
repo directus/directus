@@ -83,6 +83,7 @@ function toggle(item: Record<string, any>) {
 					<VIcon
 						v-if="modelValue === item[itemValue] && disabled === false"
 						name="cancel"
+						:aria-label="$t('deselect')"
 						clickable
 						@click.stop="toggle(item)"
 					/>

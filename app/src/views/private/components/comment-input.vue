@@ -328,7 +328,7 @@ function pressedEnter() {
 		</VMenu>
 
 		<div class="buttons">
-			<VButton x-small secondary icon class="mention" @click="insertAt">
+			<VButton x-small secondary icon class="mention" :aria-label="$t('aria.mention_user')" @click="insertAt">
 				<VIcon name="alternate_email" />
 			</VButton>
 

@@ -332,6 +332,7 @@ function useURLImport() {
 			<template #actions>
 				<PrivateViewHeaderBarActionButton
 					icon="download"
+					:tooltip="$t('download')"
 					:href="getAssetUrl(file.id, { isDownload: true })"
 					:download="file.filename_download"
 					variant="ghost"

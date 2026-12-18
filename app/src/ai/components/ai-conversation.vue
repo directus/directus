@@ -141,7 +141,14 @@ function scrollToBottom(behavior: ScrollBehavior = 'smooth') {
 
 		<div v-if="hasProviders" class="input-container">
 			<div v-show="showScrollButton" class="scroll-to-bottom-container">
-				<VButton icon secondary x-small class="scroll-to-bottom-btn" @click="scrollToBottom('smooth')">
+				<VButton
+					icon
+					secondary
+					x-small
+					class="scroll-to-bottom-btn"
+					:aria-label="$t('aria.scroll_to_bottom')"
+					@click="scrollToBottom('smooth')"
+				>
 					<VIcon small name="arrow_downward" />
 				</VButton>
 			</div>

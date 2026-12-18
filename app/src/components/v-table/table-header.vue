@@ -232,7 +232,7 @@ function toggleManualSort() {
 					<VMenu v-if="hasHeaderContextMenuSlot" show-arrow placement="bottom-start">
 						<template #activator="{ toggle }">
 							<div class="content reorder-handle">
-								<button class="header-btn" type="button" @click="toggle">
+								<button class="header-btn" type="button" :aria-label="header.text" @click="toggle">
 									<span class="name">
 										<span v-if="header.description" v-tooltip="header.description" class="description-dot"></span>
 										<slot :name="`header.${header.value}`" :header="header">
