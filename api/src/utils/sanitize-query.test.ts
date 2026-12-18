@@ -237,12 +237,41 @@ describe('filter', () => {
 		expect(sanitizedQuery.filter).toEqual({ field_a: { _eq: 'test' } });
 	});
 
-	test('should throw error on invalid filter', async () => {
+	test('should throw error on a field without a filter', async () => {
 		const filter = { field_a: null };
 
 		await expect(async () => await sanitizeQuery({ filter }, null as any)).rejects.toThrowError(
-			'Invalid query. Invalid filter object.',
+			`Invalid query. The filter for "field_a" can't be empty. Use "_null" instead.`,
 		);
+	});
+
+	test('should refuse a logical operator holding something other than filters', async () => {
+		await expect(sanitizeQuery({ filter: { _or: [null] } }, null as any)).rejects.toThrowError(
+			'"_or" has to be an array of filters',
+		);
+	});
+
+	test('should parse GeoJSON passed as a string and refuse invalid GeoJSON', async () => {
+		const point = { type: 'Point', coordinates: [1, 2] };
+
+		const sanitizedQuery = await sanitizeQuery(
+			{ filter: { location: { _intersects: JSON.stringify(point) } } },
+			null as any,
+		);
+
+		expect(sanitizedQuery.filter).toEqual({ location: { _intersects: point } });
+
+		await expect(
+			sanitizeQuery({ filter: { location: { _intersects: '{ not json' } } }, null as any),
+		).rejects.toThrowError('"_intersects" has to be a valid GeoJSON object');
+	});
+
+	test('should let an error while fetching dynamic variables through', async () => {
+		vi.mocked(fetchDynamicVariableData).mockRejectedValue(new Error('connection lost'));
+
+		const filter = { owner: { _eq: '$CURRENT_USER.id' } };
+
+		await expect(sanitizeQuery({ filter }, null as any, {} as any)).rejects.toThrowError('connection lost');
 	});
 
 	test('should parse as json when it is a string', async () => {
@@ -295,6 +324,71 @@ describe('filter', () => {
 		await sanitizeQuery({ filter }, null as any, {} as any);
 
 		expect(fetchDynamicVariableData).toHaveBeenCalledOnce();
+	});
+
+	test('should validate the filter with its specific reason', async () => {
+		await expect(sanitizeQuery({ filter: { title: { _eq: '' } } }, null as any)).rejects.toThrowError(
+			`You can't filter for an empty string in "_eq"`,
+		);
+
+		await expect(sanitizeQuery({ filter: { _and: { title: { _eq: 'a' } } } }, null as any)).rejects.toThrowError(
+			'"_and" has to be an array of filters',
+		);
+
+		await expect(sanitizeQuery({ filter: { data: { _json: 'x' } } }, null as any)).rejects.toThrowError(
+			'"_json" filter value must be an object',
+		);
+	});
+
+	test('should treat {} as no filter, also in deep', async () => {
+		const sanitizedQuery = await sanitizeQuery({ filter: {}, deep: { author: { _filter: {} } } }, null as any);
+
+		expect(sanitizedQuery.filter).toEqual({});
+		expect(sanitizedQuery.deep).toEqual({ author: { _filter: {} } });
+	});
+
+	test('should refuse an empty group inside the filter', async () => {
+		await expect(sanitizeQuery({ filter: { _and: [{ _and: [] }] } }, null as any)).rejects.toThrowError(
+			`"_and" can't be empty`,
+		);
+	});
+
+	test('should validate a deep filter', async () => {
+		const deep = { author: { _filter: { name: { _eq: '' } } } };
+
+		await expect(sanitizeQuery({ deep }, null as any)).rejects.toThrowError(
+			`You can't filter for an empty string in "_eq"`,
+		);
+	});
+
+	test('should coerce query string values before validating them', async () => {
+		const sanitizedQuery = await sanitizeQuery({ filter: { archived_at: { _null: 'true' } } }, null as any);
+
+		expect(sanitizedQuery.filter).toEqual({ archived_at: { _null: true } });
+	});
+
+	test('should repair a list before validating it', async () => {
+		const sanitizedQuery = await sanitizeQuery({ filter: { id: { _in: { 0: 1, 1: 2 } } } }, null as any);
+
+		expect(sanitizedQuery.filter).toEqual({ id: { _in: [1, 2] } });
+	});
+
+	test('should accept a dynamic variable where a boolean is expected', async () => {
+		vi.mocked(fetchDynamicVariableData).mockResolvedValue({ $CURRENT_USER: { flag: true } });
+
+		const filter = { archived_at: { _null: '$CURRENT_USER.flag' } };
+		const sanitizedQuery = await sanitizeQuery({ filter }, null as any, {} as any);
+
+		expect(sanitizedQuery.filter).toEqual({ archived_at: { _null: true } });
+	});
+
+	test('should not coerce the values of dynamic variables', async () => {
+		vi.mocked(fetchDynamicVariableData).mockResolvedValue({ $CURRENT_USER: { nickname: 'null' } });
+
+		const filter = { title: { _eq: '$CURRENT_USER.nickname' } };
+		const sanitizedQuery = await sanitizeQuery({ filter }, null as any, {} as any);
+
+		expect(sanitizedQuery.filter).toEqual({ title: { _eq: 'null' } });
 	});
 });
 

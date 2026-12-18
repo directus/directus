@@ -472,7 +472,7 @@ const customFilter = computed(() => {
 
 	if (!isEmpty(customFilter)) filter._and.push(customFilter);
 
-	if (!relationInfo.value || props.allowDuplicates) return filter;
+	if (!relationInfo.value || props.allowDuplicates) return filter._and.length > 0 ? filter : undefined;
 
 	const reverseRelation = `$FOLLOW(${relationInfo.value.junctionCollection.collection},${relationInfo.value.junctionField.field})`;
 
@@ -496,7 +496,7 @@ const customFilter = computed(() => {
 
 	if (props.primaryKey !== '+') filter._and.push(selectFilter);
 
-	return filter;
+	return filter._and.length > 0 ? filter : undefined;
 });
 
 function getLinkForItem(item: DisplayItem) {

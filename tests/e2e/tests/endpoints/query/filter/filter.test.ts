@@ -314,23 +314,21 @@ test(`_some and _none on an o2a relation`, async () => {
 	expect(await readTexts('_none')).toEqual([`${marker}-free`]);
 });
 
-test(`_some inside an _or holding {} matches every item`, async () => {
+test(`refuses an _or holding {} in a user filter`, async () => {
 	const marker = 'filter-some-or-empty';
 
-	await api.request(createItem(collections.articles, { title: `${marker}-a`, links: [{ link: `${marker}-a` }] }));
-	await api.request(createItem(collections.articles, { title: `${marker}-b` }));
-
-	const result = await api.request(
-		readItems(collections.articles, {
-			filter: {
-				title: { _starts_with: marker },
-				_or: [{}, { links: { _some: { link: { _eq: `${marker}-none` } } } }],
-			},
-			sort: ['title'],
-		} as any),
-	);
-
-	expect(result.map((item) => item.title)).toEqual([`${marker}-a`, `${marker}-b`]);
+	await expect(
+		api.request(
+			readItems(collections.articles, {
+				filter: {
+					title: { _starts_with: marker },
+					_or: [{}, { links: { _some: { link: { _eq: `${marker}-none` } } } }],
+				},
+			} as any),
+		),
+	).rejects.toMatchObject({
+		errors: [{ message: `Invalid query. "_or" can't hold an empty filter.` }],
+	});
 });
 
 test(`_some next to a filter and a sort on the same relation`, async () => {

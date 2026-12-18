@@ -8,6 +8,15 @@ export function mergeFilters(
 	if (!filterA) return filterB;
 	if (!filterB) return filterA;
 
+	// `{}` matches every item, and an `_and`/`_or` holding it is refused by the API
+	const isEmptyA = Object.keys(filterA).length === 0;
+	const isEmptyB = Object.keys(filterB).length === 0;
+
+	if (isEmptyA || isEmptyB) {
+		if (strategy === 'or') return {};
+		return isEmptyA ? filterB : filterA;
+	}
+
 	return {
 		[`_${strategy}`]: [filterA, filterB],
 	} as LogicalFilterAND | LogicalFilterOR;

@@ -316,7 +316,7 @@ const customFilter = computed(() => {
 		filter._and.push(mimeTypeFilter.value);
 	}
 
-	return filter;
+	return filter._and.length > 0 ? filter : undefined;
 });
 
 const allowDrag = computed(
