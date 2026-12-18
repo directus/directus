@@ -277,7 +277,13 @@ Accepted gap: `generateJoi` checks a payload or an item, not the database, so it
 the nested object the payload or item carries, and `_some`/`_none`, Implicit Some and `_some` after an m2o don't apply.
 Validation rules keep `shiftLogicalOperatorsUp`, as `generateJoi` reads a single key per level.
 
-## Phase 6: Tests and release notes
+## Phase 6: Tests and release notes ✅
+
+Done. The unit tests were added with each phase. The e2e tests in `tests/endpoints/query/filter/filter.test.ts` cover
+negated operators with NULL, `_some`/`_none` after an m2o (including an item without one), the Tic/Tac/Toe case,
+operators directly on an o2m field, a2o scope inside `_some` and validation of `deep._filter`. They pass on SQLite,
+Postgres and MySQL, together with the `_json` and primitive operator e2e tests. `$FOLLOW` on an a2o waits for Phase 3
+step 4.
 
 - Unit tests for `normalizeFilter`: one test per README example, input → output exactly as written.
 - `resolveFilter` tests for the new placements and refusals.
