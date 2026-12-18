@@ -1,12 +1,11 @@
 import { REGEX_BETWEEN_PARENS } from '@directus/constants';
 import type { Query } from '@directus/types';
-import { parseFilterFunctionPath } from '@directus/utils';
+import { getRelation, parseFilterFunctionPath } from '@directus/utils';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
-import { findRelation } from '../utils/find-relation.js';
 
 /**
  * A requested field key, classified by what it reads. A column's `name` is its key with the alias resolved, `field` the
@@ -96,6 +95,6 @@ function splitScope(key: string): { root: string; scope: string | null } {
 }
 
 function isO2MField(ctx: BuildContext, collection: string, field: string): boolean {
-	const relation = findRelation(ctx.schema, collection, field);
+	const relation = getRelation(ctx.schema.relations, collection, field);
 	return !!relation && relation.related_collection === collection && relation.meta?.one_field === field;
 }

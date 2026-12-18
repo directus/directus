@@ -1,6 +1,6 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldOverview, Relation } from '@directus/types';
-import { getFunctionsForType, getRelationInfo, isImplicitRelation } from '@directus/utils';
+import { getFunctionsForType, getRelation, getRelationInfo, isImplicitRelation } from '@directus/utils';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
@@ -8,7 +8,6 @@ import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
 import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
-import { findRelation } from '../utils/find-relation.js';
 import { assertCasesResolve, getGuardedByAll, resolveCases, type ResolvedCase } from './resolve-cases.js';
 
 /**
@@ -220,7 +219,7 @@ type UnkeyedHop = ResolvedHop extends infer Hop
  * throws.
  */
 function followRelation(ctx: BuildContext, collection: string, field: string, scope?: string): UnkeyedHop | null {
-	const knownRelation = findRelation(ctx.schema, collection, field);
+	const knownRelation = getRelation(ctx.schema.relations, collection, field);
 	if (!knownRelation) return null;
 
 	const { relation, relationType } = getRelationInfo([knownRelation], collection, field);

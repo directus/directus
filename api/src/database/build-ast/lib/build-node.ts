@@ -1,6 +1,6 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldOverview, Query, Relation } from '@directus/types';
-import { getRelationInfo, isCollectionActive } from '@directus/utils';
+import { getRelation, getRelationInfo, isCollectionActive } from '@directus/utils';
 import { isEmpty, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
@@ -11,7 +11,6 @@ import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
 import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
-import { findRelation } from '../utils/find-relation.js';
 import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { isRelationTraversable } from '../utils/is-relation-traversable.js';
 import { childQuery } from './child-query.js';
@@ -295,7 +294,7 @@ interface BuildRelationFieldOptions extends Pick<BuildNodeInput, 'collection' | 
 function buildRelationField(options: BuildRelationFieldOptions, ctx: BuildContext): RelationField | null {
 	const { collection, query, nodePath, fieldKey, nestedPaths } = options;
 	const fieldName = query.alias && fieldKey in query.alias ? query.alias[fieldKey]! : fieldKey;
-	const relation = findRelation(ctx.schema, collection, fieldName);
+	const relation = getRelation(ctx.schema.relations, collection, fieldName);
 
 	const { relationType, oppositeCollection } = relation
 		? getRelationInfo([relation], collection, fieldName)
@@ -494,7 +493,7 @@ function expandWildcards(
 	const traversedRelations = new Set<string>();
 
 	for (const field of allowedFields) {
-		const relation = findRelation(ctx.schema, collection, field);
+		const relation = getRelation(ctx.schema.relations, collection, field);
 
 		if (!relation) {
 			readableFields.push(field);
