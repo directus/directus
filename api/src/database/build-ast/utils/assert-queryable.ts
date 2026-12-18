@@ -2,7 +2,6 @@ import { CollectionInactiveError } from '@directus/errors';
 import { isCollectionActive } from '@directus/utils';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import type { BuildContext } from '../build-ast.js';
-import { getAllowedFields } from './get-allowed-fields.js';
 
 export interface AssertQueryableOptions {
 	/** The collection to check */
@@ -20,8 +19,9 @@ export interface AssertQueryableOptions {
  */
 export function assertQueryable({ collection, field, nodePath }: AssertQueryableOptions, ctx: BuildContext): void {
 	const collectionOverview = ctx.schema.collections[collection];
+	const collectionRules = ctx.rules?.read.get(collection);
 
-	if (!collectionOverview || (ctx.rules && !ctx.rules.read.has(collection))) {
+	if (!collectionOverview || (ctx.rules && !collectionRules)) {
 		throw createCollectionForbiddenError(nodePath, collection);
 	}
 
@@ -31,9 +31,9 @@ export function assertQueryable({ collection, field, nodePath }: AssertQueryable
 
 	if (field === undefined) return;
 
-	const allowed = getAllowedFields(ctx, collection);
+	const allowedFields = collectionRules ? collectionRules.allowedFields : null;
 
-	if (!collectionOverview.fields[field] || (allowed && !allowed.has('*') && !allowed.has(field))) {
+	if (!collectionOverview.fields[field] || (allowedFields && !allowedFields.has(field))) {
 		throw createFieldsForbiddenError(nodePath, collection, [field]);
 	}
 }

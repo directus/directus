@@ -1,6 +1,7 @@
 import { SchemaBuilder } from '@directus/schema-builder';
 import type { Permission } from '@directus/types';
 import type { Rules } from '../permissions/modules/fetch-rules/fetch-rules.js';
+import { hasItemPermissions } from '../permissions/utils/has-item-permissions.js';
 
 /** Schema shared by the read path tests: build, plan, render and execute */
 export const schema = new SchemaBuilder()
@@ -92,9 +93,12 @@ schema.collections['places']!.fields['location']!.type = 'geometry.Point';
 schema.collections['kinds']!.fields['geometry']!.type = 'geometry.Point';
 schema.collections['kinds']!.fields['unknown']!.type = 'unknown';
 
-/** Builds read rules from permission rows, filling in defaults and grouping by collection in order */
+/** Builds read rules from permission rows the way `fetchRules` does, filling in defaults */
 export function rulesFrom(rows: Partial<Permission>[]): Rules<'read'> {
-	const read = new Map<string, Permission[]>();
+	const read = new Map<
+		string,
+		{ permissions: Permission[]; allowedFields: Set<string> | null; unconditionalFields: Set<string> | null }
+	>();
 
 	rows.forEach((row, index) => {
 		const permission: Permission = {
@@ -109,12 +113,35 @@ export function rulesFrom(rows: Partial<Permission>[]): Rules<'read'> {
 			...row,
 		};
 
-		const collectionRules = read.get(permission.collection);
+		let collectionRules = read.get(permission.collection);
 
-		if (collectionRules) {
-			collectionRules.push(permission);
-		} else {
-			read.set(permission.collection, [permission]);
+		if (!collectionRules) {
+			collectionRules = { permissions: [], allowedFields: new Set(), unconditionalFields: new Set() };
+			read.set(permission.collection, collectionRules);
+		}
+
+		const fields = permission.fields ?? [];
+		const isUnconditional = !hasItemPermissions(permission);
+
+		collectionRules.permissions.push(permission);
+
+		// `null` stands for every field, from the first `*` on
+		if (fields.includes('*')) {
+			collectionRules.allowedFields = null;
+
+			if (isUnconditional) {
+				collectionRules.unconditionalFields = null;
+			}
+
+			return;
+		}
+
+		for (const field of fields) {
+			collectionRules.allowedFields?.add(field);
+
+			if (isUnconditional) {
+				collectionRules.unconditionalFields?.add(field);
+			}
 		}
 	});
 

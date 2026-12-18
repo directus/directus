@@ -1,7 +1,6 @@
 import type { Accountability, PermissionsAction, PrimaryKey } from '@directus/types';
 import { toBoolean } from '@directus/utils';
 import { buildFlagsNode } from '../../../../database/build-ast/build-flags-node.js';
-import { getAllowedFields } from '../../../../database/build-ast/utils/get-allowed-fields.js';
 import { planRead } from '../../../../database/plan-read/plan-read.js';
 import { renderStatement } from '../../../../database/render-read/render-statement.js';
 import type { Context } from '../../../types.js';
@@ -82,11 +81,14 @@ export async function validateItemAccess(
 
 	if (options.returnAllowedRootFields) {
 		const schemaFields = Object.keys(collectionInfo.fields);
-		const allowedFields = getAllowedFields(ctx, options.collection);
+		const collectionRules = ctx.rules?.read.get(options.collection);
+		const allowedFields = collectionRules ? collectionRules.allowedFields : null;
 
-		permissionedFields = !allowedFields || allowedFields.has('*') ? schemaFields : [...allowedFields];
+		permissionedFields = allowedFields
+			? [...allowedFields].filter((field) => field in collectionInfo.fields)
+			: schemaFields;
 
-		hasItemRules = (ctx.rules?.read.get(options.collection) ?? []).some(
+		hasItemRules = (collectionRules?.permissions ?? []).some(
 			(permission) => permission.permissions && Object.keys(permission.permissions).length > 0,
 		);
 

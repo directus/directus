@@ -3,7 +3,6 @@ import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
 import { parseJsonFunction } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
-import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { isRelationTraversable } from '../utils/is-relation-traversable.js';
 import type { BuildNodeInput } from './build-node.js';
 
@@ -20,12 +19,10 @@ export function expandWildcards(
 ): string[] {
 	const { collection, query, parent } = options;
 	const fieldsInCollection = Object.keys(ctx.schema.collections[collection]!.fields);
-	const allowed = getAllowedFields(ctx, collection);
+	const allowed = ctx.rules && ctx.rules.read.get(collection)!.allowedFields;
 
 	const allowedFields =
-		allowed === null || allowed.has('*')
-			? fieldsInCollection
-			: fieldsInCollection.filter((field) => allowed.has(field));
+		allowed === null ? fieldsInCollection : fieldsInCollection.filter((field) => allowed.has(field));
 
 	if (allowedFields.length === 0) return [];
 

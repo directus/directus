@@ -6,7 +6,6 @@ import type { ASTNode, ResolvedColumn } from './lib/build-node.js';
 import { resolveFilter } from './lib/resolve-filter.js';
 import { resolveNodeCases } from './lib/resolve-node-cases.js';
 import { assertQueryable } from './utils/assert-queryable.js';
-import { getAllowedFields } from './utils/get-allowed-fields.js';
 
 /**
  * Builds the root node for `validateItemAccess`. Every field, o2m aliases included, is selected as a plain column and
@@ -27,8 +26,8 @@ export function buildFlagsNode(
 	const missing = fields.filter((field) => !collectionOverview.fields[field]);
 	if (missing.length > 0) throw createFieldsForbiddenError('', collection, missing);
 
-	const allowed = getAllowedFields(ctx, collection);
-	const forbidden = !allowed || allowed.has('*') ? [] : fields.filter((field) => !allowed.has(field));
+	const allowedFields = ctx.rules && ctx.rules.read.get(collection)!.allowedFields;
+	const forbidden = allowedFields ? fields.filter((field) => !allowedFields.has(field)) : [];
 	if (forbidden.length > 0) throw createFieldsForbiddenError('', collection, forbidden);
 
 	// The primary key is injected after the fields when they don't include it

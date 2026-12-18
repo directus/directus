@@ -2,7 +2,6 @@ import { NUMERIC_TYPES } from '@directus/constants';
 import type { FieldOverview } from '@directus/types';
 import { isIn, isValidUuid, parseNumericString } from '@directus/utils';
 import type { BuildContext } from '../build-ast.js';
-import { getAllowedFields } from '../utils/get-allowed-fields.js';
 import { assertCaseResolves, getGuardedBy, resolveCases, type ResolvedCase } from './resolve-cases.js';
 
 export interface ResolvedSearch {
@@ -29,14 +28,14 @@ export function resolveSearch(ctx: BuildContext, collection: string, query: stri
 	const access = ctx.rules ? resolveCases(ctx, collection, []) : null;
 	const cases = access?.cases ?? [];
 
-	const allowed = getAllowedFields(ctx, collection);
+	const allowedFields = ctx.rules && ctx.rules.read.get(collection)!.allowedFields;
 	const isNumeric = parseNumericString(query) !== null;
 	const isUuid = isValidUuid(query);
 	const fields: ResolvedSearch['fields'] = [];
 
 	for (const info of Object.values(ctx.schema.collections[collection]!.fields)) {
 		if (info.searchable === false || info.special.includes('conceal')) continue;
-		if (allowed && !allowed.has('*') && !allowed.has(info.field)) continue;
+		if (allowedFields && !allowedFields.has(info.field)) continue;
 
 		const matchable =
 			info.type === 'string' ||

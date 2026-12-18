@@ -3,7 +3,6 @@ import type { Filter, Permission } from '@directus/types';
 import hash from 'object-hash';
 import { useLogger } from '../../../logger/index.js';
 import { createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
-import { hasItemPermissions } from '../../../permissions/utils/has-item-permissions.js';
 import type { BuildContext } from '../build-ast.js';
 import { type ResolvedFilter, resolveFilter } from './resolve-filter.js';
 import { getPathFields, type ResolvedPath } from './resolve-path.js';
@@ -22,8 +21,8 @@ export interface Access {
 	cases: ResolvedCase[];
 	/** Indexes into `cases` by field, `*` included */
 	caseMap: Record<string, number[]>;
-	/** Fields from permission rows that allow every item */
-	unconditional: ReadonlySet<string>;
+	/** Fields a permission row without an item rule allows; `null` when one allows `*` */
+	unconditionalFields: ReadonlySet<string> | null;
 }
 
 interface DedupedRule {
@@ -32,15 +31,12 @@ interface DedupedRule {
 	permission: Permission;
 }
 
-interface CollectionRules {
-	deduped: DedupedRule[];
-	unconditional: ReadonlySet<string>;
-}
+const NO_FIELDS: ReadonlySet<string> = new Set();
 
 /** Per build: each collection's deduplicated rules and how each one resolved */
 const cache = new WeakMap<
 	BuildContext,
-	{ collections: Map<string, CollectionRules>; cases: Map<Filter, ResolvedCase> }
+	{ collections: Map<string, DedupedRule[]>; cases: Map<Filter, ResolvedCase> }
 >();
 
 /**
@@ -48,11 +44,13 @@ const cache = new WeakMap<
  * that doesn't resolve keeps its error, so the caller can fail or keep it.
  */
 export function resolveCases(ctx: BuildContext, collection: string, requestedKeys: string[]): Access {
-	const { deduped, unconditional } = getCollectionRules(ctx, collection);
+	const collectionRules = ctx.rules?.read.get(collection);
+	// Without permission rows, no field is unconditional
+	const unconditionalFields = collectionRules ? collectionRules.unconditionalFields : NO_FIELDS;
 	const cases: ResolvedCase[] = [];
 	const caseMap: Record<string, number[]> = {};
 
-	for (const { rule, fields, permission } of deduped) {
+	for (const { rule, fields, permission } of getDedupedRules(ctx, collection)) {
 		// A rule that allows none of the requested fields can't change the result
 		if (requestedKeys.length > 0 && !fields.has('*') && !requestedKeys.some((key) => fields.has(key))) continue;
 
@@ -63,7 +61,7 @@ export function resolveCases(ctx: BuildContext, collection: string, requestedKey
 		cases.push(resolveCase(ctx, collection, rule, permission));
 	}
 
-	return { cases, caseMap, unconditional };
+	return { cases, caseMap, unconditionalFields };
 }
 
 /**
@@ -71,14 +69,14 @@ export function resolveCases(ctx: BuildContext, collection: string, requestedKey
  * query needs no CASE WHEN.
  */
 export function getGuardedBy(access: Access, collection: string, field: string): number[] {
-	const { caseMap, unconditional } = access;
+	const { caseMap, unconditionalFields } = access;
 
 	// The field checks only let through fields that some rule allows
 	if (!caseMap['*'] && !caseMap[field]) {
 		throw new Error(`Cannot extract access permissions for field "${field}" in collection "${collection}"`);
 	}
 
-	if (unconditional.has('*') || unconditional.has(field)) return [];
+	if (!unconditionalFields || unconditionalFields.has(field)) return [];
 
 	return [...(caseMap['*'] ?? []), ...(caseMap[field] ?? [])];
 }
@@ -87,12 +85,12 @@ export function getGuardedBy(access: Access, collection: string, field: string):
  * Indexes of the cases that grant every one of the fields, `[]` when every readable row may read them all, or `null`
  * when no case grants them all.
  */
-export function getGuardedByAll({ caseMap, unconditional }: Access, fields: string[]): number[] | null {
+export function getGuardedByAll({ caseMap, unconditionalFields }: Access, fields: string[]): number[] | null {
 	// `null` while every row may read the fields so far
 	let granting: number[] | null = null;
 
 	for (const field of fields) {
-		if (unconditional.has('*') || unconditional.has(field)) continue;
+		if (!unconditionalFields || unconditionalFields.has(field)) continue;
 
 		const guardedBy = [...(caseMap['*'] ?? []), ...(caseMap[field] ?? [])];
 
@@ -139,11 +137,15 @@ export function assertCaseResolves(collection: string, resolvedCase: ResolvedCas
 export function isAllowedOnAllItems(ctx: BuildContext, collection: string, field: string): boolean {
 	if (!ctx.rules) return true;
 
-	const { deduped, unconditional } = getCollectionRules(ctx, collection);
+	const collectionRules = ctx.rules.read.get(collection);
 
-	if (unconditional.has('*') || unconditional.has(field)) return true;
+	if (!collectionRules) return false;
 
-	const granting = deduped.filter(({ fields }) => fields.size > 0);
+	const { unconditionalFields } = collectionRules;
+
+	if (!unconditionalFields || unconditionalFields.has(field)) return true;
+
+	const granting = getDedupedRules(ctx, collection).filter(({ fields }) => fields.size > 0);
 
 	return granting.length > 0 && granting.every(({ fields }) => fields.has('*') || fields.has(field));
 }
@@ -165,7 +167,8 @@ export function assertAllowedOnAllItems(
 	}
 }
 
-function getCollectionRules(ctx: BuildContext, collection: string): CollectionRules {
+/** A collection's permission rows, one per distinct item rule, each with the fields of every row that has it */
+function getDedupedRules(ctx: BuildContext, collection: string): DedupedRule[] {
 	let state = cache.get(ctx);
 
 	if (!state) {
@@ -173,12 +176,11 @@ function getCollectionRules(ctx: BuildContext, collection: string): CollectionRu
 		cache.set(ctx, state);
 	}
 
-	let collectionRules = state.collections.get(collection);
-	if (collectionRules) return collectionRules;
+	const cached = state.collections.get(collection);
+	if (cached) return cached;
 
-	const rows = ctx.rules?.read.get(collection) ?? [];
+	const rows = ctx.rules?.read.get(collection)?.permissions ?? [];
 	const byHash = new Map<string, DedupedRule>();
-	const unconditional = new Set<string>();
 
 	for (const permission of rows) {
 		const rule = permission.permissions ?? {};
@@ -195,14 +197,13 @@ function getCollectionRules(ctx: BuildContext, collection: string): CollectionRu
 
 		for (const field of permission.fields ?? []) {
 			deduped.fields.add(field);
-			if (!hasItemPermissions(permission)) unconditional.add(field);
 		}
 	}
 
-	collectionRules = { deduped: [...byHash.values()], unconditional };
-	state.collections.set(collection, collectionRules);
+	const dedupedRules = [...byHash.values()];
+	state.collections.set(collection, dedupedRules);
 
-	return collectionRules;
+	return dedupedRules;
 }
 
 function resolveCase(ctx: BuildContext, collection: string, rule: Filter, permission: Permission): ResolvedCase {

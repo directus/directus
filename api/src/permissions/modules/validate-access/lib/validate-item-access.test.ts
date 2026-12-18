@@ -172,6 +172,14 @@ describe('validateItemAccess', () => {
 			).resolves.toEqual({ accessAllowed: true, allowedRootFields: ['title', 'status', 'id'] });
 		});
 
+		test('should leave out allowed fields that are not in the schema', async () => {
+			const rows = [{ collection: 'articles', fields: ['title', 'gone', 'id'] }];
+
+			await expect(
+				check({ collection: 'articles', primaryKeys: [1], returnAllowedRootFields: true }, rows),
+			).resolves.toEqual({ accessAllowed: true, allowedRootFields: ['title', 'id'] });
+		});
+
 		test('should return every field of the collection for *', async () => {
 			await expect(
 				check({ collection: 'articles', primaryKeys: [1], returnAllowedRootFields: true }, [
