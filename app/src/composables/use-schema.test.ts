@@ -60,6 +60,7 @@ describe('useSchemaOverview', () => {
 		mockCollectionsStore.collections = [
 			{
 				collection: 'items',
+				schema: {},
 				meta: {
 					accountability: 'none',
 					note: 'a note',
@@ -106,7 +107,7 @@ describe('useSchemaOverview', () => {
 	test('field overview defaults when schema/meta are missing', () => {
 		const sampleField = { field: 'y', type: 'string' } as any;
 
-		mockCollectionsStore.collections = [{ collection: 'c', meta: {} }];
+		mockCollectionsStore.collections = [{ collection: 'c', schema: {}, meta: {} }];
 		mockFieldsStore.getFieldsForCollection.mockReturnValue([sampleField]);
 		mockFieldsStore.getPrimaryKeyFieldForCollection.mockReturnValue(sampleField);
 
@@ -136,12 +137,34 @@ describe('useSchemaOverview', () => {
 		expect(overview.value.collections).toEqual({});
 
 		const newField = { field: 'x', type: 'string', schema: {}, meta: {} } as any;
-		mockCollectionsStore.collections.push({ collection: 'foo', meta: {} });
+		mockCollectionsStore.collections.push({ collection: 'foo', schema: {}, meta: {} });
 		mockFieldsStore.getFieldsForCollection.mockReturnValue([newField]);
 		mockFieldsStore.getPrimaryKeyFieldForCollection.mockReturnValue(newField);
 
 		await nextTick();
 		expect(overview.value.collections).toHaveProperty('foo');
+	});
+
+	test('skips folders and tables without a primary key', () => {
+		const idField = { field: 'id', type: 'integer', schema: {}, meta: {} } as any;
+
+		mockCollectionsStore.collections = [
+			{ collection: 'items', schema: {}, meta: {} },
+			{ collection: 'folder', schema: null, meta: {} },
+			{ collection: 'no_primary_key', schema: {}, meta: null },
+		];
+
+		mockFieldsStore.getFieldsForCollection.mockImplementation((collection: string) =>
+			collection === 'items' ? [idField] : [],
+		);
+
+		mockFieldsStore.getPrimaryKeyFieldForCollection.mockImplementation((collection: string) =>
+			collection === 'items' ? idField : null,
+		);
+
+		const overview = useSchemaOverview();
+
+		expect(Object.keys(overview.value.collections)).toEqual(['items']);
 	});
 
 	test('includes relations from relations store', async () => {

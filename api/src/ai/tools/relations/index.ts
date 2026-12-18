@@ -57,12 +57,14 @@ export const relations = defineTool<z.infer<typeof RelationsValidateSchema>, z.i
 	name: 'relations',
 	admin: true,
 	description:
-		'Reads and changes relationships between Directus collections. Use for many-to-one, one-to-many, many-to-many, and many-to-any relations.',
+		'Reads and changes relationships between Directus collections. Use for many-to-one, one-to-many, many-to-many, and many-to-any relations. Only change the schema when the user asks for a schema change. If a task needs a field, collection, or relation that does not exist, ask the user whether they want it created.',
 	instructions: requireText(resolve(import.meta.dirname, './prompt.md')),
 	keywords: ['relationships', 'foreign keys', 'm2o', 'o2m', 'm2m', 'm2a', 'junction'],
 	annotations: {
 		title: 'Directus - Relations',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: RelationsInputSchema,
 	validateSchema: RelationsValidateSchema,

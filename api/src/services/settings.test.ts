@@ -5,6 +5,9 @@ import { ItemsService } from './items.js';
 import { SettingsService } from './settings.js';
 
 const entitlements = vi.hoisted(() => ({ isEntitled: vi.fn(), clearCache: vi.fn() }));
+const clearMcpOAuthSettingCache = vi.hoisted(() => vi.fn());
+
+vi.mock('../ai/mcp/utils.js', () => ({ clearMcpOAuthSettingCache }));
 
 vi.mock('./items.js', async () => {
 	const { mockItemsService } = await import('../test-utils/services/items-service.js');
@@ -96,5 +99,27 @@ describe('custom_llms_enabled entitled', () => {
 		vi.mocked(ItemsService.prototype.readByQuery).mockResolvedValue([{ ai_openai_compatible_name: 'visible' }]);
 
 		expect(await service().readByQuery({})).toEqual([{ ai_openai_compatible_name: 'visible' }]);
+	});
+});
+
+describe('MCP OAuth setting cache invalidation', () => {
+	const service = () => new SettingsService({ schema, accountability });
+
+	test('updateMany clears MCP OAuth cache on any settings update', async () => {
+		await service().updateMany([1], { project_name: 'Acme' });
+
+		expect(clearMcpOAuthSettingCache).toHaveBeenCalledOnce();
+	});
+
+	test('createOne clears MCP OAuth cache', async () => {
+		await service().createOne({ mcp_oauth_enabled: true });
+
+		expect(clearMcpOAuthSettingCache).toHaveBeenCalledOnce();
+	});
+
+	test('deleteMany clears MCP OAuth cache', async () => {
+		await service().deleteMany([1]);
+
+		expect(clearMcpOAuthSettingCache).toHaveBeenCalledOnce();
 	});
 });

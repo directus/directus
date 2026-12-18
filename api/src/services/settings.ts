@@ -9,6 +9,7 @@ import type {
 	Settings,
 } from '@directus/types';
 import { version } from 'directus/version';
+import { clearMcpOAuthSettingCache } from '../ai/mcp/utils.js';
 import { CUSTOM_LLM_FIELDS } from '../constants.js';
 import { getEntitlementManager } from '../license/index.js';
 import { sendReport } from '../telemetry/index.js';
@@ -43,6 +44,8 @@ export class SettingsService extends ItemsService<Settings> {
 			await getEntitlementManager().clearCache('custom_llms_enabled');
 		}
 
+		clearMcpOAuthSettingCache();
+
 		return result;
 	}
 
@@ -74,6 +77,14 @@ export class SettingsService extends ItemsService<Settings> {
 			await entitlementManager.clearCache('custom_llms_enabled');
 		}
 
+		clearMcpOAuthSettingCache();
+
+		return result;
+	}
+
+	override async deleteMany(keys: PrimaryKey[], opts?: MutationOptions): Promise<PrimaryKey[]> {
+		const result = await super.deleteMany(keys, opts);
+		clearMcpOAuthSettingCache();
 		return result;
 	}
 

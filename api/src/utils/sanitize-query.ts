@@ -3,6 +3,7 @@ import { InvalidQueryError } from '@directus/errors';
 import type { Accountability, Aggregate, Query, SchemaOverview } from '@directus/types';
 import { parseFilter, parseJSON } from '@directus/utils';
 import { flatten, isPlainObject } from 'lodash-es';
+import { parseJsonFunction } from '../database/helpers/fn/json/parse-function.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
 import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
@@ -14,6 +15,7 @@ import {
 } from '../permissions/utils/extract-required-dynamic-variable-context.js';
 import { fetchDynamicVariableData } from '../permissions/utils/fetch-dynamic-variable-data.js';
 import { Meta } from '../types/index.js';
+import { extractFunctionName } from './extract-function-name.js';
 import { getFieldRelationalDepth } from './get-field-relational-depth.js';
 import { getQueryLimits, type QueryLimits } from './query-limits.js';
 import { splitFields } from './split-fields.js';
@@ -327,6 +329,32 @@ function sanitizeAlias(rawAlias: any) {
 			alias = parseJSON(rawAlias);
 		} catch {
 			logger.warn('Invalid value passed for alias query parameter.');
+		}
+	}
+
+	// validate alias
+	if (isPlainObject(alias) === false) {
+		throw new InvalidQueryError({ reason: `"alias" has to be an object` });
+	}
+
+	for (const [key, value] of Object.entries(alias as Record<string, unknown>)) {
+		if (typeof value !== 'string') {
+			throw new InvalidQueryError({ reason: `"alias" value has to be a string. "${typeof value}" given` });
+		}
+
+		if (key.includes('*')) {
+			throw new InvalidQueryError({ reason: `"alias" key can't contain a star character \`*\`` });
+		}
+
+		if (key.includes('.')) {
+			throw new InvalidQueryError({ reason: `"alias" key can't contain a period character \`.\`` });
+		}
+
+		if (extractFunctionName(value) === 'json') {
+			// throws InvalidQueryError on invalid json() syntax
+			parseJsonFunction(value);
+		} else if (value.includes('.')) {
+			throw new InvalidQueryError({ reason: `"alias" value can't contain a period character \`.\`` });
 		}
 	}
 

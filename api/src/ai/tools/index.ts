@@ -8,12 +8,10 @@ import { items } from './items/index.js';
 import { operations } from './operations/index.js';
 import { relations } from './relations/index.js';
 import { schema } from './schema/index.js';
-import { system } from './system/index.js';
 import { triggerFlow } from './trigger-flow/index.js';
 import type { ToolConfig } from './types.js';
 
 export const ALL_TOOLS: ToolConfig<any>[] = [
-	system,
 	items,
 	files,
 	folders,
@@ -27,6 +25,6 @@ export const ALL_TOOLS: ToolConfig<any>[] = [
 	relations,
 ];
 
-export { collections, fields, files, flows, items, operations, relations, schema, system, triggerFlow };
+export { collections, fields, files, flows, items, operations, relations, schema, triggerFlow };
 export { MountedToolRegistry, ToolRegistry } from './registry.js';
 export type { RegistryError, RegistryExecuteResult } from './registry.js';
