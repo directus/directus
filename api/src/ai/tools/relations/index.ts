@@ -62,7 +62,9 @@ export const relations = defineTool<z.infer<typeof RelationsValidateSchema>, z.i
 	keywords: ['relationships', 'foreign keys', 'm2o', 'o2m', 'm2m', 'm2a', 'junction'],
 	annotations: {
 		title: 'Directus - Relations',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: RelationsInputSchema,
 	validateSchema: RelationsValidateSchema,

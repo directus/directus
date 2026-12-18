@@ -7,7 +7,6 @@ export type TelemetrySettings = {
 	project_id: string;
 	mcp_enabled: boolean;
 	mcp_allow_deletes: boolean;
-	mcp_system_prompt_enabled: boolean;
 	visual_editor_urls: number;
 	ai_openai_api_key: boolean;
 	ai_anthropic_api_key: boolean;
@@ -19,7 +18,6 @@ export type DatabaseSettings = {
 	project_id: string;
 	mcp_enabled?: boolean;
 	mcp_allow_deletes?: boolean;
-	mcp_system_prompt_enabled?: boolean;
 	visual_editor_urls?: { url: string }[];
 	ai_openai_api_key?: string;
 	ai_anthropic_api_key?: string;
@@ -40,7 +38,6 @@ export const getSettings = async (db: Knex): Promise<TelemetrySettings> => {
 			'project_id',
 			'mcp_enabled',
 			'mcp_allow_deletes',
-			'mcp_system_prompt_enabled',
 			'visual_editor_urls',
 			'ai_openai_api_key',
 			'ai_anthropic_api_key',
@@ -53,7 +50,6 @@ export const getSettings = async (db: Knex): Promise<TelemetrySettings> => {
 		project_id: settings.project_id,
 		mcp_enabled: settings?.mcp_enabled || false,
 		mcp_allow_deletes: settings?.mcp_allow_deletes || false,
-		mcp_system_prompt_enabled: settings?.mcp_system_prompt_enabled || false,
 		visual_editor_urls: settings.visual_editor_urls?.length || 0,
 		ai_openai_api_key: Boolean(settings?.ai_openai_api_key),
 		ai_anthropic_api_key: Boolean(settings?.ai_anthropic_api_key),

@@ -64,7 +64,9 @@ export const items = defineTool<z.infer<typeof ItemsValidateSchema>>({
 	keywords: ['content', 'records', 'entries', 'rows', 'publish', 'archive', 'status'],
 	annotations: {
 		title: 'Directus - Items',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: ItemsInputSchema,
 	validateSchema: ItemsValidateSchema,

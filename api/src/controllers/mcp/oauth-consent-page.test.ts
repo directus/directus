@@ -14,6 +14,7 @@ const baseData = {
 	scope: 'mcp:access',
 	signedParams: 'test-jwt',
 	decisionUrl: 'https://example.com/decision',
+	registrationType: 'dcr' as const,
 };
 
 describe('consent page escaping', () => {
@@ -58,10 +59,71 @@ describe('consent page escaping', () => {
 	});
 });
 
+describe('consent page account', () => {
+	test('shows the signed-in account, escaped', async () => {
+		const html = await renderConsentPage(baseData, {
+			...baseOpts,
+			account: { name: '<b>Jane</b>', email: 'jane@example.com' },
+		});
+
+		expect(html).toContain('Signed in as <strong>&lt;b&gt;Jane&lt;/b&gt;</strong>');
+		expect(html).toContain('jane@example.com');
+	});
+
+	test('omits the account line without a signed-in user', async () => {
+		const html = await renderConsentPage(baseData, baseOpts);
+		expect(html).not.toContain('Signed in as');
+	});
+});
+
+describe('project color', () => {
+	test.each([
+		['#6644ff', '#6644ff'],
+		['#0000', '#000'],
+		['#ffffff00', '#ffffff'],
+		['#ffe066cc', '#ffe066'],
+	])('%s normalizes to %s', async (projectColor, expectedBg) => {
+		const html = await renderConsentPage(baseData, { ...baseOpts, projectColor });
+
+		expect(html).toContain(`--project-color: ${expectedBg};`);
+	});
+
+	test.each(['#6644ff', '#ffffff', '#fe0'])('keeps the logo white on %s, like the Studio', async (projectColor) => {
+		const html = await renderConsentPage(baseData, { ...baseOpts, projectColor });
+
+		expect(html).toContain(encodeURIComponent('fill="#FFFFFF"'));
+	});
+});
+
+describe('consent page delete capability', () => {
+	test('omits delete wording when allowDeletes is false or unset', async () => {
+		const html = await renderConsentPage(baseData, baseOpts);
+		expect(html).toContain('read and change content');
+		expect(html).not.toContain('and delete content');
+	});
+
+	test('includes delete wording when allowDeletes is true', async () => {
+		const html = await renderConsentPage(baseData, { ...baseOpts, allowDeletes: true });
+		expect(html).toContain('read, change, and delete content');
+	});
+});
+
 describe('error page escaping', () => {
 	test('description with HTML is escaped', async () => {
 		const html = await renderErrorPage('<img src=x onerror=alert(1)>', baseOpts);
 		expect(html).not.toContain('<img src=x');
 		expect(html).toContain('&lt;img');
+	});
+
+	test('renders shared warning icon in consent and error pages', async () => {
+		const consentHtml = await renderConsentPage(
+			{ ...baseData, registrationType: 'dcr', redirectIndicator: 'localhost' },
+			baseOpts,
+		);
+
+		const errorHtml = await renderErrorPage('Something went wrong', baseOpts);
+
+		expect(consentHtml).toContain('<svg aria-hidden="true" viewBox="0 0 24 24"');
+		expect(errorHtml).toContain('<svg aria-hidden="true" viewBox="0 0 24 24"');
 	});
 });

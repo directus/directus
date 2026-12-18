@@ -59,7 +59,9 @@ export const folders = defineTool<z.infer<typeof FoldersValidateSchema>, z.infer
 	keywords: ['directories', 'media folders', 'file organization', 'flow organization', 'parent folder'],
 	annotations: {
 		title: 'Directus - Folders',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: FoldersInputSchema,
 	validateSchema: FoldersValidateSchema,
