@@ -61,8 +61,11 @@ export interface ResolvedPath {
 export type ResolvedFunction =
 	/** A column function (e.g. `year`, `month`, `count` on a json array) */
 	| { kind: 'column'; name: string }
-	/** A value inside a json field (e.g. `.a` for `json(data, a)`) */
-	| { kind: 'json'; path: string }
+	/**
+	 * A value inside a json field (e.g. `.a` for `json(data, a)`). A `_json` filter sets the type it's compared as,
+	 * numeric for a number or a list of numbers.
+	 */
+	| { kind: 'json'; path: string; returnType?: 'numeric' | 'text' }
 	/** A count of related rows (e.g. `count(comments)`) */
 	| { kind: 'relationalCount'; hop: ResolvedHop };
 
@@ -126,6 +129,12 @@ export function resolvePath(
 		const info = ctx.schema.collections[current]!.fields[fieldName];
 
 		if (!isLast) {
+			// `count(tags).tag` would otherwise be read as `tags.tag`
+			if (functionName) {
+				if (usage === 'column') throw new InvalidQueryError({ reason: `Invalid function specified "${functionName}"` });
+				throw new InvalidQueryError({ reason: `Invalid filter key "${fieldPart}" on "${current}"` });
+			}
+
 			if (mode === 'user') assertQueryable({ collection: current, field: fieldName, nodePath: pathAt(index) }, ctx);
 
 			const hop = followRelation(ctx, current, fieldName, scope);

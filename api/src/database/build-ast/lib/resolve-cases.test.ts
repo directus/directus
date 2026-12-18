@@ -106,7 +106,7 @@ describe('resolveCases', () => {
 		).toThrow(new ForbiddenError());
 	});
 
-	test('should not deny a stale rule on the collection of an empty _some', () => {
+	test('should deny a stale rule on the collection of an empty _some, which still reads the related rows', () => {
 		const rules = rulesFrom([
 			{ collection: 'articles' },
 			{ collection: 'comments', permissions: { owner: { _eq: 1 } } },
@@ -114,7 +114,7 @@ describe('resolveCases', () => {
 
 		const query = { fields: ['id'], filter: { comments: { _some: {} } } };
 
-		expect(() => buildAst({ collection: 'articles', query }, { schema, rules })).not.toThrow();
+		expect(() => buildAst({ collection: 'articles', query }, { schema, rules })).toThrow(new ForbiddenError());
 	});
 
 	test('should not check the branches of an _or holding {} inside a rule', () => {
@@ -136,6 +136,7 @@ describe('resolveCases', () => {
 						kind: 'conditional',
 						path: expect.objectContaining({ parts: ['item:archive', 'title'] }),
 						operator: '_eq',
+						insensitive: false,
 						value: 'a',
 						guards: [],
 					},

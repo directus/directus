@@ -3,6 +3,7 @@ import PQueue, { Options, QueueAddOptions } from 'p-queue';
 import sdk from './sdk';
 import { useRequestsStore } from '@/stores/requests';
 import { getRootPath } from '@/utils/get-root-path';
+import { removeEmptyRequestFilters } from '@/utils/remove-empty-request-filters';
 
 const api = axios.create({
 	baseURL: getRootPath(),
@@ -27,7 +28,7 @@ export const onRequest = (config: InternalAxiosRequestConfig): Promise<InternalA
 	const id = requestsStore.startRequest();
 
 	const requestConfig: InternalRequestConfig = {
-		...config,
+		...removeEmptyRequestFilters(config),
 		id,
 	};
 

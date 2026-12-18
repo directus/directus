@@ -85,8 +85,8 @@ const CASES: Record<string, Case[]> = {
 		{
 			description: '_ncontains excludes a substring',
 			filter: { metadata: { _json: { brand: { _ncontains: 'X' } } } },
-			expectedLength: 2,
-			expectedNames: ['Beta', 'Delta'],
+			expectedLength: 3,
+			expectedNames: ['Beta', 'Delta', 'Epsilon'],
 		},
 		{
 			description: '_icontains matches a substring case insensitively',
@@ -101,11 +101,11 @@ const CASES: Record<string, Case[]> = {
 			expectedNames: ['Alpha', 'Gamma'],
 		},
 		{
-			// BrandY (Beta) and BrandZ (Delta) do not start with BrandX; Epsilon has no brand
+			// BrandY (Beta) and BrandZ (Delta) do not start with BrandX; Epsilon has no brand, which counts as not matching
 			description: '_nstarts_with excludes a prefix',
 			filter: { metadata: { _json: { brand: { _nstarts_with: 'BrandX' } } } },
-			expectedLength: 2,
-			expectedNames: ['Beta', 'Delta'],
+			expectedLength: 3,
+			expectedNames: ['Beta', 'Delta', 'Epsilon'],
 		},
 		{
 			description: '_istarts_with matches a prefix case insensitively',
@@ -122,8 +122,8 @@ const CASES: Record<string, Case[]> = {
 		{
 			description: '_nends_with excludes a suffix',
 			filter: { metadata: { _json: { brand: { _nends_with: 'Y' } } } },
-			expectedLength: 3,
-			expectedNames: ['Alpha', 'Gamma', 'Delta'],
+			expectedLength: 4,
+			expectedNames: ['Alpha', 'Gamma', 'Delta', 'Epsilon'],
 		},
 		{
 			description: '_iends_with matches a suffix case insensitively',
@@ -182,8 +182,8 @@ const CASES: Record<string, Case[]> = {
 		{
 			description: '_nbetween matches numbers outside an inclusive range',
 			filter: { metadata: { _json: { level: { _nbetween: [2, 5] } } } },
-			expectedLength: 1,
-			expectedNames: ['Gamma'],
+			expectedLength: 2,
+			expectedNames: ['Gamma', 'Epsilon'],
 		},
 		{
 			description: '_between with an equal min and max matches only that value',
@@ -194,8 +194,8 @@ const CASES: Record<string, Case[]> = {
 		{
 			description: '_nbetween with an equal min and max excludes only that value',
 			filter: { metadata: { _json: { level: { _nbetween: [5, 5] } } } },
-			expectedLength: 3,
-			expectedNames: ['Alpha', 'Gamma', 'Delta'],
+			expectedLength: 4,
+			expectedNames: ['Alpha', 'Gamma', 'Delta', 'Epsilon'],
 		},
 	],
 	'Path syntax': [

@@ -318,7 +318,10 @@ turns into
 
 When the path ends on a relational field, the related item's primary key is compared. On an m2o field that is the stored
 key, so `{ "author": 1 }` returns all articles of the user with the id 1. On a Many Relation field, Implicit Some
-applies as well, so `{ "tags": 3 }` turns into `{ "tags": { "_some": { "id": { "_eq": 3 } } } }`.
+applies as well, so `{ "tags": 3 }` turns into `{ "tags": { "_some": { "id": { "_eq": 3 } } } }`. Any other operator
+written directly on a Many Relation field compares the related primary key the same way, except `_null` and `_empty`,
+which ask whether there are related items: `{ "tags": { "_null": true } }` turns into `{ "tags": { "_none": {} } }` and
+`{ "tags": { "_nnull": true } }` into `{ "tags": { "_some": {} } }`.
 
 #### Implicit And
 

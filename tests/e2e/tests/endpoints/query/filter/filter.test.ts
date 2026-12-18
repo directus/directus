@@ -295,12 +295,12 @@ test(`_some and _none on an o2a relation`, async () => {
 
 	await api.request(createItem(collections.text_blocks, { text: `${marker}-free` }));
 
-	const readTexts = async (operator: '_some' | '_none') => {
+	const readTexts = async (operator: '_some' | '_none', follow = `$FOLLOW(${collections.articles_blocks},item)`) => {
 		const result = await api.request(
 			readItems(collections.text_blocks, {
 				filter: {
 					text: { _starts_with: marker },
-					[`$FOLLOW(${collections.articles_blocks},item,collection)`]: {
+					[follow]: {
 						[operator]: { articles_id: { title: { _eq: marker } } },
 					},
 				},
@@ -312,25 +312,28 @@ test(`_some and _none on an o2a relation`, async () => {
 
 	expect(await readTexts('_some')).toEqual([`${marker}-linked`]);
 	expect(await readTexts('_none')).toEqual([`${marker}-free`]);
+
+	const threeArguments = `$FOLLOW(${collections.articles_blocks},item,collection)`;
+
+	expect(await readTexts('_some', threeArguments)).toEqual([`${marker}-linked`]);
+	expect(await readTexts('_none', threeArguments)).toEqual([`${marker}-free`]);
 });
 
-test(`_some inside an _or holding {} matches every item`, async () => {
+test(`refuses an _or holding {} in a user filter`, async () => {
 	const marker = 'filter-some-or-empty';
 
-	await api.request(createItem(collections.articles, { title: `${marker}-a`, links: [{ link: `${marker}-a` }] }));
-	await api.request(createItem(collections.articles, { title: `${marker}-b` }));
-
-	const result = await api.request(
-		readItems(collections.articles, {
-			filter: {
-				title: { _starts_with: marker },
-				_or: [{}, { links: { _some: { link: { _eq: `${marker}-none` } } } }],
-			},
-			sort: ['title'],
-		} as any),
-	);
-
-	expect(result.map((item) => item.title)).toEqual([`${marker}-a`, `${marker}-b`]);
+	await expect(
+		api.request(
+			readItems(collections.articles, {
+				filter: {
+					title: { _starts_with: marker },
+					_or: [{}, { links: { _some: { link: { _eq: `${marker}-none` } } } }],
+				},
+			} as any),
+		),
+	).rejects.toMatchObject({
+		errors: [{ message: `Invalid query. "_or" can't hold an empty filter.` }],
+	});
 });
 
 test(`_some next to a filter and a sort on the same relation`, async () => {
@@ -509,4 +512,157 @@ test(`array indices beyond 20 are still parsed as an array`, async () => {
 
 	expect(response.status).toBe(200);
 	expect(((await response.json()) as any).data.length).toBe(count);
+});
+
+test(`negated operators include items where the field is empty`, async () => {
+	const marker = 'filter-negated-null';
+
+	const ids = [];
+
+	for (const title of [`${marker}-a`, `${marker}-b`, null]) {
+		const item = await api.request(createItem(collections.articles, { title }));
+		ids.push(item.id);
+	}
+
+	const readTitles = async (title: Record<string, unknown>) => {
+		const result = await api.request(
+			readItems(collections.articles, { filter: { id: { _in: ids }, title }, sort: ['id'] } as any),
+		);
+
+		return result.map((item) => item.title);
+	};
+
+	expect(await readTitles({ _neq: `${marker}-a` })).toEqual([`${marker}-b`, null]);
+	expect(await readTitles({ _nin: [`${marker}-a`] })).toEqual([`${marker}-b`, null]);
+	expect(await readTitles({ _nends_with: '-a' })).toEqual([`${marker}-b`, null]);
+	expect(await readTitles({ _nicontains: 'B' })).toEqual([`${marker}-a`, null]);
+	expect(await readTitles({ _neq: `${marker}-a`, _nnull: true })).toEqual([`${marker}-b`]);
+});
+
+test(`_some and _none after an m2o field`, async () => {
+	const marker = 'filter-m2o-some-none';
+
+	await api.request(createItem(collections.articles, { title: `${marker}-a`, author: { name: `${marker}-a` } }));
+	await api.request(createItem(collections.articles, { title: `${marker}-b`, author: { name: `${marker}-b` } }));
+	await api.request(createItem(collections.articles, { title: `${marker}-none` }));
+
+	const readTitles = async (operator: '_some' | '_none') => {
+		const result = await api.request(
+			readItems(collections.articles, {
+				filter: {
+					title: { _starts_with: marker },
+					author: {
+						[`$FOLLOW(${collections.articles},author)`]: { [operator]: { title: { _eq: `${marker}-a` } } },
+					},
+				},
+				sort: ['title'],
+			} as any),
+		);
+
+		return result.map((item) => item.title);
+	};
+
+	expect(await readTitles('_some')).toEqual([`${marker}-a`]);
+	expect(await readTitles('_none')).toEqual([`${marker}-b`, `${marker}-none`]);
+});
+
+test(`conditions in one _some have to match the same related item`, async () => {
+	const marker = 'filter-tic-tac-toe';
+
+	await api.request(createItem(collections.articles, { title: `${marker}-one`, links: [{ link: 'Tic Tac Toe' }] }));
+
+	await api.request(
+		createItem(collections.articles, {
+			title: `${marker}-many`,
+			links: [{ link: 'Tic' }, { link: 'Tac' }, { link: 'Toe' }],
+		}),
+	);
+
+	const readTitles = async (filter: Record<string, unknown>) => {
+		const result = await api.request(
+			readItems(collections.articles, {
+				filter: { _and: [{ title: { _starts_with: marker } }, filter] },
+				sort: ['title'],
+			} as any),
+		);
+
+		return result.map((item) => item.title);
+	};
+
+	const words = ['Tic', 'Tac', 'Toe'].map((word) => ({ link: { _contains: word } }));
+
+	expect(await readTitles({ links: { _some: { _and: words } } })).toEqual([`${marker}-one`]);
+	expect(await readTitles({ links: { _and: words } })).toEqual([`${marker}-one`]);
+
+	expect(await readTitles({ _and: words.map((word) => ({ links: { _some: word } })) })).toEqual([
+		`${marker}-many`,
+		`${marker}-one`,
+	]);
+
+	expect(await readTitles({ _and: words.map((word) => ({ links: word })) })).toEqual([
+		`${marker}-many`,
+		`${marker}-one`,
+	]);
+});
+
+test(`operators directly on an o2m field`, async () => {
+	const marker = 'filter-o2m-operators';
+
+	await api.request(createItem(collections.articles, { title: `${marker}-with`, links: [{ link: marker }] }));
+	await api.request(createItem(collections.articles, { title: `${marker}-without` }));
+
+	const readTitles = async (links: Record<string, unknown>) => {
+		const result = await api.request(
+			readItems(collections.articles, { filter: { title: { _starts_with: marker }, links } } as any),
+		);
+
+		return result.map((item) => item.title);
+	};
+
+	expect(await readTitles({ _null: true })).toEqual([`${marker}-without`]);
+	expect(await readTitles({ _empty: true })).toEqual([`${marker}-without`]);
+	expect(await readTitles({ _nnull: true })).toEqual([`${marker}-with`]);
+});
+
+test(`a2o scope inside _some`, async () => {
+	const marker = 'filter-a2o-scope';
+
+	await api.request(
+		createItem(collections.articles, {
+			title: `${marker}-date`,
+			blocks: [{ collection: collections.date_blocks, item: { date: '2001-01-01' } }],
+		} as any),
+	);
+
+	await api.request(
+		createItem(collections.articles, {
+			title: `${marker}-text`,
+			blocks: [{ collection: collections.text_blocks, item: { text: marker } }],
+		} as any),
+	);
+
+	const readTitles = async (operator: '_some' | '_none') => {
+		const result = await api.request(
+			readItems(collections.articles, {
+				filter: {
+					title: { _starts_with: marker },
+					blocks: { [operator]: { [`item:${collections.date_blocks}`]: { date: { _eq: '2001-01-01' } } } },
+				},
+			} as any),
+		);
+
+		return result.map((item) => item.title);
+	};
+
+	expect(await readTitles('_some')).toEqual([`${marker}-date`]);
+	expect(await readTitles('_none')).toEqual([`${marker}-text`]);
+});
+
+test(`deep filters are validated like the main filter`, async () => {
+	const response = await fetch(
+		`http://localhost:${port}/items/${collections.articles}?deep[links][_filter][link][_eq]=`,
+		{ headers: { Authorization: 'Bearer admin' } },
+	);
+
+	expect(response.status).toBe(400);
 });

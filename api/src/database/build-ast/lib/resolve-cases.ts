@@ -4,6 +4,7 @@ import hash from 'object-hash';
 import { useLogger } from '../../../logger/index.js';
 import { createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import type { BuildContext } from '../build-ast.js';
+import { normalizeFilter } from './normalize-filter.js';
 import { type ResolvedFilter, resolveFilter } from './resolve-filter.js';
 import { getPathFields, type ResolvedPath } from './resolve-path.js';
 
@@ -214,7 +215,9 @@ function resolveCase(ctx: BuildContext, collection: string, rule: Filter, permis
 	let resolvedCase: ResolvedCase;
 
 	try {
-		resolvedCase = { rule, filter: resolveFilter(ctx, collection, rule, 'system', '') };
+		// The normalized rule, so a rule like `{ _or: [{}, …] }` is seen as the `{}` that grants every item
+		const normalized = normalizeFilter(ctx, collection, rule, 'system');
+		resolvedCase = { rule: normalized, filter: resolveFilter(ctx, collection, normalized, 'system', '') };
 	} catch (error) {
 		if (!isDirectusError(error)) throw error;
 

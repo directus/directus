@@ -147,6 +147,16 @@ export const Joi: typeof BaseJoi = BaseJoi.extend({
 	},
 });
 
+const NULL_MATCHING_OPERATORS = [
+	'_ncontains',
+	'_nicontains',
+	'_nstarts_with',
+	'_nistarts_with',
+	'_nends_with',
+	'_niends_with',
+	'_nbetween',
+];
+
 export type JoiOptions = {
 	requireAll?: boolean;
 };
@@ -408,20 +418,23 @@ export function generateJoi(filter: FieldFilter | null, options?: JoiOptions): A
 				: getNumberSchema().max(Number(compareValue));
 		}
 
+		// `false` flips these, and empty means `null` or `''`, as in SQL
+		const flipped = compareValue === false;
+
 		if (operator === '_null') {
-			schema[key] = getAnySchema().valid(null);
+			schema[key] = flipped ? getAnySchema().invalid(null) : getAnySchema().valid(null);
 		}
 
 		if (operator === '_nnull') {
-			schema[key] = getAnySchema().invalid(null);
+			schema[key] = flipped ? getAnySchema().valid(null) : getAnySchema().invalid(null);
 		}
 
 		if (operator === '_empty') {
-			schema[key] = getAnySchema().valid('');
+			schema[key] = flipped ? getAnySchema().invalid(null, '') : getAnySchema().valid(null, '');
 		}
 
 		if (operator === '_nempty') {
-			schema[key] = getAnySchema().invalid('');
+			schema[key] = flipped ? getAnySchema().valid(null, '') : getAnySchema().invalid(null, '');
 		}
 
 		if (operator === '_between') {
@@ -447,10 +460,14 @@ export function generateJoi(filter: FieldFilter | null, options?: JoiOptions): A
 				})
 			) {
 				const values = compareValue as [number, number];
-				schema[key] = getNumberSchema().less(Number(values[0])).greater(Number(values[1]));
+
+				schema[key] = Joi.alternatives().try(
+					getNumberSchema().less(Number(values[0])),
+					getNumberSchema().greater(Number(values[1])),
+				);
 			} else {
 				const values = compareValue as [string, string];
-				schema[key] = getDateSchema().less(values[0]).greater(values[1]);
+				schema[key] = Joi.alternatives().try(getDateSchema().less(values[0]), getDateSchema().greater(values[1]));
 			}
 		}
 
@@ -471,6 +488,11 @@ export function generateJoi(filter: FieldFilter | null, options?: JoiOptions): A
 	}
 
 	schema[key] = schema[key] ?? Joi.any();
+
+	// A negated operator matches every value its positive form doesn't, `null` included, as in SQL
+	if (NULL_MATCHING_OPERATORS.includes(Object.keys(value)[0]!) && Object.values(value)[0] != null) {
+		schema[key] = schema[key]!.allow(null);
+	}
 
 	if (options.requireAll) {
 		schema[key] = schema[key]!.required();

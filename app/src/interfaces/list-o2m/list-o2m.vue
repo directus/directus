@@ -390,7 +390,7 @@ const customFilter = computed(() => {
 
 	if (!isEmpty(customFilter)) filter._and.push(customFilter);
 
-	if (!relationInfo.value) return filter;
+	if (!relationInfo.value) return filter._and.length > 0 ? filter : undefined;
 
 	const selectFilter: Filter = {
 		_or: [
@@ -417,7 +417,7 @@ const customFilter = computed(() => {
 
 	if (props.primaryKey !== '+') filter._and.push(selectFilter);
 
-	return filter;
+	return filter._and.length > 0 ? filter : undefined;
 });
 
 function getLinkForItem(item: DisplayItem) {

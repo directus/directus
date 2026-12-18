@@ -284,7 +284,7 @@ function getPrefix(item: DisplayItem) {
 const customFilter = computed(() => {
 	const info = relationInfo.value;
 
-	if (!info || !selectingFrom.value || props.allowDuplicates) return {};
+	if (!info || !selectingFrom.value || props.allowDuplicates) return undefined;
 
 	const filter: Filter = {
 		_and: [],
@@ -332,7 +332,7 @@ const customFilter = computed(() => {
 
 	if (props.primaryKey !== '+') filter._and.push(selectFilter);
 
-	return filter;
+	return filter._and.length > 0 ? filter : undefined;
 });
 
 const { createAllowed, deleteAllowed, selectAllowed, updateAllowed } = useRelationPermissionsM2A(relationInfo);

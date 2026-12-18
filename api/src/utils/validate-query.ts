@@ -1,12 +1,10 @@
 import { useEnv } from '@directus/env';
 import { InvalidQueryError } from '@directus/errors';
-import type { Aggregate, Filter, Query } from '@directus/types';
+import type { Aggregate, Query } from '@directus/types';
 import { isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
 import Joi from 'joi';
 import { isPlainObject, uniq } from 'lodash-es';
-import { stringify } from 'wellknown';
 import { parseJsonFunction } from '../database/helpers/fn/json/parse-function.js';
-import { parseJsonPath } from '../database/helpers/fn/json/parse-function.js';
 import { calculateFieldDepth } from './calculate-field-depth.js';
 import { extractFunctionName } from './extract-function-name.js';
 import { getFieldRelationalDepth } from './get-field-relational-depth.js';
@@ -39,10 +37,6 @@ const querySchema = Joi.object({
 export function validateQuery(query: Query): Query {
 	const { error } = querySchema.validate(query);
 
-	if (query.filter && Object.keys(query.filter).length > 0) {
-		validateFilter(query.filter);
-	}
-
 	if (query.alias) {
 		validateAlias(query.alias);
 	}
@@ -70,168 +64,6 @@ export function validateQuery(query: Query): Query {
 	}
 
 	return query;
-}
-
-function validateFilter(filter: Filter) {
-	for (const [key, nested] of Object.entries(filter)) {
-		if (key === '_and' || key === '_or') {
-			nested.forEach(validateFilter);
-		} else if (key.startsWith('_')) {
-			const value = nested;
-
-			switch (key) {
-				case '_in':
-				case '_nin':
-				case '_between':
-				case '_nbetween':
-					validateList(value, key);
-					break;
-				case '_null':
-				case '_nnull':
-				case '_empty':
-				case '_nempty':
-					validateBoolean(value, key);
-					break;
-				case '_intersects':
-				case '_nintersects':
-				case '_intersects_bbox':
-				case '_nintersects_bbox':
-					validateGeometry(value, key);
-					break;
-				case '_json':
-					validateJsonFilter(value);
-					break;
-				case '_none':
-				case '_some':
-					validateFilter(nested);
-					break;
-				case '_eq':
-				case '_neq':
-				case '_ieq':
-				case '_nieq':
-				case '_contains':
-				case '_ncontains':
-				case '_icontains':
-				case '_nicontains':
-				case '_starts_with':
-				case '_nstarts_with':
-				case '_istarts_with':
-				case '_nistarts_with':
-				case '_ends_with':
-				case '_nends_with':
-				case '_iends_with':
-				case '_niends_with':
-				case '_gt':
-				case '_gte':
-				case '_lt':
-				case '_lte':
-				default:
-					validateFilterPrimitive(value, key);
-					break;
-			}
-		} else if (isPlainObject(nested)) {
-			validateFilter(nested);
-		} else if (Array.isArray(nested) === false) {
-			validateFilterPrimitive(nested, '_eq');
-		} else {
-			// @ts-ignore TODO Check which case this is supposed to cover
-			validateFilter(nested);
-		}
-	}
-}
-
-function validateFilterPrimitive(value: any, key: string) {
-	if (value === null) return true;
-
-	if (
-		(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value instanceof Date) ===
-		false
-	) {
-		throw new InvalidQueryError({ reason: `The filter value for "${key}" has to be a string, number, or boolean` });
-	}
-
-	if (typeof value === 'number' && (Number.isNaN(value) || value > Number.MAX_SAFE_INTEGER)) {
-		throw new InvalidQueryError({ reason: `The filter value for "${key}" is not a valid number` });
-	}
-
-	if (typeof value === 'string' && value.length === 0) {
-		throw new InvalidQueryError({
-			reason: `You can't filter for an empty string in "${key}". Use "_empty" or "_nempty" instead`,
-		});
-	}
-
-	return true;
-}
-
-function validateList(value: any, key: string) {
-	if (Array.isArray(value) === false || value.length === 0) {
-		throw new InvalidQueryError({ reason: `"${key}" has to be an array of values` });
-	}
-
-	return true;
-}
-
-export function validateBoolean(value: any, key: string) {
-	if (value === null || value === '') return true;
-
-	if (typeof value !== 'boolean') {
-		throw new InvalidQueryError({ reason: `"${key}" has to be a boolean` });
-	}
-
-	return true;
-}
-
-export function validateGeometry(value: any, key: string) {
-	if (value === null || value === '') return true;
-
-	try {
-		stringify(value);
-	} catch {
-		throw new InvalidQueryError({ reason: `"${key}" has to be a valid GeoJSON object` });
-	}
-
-	return true;
-}
-
-function validateJsonFilter(value: unknown) {
-	if (!isPlainObject(value)) {
-		throw new InvalidQueryError({ reason: `"_json" filter value must be an object` });
-	}
-
-	for (const [path, innerFilter] of Object.entries(value as Record<string, unknown>)) {
-		if (path.length === 0) {
-			throw new InvalidQueryError({ reason: `"_json" path key must be a non-empty string` });
-		}
-
-		if (path === '_or' || path === '_and') {
-			if (!Array.isArray(innerFilter)) {
-				throw new InvalidQueryError({ reason: `"_json" logical operator "${path}" must be an array` });
-			}
-
-			for (const subFilter of innerFilter) {
-				validateJsonFilter(subFilter);
-			}
-
-			continue;
-		}
-
-		// Throws for invalid or unsupported json paths
-		parseJsonPath(path);
-
-		if (!isPlainObject(innerFilter)) {
-			throw new InvalidQueryError({ reason: `"_json" inner filter for path "${path}" must be an object` });
-		}
-
-		const nestedPathKey = Object.keys(innerFilter as object).find((k) => !k.startsWith('_'));
-
-		if (nestedPathKey) {
-			throw new InvalidQueryError({
-				reason: `"_json" path "${path}" cannot contain a nested path "${nestedPathKey}"; use a single flat path like "${path}.${nestedPathKey}"`,
-			});
-		}
-
-		validateFilter(innerFilter as Filter);
-	}
 }
 
 function validateAlias(alias: any) {

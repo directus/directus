@@ -133,8 +133,14 @@ describe('planRead', () => {
 				operator: '_or',
 				filters: [
 					[
-						{ kind: 'conditional', expr: column('articles', 'title'), operator: '_eq', value: 'a' },
-						{ kind: 'conditional', expr: column('articles', 'rating'), operator: '_gt', value: 1 },
+						{
+							kind: 'logical',
+							operator: '_and',
+							filters: [
+								[{ kind: 'conditional', expr: column('articles', 'title'), operator: '_eq', value: 'a' }],
+								[{ kind: 'conditional', expr: column('articles', 'rating'), operator: '_gt', value: 1 }],
+							],
+						},
 					],
 					[{ kind: 'conditional', expr: column('articles', 'status'), operator: '_null', value: true }],
 				],
@@ -168,6 +174,14 @@ describe('planRead', () => {
 		]);
 	});
 
+	test('should read a rule that holds no condition as granting every item', () => {
+		const { root } = plan('articles', { fields: ['id'] }, [
+			{ collection: 'articles', permissions: { _and: [{ title: {} }] } as Filter, fields: ['*'] },
+		]);
+
+		expect(root.statement.where).toEqual([]);
+	});
+
 	test('should plan _some as an aliased subquery without a join', () => {
 		const { root } = plan('articles', { fields: ['id'], filter: { comments: { _some: { text: { _eq: 'a' } } } } });
 		const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
@@ -177,9 +191,7 @@ describe('planRead', () => {
 
 		expect(entry).toMatchObject({
 			kind: 'relational',
-			operator: '_some',
-			key: { table: 'articles', column: 'id' },
-			cast: false,
+			key: { kind: 'ref', ref: { table: 'articles', column: 'id' } },
 		});
 
 		expect(entry.statement.source.collection).toBe('comments');
@@ -203,7 +215,10 @@ describe('planRead', () => {
 		]);
 
 		const [and] = root.statement.where as [Extract<ReadWhereEntry, { kind: 'logical' }>];
-		const entry = and.filters[0]![0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
+		const none = and.filters[0]![0] as Extract<ReadWhereEntry, { kind: 'not' }>;
+		const entry = none.filter as Extract<ReadWhereEntry, { kind: 'relational' }>;
+
+		expect(none.nullable).toBeNull();
 		const { alias } = entry.statement.source;
 
 		expect(entry.statement.where[1]).toEqual({
@@ -215,15 +230,81 @@ describe('planRead', () => {
 					{
 						kind: 'logical',
 						operator: '_or',
-						filters: [[{ kind: 'conditional', expr: column(alias, 'text'), operator: '_neq', value: 'x' }]],
+						filters: [
+							[
+								{
+									kind: 'not',
+									filter: { kind: 'conditional', expr: column(alias, 'text'), operator: '_eq', value: 'x' },
+									nullable: column(alias, 'text'),
+								},
+							],
+						],
 					},
 				],
 			],
 		});
 	});
 
-	test('should skip _some with an empty subfilter', () => {
-		expect(plan('articles', { fields: ['id'], filter: { comments: { _some: {} } } }).root.statement.where).toEqual([]);
+	test('should plan _some with an empty sub-filter as a subquery of the related keys', () => {
+		const { where } = plan('articles', { fields: ['id'], filter: { comments: { _some: {} } } }).root.statement;
+		const entry = where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
+
+		expect(where).toHaveLength(1);
+		expect(entry).toMatchObject({ kind: 'relational' });
+		expect(entry.statement.where).toEqual([expect.objectContaining({ kind: 'conditional', operator: '_nnull' })]);
+	});
+
+	test('should read an operator on an o2m field as _some or _none, without a join', () => {
+		const { statement } = plan('articles', { fields: ['id'], filter: { comments: { _null: true } } }).root;
+
+		expect(statement.joins).toEqual([]);
+
+		expect(statement.where).toEqual([
+			{ kind: 'not', filter: expect.objectContaining({ kind: 'relational' }), nullable: null },
+		]);
+	});
+
+	test('should ask a rule with an empty _some for related items', () => {
+		const { where } = plan('articles', { fields: ['id'] }, [
+			{ collection: 'articles', permissions: { comments: { _some: {} } }, fields: ['*'] },
+			{ collection: 'comments', fields: ['*'] },
+		]).root.statement;
+
+		expect(where).toMatchObject([{ kind: 'logical', operator: '_or', filters: [[{ kind: 'relational' }]] }]);
+	});
+
+	test('should join the m2o before a _some and match the joined key', () => {
+		const { root } = plan('articles', {
+			fields: ['id'],
+			filter: { author: { '$FOLLOW(articles, author)': { _some: { title: { _eq: 'a' } } } } },
+		});
+
+		const users = root.statement.joins[0]!.source;
+
+		expect(users.collection).toBe('users');
+
+		expect(root.statement.where[0]).toMatchObject({
+			kind: 'relational',
+			key: { kind: 'ref', ref: { table: users.alias, column: 'id' } },
+			statement: { source: { collection: 'articles' } },
+		});
+	});
+
+	test('should name the subquery of a _some by the table it hangs from', () => {
+		const children = { _some: { name: { _eq: 'a' } } };
+
+		const { root } = plan('categories', {
+			fields: ['id'],
+			filter: { _and: [{ children }, { parent: { children } }] },
+		});
+
+		const [{ filters }] = root.statement.where as [Extract<ReadWhereEntry, { kind: 'logical' }>];
+
+		const aliases = filters.map(
+			(where) => (where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>).statement.source.alias,
+		);
+
+		expect(new Set(aliases).size).toBe(2);
 	});
 
 	test('should cast the key of an o2a _some', () => {
@@ -234,9 +315,7 @@ describe('planRead', () => {
 
 		expect(root.statement.where[0]).toMatchObject({
 			kind: 'relational',
-			operator: '_some',
-			key: { table: 'pages', column: 'id' },
-			cast: true,
+			key: { kind: 'castKey', ref: { table: 'pages', column: 'id' } },
 			statement: { select: [{ kind: 'expr', expr: { kind: 'ref' }, as: 'item' }] },
 		});
 	});
@@ -259,10 +338,7 @@ describe('planRead', () => {
 		});
 
 		test('should cast both keys of an o2a join', () => {
-			const { root } = planUuid('pages', {
-				fields: ['id'],
-				filter: { '$FOLLOW(articles, item, collection)': { title: { _eq: 'a' } } },
-			});
+			const { root } = planUuid('pages', { fields: ['id'], sort: ['$FOLLOW(articles, item, collection).title'] });
 
 			expect(root.statement.joins[0]!.on[1]).toMatchObject({
 				kind: 'columns',
@@ -280,7 +356,7 @@ describe('planRead', () => {
 
 			const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
 
-			expect(entry.cast).toBe(true);
+			expect(entry.key).toEqual({ kind: 'castKey', ref: { table: 'pages', column: 'id' } });
 
 			expect(entry.statement.select).toEqual([
 				{
@@ -299,33 +375,11 @@ describe('planRead', () => {
 		expect(entry.statement.source.alias).not.toBe('categories');
 	});
 
-	test('should wrap a statement whose filter repeats rows', () => {
+	test('should read a filter through an o2m as _some, without repeating rows', () => {
 		const { root } = plan('articles', { fields: ['title'], filter: { comments: { text: { _eq: 'a' } } } });
 
-		expect(root.statement.select[0]).toEqual({
-			kind: 'expr',
-			expr: { kind: 'ref', ref: { table: 'articles', column: 'id' } },
-			as: 'id',
-		});
-
-		expect(root.statement).toMatchObject({
-			distinct: true,
-			wrapper: {
-				on: [
-					{
-						kind: 'columns',
-						left: { table: 'articles', column: 'id' },
-						right: { table: 'inner', column: 'id' },
-						cast: null,
-					},
-				],
-				select: [
-					{ kind: 'expr', expr: column('articles', 'title'), as: 'title' },
-					{ kind: 'expr', expr: column('articles', 'id'), as: 'id' },
-				],
-				firstRow: false,
-			},
-		});
+		expect(root.statement).toMatchObject({ joins: [], distinct: false, wrapper: null });
+		expect(root.statement.where).toEqual([expect.objectContaining({ kind: 'relational' })]);
 	});
 
 	test('should keep the first row per item for a sort that repeats rows', () => {
@@ -342,7 +396,6 @@ describe('planRead', () => {
 
 		expect(root.statement.wrapper).toMatchObject({
 			order: [{ expr: { kind: 'name', name: `inner.${sortAlias}` }, order: 'asc' }],
-			firstRow: true,
 		});
 	});
 
@@ -408,9 +461,7 @@ describe('planRead', () => {
 						},
 						{
 							kind: 'relational',
-							operator: '_some',
-							key: { table: users, column: 'id' },
-							cast: false,
+							key: { kind: 'ref', ref: { table: users, column: 'id' } },
 							statement: expect.objectContaining({
 								source: { collection: 'users', alias: expect.any(String) },
 								where: [
@@ -546,15 +597,10 @@ describe('planRead', () => {
 		]);
 	});
 
-	test('should count distinct items when a filter repeats rows', () => {
+	test('should count items once for a filter through an o2m', () => {
 		const { root } = plan('articles', { aggregate: { count: ['*'] }, filter: { comments: { text: { _eq: 'a' } } } });
 
-		expect(root.statement.select[0]).toEqual({
-			kind: 'aggregate',
-			method: 'countDistinct',
-			column: { table: 'articles', column: 'id' },
-			as: 'count',
-		});
+		expect(root.statement.select[0]).toEqual({ kind: 'aggregate', method: 'count', column: '*', as: 'count' });
 	});
 
 	test('should aggregate a function under the field as written', () => {

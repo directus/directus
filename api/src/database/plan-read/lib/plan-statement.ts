@@ -86,14 +86,14 @@ export interface ReadGroup {
 	sortFields: { relational: boolean } | null;
 }
 
-/** Wraps an inner query whose joins repeat rows, joining its distinct row keys back to the source */
+/**
+ * Wraps an inner query whose sort joins repeat rows, keeping the first row per item and applying the limit after it
+ */
 export interface ReadWrapper {
 	/** Matches the source's row key to the inner query's */
 	on: ReadJoinCondition[];
 	select: ReadSelect[];
 	order: ReadOrder[];
-	/** For a multi-relational sort: keep only the first row per item, then apply the limit */
-	firstRow: boolean;
 }
 
 interface PlannedColumn {
@@ -136,8 +136,8 @@ export function planStatement(node: ASTNode, linkColumn: string | null, options:
 	const { query } = node;
 
 	const sorts = (query.sort ?? []).map((sort) => planSort(scope, sort));
+	// Only a sort joins through an o2m; a filter reads related rows in a subquery
 	const multiRelationalSort = scope.toMany > 0;
-	const toManyBeforeFilter = scope.toMany;
 
 	const filter = linkColumn
 		? planKeyedFilter(scope, node, linkColumn)
@@ -162,8 +162,6 @@ export function planStatement(node: ASTNode, linkColumn: string | null, options:
 	// Last, so joins that only the search rules need come after all the others
 	if (query.search) where.push(planSearch(scope, query.search));
 
-	const multiRelationalFilter = scope.toMany > toManyBeforeFilter;
-
 	const statement: ReadStatement = {
 		source,
 		joins: scope.joins,
@@ -178,9 +176,9 @@ export function planStatement(node: ASTNode, linkColumn: string | null, options:
 		perParent: null,
 	};
 
-	if (!multiRelationalSort && !multiRelationalFilter) return statement;
+	if (!multiRelationalSort) return statement;
 
-	return planInnerQuery(statement, node, sorts, columns, flags, multiRelationalSort);
+	return planInnerQuery(statement, node, sorts, columns, flags);
 }
 
 /** The node filter ANDed with the parent keys in slot 0 */
@@ -343,8 +341,8 @@ function planColumns(scope: JoinScope, node: ASTNode, flagsOnly: boolean): Plann
 }
 
 /**
- * The inner/wrapper form: the inner query selects the distinct row keys and sort columns through the joins that repeat
- * rows, and the wrapper selects the columns for those keys. With CASE WHEN, the inner query groups by row key and
+ * The inner/wrapper form: the inner query selects the row keys and sort columns through the sort joins that repeat
+ * rows, numbered per item, and the wrapper selects the columns for the first row of each item. With CASE WHEN, the inner query groups by row key and
  * counts the rows that allow each column, and the wrapper selects a column only where that count isn't 0.
  */
 function planInnerQuery(
@@ -353,7 +351,6 @@ function planInnerQuery(
 	sorts: PlannedSort[],
 	columns: PlannedColumn[],
 	flags: PlannedColumn[],
-	multiRelationalSort: boolean,
 ): ReadStatement {
 	const { source } = statement;
 	const keyColumn: ReadRef = { table: source.alias, column: node.keyColumns[0]! };
@@ -373,14 +370,10 @@ function planInnerQuery(
 		...sortOrder.map(({ expr, as }) => ({ kind: 'expr' as const, expr, as: as! })),
 	];
 
-	const order = [...sortOrder];
+	select.push({ kind: 'rowNumber', as: ROW_NUMBER, partition: keyColumn, order: sortOrder });
 
-	if (multiRelationalSort) {
-		select.push({ kind: 'rowNumber', as: ROW_NUMBER, partition: keyColumn, order: sortOrder });
-
-		// The first row per item comes first, so the limit doesn't cut it off
-		order.unshift({ expr: { kind: 'name', name: ROW_NUMBER }, order: 'asc', as: null });
-	}
+	// The first row per item comes first, so the limit doesn't cut it off
+	const order: ReadOrder[] = [{ expr: { kind: 'name', name: ROW_NUMBER }, order: 'asc', as: null }, ...sortOrder];
 
 	const caseWhen = [...columns, ...flags].filter(({ when }) => when !== null);
 	let wrapperSelect = columns.map(selectColumn);
@@ -397,10 +390,7 @@ function planInnerQuery(
 			});
 		}
 
-		group = {
-			by: [{ kind: 'ref', ref: keyColumn }],
-			sortFields: { relational: multiRelationalSort || sorts.some(({ text }) => text.includes('.')) },
-		};
+		group = { by: [{ kind: 'ref', ref: keyColumn }], sortFields: { relational: true } };
 
 		wrapperSelect = [
 			...columns.filter(({ when }) => when === null).map(selectColumn),
@@ -419,7 +409,6 @@ function planInnerQuery(
 			on: [{ kind: 'columns', left: keyColumn, right: { table: 'inner', column: keyColumn.column }, cast: null }],
 			select: wrapperSelect,
 			order: sortOrder.map(({ order, as }) => ({ expr: { kind: 'name', name: `inner.${as}` }, order, as: null })),
-			firstRow: multiRelationalSort,
 		},
 	};
 }

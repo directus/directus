@@ -1,7 +1,13 @@
 import { useEnv } from '@directus/env';
 import { InvalidQueryError } from '@directus/errors';
 import type { Accountability, Aggregate, Query, SchemaOverview } from '@directus/types';
-import { parseFilter, parseJSON } from '@directus/utils';
+import {
+	coerceFilterValues,
+	decodeFilter,
+	expandImplicitOperators,
+	parseJSON,
+	resolveDynamicVariables,
+} from '@directus/utils';
 import { flatten, isPlainObject } from 'lodash-es';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
@@ -17,6 +23,7 @@ import { Meta } from '../types/index.js';
 import { getFieldRelationalDepth } from './get-field-relational-depth.js';
 import { getQueryLimits, type QueryLimits } from './query-limits.js';
 import { splitFields } from './split-fields.js';
+import { validateFilter } from './validate-filter.js';
 import { getMaxRelationalDepth } from './validate-query.js';
 
 /**
@@ -190,9 +197,8 @@ async function sanitizeFilter(
 
 	const dynamicVariableContext = createDynamicVariableContext();
 
-	// Ahead of the try/catch below, so the specific reason survives instead of being collapsed
-	// into the generic "Invalid filter object". The dynamic variable context comes along for the
-	// ride, since this pass already visits every value the filter holds.
+	// The dynamic variable context comes along for the ride, since this pass already visits every
+	// value the filter holds.
 	limits.chargeFilterNodes(filters, (value) => collectDynamicVariableContext(value, dynamicVariableContext));
 
 	// These paths are fetched as the fields of an internal read, which `validateQuery` never sees
@@ -206,33 +212,35 @@ async function sanitizeFilter(
 		}
 	}
 
-	try {
-		let filterContext;
+	let filter = decodeFilter(filters);
+	if (filter) filter = coerceFilterValues(filter);
 
-		if (accountability && contextHasDynamicVariables(dynamicVariableContext)) {
-			const context: Context = {
-				schema,
-				knex: getDatabase(),
-			};
+	validateFilter(filter);
 
-			const policies = await fetchPolicies(accountability, context);
+	let filterContext;
 
-			context.accountability = accountability;
+	if (accountability && contextHasDynamicVariables(dynamicVariableContext)) {
+		const context: Context = {
+			schema,
+			knex: getDatabase(),
+		};
 
-			filterContext = await fetchDynamicVariableData(
-				{
-					dynamicVariableContext,
-					accountability,
-					policies,
-				},
-				context,
-			);
-		}
+		const policies = await fetchPolicies(accountability, context);
 
-		return parseFilter(filters, accountability, filterContext);
-	} catch {
-		throw new InvalidQueryError({ reason: 'Invalid filter object' });
+		context.accountability = accountability;
+
+		filterContext = await fetchDynamicVariableData(
+			{
+				dynamicVariableContext,
+				accountability,
+				policies,
+			},
+			context,
+		);
 	}
+
+	// Logical operators stay where they are written; build-ast moves them as far as `_some` and `_none` allow
+	return expandImplicitOperators(resolveDynamicVariables(filter, accountability, filterContext));
 }
 
 function sanitizeLimit(rawLimit: any) {

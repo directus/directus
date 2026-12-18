@@ -912,6 +912,10 @@ describe('executePlan', () => {
 			const filter = { '$FOLLOW(articles, item, collection)': { status: { _eq: 'published' } } };
 
 			expect(await ids('pages', { filter }, null)).toEqual([1]);
+
+			const twoArguments = { '$FOLLOW(articles, item)': { status: { _eq: 'published' } } };
+
+			expect(await ids('pages', { filter: twoArguments }, null)).toEqual([1]);
 		});
 
 		test('should filter and sort through an a2o collection', async () => {
@@ -947,11 +951,25 @@ describe('executePlan', () => {
 	describe('operators', () => {
 		test.each([
 			{ filter: { rating: { _between: [2, 4] } }, ids: [2, 5, 6] },
-			{ filter: { rating: { _nbetween: [2, 4] } }, ids: [1, 4, 7] },
+			{ filter: { rating: { _nbetween: [2, 4] } }, ids: [1, 3, 4, 7, 8] },
 			{ filter: { rating: { _in: [1, 2] } }, ids: [4, 6] },
 			{ filter: { rating: { _eq: null } }, ids: [3, 8] },
-			{ filter: { title: { _ncontains: 'a' } }, ids: [7] },
+			{ filter: { title: { _ncontains: 'a' } }, ids: [4, 7] },
 			{ filter: { title: { _icontains: 'ALP' } }, ids: [1, 5] },
+			{ filter: { rating: { _neq: 5 } }, ids: [2, 3, 4, 5, 6, 8] },
+			{ filter: { rating: { _nin: [1, 2] } }, ids: [1, 2, 3, 5, 7, 8] },
+			{ filter: { rating: { _lt: 3 } }, ids: [4, 6] },
+			{ filter: { title: { _neq: null } }, ids: [1, 2, 3, 5, 6, 7, 8] },
+			{ filter: { title: { _nistarts_with: 'A' } }, ids: [2, 3, 4, 6, 7, 8] },
+			{
+				filter: { author: { '$FOLLOW(articles, author)': { _some: { title: { _eq: 'alpha' } } } } },
+				ids: [1, 2, 5, 7, 8],
+			},
+			// Article 4 has no author and article 3 one that doesn't exist, so they have no related articles
+			{
+				filter: { author: { '$FOLLOW(articles, author)': { _none: { title: { _eq: 'alpha' } } } } },
+				ids: [3, 4, 6],
+			},
 			{ filter: { _or: [{ title: {} }, { status: { _eq: 'draft' } }] }, ids: [2, 5] },
 		] as { filter: Filter; ids: number[] }[])(
 			'should filter articles on $filter',

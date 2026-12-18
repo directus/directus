@@ -1,10 +1,13 @@
 import type { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@directus/constants';
 import { InvalidQueryError } from '@directus/errors';
-import type { FieldFilterOperator, FieldFunction, Filter } from '@directus/types';
+import type { FieldFunction, Filter } from '@directus/types';
 import { getOutputTypeForFunction, isImplicitRelation, isObject } from '@directus/utils';
 import { uniq } from 'lodash-es';
+import { parseJsonPath } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
+import { CONDITION_OPERATORS, mapOperator, type MappedOperator, type PlanOperator } from './map-operator.js';
+import { normalizeFilter } from './normalize-filter.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,
@@ -24,8 +27,8 @@ import {
 export type ResolvedFilter = ResolvedFilterEntry[];
 
 /**
- * One key of a filter object: a logical group, a condition on a field, or a check on related rows. Checked against the
- * schema and, for a user filter, the read rules.
+ * One key of a filter object: a logical group, a negation, a condition on a field, or a check on related rows. Checked
+ * against the schema and, for a user filter, the read rules.
  */
 export type ResolvedFilterEntry =
 	| {
@@ -37,6 +40,11 @@ export type ResolvedFilterEntry =
 			filters: ResolvedFilter[];
 	  }
 	| {
+			/** Every row the filter doesn't match (e.g. `_neq`, `_nin`, `_none`) */
+			kind: 'not';
+			filter: ResolvedFilterEntry;
+	  }
+	| {
 			/** A condition on a field (e.g. `{ title: { _eq: 'a' } }`) */
 			kind: 'conditional';
 			/**
@@ -45,9 +53,11 @@ export type ResolvedFilterEntry =
 			 * allowing the field or its function result to be compared against `value`.
 			 */
 			path: ResolvedPath;
-			/** The comparison (e.g. `_eq`, `_in`, `_null`) */
-			operator: keyof FieldFilterOperator;
-			/** The value to compare with, cast when relevant (e.g. for numeric `'5'` to `5`) */
+			/** The comparison (e.g. `_eq`, `_in`, `_null`), one of the plan operators */
+			operator: PlanOperator;
+			/** Whether both sides are compared in lower case (e.g. for `_icontains`) */
+			insensitive: boolean;
+			/** The value to compare with, cast when relevant (e.g. for numeric `'5'` to `5`). `null` for `_null`/`_empty` */
 			value: unknown;
 			/**
 			 * One per table of the path whose field only some of its rows can read. `[]` for a system filter and under full
@@ -56,10 +66,16 @@ export type ResolvedFilterEntry =
 			guards: ResolvedGuard[];
 	  }
 	| {
-			/** A check on an o2m or o2a field's related rows (e.g. `{ comments: { _some: { text: { _eq: 'a' } } } }`) */
+			/**
+			 * Whether some of an o2m or o2a field's related rows match (e.g. `{ comments: { _some: { text: { _eq: 'a' } } } }`).
+			 * `_none` is this inside a `not`
+			 */
 			kind: 'relational';
-			/** Whether a row needs some related row to match (`_some`) or none (`_none`) */
-			operator: (typeof RELATIONAL_FILTER_OPERATORS)[number];
+			/**
+			 * The m2o and a2o hops that lead to the field holding the related rows (e.g. `author` in
+			 * `{ author: { articles: { _some: … } } }`). Empty when the field is on the filtered collection
+			 */
+			prefix: Pick<ResolvedPath, 'parts' | 'hops'>;
 			/** The hop (e.g. join) to the related rows */
 			hop: ResolvedHop;
 			/** The filter on the related rows */
@@ -69,7 +85,12 @@ export type ResolvedFilterEntry =
 			 */
 			cases: ResolvedCase[];
 			/**
-			 * The cases that grant the relational field on the filtered collection, any one being enough. `[]` when every row
+			 * One per table of the prefix whose link field only some of its rows can read. `[]` for a system filter and under
+			 * full access
+			 */
+			guards: ResolvedGuard[];
+			/**
+			 * The cases that grant the relational field on the table holding it, any one being enough. `[]` when every row
 			 * can read it, for a system filter and under full access
 			 */
 			guard: ResolvedCase[];
@@ -84,9 +105,19 @@ export interface ResolvedGuard {
 }
 
 /**
- * Resolves and checks a filter, keeping its shape since the SQL mirrors it.
+ * Normalizes, resolves and checks a filter, keeping the normalized shape since the SQL mirrors it.
  */
 export function resolveFilter(
+	ctx: BuildContext,
+	collection: string,
+	filter: Filter,
+	mode: PathMode,
+	nodePath: string,
+): ResolvedFilter {
+	return resolveNormalized(ctx, collection, normalizeFilter(ctx, collection, filter, mode), mode, nodePath);
+}
+
+function resolveNormalized(
 	ctx: BuildContext,
 	collection: string,
 	filter: Filter,
@@ -97,24 +128,17 @@ export function resolveFilter(
 
 	for (const [key, value] of Object.entries(filter)) {
 		if (key === '_and' || key === '_or') {
-			const subFilters = value as Filter[];
-
-			if (mode !== 'user' && key === '_or' && subFilters.some((subFilter) => Object.keys(subFilter).length === 0)) {
-				entries.push({ kind: 'logical', operator: '_or', filters: [[]] });
-				continue;
-			}
-
 			entries.push({
 				kind: 'logical',
 				operator: key,
-				filters: subFilters.map((subFilter) => resolveFilter(ctx, collection, subFilter, mode, nodePath)),
+				filters: (value as Filter[]).map((subFilter) => resolveNormalized(ctx, collection, subFilter, mode, nodePath)),
 			});
 
 			continue;
 		}
 
 		// TODO (#16189) below the top level, a key starting with `_` is never read as a field name
-		const entry = resolveFieldEntry(ctx, collection, [key], value, mode, nodePath, true);
+		const entry = resolveFieldEntry(ctx, collection, [key], value, mode, nodePath);
 
 		// A key with no condition still counts, so an `_or` holding it isn't read as `{}`
 		entries.push(entry ?? { kind: 'logical', operator: '_and', filters: [] });
@@ -123,7 +147,7 @@ export function resolveFilter(
 	return entries;
 }
 
-/** Resolves a field key through its nested keys, keeping only the first key at each level */
+/** Resolves a field key through its nested keys; normalized, every object holds a single key */
 function resolveFieldEntry(
 	ctx: BuildContext,
 	collection: string,
@@ -131,7 +155,6 @@ function resolveFieldEntry(
 	value: unknown,
 	mode: PathMode,
 	nodePath: string,
-	keep: boolean,
 ): ResolvedFilterEntry | null {
 	// A top-level key starting with `_` is both the field and the operator
 	if (path.length === 1 && path[0]!.startsWith('_')) {
@@ -140,28 +163,18 @@ function resolveFieldEntry(
 
 	if (!isObject(value)) return resolveCondition(ctx, collection, path, '_eq', value, mode, nodePath);
 
-	let kept: ResolvedFilterEntry | null = null;
+	const [entry] = Object.entries(value);
+	if (!entry) return null;
 
-	Object.entries(value).forEach(([childKey, childValue], index) => {
-		// TODO keys after the first are dropped; they should be ANDed into one `_and` entry
-		const keepChild = keep && index === 0;
-		let entry: ResolvedFilterEntry | null;
+	const [childKey, childValue] = entry;
 
-		if (childKey === '_some' || childKey === '_none') {
-			entry = resolveRelationalEntry(ctx, collection, path, childKey, childValue, mode, nodePath);
-		} else if (childKey === '_and' || childKey === '_or') {
-			// Logical operators below a field are ignored
-			entry = null;
-		} else if (childKey.startsWith('_')) {
-			entry = resolveCondition(ctx, collection, path, childKey, childValue, mode, nodePath);
-		} else {
-			entry = resolveFieldEntry(ctx, collection, [...path, childKey], childValue, mode, nodePath, keepChild);
-		}
+	if (childKey === '_some' || childKey === '_none') {
+		return resolveRelationalEntry(ctx, collection, path, childKey, childValue, mode, nodePath);
+	}
 
-		if (keepChild) kept = entry;
-	});
+	if (childKey.startsWith('_')) return resolveCondition(ctx, collection, path, childKey, childValue, mode, nodePath);
 
-	return kept;
+	return resolveFieldEntry(ctx, collection, [...path, childKey], childValue, mode, nodePath);
 }
 
 function resolveRelationalEntry(
@@ -174,28 +187,39 @@ function resolveRelationalEntry(
 	nodePath: string,
 ): ResolvedFilterEntry {
 	const placementError = new InvalidQueryError({
-		reason: `"${operator}" can only be used with top level relational alias field`,
+		reason: `"${operator}" can only be used on an o2m or o2a field, reached through m2o and a2o fields`,
 	});
 
-	if (path.length > 1) throw placementError;
-
 	const resolvedPath = resolvePath(ctx, collection, path, mode, nodePath, 'related');
-	const hop = resolvedPath.hops[0];
+	const hop = resolvedPath.hops.at(-1);
+	const prefixHops = resolvedPath.hops.slice(0, -1);
 
 	if (!hop || (hop.type !== 'o2m' && hop.type !== 'o2a')) throw placementError;
+	if (prefixHops.some(({ type }) => type !== 'm2o' && type !== 'a2o')) throw placementError;
 
-	const hopNodePath = [nodePath, path[0]].filter(Boolean).join('.');
-	const filter = resolveFilter(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
-	const isFollow = mode === 'user' && isImplicitRelation(path[0]!);
+	const hopNodePath = [nodePath, ...path].filter(Boolean).join('.');
+	const filter = resolveNormalized(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
+	const isFollow = mode === 'user' && isImplicitRelation(path.at(-1)!);
 	const cases = ctx.rules ? getHopCases(ctx, hop, isFollow ? hopNodePath : undefined) : [];
 
-	// An empty sub-filter adds no SQL, so its cases don't need to resolve
-	if (!isObject(subFilter) || Object.keys(subFilter).length > 0) assertCasesResolve(hop.to, cases);
+	assertCasesResolve(hop.to, cases);
 
-	// The path's only guardable field is the relational field, on the filtered collection
-	const guard = mode === 'user' && ctx.rules ? (resolveGuards(ctx, collection, resolvedPath)[0]?.cases ?? []) : [];
+	// The relational field sits on the table the last hop leaves; the prefix's link fields on the tables before it
+	const allGuards = mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [];
+	const guard = allGuards.find(({ table }) => table === prefixHops.length)?.cases ?? [];
+	const guards = allGuards.filter(({ table }) => table < prefixHops.length);
 
-	return { kind: 'relational', operator, hop, filter, cases, guard };
+	const entry: ResolvedFilterEntry = {
+		kind: 'relational',
+		prefix: { parts: resolvedPath.parts.slice(0, -1), hops: prefixHops },
+		hop,
+		filter,
+		cases,
+		guards,
+		guard,
+	};
+
+	return operator === '_none' ? { kind: 'not', filter: entry } : entry;
 }
 
 function resolveCondition(
@@ -210,6 +234,11 @@ function resolveCondition(
 	const resolvedPath = resolvePath(ctx, collection, path, mode, nodePath);
 	const { fn, field: info } = resolvedPath;
 
+	// Normalizing reads every o2m or o2a in a filter as `_some` or `_none`, whose related rows are a subquery
+	if (resolvedPath.hops.some(({ type }) => type === 'o2m' || type === 'o2a')) {
+		throw new Error(`Unexpected o2m or o2a in the filter path "${path.join('.')}"`);
+	}
+
 	let type = info.type;
 
 	if (fn?.kind === 'column') type = getOutputTypeForFunction(fn.name as FieldFunction);
@@ -217,14 +246,74 @@ function resolveCondition(
 
 	validateOperator(type, operator, fn ? undefined : info.special);
 
-	return {
+	const guards = mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [];
+
+	if (operator === '_json') return resolveJsonFilter(resolvedPath, guards, value as Record<string, unknown>);
+
+	return toCondition(resolvedPath, guards, mapOperator(operator, value), type);
+}
+
+function toCondition(
+	path: ResolvedPath,
+	guards: ResolvedGuard[],
+	mapped: MappedOperator,
+	type: string | null,
+): ResolvedFilterEntry {
+	const entry: ResolvedFilterEntry = {
 		kind: 'conditional',
-		path: resolvedPath,
-		// `validateOperator` has checked it
-		operator: operator as keyof FieldFilterOperator,
-		value: castValue(type, operator, value),
-		guards: mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [],
+		path,
+		operator: mapped.operator,
+		insensitive: mapped.insensitive,
+		value: type === null ? mapped.value : castValue(type, mapped),
+		guards,
 	};
+
+	return mapped.negated ? { kind: 'not', filter: entry } : entry;
+}
+
+/**
+ * A `_json` filter: each JSON path is a condition on the value at that path, like `json(data, a)`, with its operators
+ * mapped like any other condition. The keys of an object are ANDed.
+ */
+function resolveJsonFilter(
+	path: ResolvedPath,
+	guards: ResolvedGuard[],
+	jsonFilter: Record<string, unknown>,
+	jsonPath: string | null = null,
+): ResolvedFilterEntry {
+	const entries = Object.entries(jsonFilter).map(([key, value]): ResolvedFilterEntry => {
+		if (key === '_and' || key === '_or') {
+			return {
+				kind: 'logical',
+				operator: key,
+				filters: (value as Record<string, unknown>[]).map((sub) => [resolveJsonFilter(path, guards, sub, jsonPath)]),
+			};
+		}
+
+		if (jsonPath === null) {
+			if (!isObject(value)) {
+				throw new InvalidQueryError({ reason: `"_json" inner filter for path "${key}" must be an object` });
+			}
+
+			return resolveJsonFilter(path, guards, value, parseJsonPath(key));
+		}
+
+		if (!CONDITION_OPERATORS.includes(key)) {
+			throw new InvalidQueryError({ reason: `"${key}" can't be used inside a "_json" filter` });
+		}
+
+		const numeric = typeof value === 'number' || (Array.isArray(value) && typeof value[0] === 'number');
+
+		const fn = {
+			kind: 'json' as const,
+			path: jsonPath,
+			returnType: numeric ? ('numeric' as const) : ('text' as const),
+		};
+
+		return toCondition({ ...path, fn }, guards, mapOperator(key, value), null);
+	});
+
+	return entries.length === 1 ? entries[0]! : { kind: 'logical', operator: '_and', filters: entries.map((e) => [e]) };
 }
 
 /**
@@ -248,10 +337,8 @@ function resolveGuards(ctx: BuildContext, collection: string, path: ResolvedPath
 }
 
 /** Casts the value to numbers when the field or function is numeric. Operators without a value are skipped */
-function castValue(type: string, operator: string, value: unknown): unknown {
-	if (value === undefined || operator === '_json') return value;
-	if (['_null', '_nnull', '_empty', '_nempty'].includes(operator)) return value;
-	if (value === null && ['_eq', '_ieq', '_neq', '_nieq'].includes(operator)) return value;
+function castValue(type: string, { operator, value }: MappedOperator): unknown {
+	if (value === undefined || operator === '_null' || operator === '_empty') return value;
 
 	const compareValue = Array.isArray(value) ? value.filter((entry) => entry !== undefined) : value;
 

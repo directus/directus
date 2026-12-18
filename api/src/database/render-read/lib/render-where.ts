@@ -5,7 +5,7 @@ import type { ReadJoin, ReadRef } from '../../plan-read/lib/join-scope.js';
 import type { ReadExpr } from '../../plan-read/lib/plan-expr.js';
 import type { ReadWhere, ReadWhereEntry } from '../../plan-read/lib/plan-where.js';
 import { renderInto } from '../render-statement.js';
-import { applyJsonOperator, applyOperatorToRaw, castToNumber } from './operator.js';
+import { applyOperatorToRaw, castToNumber } from './operator.js';
 import { type RenderContext, renderExpr } from './render-expr.js';
 
 const DATE_TYPES = ['date', 'dateTime', 'time', 'timestamp'];
@@ -13,12 +13,11 @@ const NUMBER_TYPES = ['integer', 'float', 'decimal'];
 
 type NumericField = FieldOverview & { type: NumericType };
 
-/** Operators that read no value, or only whether it is null or false */
+/** Operators that read no value */
 const VALUELESS_OPERATORS = ['_null', '_nnull', '_empty', '_nempty'];
-const NULL_OPERATORS = ['_eq', '_ieq', '_neq', '_nieq'];
 
 /** Operators that read the column by name rather than as an expression */
-const NAMED_COLUMN_OPERATORS = ['_json', '_intersects', '_nintersects', '_intersects_bbox', '_nintersects_bbox'];
+const NAMED_COLUMN_OPERATORS = ['_intersects', '_intersects_bbox'];
 
 export function renderJoin(builder: Knex.QueryBuilder, { source, on }: ReadJoin, context: RenderContext): void {
 	const table = { [source.alias]: source.collection };
@@ -91,6 +90,10 @@ function renderEntry(
 
 		case 'relational':
 			renderRelatedKeys(builder, entry, logical, context);
+			return;
+
+		case 'not':
+			renderNot(builder, entry, logical, context);
 			return;
 
 		case 'search':
@@ -233,32 +236,40 @@ export function renderWhen(
 	return knex.raw(`(CASE WHEN ${sql} THEN ?? END) AS ??`, [...bindings, as]);
 }
 
-/** `_some`/`_none`: whether the key is among the related keys */
+/** `_some`: whether the key is among the related keys */
 function renderRelatedKeys(
 	builder: Knex.QueryBuilder,
 	entry: Extract<ReadWhereEntry, { kind: 'relational' }>,
 	logical: 'and' | 'or',
 	context: RenderContext,
 ): void {
-	const key = entry.cast
-		? context.knex.raw(context.helpers.schema.castA2oPrimaryKey(), [ref(entry.key)])
-		: ref(entry.key);
+	const key = renderExpr(entry.key, false, context);
 
 	const relatedKeys = (subquery: Knex.QueryBuilder) => {
 		renderInto(subquery, entry.statement, null, context);
 	};
 
-	if (entry.operator === '_some') {
-		builder[logical].whereIn(key as string, relatedKeys);
-	} else {
-		builder[logical].whereNotIn(key as string, relatedKeys);
-	}
+	builder[logical].whereIn(key as unknown as string, relatedKeys);
+}
+
+/** `NOT (<filter>) OR <nullable> IS NULL`, so rows where the compared value is `NULL` match too */
+function renderNot(
+	builder: Knex.QueryBuilder,
+	{ filter, nullable }: Extract<ReadWhereEntry, { kind: 'not' }>,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	builder[logical].where((group) => {
+		group.whereNot((negated) => renderEntry(negated, filter, 'and', context));
+
+		if (nullable) group.orWhereNull(renderExpr(nullable, false, context) as unknown as string);
+	});
 }
 
 /**
  * A condition on the column, typed by the expression. The build has already cast numeric values. A guarded column is
- * compared as `CASE WHEN <guards> THEN <column> END`, but an operator that reads the column by name ANDs its guards
- * instead, which only differs for a `_json` path tested for null.
+ * compared as `CASE WHEN <guards> THEN <column> END`, but an operator that reads the column by name, or a `_json` path,
+ * ANDs its guards instead, which only differs for a `_json` path tested for null.
  */
 function renderCondition(
 	builder: Knex.QueryBuilder,
@@ -268,7 +279,9 @@ function renderCondition(
 ): void {
 	const { expr, operator, value } = entry;
 
-	if (expr.kind === 'when' && NAMED_COLUMN_OPERATORS.includes(operator)) {
+	const isJsonPath = expr.kind === 'when' && expr.expr.kind === 'column' && expr.expr.fn?.kind === 'json';
+
+	if (expr.kind === 'when' && (NAMED_COLUMN_OPERATORS.includes(operator) || isJsonPath)) {
 		builder[logical].where((group) => {
 			renderWhere(group, expr.where, 'and', context);
 			renderCondition(group, { ...entry, expr: expr.expr }, 'and', context);
@@ -286,18 +299,10 @@ function renderCondition(
 
 	if (column.kind !== 'column') throw new Error(`Can't filter on a ${column.kind} expression`);
 
-	if (operator === '_json') {
-		applyJsonOperator(context.knex, builder, column.table, column.field, value, logical);
-
-		return;
-	}
-
 	const raw = renderExpr(expr, false, context);
 	let compareValue = value;
 
-	const takesValue = !VALUELESS_OPERATORS.includes(operator) && !(value === null && NULL_OPERATORS.includes(operator));
-
-	if (takesValue && value !== undefined && !column.fn && DATE_TYPES.includes(column.field.type)) {
+	if (!VALUELESS_OPERATORS.includes(operator) && !column.fn && DATE_TYPES.includes(column.field.type)) {
 		compareValue = Array.isArray(value)
 			? value.map((entry) => context.helpers.date.parse(entry))
 			: context.helpers.date.parse(value as string);

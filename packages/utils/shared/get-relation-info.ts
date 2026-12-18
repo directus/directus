@@ -9,8 +9,8 @@ export type RelationInfo = {
 };
 
 /**
- * Whether the field is an implicit reverse relation, `$FOLLOW(collection, field)` for o2m and
- * `$FOLLOW(collection, field, collectionField)` for o2a relations, which can be used in filters
+ * Whether the field is an implicit reverse relation, `$FOLLOW(collection, field)` for o2m and o2a relations, which can be
+ * used in filters. The older `$FOLLOW(collection, field, collectionField)` form names the a2o's collection field.
  */
 export function isImplicitRelation(field: string): boolean {
 	return field.startsWith('$FOLLOW(') && field.endsWith(')');
@@ -39,17 +39,27 @@ export function getRelationInfo(
 
 	if (implicitRelation) {
 		if (implicitRelation[2] === undefined) {
-			const [m2oCollection, m2oField] = implicitRelation;
+			const m2oCollection = implicitRelation[0]!.trim();
+			const m2oField = implicitRelation[1]!.trim();
+
+			// an a2o field is followed like an o2a, with the collection field its relation names
+			const a2o = relations.find(
+				(relation) =>
+					relation.collection === m2oCollection &&
+					relation.field === m2oField &&
+					relation.meta?.one_allowed_collections &&
+					relation.meta.one_collection_field,
+			);
 
 			const relation: Relation = {
-				collection: m2oCollection!.trim(),
-				field: m2oField!.trim(),
+				collection: m2oCollection,
+				field: m2oField,
 				related_collection: collection,
 				schema: null,
-				meta: null,
+				meta: a2o ? ({ one_collection_field: a2o.meta!.one_collection_field } as RelationMeta) : null,
 			};
 
-			return { relation, relationType: 'o2m', oppositeCollection: m2oCollection!.trim() };
+			return { relation, relationType: a2o ? 'o2a' : 'o2m', oppositeCollection: m2oCollection };
 		} else {
 			const [a2oCollection, a2oItemField, a2oCollectionField] = implicitRelation;
 

@@ -27,4 +27,15 @@ describe('merge filters', () => {
 
 		expect(mergeFilters(A, B, 'or')).toStrictEqual({ _or: [A, B] });
 	});
+
+	it('skips {} when merging on _and', () => {
+		const A = { a: { _eq: 1 } };
+
+		expect(mergeFilters(A, {})).toStrictEqual(A);
+		expect(mergeFilters({}, A)).toStrictEqual(A);
+	});
+
+	it('returns {} when merging {} on _or, as it matches every item', () => {
+		expect(mergeFilters({ a: { _eq: 1 } }, {}, 'or')).toStrictEqual({});
+	});
 });

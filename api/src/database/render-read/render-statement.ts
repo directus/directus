@@ -147,7 +147,7 @@ function renderWrapper(
 	context: RenderContext,
 ): Knex.QueryBuilder {
 	const { knex } = context;
-	const { on, select, order, firstRow } = wrapper!;
+	const { on, select, order } = wrapper!;
 	const [{ left, right }] = on as [Extract<(typeof on)[number], { kind: 'columns' }>];
 
 	const builder = knex
@@ -161,10 +161,8 @@ function renderWrapper(
 		builder.orderBy(renderExpr(entry.expr, false, context) as any, entry.order);
 	}
 
-	if (firstRow) {
-		builder.where(`inner.${ROW_NUMBER}`, '=', 1);
-		applyLimit(knex, builder, pagination?.limit);
-	}
+	builder.where(`inner.${ROW_NUMBER}`, '=', 1);
+	applyLimit(knex, builder, pagination?.limit);
 
 	return builder;
 }

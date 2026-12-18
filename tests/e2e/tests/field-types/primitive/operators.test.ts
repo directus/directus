@@ -66,24 +66,48 @@ async function matches(field: Field, condition: Record<string, unknown>) {
 	return result.map((item) => item.id);
 }
 
+/** A negated operator returns every row its positive form doesn't, including rows where the field is NULL */
+const NEGATED: Record<string, string> = {
+	neq: 'eq',
+	nieq: 'ieq',
+	nbetween: 'between',
+	nin: 'in',
+	ncontains: 'contains',
+	nicontains: 'icontains',
+	nstarts_with: 'starts_with',
+	nistarts_with: 'istarts_with',
+	nends_with: 'ends_with',
+	niends_with: 'iends_with',
+};
+
 /** Every operator maps to the rows it must select out of [low, high, blank]. */
-function expectation(field: Field, operator: string, generated = false) {
+function expectation(
+	field: Field,
+	operator: string,
+	generated = false,
+): { condition: Record<string, unknown>; expected: unknown[] } {
+	const positive = NEGATED[operator];
+
+	if (positive) {
+		const { condition, expected } = expectation(field, positive, generated);
+
+		return {
+			condition: { [`_${operator}`]: Object.values(condition)[0] },
+			expected: scope.filter((id) => !expected.includes(id)),
+		};
+	}
+
 	const { low: l, high: h } = stored[field];
 
 	// A generated field is never blank, so it falls on the "has a value" side of every check
-	const others = generated ? [high!.id, blank!.id] : [high!.id];
 	const blanks = generated ? [] : [blank!.id];
 	const filled = generated ? [low!.id, high!.id, blank!.id] : [low!.id, high!.id];
 
 	switch (operator) {
 		case 'eq':
 			return { condition: { _eq: l }, expected: [low!.id] };
-		case 'neq':
-			return { condition: { _neq: l }, expected: others };
 		case 'ieq':
 			return { condition: { _ieq: 'AAA-Alpha' }, expected: [low!.id] };
-		case 'nieq':
-			return { condition: { _nieq: 'AAA-Alpha' }, expected: [high!.id] };
 		case 'lt':
 			return { condition: { _lt: h }, expected: [low!.id] };
 		case 'lte':
@@ -94,12 +118,8 @@ function expectation(field: Field, operator: string, generated = false) {
 			return { condition: { _gte: h }, expected: [high!.id] };
 		case 'between':
 			return { condition: { _between: [l, h] }, expected: [low!.id, high!.id] };
-		case 'nbetween':
-			return { condition: { _nbetween: [l, h] }, expected: [] };
 		case 'in':
 			return { condition: { _in: [l] }, expected: [low!.id] };
-		case 'nin':
-			return { condition: { _nin: [l] }, expected: others };
 		case 'null':
 			return { condition: { _null: true }, expected: blanks };
 		case 'nnull':
@@ -110,28 +130,16 @@ function expectation(field: Field, operator: string, generated = false) {
 			return { condition: { _nempty: true }, expected: filled };
 		case 'contains':
 			return { condition: { _contains: 'alpha' }, expected: [low!.id] };
-		case 'ncontains':
-			return { condition: { _ncontains: 'alpha' }, expected: [high!.id] };
 		case 'icontains':
 			return { condition: { _icontains: 'ALPHA' }, expected: [low!.id] };
-		case 'nicontains':
-			return { condition: { _nicontains: 'ALPHA' }, expected: [high!.id] };
 		case 'starts_with':
 			return { condition: { _starts_with: 'aaa' }, expected: [low!.id] };
-		case 'nstarts_with':
-			return { condition: { _nstarts_with: 'aaa' }, expected: [high!.id] };
 		case 'istarts_with':
 			return { condition: { _istarts_with: 'AAA' }, expected: [low!.id] };
-		case 'nistarts_with':
-			return { condition: { _nistarts_with: 'AAA' }, expected: [high!.id] };
 		case 'ends_with':
 			return { condition: { _ends_with: 'alpha' }, expected: [low!.id] };
-		case 'nends_with':
-			return { condition: { _nends_with: 'alpha' }, expected: [high!.id] };
 		case 'iends_with':
 			return { condition: { _iends_with: 'ALPHA' }, expected: [low!.id] };
-		case 'niends_with':
-			return { condition: { _niends_with: 'ALPHA' }, expected: [high!.id] };
 		default:
 			throw new Error(`No expectation defined for operator ${operator}`);
 	}

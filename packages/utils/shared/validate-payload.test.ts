@@ -194,7 +194,8 @@ describe('validatePayload', () => {
 		});
 
 		test('other values', () => {
-			expect(validatePayload(mockFilter, { value: null }, options)).toHaveLength(1);
+			// A negated operator matches `null`, as in SQL
+			expect(validatePayload(mockFilter, { value: null }, options)).toHaveLength(0);
 			expect(validatePayload(mockFilter, { value: undefined }, options)).toHaveLength(1);
 			expect(validatePayload(mockFilter, { value: 123 }, options)).toHaveLength(1);
 			expect(validatePayload(mockFilter, { value: {} }, options)).toHaveLength(1);

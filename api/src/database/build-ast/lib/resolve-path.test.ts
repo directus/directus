@@ -88,6 +88,16 @@ describe('resolvePath', () => {
 		);
 	});
 
+	test('should refuse a function on a part that is not the last', () => {
+		expect(() => resolvePath(admin, 'articles', ['count(tags)', 'tags_id'], 'user', '')).toThrow(
+			new InvalidQueryError({ reason: 'Invalid filter key "count(tags)" on "articles"' }),
+		);
+
+		expect(() => resolvePath(admin, 'articles', ['year(author)', 'name'], 'user', '', 'column')).toThrow(
+			new InvalidQueryError({ reason: 'Invalid function specified "year"' }),
+		);
+	});
+
 	test('should give an unknown $FOLLOW key the existence error', () => {
 		expect(() => resolvePath(admin, 'users', ['$FOLLOW(articles, nope)', 'id'], 'user', '')).toThrow(ForbiddenError);
 	});

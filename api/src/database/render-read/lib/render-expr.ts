@@ -67,11 +67,13 @@ export function renderExpr(expr: ReadExpr, as: string | false, context: RenderCo
 			const { table, field: info, fn } = expr;
 
 			if (fn) {
+				const jsonReturnType = expr.jsonReturnType ?? (fn.kind === 'json' ? fn.returnType : undefined);
+
 				const result = context.fn[fn.kind === 'json' ? 'json' : (fn.name as 'year')](table, info.field, {
 					type: info.type,
 					dbType: info.dbType,
 					jsonPath: fn.kind === 'json' ? fn.path : undefined,
-					...(expr.jsonReturnType && { jsonReturnType: expr.jsonReturnType }),
+					...(jsonReturnType && { jsonReturnType }),
 				});
 
 				// Concatenating inlines the expression's bindings
