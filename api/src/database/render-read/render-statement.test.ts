@@ -105,14 +105,11 @@ describe('renderStatement', () => {
 			expect(bindings).toEqual([1, 2, 1, 3, 100]);
 		});
 
-		test('should number the wrapper rows by the inner query order', () => {
+		test('should read a filter through an o2m as a subquery, without a wrapper', () => {
 			const { sql } = render({ _filter: { article: { tags: { tags_id: { name: { _eq: 'a' } } } } }, _limit: 2 });
 
-			expect(sql).toMatch(
-				/row_number\(\) over \(partition by `comments`.`article` order by `inner`.`\w+` asc, `comments`.`id` asc\)/,
-			);
-
-			expect(sql.match(/order by/g)).toHaveLength(2);
+			expect(sql).not.toContain('`inner`');
+			expect(sql).toMatch(/in \(select/);
 		});
 
 		test('should keep the first row per item of a multi-relational sort, without a limit inside', () => {

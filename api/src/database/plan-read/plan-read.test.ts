@@ -133,8 +133,14 @@ describe('planRead', () => {
 				operator: '_or',
 				filters: [
 					[
-						{ kind: 'conditional', expr: column('articles', 'title'), operator: '_eq', value: 'a' },
-						{ kind: 'conditional', expr: column('articles', 'rating'), operator: '_gt', value: 1 },
+						{
+							kind: 'logical',
+							operator: '_and',
+							filters: [
+								[{ kind: 'conditional', expr: column('articles', 'title'), operator: '_eq', value: 'a' }],
+								[{ kind: 'conditional', expr: column('articles', 'rating'), operator: '_gt', value: 1 }],
+							],
+						},
 					],
 					[{ kind: 'conditional', expr: column('articles', 'status'), operator: '_null', value: true }],
 				],
@@ -166,6 +172,14 @@ describe('planRead', () => {
 				],
 			},
 		]);
+	});
+
+	test('should read a rule that holds no condition as granting every item', () => {
+		const { root } = plan('articles', { fields: ['id'] }, [
+			{ collection: 'articles', permissions: { _and: [{ title: {} }] } as Filter, fields: ['*'] },
+		]);
+
+		expect(root.statement.where).toEqual([]);
 	});
 
 	test('should plan _some as an aliased subquery without a join', () => {
@@ -292,10 +306,7 @@ describe('planRead', () => {
 		});
 
 		test('should cast both keys of an o2a join', () => {
-			const { root } = planUuid('pages', {
-				fields: ['id'],
-				filter: { '$FOLLOW(articles, item, collection)': { title: { _eq: 'a' } } },
-			});
+			const { root } = planUuid('pages', { fields: ['id'], sort: ['$FOLLOW(articles, item, collection).title'] });
 
 			expect(root.statement.joins[0]!.on[1]).toMatchObject({
 				kind: 'columns',
@@ -332,33 +343,11 @@ describe('planRead', () => {
 		expect(entry.statement.source.alias).not.toBe('categories');
 	});
 
-	test('should wrap a statement whose filter repeats rows', () => {
+	test('should read a filter through an o2m as _some, without repeating rows', () => {
 		const { root } = plan('articles', { fields: ['title'], filter: { comments: { text: { _eq: 'a' } } } });
 
-		expect(root.statement.select[0]).toEqual({
-			kind: 'expr',
-			expr: { kind: 'ref', ref: { table: 'articles', column: 'id' } },
-			as: 'id',
-		});
-
-		expect(root.statement).toMatchObject({
-			distinct: true,
-			wrapper: {
-				on: [
-					{
-						kind: 'columns',
-						left: { table: 'articles', column: 'id' },
-						right: { table: 'inner', column: 'id' },
-						cast: null,
-					},
-				],
-				select: [
-					{ kind: 'expr', expr: column('articles', 'title'), as: 'title' },
-					{ kind: 'expr', expr: column('articles', 'id'), as: 'id' },
-				],
-				firstRow: false,
-			},
-		});
+		expect(root.statement).toMatchObject({ joins: [], distinct: false, wrapper: null });
+		expect(root.statement.where).toEqual([expect.objectContaining({ kind: 'relational', operator: '_some' })]);
 	});
 
 	test('should keep the first row per item for a sort that repeats rows', () => {
@@ -578,15 +567,10 @@ describe('planRead', () => {
 		]);
 	});
 
-	test('should count distinct items when a filter repeats rows', () => {
+	test('should count items once for a filter through an o2m', () => {
 		const { root } = plan('articles', { aggregate: { count: ['*'] }, filter: { comments: { text: { _eq: 'a' } } } });
 
-		expect(root.statement.select[0]).toEqual({
-			kind: 'aggregate',
-			method: 'countDistinct',
-			column: { table: 'articles', column: 'id' },
-			as: 'count',
-		});
+		expect(root.statement.select[0]).toEqual({ kind: 'aggregate', method: 'count', column: '*', as: 'count' });
 	});
 
 	test('should aggregate a function under the field as written', () => {

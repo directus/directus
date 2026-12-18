@@ -1,5 +1,12 @@
 import type { Filter } from '@directus/types';
-import { getRelation, getRelationInfo, isImplicitRelation, isObject, shiftLogicalOperatorsUp } from '@directus/utils';
+import {
+	expandImplicitOperators,
+	getRelation,
+	getRelationInfo,
+	isImplicitRelation,
+	isObject,
+	shiftLogicalOperatorsUp,
+} from '@directus/utils';
 import hash from 'object-hash';
 import type { BuildContext } from '../build-ast.js';
 import type { PathMode } from './resolve-path.js';
@@ -10,9 +17,9 @@ const LOGICAL = ['_and', '_or'];
 const RELATIONAL = ['_some', '_none'];
 
 /**
- * Brings an expanded filter (one key per object, see `expandImplicitOperators`) into the canonical form the README
- * describes:
+ * Brings a filter into the canonical form the README describes:
  *
+ * 0. Implicit Eq and Implicit And (`expandImplicitOperators`), so every object has one key
  * 1. Implicit Some: every Many Relation is followed by `_some` or `_none`
  * 2. Logical operator movement: `_and`/`_or` above the fields they were nested in, but never out of `_some`/`_none`
  * 3. Simplifications: nested `_and`/`_or` of the same kind flattened, duplicate branches removed, single branches
@@ -24,7 +31,7 @@ const RELATIONAL = ['_some', '_none'];
  * A filter without any condition becomes `{}`.
  */
 export function normalizeFilter(ctx: BuildContext, collection: string, filter: Filter, mode: PathMode): Filter {
-	const withSome = applyImplicitSome(ctx, collection, filter);
+	const withSome = applyImplicitSome(ctx, collection, expandImplicitOperators(filter));
 	const shifted = shiftLogicalOperatorsUp(withSome as Filter);
 
 	return simplify(shifted, mode) as Filter;
@@ -110,11 +117,6 @@ function simplify(node: unknown, mode: PathMode): unknown {
 	const entries = Object.entries(node);
 
 	if (entries.length === 0) return {};
-
-	// Not expected after `expandImplicitOperators`, but several keys still mean `_and`
-	if (entries.length > 1) {
-		return simplify({ _and: entries.map(([key, value]) => ({ [key]: value })) }, mode);
-	}
 
 	const [key, value] = entries[0]!;
 

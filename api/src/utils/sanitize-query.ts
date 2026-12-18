@@ -7,7 +7,6 @@ import {
 	expandImplicitOperators,
 	parseJSON,
 	resolveDynamicVariables,
-	shiftLogicalOperatorsUp,
 } from '@directus/utils';
 import { flatten, isPlainObject } from 'lodash-es';
 import getDatabase from '../database/index.js';
@@ -240,9 +239,8 @@ async function sanitizeFilter(
 		);
 	}
 
-	const expanded = expandImplicitOperators(resolveDynamicVariables(filter, accountability, filterContext));
-
-	return expanded && shiftLogicalOperatorsUp(expanded);
+	// Logical operators stay where they are written; build-ast moves them as far as `_some` and `_none` allow
+	return expandImplicitOperators(resolveDynamicVariables(filter, accountability, filterContext));
 }
 
 function sanitizeLimit(rawLimit: any) {

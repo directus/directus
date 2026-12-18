@@ -245,6 +245,12 @@ describe('filter', () => {
 		);
 	});
 
+	test('should leave logical operators where they are written', async () => {
+		const filter = { author: { _or: [{ name: { _eq: 'a' } }, { name: { _eq: 'b' } }] } };
+
+		await expect(sanitizeQuery({ filter }, null as any)).resolves.toEqual({ filter });
+	});
+
 	test('should refuse a logical operator holding something other than filters', async () => {
 		await expect(sanitizeQuery({ filter: { _or: [null] } }, null as any)).rejects.toThrowError(
 			'"_or" has to be an array of filters',

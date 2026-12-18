@@ -6,6 +6,7 @@ import { uniq } from 'lodash-es';
 import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
 import { type ConditionOperator, mapOperator, type MappedOperator } from './map-operator.js';
+import { normalizeFilter } from './normalize-filter.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,
@@ -103,9 +104,19 @@ export interface ResolvedGuard {
 }
 
 /**
- * Resolves and checks a filter, keeping its shape since the SQL mirrors it.
+ * Normalizes, resolves and checks a filter, keeping the normalized shape since the SQL mirrors it.
  */
 export function resolveFilter(
+	ctx: BuildContext,
+	collection: string,
+	filter: Filter,
+	mode: PathMode,
+	nodePath: string,
+): ResolvedFilter {
+	return resolveNormalized(ctx, collection, normalizeFilter(ctx, collection, filter, mode), mode, nodePath);
+}
+
+function resolveNormalized(
 	ctx: BuildContext,
 	collection: string,
 	filter: Filter,
@@ -116,24 +127,17 @@ export function resolveFilter(
 
 	for (const [key, value] of Object.entries(filter)) {
 		if (key === '_and' || key === '_or') {
-			const subFilters = value as Filter[];
-
-			if (mode !== 'user' && key === '_or' && subFilters.some((subFilter) => Object.keys(subFilter).length === 0)) {
-				entries.push({ kind: 'logical', operator: '_or', filters: [[]] });
-				continue;
-			}
-
 			entries.push({
 				kind: 'logical',
 				operator: key,
-				filters: subFilters.map((subFilter) => resolveFilter(ctx, collection, subFilter, mode, nodePath)),
+				filters: (value as Filter[]).map((subFilter) => resolveNormalized(ctx, collection, subFilter, mode, nodePath)),
 			});
 
 			continue;
 		}
 
 		// TODO (#16189) below the top level, a key starting with `_` is never read as a field name
-		const entry = resolveFieldEntry(ctx, collection, [key], value, mode, nodePath, true);
+		const entry = resolveFieldEntry(ctx, collection, [key], value, mode, nodePath);
 
 		// A key with no condition still counts, so an `_or` holding it isn't read as `{}`
 		entries.push(entry ?? { kind: 'logical', operator: '_and', filters: [] });
@@ -142,7 +146,7 @@ export function resolveFilter(
 	return entries;
 }
 
-/** Resolves a field key through its nested keys, keeping only the first key at each level */
+/** Resolves a field key through its nested keys; normalized, every object holds a single key */
 function resolveFieldEntry(
 	ctx: BuildContext,
 	collection: string,
@@ -150,7 +154,6 @@ function resolveFieldEntry(
 	value: unknown,
 	mode: PathMode,
 	nodePath: string,
-	keep: boolean,
 ): ResolvedFilterEntry | null {
 	// A top-level key starting with `_` is both the field and the operator
 	if (path.length === 1 && path[0]!.startsWith('_')) {
@@ -159,28 +162,18 @@ function resolveFieldEntry(
 
 	if (!isObject(value)) return resolveCondition(ctx, collection, path, '_eq', value, mode, nodePath);
 
-	let kept: ResolvedFilterEntry | null = null;
+	const [entry] = Object.entries(value);
+	if (!entry) return null;
 
-	Object.entries(value).forEach(([childKey, childValue], index) => {
-		// TODO keys after the first are dropped; they should be ANDed into one `_and` entry
-		const keepChild = keep && index === 0;
-		let entry: ResolvedFilterEntry | null;
+	const [childKey, childValue] = entry;
 
-		if (childKey === '_some' || childKey === '_none') {
-			entry = resolveRelationalEntry(ctx, collection, path, childKey, childValue, mode, nodePath);
-		} else if (childKey === '_and' || childKey === '_or') {
-			// Logical operators below a field are ignored
-			entry = null;
-		} else if (childKey.startsWith('_')) {
-			entry = resolveCondition(ctx, collection, path, childKey, childValue, mode, nodePath);
-		} else {
-			entry = resolveFieldEntry(ctx, collection, [...path, childKey], childValue, mode, nodePath, keepChild);
-		}
+	if (childKey === '_some' || childKey === '_none') {
+		return resolveRelationalEntry(ctx, collection, path, childKey, childValue, mode, nodePath);
+	}
 
-		if (keepChild) kept = entry;
-	});
+	if (childKey.startsWith('_')) return resolveCondition(ctx, collection, path, childKey, childValue, mode, nodePath);
 
-	return kept;
+	return resolveFieldEntry(ctx, collection, [...path, childKey], childValue, mode, nodePath);
 }
 
 function resolveRelationalEntry(
@@ -204,7 +197,7 @@ function resolveRelationalEntry(
 	if (prefixHops.some(({ type }) => type !== 'm2o' && type !== 'a2o')) throw placementError;
 
 	const hopNodePath = [nodePath, ...path].filter(Boolean).join('.');
-	const filter = resolveFilter(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
+	const filter = resolveNormalized(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
 	const isFollow = mode === 'user' && isImplicitRelation(path.at(-1)!);
 	const cases = ctx.rules ? getHopCases(ctx, hop, isFollow ? hopNodePath : undefined) : [];
 

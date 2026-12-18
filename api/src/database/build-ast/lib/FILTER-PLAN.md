@@ -275,11 +275,17 @@ Permission validation rules go through `generateJoi`, so align these, or documen
 2. ✅ Phase 1: write and test `normalizeFilter` (`normalize-filter.ts`), not wired in yet. No behavior change.
 3. ✅ Phase 2: the new `ResolvedFilter` shape with `mapOperator`. No behavior change; independent of step 2.
 4. ✅ Phase 3 step 1: relational entries with a prefix path (`_some` after m2o, a2o or `$FOLLOW`).
-5. Wire `normalizeFilter` into `resolveFilter` and remove the logical operator movement from the build-ast input
+5. ✅ Wire `normalizeFilter` into `resolveFilter` and remove the logical operator movement from the build-ast input
    (`sanitizeFilter`, and permission rules in `process-permissions`; validation rules keep it for `generateJoi`). This
    finishes Phase 0 and is the first behavior change: Implicit Some grouping, and no operators moved out past o2m
    fields. Wiring it in before step 4 would break filters like `{ author: { articles: { title: … } } }`, which work
    today through a join.
+   - `normalizeFilter` now runs `expandImplicitOperators` first, so it accepts any filter, and `resolveFieldEntry` reads
+     a single key per object.
+   - Each `ResolvedCase` holds the normalized rule, so a rule like `{ _and: [{ title: {} }] }` is seen as `{}`.
+   - Filters can no longer join through an o2m, so the repeated-rows wrapper for filters (`multiRelationalFilter`,
+     `firstRow: false` in `plan-statement.ts`) is unreachable. Remove it with Phase 3 step 2, which refuses o2m hops in
+     conditional paths.
 6. The rest of Phase 3, then Phase 4 (the NULL handling for `_not`), Phase 5, Phase 6.
 
 Each step can be its own commit, with tests passing.

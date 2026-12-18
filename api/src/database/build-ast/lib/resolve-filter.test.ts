@@ -55,10 +55,15 @@ describe('resolveFilter', () => {
 		);
 	});
 
-	test('should refuse _none after an o2m', () => {
+	test('should wrap an o2m before a _none in _some', () => {
 		const filter = { comments: { article: { comments: { _none: { id: { _eq: 1 } } } } } };
 
-		expect(() => resolveFilter(admin, 'articles', filter, 'user', '')).toThrow(placementError('_none'));
+		expect(resolveFilter(admin, 'articles', filter, 'user', '')).toEqual([
+			expect.objectContaining({
+				kind: 'relational',
+				filter: [{ kind: 'not', filter: expect.objectContaining({ kind: 'relational' }) }],
+			}),
+		]);
 	});
 
 	const relationalFilters = ['comments', '$FOLLOW(comments, article)'].flatMap((key) =>
@@ -88,29 +93,48 @@ describe('resolveFilter', () => {
 		]);
 	});
 
-	test('should check every key of a multi-key entry but keep only the first', () => {
+	test('should keep the conditions after an o2m on the same related item', () => {
+		const resolved = resolveFilter(
+			admin,
+			'articles',
+			{ comments: { _and: [{ text: { _eq: 'a' } }, { id: { _gt: 1 } }] } } as Filter,
+			'user',
+			'',
+		);
+
+		expect(resolved).toEqual([
+			expect.objectContaining({
+				kind: 'relational',
+				filter: [expect.objectContaining({ kind: 'logical', operator: '_and' })],
+			}),
+		]);
+	});
+
+	test('should check and keep every key of a multi-key entry', () => {
 		expect(() => resolveFilter(admin, 'articles', { title: { _eq: 'a', _gt_nope: 1 } } as Filter, 'user', '')).toThrow(
 			InvalidQueryError,
 		);
 
 		expect(resolveFilter(admin, 'articles', { title: { _neq: 'a', _nnull: true } }, 'user', '')).toEqual([
-			{ kind: 'not', filter: expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 'a' }) },
-		]);
-	});
-
-	test('should keep an entry with no operator as an empty group, so an _or holding it is not {}', () => {
-		expect(
-			resolveFilter(admin, 'articles', { _or: [{ title: {} }, { author: { _and: [] } }] } as Filter, 'user', ''),
-		).toEqual([
 			{
 				kind: 'logical',
-				operator: '_or',
+				operator: '_and',
 				filters: [
-					[{ kind: 'logical', operator: '_and', filters: [] }],
-					[{ kind: 'logical', operator: '_and', filters: [] }],
+					[{ kind: 'not', filter: expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 'a' }) }],
+					[{ kind: 'not', filter: expect.objectContaining({ kind: 'conditional', operator: '_null' }) }],
 				],
 			},
 		]);
+	});
+
+	test('should drop the parts of a permission rule that hold no condition', () => {
+		expect(
+			resolveFilter(admin, 'articles', { _or: [{ title: {} }, { author: { _and: [] } }] } as Filter, 'system', ''),
+		).toEqual([]);
+
+		expect(
+			resolveFilter(admin, 'articles', { _and: [{ title: {} }, { status: { _eq: 'a' } }] } as Filter, 'system', ''),
+		).toEqual([expect.objectContaining({ kind: 'conditional', operator: '_eq', value: 'a' })]);
 	});
 
 	test('should read a key starting with _ as an operator', () => {
