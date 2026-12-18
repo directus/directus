@@ -13,6 +13,7 @@ import qs from 'qs';
 import { aiRouter } from './ai/chat/router.js';
 import { initAIDevTools } from './ai/devtools/index.js';
 import { aiFilesRouter } from './ai/files/router.js';
+import { mcpOAuthEnvEnabled } from './ai/mcp/utils.js';
 import { initAITelemetry } from './ai/telemetry/index.js';
 import { registerAuthProviders } from './auth.js';
 import accessRouter from './controllers/access.js';
@@ -85,7 +86,8 @@ import retentionSchedule from './schedules/retention.js';
 import telemetrySchedule from './schedules/telemetry.js';
 import tusSchedule from './schedules/tus.js';
 import { getConfigFromEnv } from './utils/get-config-from-env.js';
-import { Url } from './utils/url.js';
+import { faviconHandler } from './utils/project-icon.js';
+import { getPublicUrlProblem, Url } from './utils/url.js';
 import { validateStorage } from './utils/validate-storage.js';
 
 const require = createRequire(import.meta.url);
@@ -118,13 +120,14 @@ export default async function createApp(): Promise<express.Application> {
 		);
 	}
 
-	if (!new Url(env.PUBLIC_URL).isAbsolute()) {
-		logger.warn('"PUBLIC_URL" should be a full URL');
-	}
+	const publicUrlProblem = getPublicUrlProblem(env.PUBLIC_URL);
+	const mcpOAuthEnabled = mcpOAuthEnvEnabled();
 
-	if (env.MCP_OAUTH_ENABLED === true && env.MCP_ENABLED === false) {
-		logger.warn('MCP_OAUTH_ENABLED requires MCP_ENABLED=true. OAuth disabled.');
-		env.MCP_OAUTH_ENABLED = false;
+	// MCP OAuth hands PUBLIC_URL to other apps, so it needs a stricter URL than the rest of Directus
+	if (publicUrlProblem && env.MCP_ENABLED === true && env.MCP_OAUTH_ENABLED === true) {
+		logger.warn(`"PUBLIC_URL" ${publicUrlProblem}. MCP OAuth is off until it's fixed.`);
+	} else if (!new Url(env.PUBLIC_URL).isAbsolute()) {
+		logger.warn('"PUBLIC_URL" should be a full URL');
 	}
 
 	await validateDatabaseExtensions();
@@ -312,18 +315,19 @@ export default async function createApp(): Promise<express.Application> {
 	}
 
 	app.get('/server/ping', (_req, res) => res.send('pong'));
+	app.get('/favicon.ico', faviconHandler);
 
 	// Public webhook endpoint (signature-verified by the provider)
 	app.use('/deployments/webhooks', deploymentWebhookRouter);
 
-	if (env.MCP_OAUTH_ENABLED) {
+	if (mcpOAuthEnabled) {
 		app.use(mcpOAuthPublicRouter);
 	}
 
 	app.use(authenticate);
 	app.use(mcpOAuthGuard);
 
-	if (env.MCP_OAUTH_ENABLED) {
+	if (mcpOAuthEnabled) {
 		app.use(mcpOAuthProtectedRouter);
 	}
 
@@ -389,7 +393,7 @@ export default async function createApp(): Promise<express.Application> {
 	app.use('/revisions', revisionsRouter);
 	app.use('/roles', rolesRouter);
 
-	if (env.MCP_OAUTH_ENABLED) {
+	if (mcpOAuthEnabled) {
 		app.use('/mcp-oauth/clients', mcpOAuthClientsRouter);
 	}
 
@@ -418,7 +422,7 @@ export default async function createApp(): Promise<express.Application> {
 	await projectSchedule();
 	await licenseManager.scheduleCheck();
 
-	if (env.MCP_OAUTH_ENABLED) {
+	if (mcpOAuthEnabled) {
 		await scheduleOAuthCleanup();
 	}
 

@@ -22,6 +22,10 @@ export async function getAccountabilityForToken(
 	const database = getDatabase();
 
 	if (token) {
+		if (typeof token !== 'string') {
+			throw new InvalidCredentialsError();
+		}
+
 		if (isDirectusJWT(token)) {
 			const payload = verifyAccessJWT(token, getSecret());
 

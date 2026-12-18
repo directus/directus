@@ -95,8 +95,6 @@ export type Settings = {
 	mcp_oauth_cimd_enabled: boolean;
 	mcp_allow_deletes: boolean;
 	mcp_prompts_collection: string | null;
-	mcp_system_prompt_enabled: boolean;
-	mcp_system_prompt: string | null;
 	collaborative_editing_enabled: boolean;
 	license_key: string | null;
 	license_token: string | null;

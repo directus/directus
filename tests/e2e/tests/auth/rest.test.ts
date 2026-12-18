@@ -227,3 +227,76 @@ for (const { description, body, status, message, code } of LOGIN_FAILURES) {
 		});
 	});
 }
+
+/**
+ * Regression tests for GHSA-43w7-r97m-44c8. A JSON number reached `WHERE token = ?` unchanged, and
+ * MySQL/MariaDB compare a string column against a number by casting the string to its leading
+ * digits, so the integer 44 matched the stored session token `44Hq...`.
+ */
+
+type AuthBody = { data?: { access_token?: string; refresh_token?: string } };
+
+const NUMERIC_PREFIX = /^[1-9]\d*/;
+
+/** A live session whose token a number would match, so the lookup is reached with something to find */
+async function sessionTokenWithNumericPrefix(): Promise<string> {
+	const loginBody = (await expectJsonResponse(await login({}), 200)) as AuthBody;
+	let token = loginBody.data!.refresh_token!;
+
+	// `nanoid(64)` draws from a 64 character alphabet holding nine non-zero digits, so roughly one
+	// rotation in seven lands on one, and rotating is far cheaper than signing in again
+	for (let attempt = 0; attempt < 80 && !NUMERIC_PREFIX.test(token); attempt++) {
+		const body = (await expectJsonResponse(await postAuth('/auth/refresh', { refresh_token: token }), 200)) as AuthBody;
+		token = body.data!.refresh_token!;
+	}
+
+	if (!NUMERIC_PREFIX.test(token)) {
+		throw new Error('No session token started with 1-9 after 80 rotations');
+	}
+
+	return token;
+}
+
+/** The session is still usable, so nothing was rotated or deleted out from under it */
+async function expectSessionIntact(token: string) {
+	const body = (await expectJsonResponse(await postAuth('/auth/refresh', { refresh_token: token }), 200)) as AuthBody;
+
+	expect(body.data?.access_token).toEqual(expect.any(String));
+}
+
+test('refresh refuses a number that a live session token would match numerically', async () => {
+	const token = await sessionTokenWithNumericPrefix();
+
+	const response = await postAuth('/auth/refresh', { refresh_token: Number(NUMERIC_PREFIX.exec(token)![0]) });
+
+	expect(await expectJsonResponse(response, 400)).toMatchObject({
+		errors: [{ extensions: { code: 'INVALID_PAYLOAD' } }],
+	});
+
+	await expectSessionIntact(token);
+});
+
+test('logout refuses a number that a live session token would match numerically', async () => {
+	const token = await sessionTokenWithNumericPrefix();
+
+	const response = await postAuth('/auth/logout', { refresh_token: Number(NUMERIC_PREFIX.exec(token)![0]) });
+
+	expect(await expectJsonResponse(response, 400)).toMatchObject({
+		errors: [{ extensions: { code: 'INVALID_PAYLOAD' } }],
+	});
+
+	await expectSessionIntact(token);
+});
+
+test('refresh refuses a refresh token cookie that decodes to a number', async () => {
+	const token = await sessionTokenWithNumericPrefix();
+
+	// cookie-parser decodes a `j:` prefixed cookie as JSON, so this one reaches the handler as a number
+	const cookie = `directus_refresh_token=j:${NUMERIC_PREFIX.exec(token)![0]}`;
+
+	expect(await expectJsonResponse(await postAuth('/auth/refresh', {}, cookie), 400)).toMatchObject({
+		errors: [{ extensions: { code: 'INVALID_PAYLOAD' } }],
+	});
+
+	await expectSessionIntact(token);
+});

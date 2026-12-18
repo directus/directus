@@ -24,6 +24,8 @@ export const assets = defineTool<z.infer<typeof AssetsValidateSchema>>({
 	annotations: {
 		title: 'Directus - Assets',
 		readOnlyHint: true,
+		destructiveHint: false,
+		openWorldHint: false,
 	},
 	inputSchema: AssetsInputSchema,
 	validateSchema: AssetsValidateSchema,
