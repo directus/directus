@@ -13,13 +13,13 @@ const COLUMN_TYPES: Record<string, 'integer' | 'string' | 'text' | 'date' | 'jso
 
 /**
  * An in-memory SQLite database with a table for each collection in the read path test `schema`, seeded with the given
- * rows. `places` is left out since SQLite has no geometry. Destroy it after the tests.
+ * rows. `places` and `kinds` are left out since SQLite has no geometry. Destroy it after the tests.
  */
 export async function createReadDatabase(seed: Record<string, Item[]>): Promise<Knex> {
 	const db = knex({ client: 'sqlite3', connection: { filename: ':memory:' }, useNullAsDefault: true });
 
 	for (const [collection, { primary, fields }] of Object.entries(schema.collections)) {
-		if (collection === 'places') continue;
+		if (collection === 'places' || collection === 'kinds') continue;
 
 		await db.schema.createTable(collection, (table) => {
 			for (const { field, type } of Object.values(fields)) {

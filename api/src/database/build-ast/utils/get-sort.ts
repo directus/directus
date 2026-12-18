@@ -1,6 +1,6 @@
-import type { Query, Relation } from '@directus/types';
+import type { FieldOverview, Query, Relation } from '@directus/types';
 import type { BuildContext } from '../build-ast.js';
-import { getAllowedFields } from './get-allowed-fields.js';
+import { isAllowedOnAllItems } from '../lib/resolve-cases.js';
 
 export interface GetSortOptions {
 	/** The collection the sort applies to */
@@ -18,8 +18,8 @@ export interface GetSortOptions {
  *
  * 1. The requested sort.
  * 2. The first field of the requested group.
- * 3. The relation's sort field, else the collection's sort field, else its primary key, when the read rules allow it.
- * 4. The first field the read rules allow that isn't an alias, as alias fields have no column to sort by.
+ * 3. The relation's sort field, else the collection's sort field, else its primary key, when the read rules allow.
+ * 4. The first field the read rules allow that is sortable
  *
  * @returns The sort, or `null` when the read rules allow no field to sort by
  */
@@ -29,11 +29,19 @@ export function getSort({ collection, sort, relation, group }: GetSortOptions, c
 
 	const { sortField, primary, fields } = ctx.schema.collections[collection]!;
 	const field = relation?.meta?.sort_field || sortField || primary;
-	const allowedFields = getAllowedFields(ctx, collection);
 
-	if (!allowedFields || allowedFields.has('*') || allowedFields.has(field)) return [field];
+	if (isAllowedOnAllItems(ctx, collection, field)) return [field];
 
-	const firstColumn = [...allowedFields].find((name) => fields[name]?.type !== 'alias');
+	const firstSortable = Object.keys(fields).find((name) => {
+		if (!isAllowedOnAllItems(ctx, collection, name)) return false;
 
-	return firstColumn ? [firstColumn] : null;
+		const type = fields[name]?.type;
+		return isSortable(fields[name]!) && type !== 'json' && type !== 'unknown' && !type?.startsWith('geometry');
+	});
+
+	return firstSortable ? [firstSortable] : null;
+}
+
+export function isSortable({ type, special }: FieldOverview): boolean {
+	return type !== 'alias' && type !== 'hash' && !special.includes('conceal') && !special.includes('encrypt');
 }

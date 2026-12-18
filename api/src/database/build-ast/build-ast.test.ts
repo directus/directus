@@ -1,6 +1,6 @@
 import { useEnv } from '@directus/env';
 import { CollectionInactiveError, InvalidQueryError } from '@directus/errors';
-import type { Filter, Query } from '@directus/types';
+import type { Filter, Permission, Query } from '@directus/types';
 import { describe, expect, test } from 'vitest';
 import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../permissions/utils/create-error.js';
 import { rulesFrom, schema } from '../../test-utils/build-ast.js';
@@ -437,5 +437,31 @@ describe('buildAst', () => {
 		expect(build({ filter: { '$FOLLOW(comments, article)': { _some: { id: { _eq: 1 } } } } })).toThrow(error);
 		expect(build({ filter: { '$FOLLOW(comments, article)': { text: { _eq: 'a' } } } })).toThrow(error);
 		expect(build({ sort: ['$FOLLOW(comments, article).text'] })).toThrow(error);
+	});
+
+	test('should require the collection field of an a2o to be readable with it', () => {
+		const build = (rows: Partial<Permission>[], query: Query) => () =>
+			buildAst({ collection: 'articles', query }, { schema, rules: rulesFrom([...rows, { collection: 'pages' }]) });
+
+		const error = createFieldsForbiddenError('', 'articles', ['collection']);
+		const itemOnly = [{ collection: 'articles', fields: ['id', 'item'] }];
+
+		expect(build(itemOnly, { fields: ['id', 'item:pages.title'] })).toThrow(error);
+		expect(build(itemOnly, { filter: { 'item:pages': { title: { _eq: 'a' } } } })).toThrow(error);
+		expect(build(itemOnly, { sort: ['item:pages.title'] })).toThrow(error);
+
+		const apart = [
+			{ collection: 'articles', fields: ['id', 'item'] },
+			{ collection: 'articles', permissions: { status: { _eq: 'draft' } }, fields: ['collection'] },
+		];
+
+		expect(build(apart, { fields: ['id', 'item:pages.title'] })).toThrow(error);
+
+		const published = [
+			{ collection: 'articles', fields: ['id', 'item'] },
+			{ collection: 'articles', permissions: { status: { _eq: 'published' } }, fields: ['item', 'collection'] },
+		];
+
+		expect(build(published, { sort: ['item:pages.title'] })).toThrow(error);
 	});
 });

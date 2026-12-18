@@ -67,10 +67,30 @@ export const schema = new SchemaBuilder()
 		c.field('name').string();
 		c.field('children').o2m('categories', 'parent');
 	})
+	.collection('kinds', (c) => {
+		c.field('id').id();
+		c.field('orphan').alias(['o2m']);
+		c.field('hash').hash();
+
+		c.field('concealed')
+			.string()
+			.options({ special: ['conceal'] });
+
+		c.field('encrypted')
+			.string()
+			.options({ special: ['encrypt'] });
+
+		c.field('json').json();
+		c.field('geometry').string();
+		c.field('unknown').string();
+		c.field('name').string();
+	})
 	.build();
 
-// The schema builder has no geometry type
+// The schema builder has no geometry or unknown type
 schema.collections['places']!.fields['location']!.type = 'geometry.Point';
+schema.collections['kinds']!.fields['geometry']!.type = 'geometry.Point';
+schema.collections['kinds']!.fields['unknown']!.type = 'unknown';
 
 /** Builds read rules from permission rows, filling in defaults and grouping by collection in order */
 export function rulesFrom(rows: Partial<Permission>[]): Rules<'read'> {

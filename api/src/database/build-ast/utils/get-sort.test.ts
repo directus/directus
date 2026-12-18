@@ -40,9 +40,9 @@ describe('getSort', () => {
 			expected: ['id'],
 		},
 		{
-			name: 'the first allowed field that is not an alias when the rules hide the default',
+			name: 'the first allowed sortable field when the rules hide the default',
 			options: { collection: 'articles' },
-			rules: rulesFrom([{ collection: 'articles', fields: ['comments', 'tags', 'title'] }]),
+			rules: rulesFrom([{ collection: 'articles', fields: ['comments', 'data', 'title'] }]),
 			expected: ['title'],
 		},
 		{
@@ -52,9 +52,36 @@ describe('getSort', () => {
 			expected: ['id'],
 		},
 		{
-			name: 'null when the rules allow only alias fields',
+			name: 'the first field allowed on all items when a rule hides the default',
 			options: { collection: 'articles' },
-			rules: rulesFrom([{ collection: 'articles', fields: ['comments', 'tags'] }]),
+			rules: rulesFrom([
+				{ collection: 'articles', permissions: { status: { _eq: 'a' } }, fields: ['id', 'title', 'status'] },
+				{ collection: 'articles', permissions: { rating: { _gt: 1 } }, fields: ['status', 'title'] },
+			]),
+			expected: ['title'],
+		},
+		{
+			name: 'the first field a rule without a filter allows when a rule hides the default',
+			options: { collection: 'articles' },
+			rules: rulesFrom([
+				{ collection: 'articles', permissions: { status: { _eq: 'a' } }, fields: ['id'] },
+				{ collection: 'articles', permissions: {}, fields: ['status'] },
+			]),
+			expected: ['status'],
+		},
+		{
+			name: 'null when the rules allow no sortable field',
+			options: { collection: 'articles' },
+			rules: rulesFrom([{ collection: 'articles', fields: ['comments', 'data'] }]),
+			expected: null,
+		},
+		{
+			name: 'null when no field is allowed on all items',
+			options: { collection: 'articles' },
+			rules: rulesFrom([
+				{ collection: 'articles', permissions: { status: { _eq: 'a' } }, fields: ['id'] },
+				{ collection: 'articles', permissions: { rating: { _gt: 1 } }, fields: ['title'] },
+			]),
 			expected: null,
 		},
 		{
@@ -66,4 +93,13 @@ describe('getSort', () => {
 	])('should return $name', ({ options, rules, expected }) => {
 		expect(getSort(options, { schema, rules })).toEqual(expected);
 	});
+
+	test.each(['orphan', 'hash', 'concealed', 'encrypted', 'json', 'geometry', 'unknown'])(
+		'should skip a %s field when falling back to the first allowed field',
+		(field) => {
+			const rules = rulesFrom([{ collection: 'kinds', fields: [field, 'name'] }]);
+
+			expect(getSort({ collection: 'kinds' }, { schema, rules })).toEqual(['name']);
+		},
+	);
 });

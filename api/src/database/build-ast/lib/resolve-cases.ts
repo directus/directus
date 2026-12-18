@@ -2,9 +2,11 @@ import { type DirectusError, ForbiddenError, isDirectusError } from '@directus/e
 import type { Filter, Permission } from '@directus/types';
 import hash from 'object-hash';
 import { useLogger } from '../../../logger/index.js';
+import { createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import { hasItemPermissions } from '../../../permissions/utils/has-item-permissions.js';
 import type { BuildContext } from '../build-ast.js';
 import { type ResolvedFilter, resolveFilter } from './resolve-filter.js';
+import { getPathFields, type ResolvedPath } from './resolve-path.js';
 
 export type ResolvedCase =
 	| { rule: Filter; filter: ResolvedFilter }
@@ -128,6 +130,39 @@ export function assertCaseResolves(collection: string, resolvedCase: ResolvedCas
 	);
 
 	throw new ForbiddenError();
+}
+
+/**
+ * Whether every item the read rules let through can read the field: a rule without a filter grants it, or every rule
+ * that grants a field does. `true` under full access.
+ */
+export function isAllowedOnAllItems(ctx: BuildContext, collection: string, field: string): boolean {
+	if (!ctx.rules) return true;
+
+	const { deduped, unconditional } = getCollectionRules(ctx, collection);
+
+	if (unconditional.has('*') || unconditional.has(field)) return true;
+
+	const granting = deduped.filter(({ fields }) => fields.size > 0);
+
+	return granting.length > 0 && granting.every(({ fields }) => fields.has('*') || fields.has(field));
+}
+
+/**
+ * Checks that every field on the path is allowed on all items.
+ */
+export function assertAllowedOnAllItems(
+	ctx: BuildContext,
+	collection: string,
+	path: ResolvedPath,
+	nodePath: string,
+): void {
+	for (const { collection: holder, field, table } of getPathFields(collection, path)) {
+		if (!isAllowedOnAllItems(ctx, holder, field)) {
+			const at = [nodePath, ...path.parts.slice(0, table)].filter(Boolean).join('.');
+			throw createFieldsForbiddenError(at, holder, [field]);
+		}
+	}
 }
 
 function getCollectionRules(ctx: BuildContext, collection: string): CollectionRules {
