@@ -18,11 +18,8 @@ export const PLAN_OPERATORS = [
 
 export type PlanOperator = (typeof PLAN_OPERATORS)[number];
 
-/** `_json` is kept as is until it becomes a path into the JSON field (Phase 3 of FILTER-PLAN.md) */
-export type ConditionOperator = PlanOperator | '_json';
-
 export interface MappedOperator {
-	operator: ConditionOperator;
+	operator: PlanOperator;
 	/** Whether both sides are compared in lower case */
 	insensitive: boolean;
 	/** Whether the condition is wrapped in `_not` */
@@ -55,13 +52,18 @@ const INSENSITIVE: Record<string, PlanOperator> = {
 	_iends_with: '_ends_with',
 };
 
+/** Every query operator a condition on a field can use */
+export const CONDITION_OPERATORS: readonly string[] = [
+	...PLAN_OPERATORS,
+	...Object.keys(NEGATED),
+	...Object.keys(INSENSITIVE),
+];
+
 /**
  * Maps a query operator onto a plan operator, following the README's mapping rules. Expects an operator
  * `validateOperator` has accepted.
  */
 export function mapOperator(operator: string, value: unknown): MappedOperator {
-	if (operator === '_json') return { operator, insensitive: false, negated: false, value };
-
 	let mapped = operator;
 	let negated = false;
 	let insensitive = false;

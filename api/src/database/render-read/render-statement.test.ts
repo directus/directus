@@ -45,6 +45,37 @@ describe('renderStatement', () => {
 		});
 	});
 
+	describe('_json', () => {
+		const render = (filter: Filter, rows: Partial<Permission>[] | null = null) => {
+			const ast = buildAst(
+				{ collection: 'articles', query: { fields: ['id'], filter } },
+				{ schema, rules: rows ? rulesFrom(rows) : null },
+			);
+
+			return renderStatement(planRead(ast).root.statement, { keys: [], pagination: null }, { knex, schema }).toSQL();
+		};
+
+		test('should compare the value at each path, as a number for a numeric value', () => {
+			const { sql, bindings } = render({ data: { _json: { 'a.b': { _gt: 3 }, c: { _nin: ['x'] } } } } as Filter);
+
+			expect(sql).toContain(
+				'where (json_extract(`articles`.`data`, ?) > ? and json_extract(`articles`.`data`, ?) not in (?))',
+			);
+
+			expect(bindings.slice(0, 4)).toEqual(['$.a.b', 3, '$.c', 'x']);
+		});
+
+		test('should AND the guards of a guarded JSON field instead of reading it through CASE WHEN', () => {
+			const { sql } = render({ data: { _json: { a: { _null: true } } } } as Filter, [
+				{ collection: 'articles', fields: ['id'] },
+				{ collection: 'articles', fields: ['data'], permissions: { status: { _eq: 'p' } } },
+			]);
+
+			expect(sql).toContain('((`articles`.`status` = ?) and json_extract(`articles`.`data`, ?) is null)');
+			expect(sql).not.toContain('CASE WHEN');
+		});
+	});
+
 	describe('_some and _none after an m2o', () => {
 		const filter = (operator: string) => ({
 			author: { '$FOLLOW(articles, author)': { [operator]: { title: { _eq: 'a' } } } },

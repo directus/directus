@@ -143,6 +143,62 @@ describe('resolveFilter', () => {
 		);
 	});
 
+	describe('_json', () => {
+		const json = (path: string, returnType: 'numeric' | 'text') => ({
+			fn: { kind: 'json', path, returnType },
+			field: expect.objectContaining({ field: 'data' }),
+		});
+
+		test('should read each JSON path as a condition on the value at that path', () => {
+			const filter = { data: { _json: { 'a.b': { _gt: 3 }, c: { _nicontains: 'x' } } } } as Filter;
+
+			expect(resolveFilter(admin, 'articles', filter, 'user', '')).toEqual([
+				{
+					kind: 'logical',
+					operator: '_and',
+					filters: [
+						[expect.objectContaining({ path: expect.objectContaining(json('.a.b', 'numeric')), operator: '_gt' })],
+						[
+							{
+								kind: 'not',
+								filter: expect.objectContaining({
+									path: expect.objectContaining(json('.c', 'text')),
+									operator: '_contains',
+									insensitive: true,
+								}),
+							},
+						],
+					],
+				},
+			]);
+		});
+
+		test('should keep _and and _or inside a _json filter', () => {
+			const filter = { data: { _json: { _or: [{ a: { _eq: 1 } }, { b: { _null: true } }] } } } as Filter;
+
+			expect(resolveFilter(admin, 'articles', filter, 'user', '')).toEqual([
+				{
+					kind: 'logical',
+					operator: '_or',
+					filters: [
+						[expect.objectContaining({ path: expect.objectContaining(json('.a', 'numeric')), operator: '_eq' })],
+						[expect.objectContaining({ path: expect.objectContaining(json('.b', 'text')), operator: '_null' })],
+					],
+				},
+			]);
+		});
+
+		test.each([
+			[{ a: { _json: {} } }, '"_json" can\'t be used inside a "_json" filter'],
+			[{ a: { _some: {} } }, '"_some" can\'t be used inside a "_json" filter'],
+			[{ 'a..b': { _eq: 1 } }, 'Invalid JSON path: unsupported path expression'],
+		])('should refuse %j', (jsonFilter, reason) => {
+			const filter = { data: { _json: jsonFilter } } as Filter;
+
+			expect(() => resolveFilter(admin, 'articles', filter, 'system', '')).toThrow(new InvalidQueryError({ reason }));
+		});
+	});
+
 	test('should map operators onto plan operators', () => {
 		expect(resolveFilter(admin, 'articles', { title: { _nicontains: 'A' } }, 'user', '')).toEqual([
 			{

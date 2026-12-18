@@ -5,7 +5,7 @@ import type { ReadJoin, ReadRef } from '../../plan-read/lib/join-scope.js';
 import type { ReadExpr } from '../../plan-read/lib/plan-expr.js';
 import type { ReadWhere, ReadWhereEntry } from '../../plan-read/lib/plan-where.js';
 import { renderInto } from '../render-statement.js';
-import { applyJsonOperator, applyOperatorToRaw, castToNumber } from './operator.js';
+import { applyOperatorToRaw, castToNumber } from './operator.js';
 import { type RenderContext, renderExpr } from './render-expr.js';
 
 const DATE_TYPES = ['date', 'dateTime', 'time', 'timestamp'];
@@ -18,7 +18,7 @@ const VALUELESS_OPERATORS = ['_null', '_nnull', '_empty', '_nempty'];
 const NULL_OPERATORS = ['_eq', '_ieq', '_neq', '_nieq'];
 
 /** Operators that read the column by name rather than as an expression */
-const NAMED_COLUMN_OPERATORS = ['_json', '_intersects', '_nintersects', '_intersects_bbox', '_nintersects_bbox'];
+const NAMED_COLUMN_OPERATORS = ['_intersects', '_nintersects', '_intersects_bbox', '_nintersects_bbox'];
 
 export function renderJoin(builder: Knex.QueryBuilder, { source, on }: ReadJoin, context: RenderContext): void {
 	const table = { [source.alias]: source.collection };
@@ -255,8 +255,8 @@ function renderRelatedKeys(
 
 /**
  * A condition on the column, typed by the expression. The build has already cast numeric values. A guarded column is
- * compared as `CASE WHEN <guards> THEN <column> END`, but an operator that reads the column by name ANDs its guards
- * instead, which only differs for a `_json` path tested for null.
+ * compared as `CASE WHEN <guards> THEN <column> END`, but an operator that reads the column by name, or a `_json` path,
+ * ANDs its guards instead, which only differs for a `_json` path tested for null.
  */
 function renderCondition(
 	builder: Knex.QueryBuilder,
@@ -266,7 +266,9 @@ function renderCondition(
 ): void {
 	const { expr, operator, value } = entry;
 
-	if (expr.kind === 'when' && NAMED_COLUMN_OPERATORS.includes(operator)) {
+	const isJsonPath = expr.kind === 'when' && expr.expr.kind === 'column' && expr.expr.fn?.kind === 'json';
+
+	if (expr.kind === 'when' && (NAMED_COLUMN_OPERATORS.includes(operator) || isJsonPath)) {
 		builder[logical].where((group) => {
 			renderWhere(group, expr.where, 'and', context);
 			renderCondition(group, { ...entry, expr: expr.expr }, 'and', context);
@@ -283,12 +285,6 @@ function renderCondition(
 	}
 
 	if (column.kind !== 'column') throw new Error(`Can't filter on a ${column.kind} expression`);
-
-	if (operator === '_json') {
-		applyJsonOperator(context.knex, builder, column.table, column.field, value, logical);
-
-		return;
-	}
 
 	const raw = renderExpr(expr, false, context);
 	let compareValue = value;

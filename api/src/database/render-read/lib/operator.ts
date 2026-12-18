@@ -1,10 +1,6 @@
 import { InvalidQueryError } from '@directus/errors';
-import type { FieldOverview } from '@directus/types';
 import type { Knex } from 'knex';
-import { parseJsonPath } from '../../helpers/fn/json/parse-function.js';
 import type { Helpers } from '../../helpers/index.js';
-import { getFunctions, getHelpers } from '../../helpers/index.js';
-import { getOperation } from './get-operation.js';
 
 export function castToNumber(value: any): any {
 	if (Array.isArray(value)) {
@@ -18,68 +14,6 @@ export function castToNumber(value: any): any {
 	const num = Number(value);
 	if (Number.isNaN(num)) throw new InvalidQueryError({ reason: `Invalid numeric value` });
 	return num;
-}
-
-/**
- * A `_json` filter: each path's extracted value against its operator, in one group
- */
-export function applyJsonOperator(
-	knex: Knex,
-	dbQuery: Knex.QueryBuilder,
-	table: string,
-	field: Pick<FieldOverview, 'field' | 'type' | 'dbType'>,
-	compareValue: any,
-	logical: 'and' | 'or',
-) {
-	const helpers = getHelpers(knex);
-
-	const entries = Object.entries(compareValue as Record<string, unknown>);
-	if (!entries.length) return;
-
-	const applyJsonConditions = (
-		group: Knex.QueryBuilder,
-		filterObj: Record<string, unknown>,
-		innerLogical: 'and' | 'or',
-	) => {
-		for (const [jsonPath, innerFilter] of Object.entries(filterObj)) {
-			if (jsonPath === '_or' || jsonPath === '_and') {
-				const subLogical = jsonPath === '_or' ? 'or' : 'and';
-
-				group[innerLogical].where((subGroup: Knex.QueryBuilder) => {
-					for (const subFilter of innerFilter as Record<string, unknown>[]) {
-						applyJsonConditions(subGroup, subFilter, subLogical);
-					}
-				});
-
-				continue;
-			}
-
-			const normalizedPath = parseJsonPath(jsonPath);
-
-			const innerValue = (innerFilter as Record<string, unknown>)[Object.keys(innerFilter as object)[0]!];
-
-			const castNumeric =
-				typeof innerValue === 'number' ||
-				(Array.isArray(innerValue) && innerValue.length > 0 && typeof innerValue[0] === 'number');
-
-			const jsonExtractionRaw = getFunctions(knex).json(table, field.field, {
-				type: field.type,
-				dbType: field.dbType,
-				jsonPath: normalizedPath,
-				jsonReturnType: castNumeric ? 'numeric' : 'text',
-			});
-
-			const innerOp = getOperation(Object.keys(innerFilter as object)[0]!, Object.values(innerFilter as object)[0]);
-
-			if (!innerOp) continue;
-
-			applyOperatorToRaw(group, helpers, jsonExtractionRaw, innerOp.operator, innerOp.value, innerLogical);
-		}
-	};
-
-	dbQuery[logical].where((group) => {
-		applyJsonConditions(group, compareValue as Record<string, unknown>, 'and');
-	});
 }
 
 export function applyOperatorToRaw(

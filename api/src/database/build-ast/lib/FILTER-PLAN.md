@@ -217,9 +217,13 @@ type ResolvedFilterEntry =
 4. 2-argument `$FOLLOW(coll, field)`: look up the real relation in `ctx.schema.relations` (in `getRelationInfo` or
    `followImplicitRelation`). If it's an a2o, produce an o2a hop and take `collectionField` from
    `relation.meta.one_collection_field`. Decide whether the 3-argument form stays.
-5. `_json`: resolve each JSON path as `fn: { kind: 'json', path }` on the field, with the inner operators mapped through
-   `mapOperator` and inner `_and`/`_or` as logical entries. Store the return type (numeric or text) on the fn; today
-   `applyJsonOperator` infers it from the value.
+5. ✅ `_json`: resolve each JSON path as `fn: { kind: 'json', path }` on the field, with the inner operators mapped
+   through `mapOperator` and inner `_and`/`_or` as logical entries. Store the return type (numeric or text) on the fn;
+   today `applyJsonOperator` infers it from the value. Done: each path is a conditional entry on the field with
+   `fn: { kind: 'json', path, returnType }`, and the keys of a `_json` object are ANDed. Inner operators outside
+   `CONDITION_OPERATORS` (`_json`, `_some`, …) are refused. `applyJsonOperator` and `getOperation` are deleted;
+   `mapOperator` no longer passes `_json` through. A guarded JSON field still ANDs its guards instead of reading through
+   `CASE WHEN`, as before. The SQL is the same apart from parentheses.
 6. Optional: `count(title)` as string length (marked "nice to add" in the README). This needs a new function in
    `getFunctionsForType('string')` and dialect helpers.
 

@@ -46,17 +46,8 @@ describe('mapOperator', () => {
 		expect(mapOperator(operator, null)).toEqual({ operator: '_null', insensitive: false, negated, value: null });
 	});
 
-	test('should keep _json as it is', () => {
-		expect(mapOperator('_json', { a: { _eq: 1 } })).toEqual({
-			operator: '_json',
-			insensitive: false,
-			negated: false,
-			value: { a: { _eq: 1 } },
-		});
-	});
-
-	test('should throw on an operator validateOperator would have refused', () => {
-		expect(() => mapOperator('_regex', 'a')).toThrowError('Unexpected filter operator "_regex"');
+	test.each(['_regex', '_json'])("should throw on %s, which isn't a condition operator", (operator) => {
+		expect(() => mapOperator(operator, 'a')).toThrowError(`Unexpected filter operator "${operator}"`);
 	});
 });
 

@@ -3,9 +3,10 @@ import { InvalidQueryError } from '@directus/errors';
 import type { FieldFunction, Filter } from '@directus/types';
 import { getOutputTypeForFunction, isImplicitRelation, isObject } from '@directus/utils';
 import { uniq } from 'lodash-es';
+import { parseJsonPath } from '../../helpers/fn/json/parse-function.js';
 import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
-import { type ConditionOperator, mapOperator, type MappedOperator } from './map-operator.js';
+import { CONDITION_OPERATORS, mapOperator, type MappedOperator, type PlanOperator } from './map-operator.js';
 import { normalizeFilter } from './normalize-filter.js';
 import {
 	assertCaseResolves,
@@ -53,7 +54,7 @@ export type ResolvedFilterEntry =
 			 */
 			path: ResolvedPath;
 			/** The comparison (e.g. `_eq`, `_in`, `_null`), one of the plan operators */
-			operator: ConditionOperator;
+			operator: PlanOperator;
 			/** Whether both sides are compared in lower case (e.g. for `_icontains`) */
 			insensitive: boolean;
 			/** The value to compare with, cast when relevant (e.g. for numeric `'5'` to `5`). `null` for `_null`/`_empty` */
@@ -245,18 +246,73 @@ function resolveCondition(
 
 	validateOperator(type, operator, fn ? undefined : info.special);
 
-	const mapped = mapOperator(operator, value);
+	const guards = mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [];
 
+	if (operator === '_json') return resolveJsonFilter(resolvedPath, guards, value as Record<string, unknown>);
+
+	return toCondition(resolvedPath, guards, mapOperator(operator, value), type);
+}
+
+function toCondition(
+	path: ResolvedPath,
+	guards: ResolvedGuard[],
+	mapped: MappedOperator,
+	type: string | null,
+): ResolvedFilterEntry {
 	const entry: ResolvedFilterEntry = {
 		kind: 'conditional',
-		path: resolvedPath,
+		path,
 		operator: mapped.operator,
 		insensitive: mapped.insensitive,
-		value: castValue(type, mapped),
-		guards: mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [],
+		value: type === null ? mapped.value : castValue(type, mapped),
+		guards,
 	};
 
 	return mapped.negated ? { kind: 'not', filter: entry } : entry;
+}
+
+/**
+ * A `_json` filter: each JSON path is a condition on the value at that path, like `json(data, a)`, with its operators
+ * mapped like any other condition. The keys of an object are ANDed.
+ */
+function resolveJsonFilter(
+	path: ResolvedPath,
+	guards: ResolvedGuard[],
+	jsonFilter: Record<string, unknown>,
+	jsonPath: string | null = null,
+): ResolvedFilterEntry {
+	const entries = Object.entries(jsonFilter).map(([key, value]): ResolvedFilterEntry => {
+		if (key === '_and' || key === '_or') {
+			return {
+				kind: 'logical',
+				operator: key,
+				filters: (value as Record<string, unknown>[]).map((sub) => [resolveJsonFilter(path, guards, sub, jsonPath)]),
+			};
+		}
+
+		if (jsonPath === null) {
+			if (!isObject(value)) {
+				throw new InvalidQueryError({ reason: `"_json" inner filter for path "${key}" must be an object` });
+			}
+
+			return resolveJsonFilter(path, guards, value, parseJsonPath(key));
+		}
+
+		if (!CONDITION_OPERATORS.includes(key)) {
+			throw new InvalidQueryError({ reason: `"${key}" can't be used inside a "_json" filter` });
+		}
+
+		const numeric = typeof value === 'number' || (Array.isArray(value) && typeof value[0] === 'number');
+		const fn = {
+			kind: 'json' as const,
+			path: jsonPath,
+			returnType: numeric ? ('numeric' as const) : ('text' as const),
+		};
+
+		return toCondition({ ...path, fn }, guards, mapOperator(key, value), null);
+	});
+
+	return entries.length === 1 ? entries[0]! : { kind: 'logical', operator: '_and', filters: entries.map((e) => [e]) };
 }
 
 /**
@@ -281,7 +337,7 @@ function resolveGuards(ctx: BuildContext, collection: string, path: ResolvedPath
 
 /** Casts the value to numbers when the field or function is numeric. Operators without a value are skipped */
 function castValue(type: string, { operator, value }: MappedOperator): unknown {
-	if (value === undefined || operator === '_json' || operator === '_null' || operator === '_empty') return value;
+	if (value === undefined || operator === '_null' || operator === '_empty') return value;
 
 	const compareValue = Array.isArray(value) ? value.filter((entry) => entry !== undefined) : value;
 
