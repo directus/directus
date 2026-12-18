@@ -79,6 +79,7 @@ import rateLimiter from './middleware/rate-limiter-ip.js';
 import requestCounter from './middleware/request-counter.js';
 import sanitizeQuery from './middleware/sanitize-query.js';
 import schema from './middleware/schema.js';
+import { requestMemoMiddleware } from './permissions/utils/request-memo.js';
 import metricsSchedule from './schedules/metrics.js';
 import scheduleOAuthCleanup from './schedules/oauth-cleanup.js';
 import projectSchedule from './schedules/project.js';
@@ -323,6 +324,8 @@ export default async function createApp(): Promise<express.Application> {
 	if (mcpOAuthEnabled) {
 		app.use(mcpOAuthPublicRouter);
 	}
+
+	app.use(requestMemoMiddleware);
 
 	app.use(authenticate);
 	app.use(mcpOAuthGuard);

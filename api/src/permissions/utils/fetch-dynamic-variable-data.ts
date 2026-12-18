@@ -2,8 +2,18 @@ import { useEnv } from '@directus/env';
 import type { Accountability } from '@directus/types';
 import { getSimpleHash } from '@directus/utils';
 import { getCache, getCacheValue, setCacheValue } from '../../cache.js';
+import getDatabase from '../../database/index.js';
+import emitter from '../../emitter.js';
 import type { Context } from '../types.js';
 import { type DynamicVariableContext } from './extract-required-dynamic-variable-context.js';
+import { withRequestMemo } from './request-memo.js';
+
+const EVENT_SCOPES: Record<keyof DynamicVariableContext, string> = {
+	$CURRENT_USER: 'users',
+	$CURRENT_ROLE: 'roles',
+	$CURRENT_ROLES: 'roles',
+	$CURRENT_POLICIES: 'policies',
+};
 
 export interface FetchDynamicVariableContext {
 	accountability: Pick<Accountability, 'user' | 'role' | 'roles'>;
@@ -30,6 +40,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
+			context,
 		);
 	}
 
@@ -45,6 +56,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
+			context,
 		);
 	}
 
@@ -64,6 +76,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 					fields,
 				});
 			},
+			context,
 		);
 	}
 
@@ -83,6 +96,7 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 						fields,
 					});
 				},
+				context,
 			);
 		} else {
 			// Always create entries for the policies with the `id` field present
@@ -94,6 +108,37 @@ export async function fetchDynamicVariableData(options: FetchDynamicVariableCont
 }
 
 async function fetchContextData(
+	key: keyof DynamicVariableContext,
+	permissionContext: DynamicVariableContext,
+	cacheContext: Record<string, any>,
+	fetch: (fields: string[]) => Promise<Record<string, any>>,
+	context: Context,
+) {
+	const load = () => loadContextData(key, permissionContext, cacheContext, fetch);
+	const scope = EVENT_SCOPES[key];
+
+	// Read hooks can change or deny each lookup, so their results are never reused
+	const hasReadHooks = () =>
+		emitter.countFilterListeners(`${scope}.query`) +
+			emitter.countFilterListeners(`${scope}.read`) +
+			emitter.countActionListeners(`${scope}.read`) >
+		0;
+
+	// Reuse is limited to plain lookups on the main connection, where writes are detected. Lookups
+	// with the caller's own access can be masked by field permissions, and with response caching on
+	// an old value could end up in a cached response.
+	if (context.accountability || context.knex !== getDatabase() || useEnv().CACHE_ENABLED || hasReadHooks()) {
+		return await load();
+	}
+
+	const listenerChanges = emitter.listenerChanges;
+	const memoKey = `dynamic-variable-${key}-${JSON.stringify({ ...cacheContext, fields: Array.from(permissionContext[key]!) })}`;
+
+	// A hook added while loading may have shaped the result, even if it was removed again
+	return await withRequestMemo(memoKey, context, load, () => emitter.listenerChanges === listenerChanges);
+}
+
+async function loadContextData(
 	key: keyof DynamicVariableContext,
 	permissionContext: DynamicVariableContext,
 	cacheContext: Record<string, any>,
