@@ -253,15 +253,6 @@ describe('buildAst', () => {
 		).toThrow(createFieldsForbiddenError('author', 'users', ['name']));
 	});
 
-	test('should not select a count whose argument nests parentheses', () => {
-		const root = buildAst(
-			{ collection: 'articles', query: { fields: ['count((comments))'] } },
-			{ schema, rules: null },
-		);
-
-		expect(root.columns.map((column) => column.fieldKey)).toEqual(['id']);
-	});
-
 	test('should refuse a function without an argument as a field that does not exist', () => {
 		expect(() => buildAst({ collection: 'articles', query: { fields: ['year()'] } }, { schema, rules: null })).toThrow(
 			createFieldsForbiddenError('', 'articles', ['year()']),

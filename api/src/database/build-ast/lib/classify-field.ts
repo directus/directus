@@ -1,4 +1,3 @@
-import { REGEX_BETWEEN_PARENS } from '@directus/constants';
 import type { Query } from '@directus/types';
 import { getRelation, parseFilterFunctionPath } from '@directus/utils';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
@@ -13,22 +12,10 @@ import type { BuildContext } from '../build-ast.js';
  * (e.g. `published_on_year` for `year(published_on)`).
  */
 export type ClassifiedField =
-	/** A field, with an optional column function (e.g. `title`, `year(date)`) */
+	/** A field, with an optional column function (e.g. `title`, `year(date)`, `count(comments)`) */
 	| { type: 'field'; fieldKey: string; name: string; field: string; resultKey: string }
 	/** A value inside a json field (e.g. `json(data, a)`) */
 	| { type: 'json'; fieldKey: string; name: string; field: string; resultKey: string }
-	/**
-	 * A count of an o2m field's related rows (e.g. `count(comments)`), `counted` being that field and their collection.
-	 * `field` is parsed like a plain key's, so it names no field when the argument nests parentheses
-	 */
-	| {
-			type: 'count';
-			fieldKey: string;
-			name: string;
-			field: string;
-			counted: { field: string; collection: string };
-			resultKey: string;
-	  }
 	/**
 	 * A relational field, with its a2o collection scope and the path below it if any (e.g. `comments`, `author.name`,
 	 * `item:pages`, `item:pages.title`)
@@ -50,25 +37,6 @@ export function classifyField(
 	const name = parseFilterFunctionPath(isAlias ? alias[fieldKey]! : fieldKey);
 	const resultKey = () => (isAlias ? fieldKey : applyFunctionToColumnName(fieldKey));
 	const { fieldName, functionName } = parseFilterKey(name);
-	// The innermost argument, so `count((comments))` still counts `comments`
-	const countedField = functionName === 'count' ? name.match(REGEX_BETWEEN_PARENS)?.[1] : undefined;
-
-	if (countedField && ctx.schema.collections[collection]!.fields[countedField]?.type === 'alias') {
-		const counted = ctx.schema.relations.find(
-			(relation) => relation.related_collection === collection && relation.meta?.one_field === countedField,
-		);
-
-		if (counted) {
-			return {
-				type: 'count',
-				fieldKey,
-				name,
-				field: fieldName,
-				counted: { field: countedField, collection: counted.collection },
-				resultKey: resultKey(),
-			};
-		}
-	}
 
 	if (functionName === 'json') {
 		const { field } = parseJsonFunction(name);

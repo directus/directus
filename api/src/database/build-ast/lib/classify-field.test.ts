@@ -45,22 +45,13 @@ describe('classifyField', () => {
 		});
 	});
 
-	test('should classify a count of an o2m field', () => {
+	test('should classify a count of an o2m field as a column function', () => {
 		expect(classifyField(ctx, 'articles', 'count(comments)', undefined)).toEqual({
-			type: 'count',
+			type: 'field',
 			fieldKey: 'count(comments)',
 			name: 'count(comments)',
 			field: 'comments',
-			counted: { field: 'comments', collection: 'comments' },
 			resultKey: 'comments_count',
-		});
-	});
-
-	test("should parse a count's field like a plain key's, apart from the field it counts", () => {
-		expect(classifyField(ctx, 'articles', 'count((comments))', undefined)).toMatchObject({
-			type: 'count',
-			field: '(comments',
-			counted: { field: 'comments', collection: 'comments' },
 		});
 	});
 

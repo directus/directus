@@ -80,11 +80,11 @@ export type ResolvedRelation = {
 /** A field read as a relation: the field it reads, without its alias, and the relation with its nested nodes */
 type RelationField = { field: string; relation: ResolvedRelation };
 
-/** A field read as a column: as classified, with the column it selects, or `null` when its field doesn't exist */
-type ColumnField = ClassifiedColumn & { column: ResolvedColumn | null };
+/** A field read as a column: as classified, with the column it selects */
+type ColumnField = ClassifiedColumn & { column: ResolvedColumn };
 
 /** A requested key classified as a column */
-type ClassifiedColumn = Extract<ClassifiedField, { type: 'field' | 'json' | 'count' }>;
+type ClassifiedColumn = Extract<ClassifiedField, { type: 'field' | 'json' }>;
 
 /** A path requested under a relational key, if any, and the a2o collection it's scoped to, if any */
 type NestedPath = Pick<Extract<ClassifiedField, { type: 'relational' }>, 'scope' | 'rest'>;
@@ -145,7 +145,7 @@ export function buildNode(input: BuildNodeInput, ctx: BuildContext): ASTNode {
 		} else {
 			const { column } = field;
 
-			if (column) columns.set(column.fieldKey, column);
+			columns.set(column.fieldKey, column);
 
 			outputPaths.push([field.resultKey]);
 			guarded.push({ name: field.field, reads: [], target: column });
@@ -250,20 +250,9 @@ interface ResolveColumnOptions extends Pick<BuildNodeInput, 'collection' | 'node
 	classified: ClassifiedColumn;
 }
 
-/**
- * The column a requested key selects, resolved and checked like a sort's path. A count whose argument nests
- * parentheses (e.g. `count((comments))`) names no field: its field and collection are checked, but it isn't selected.
- */
-function resolveColumn(options: ResolveColumnOptions, ctx: BuildContext): ResolvedColumn | null {
+/** The column a requested key selects, resolved and checked like a sort's path */
+function resolveColumn(options: ResolveColumnOptions, ctx: BuildContext): ResolvedColumn {
 	const { collection, nodePath, classified } = options;
-
-	if (classified.type === 'count' && !ctx.schema.collections[collection]!.fields[classified.field]) {
-		const { counted } = classified;
-		assertQueryable({ collection, field: counted.field, nodePath }, ctx);
-		assertQueryable({ collection: counted.collection, nodePath: getChildNodePath(nodePath, counted.field) }, ctx);
-		return null;
-	}
-
 	const { field, fn } = resolvePath(ctx, collection, [classified.name], 'user', nodePath, 'column');
 
 	return { fieldKey: classified.fieldKey, field, fn, as: classified.resultKey, guardedBy: [] };
