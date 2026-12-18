@@ -1,3 +1,5 @@
+import { Agent as HttpAgent } from 'node:http';
+import { Agent as HttpsAgent } from 'node:https';
 import { basename, dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { ReadableStream } from 'node:stream/web';
@@ -15,13 +17,17 @@ import {
 	randGitShortSha as randUnique,
 } from '@ngneat/falso';
 import { StorageClient } from '@supabase/storage-js';
-import { fetch, Response } from 'undici';
+import { DefaultHttpStack, Upload } from 'tus-js-client';
+import { EnvHttpProxyAgent, fetch, Response } from 'undici';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DriverSupabaseConfig } from './index.js';
 import { DriverSupabase } from './index.js';
 
 vi.mock('@supabase/storage-js');
 vi.mock('undici');
+vi.mock('tus-js-client');
+vi.mock('node:http');
+vi.mock('node:https');
 
 let sample: {
 	config: Required<DriverSupabaseConfig>;
@@ -82,6 +88,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.resetAllMocks();
+	vi.unstubAllEnvs();
 });
 
 describe('#constructor', () => {
@@ -119,6 +126,47 @@ describe('#constructor', () => {
 
 	test('Defaults root to empty string', () => {
 		expect(driver['config'].root).toBe('');
+	});
+
+	test('Gives undici and the TUS agents the same proxy settings', () => {
+		vi.stubEnv('HTTP_PROXY', undefined);
+		vi.stubEnv('http_proxy', undefined);
+		vi.stubEnv('HTTPS_PROXY', 'http://proxy:3128');
+		vi.stubEnv('NO_PROXY', 'example.local');
+
+		new DriverSupabase(sample.config);
+
+		const agentOptions = {
+			proxyEnv: { HTTP_PROXY: undefined, HTTPS_PROXY: 'http://proxy:3128', NO_PROXY: 'example.local' },
+			keepAlive: true,
+			timeout: 5000,
+		};
+
+		expect(HttpAgent).toHaveBeenCalledWith(agentOptions);
+		expect(HttpsAgent).toHaveBeenCalledWith(agentOptions);
+
+		expect(EnvHttpProxyAgent).toHaveBeenCalledWith({
+			httpProxy: '',
+			httpsProxy: 'http://proxy:3128',
+			noProxy: 'example.local',
+		});
+	});
+
+	test('Falls back to HTTP_PROXY for HTTPS requests, with uppercase taking precedence', () => {
+		vi.stubEnv('HTTP_PROXY', 'http://proxy:3128');
+		vi.stubEnv('http_proxy', 'http://other-proxy:3128');
+		vi.stubEnv('HTTPS_PROXY', undefined);
+		vi.stubEnv('https_proxy', undefined);
+
+		new DriverSupabase(sample.config);
+
+		const [agentOptions] = vi.mocked(HttpsAgent).mock.calls.at(-1)!;
+
+		expect(agentOptions?.proxyEnv).toMatchObject({ HTTP_PROXY: 'http://proxy:3128', HTTPS_PROXY: 'http://proxy:3128' });
+
+		expect(EnvHttpProxyAgent).toHaveBeenLastCalledWith(
+			expect.objectContaining({ httpProxy: 'http://proxy:3128', httpsProxy: 'http://proxy:3128' }),
+		);
 	});
 });
 
@@ -165,12 +213,51 @@ describe('#getClient', () => {
 	});
 
 	test('Creates storage client', () => {
-		expect(StorageClient).toHaveBeenCalledWith(`https://${sample.config.projectId}.supabase.co/storage/v1`, {
-			apikey: sample.config.serviceRole,
-			Authorization: `Bearer ${sample.config.serviceRole}`,
-		});
+		expect(StorageClient).toHaveBeenCalledWith(
+			`https://${sample.config.projectId}.supabase.co/storage/v1`,
+			{
+				apikey: sample.config.serviceRole,
+				Authorization: `Bearer ${sample.config.serviceRole}`,
+			},
+			driver['fetch'],
+		);
 
 		expect(driver['client']).toBeInstanceOf(StorageClient);
+	});
+});
+
+describe('#getFetch', () => {
+	test('Adds the proxy-aware dispatcher to each request', () => {
+		driver['fetch']('https://example.com', { method: 'GET' });
+
+		expect(fetch).toHaveBeenCalledWith('https://example.com', {
+			method: 'GET',
+			dispatcher: expect.any(EnvHttpProxyAgent),
+		});
+	});
+});
+
+describe('#getTusHttpStack', () => {
+	test('Routes each TUS request through the agent matching the URL scheme', () => {
+		const [httpOptions, httpsOptions] = vi
+			.mocked(DefaultHttpStack)
+			.mock.calls.slice(-2)
+			.map(([options]) => options);
+
+		expect(httpOptions!.agent).toBeInstanceOf(HttpAgent);
+		expect(httpsOptions!.agent).toBeInstanceOf(HttpsAgent);
+
+		const stack = driver['tusHttpStack'];
+
+		stack.createRequest('POST', 'http://example.local/upload');
+		stack.createRequest('HEAD', 'HTTP://example.local/upload');
+		stack.createRequest('PATCH', 'https://example.local/upload');
+
+		const [httpInstance, httpsInstance] = vi.mocked(DefaultHttpStack).mock.instances.slice(-2);
+
+		expect(httpInstance!.createRequest).toHaveBeenCalledWith('POST', 'http://example.local/upload');
+		expect(httpInstance!.createRequest).toHaveBeenCalledWith('HEAD', 'HTTP://example.local/upload');
+		expect(httpsInstance!.createRequest).toHaveBeenCalledWith('PATCH', 'https://example.local/upload');
 	});
 });
 
@@ -247,6 +334,7 @@ describe('#read', () => {
 				Authorization: `Bearer ${sample.config.serviceRole}`,
 			},
 			method: 'GET',
+			dispatcher: expect.anything(),
 		});
 	});
 
@@ -262,6 +350,7 @@ describe('#read', () => {
 				Authorization: `Bearer ${sample.config.serviceRole}`,
 			},
 			method: 'GET',
+			dispatcher: expect.anything(),
 		});
 	});
 
@@ -274,6 +363,7 @@ describe('#read', () => {
 				Range: `bytes=${sample.range.start}-`,
 			},
 			method: 'GET',
+			dispatcher: expect.anything(),
 		});
 	});
 
@@ -286,6 +376,7 @@ describe('#read', () => {
 				Range: `bytes=-${sample.range.end}`,
 			},
 			method: 'GET',
+			dispatcher: expect.anything(),
 		});
 	});
 
@@ -298,6 +389,7 @@ describe('#read', () => {
 				Range: `bytes=${sample.range.start}-${sample.range.end}`,
 			},
 			method: 'GET',
+			dispatcher: expect.anything(),
 		});
 	});
 
@@ -342,6 +434,7 @@ describe('#read', () => {
 				Range: `bytes=${sample.range.start}-${sample.range.end}`,
 			},
 			method: 'GET',
+			dispatcher: expect.anything(),
 		});
 
 		expect(stream).toBeInstanceOf(Readable);
@@ -585,6 +678,18 @@ describe('#list', () => {
 		});
 	});
 
+	test('Throws if the API returns an error', async () => {
+		driver['bucket'] = {
+			list: vi.fn().mockResolvedValue({ data: null, error: { message: 'Network request failed' } }),
+		} as any;
+
+		await expect(async () => {
+			for await (const _filepath of driver.list(sample.path.input)) {
+				// Consume the generator so the error surfaces
+			}
+		}).rejects.toThrow(`Can't list for prefix "${sample.path.input}"`);
+	});
+
 	test('Yields file name omitting root if prefix is the full file path', async () => {
 		const sampleRoot = randDirectoryPath();
 		const sampleFile = randFileName();
@@ -769,5 +874,17 @@ describe('#list', () => {
 		}
 
 		expect(output.length).toBe(1256);
+	});
+});
+
+describe('#writeChunk', () => {
+	test('Passes the proxy-aware HTTP stack to the TUS upload', async () => {
+		vi.mocked(Upload).mockImplementation(function (_content: any, options: any) {
+			return { url: null, start: () => options.onSuccess() } as any;
+		});
+
+		await driver.writeChunk(sample.path.input, sample.stream, 0, { metadata: {} } as any);
+
+		expect(Upload).toHaveBeenCalledWith(sample.stream, expect.objectContaining({ httpStack: driver['tusHttpStack'] }));
 	});
 });
