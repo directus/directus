@@ -25,7 +25,7 @@ const stale: [string, Filter][] = [
 ];
 
 describe('resolveCases', () => {
-	test.each(stale)('should deny %s with a plain 403 and a log entry', (_name, permissions) => {
+	test.each(stale)('should deny %s with a 403 and a log entry', (_name, permissions) => {
 		const rules = rulesFrom([{ collection: 'articles', permissions }]);
 
 		expect(() => buildAst({ collection: 'articles', query: { fields: ['id'] } }, { schema, rules })).toThrow(
@@ -137,6 +137,7 @@ describe('resolveCases', () => {
 						path: expect.objectContaining({ parts: ['item:archive', 'title'] }),
 						operator: '_eq',
 						value: 'a',
+						guards: [],
 					},
 				],
 			},

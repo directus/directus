@@ -338,6 +338,35 @@ export function checkHopTarget(ctx: BuildContext, collection: string, mode: Path
 	assertQueryable({ collection, nodePath: targetAt }, ctx);
 }
 
+/** A field a path reads, and which of its tables holds it */
+interface PathField {
+	collection: string;
+	field: string;
+	/** `0` for the path's collection, `n` for the target of its nth hop */
+	table: number;
+}
+
+/**
+ * The fields a path reads, in order: the relational field of each hop, an a2o's collection field after it, then the
+ * leaf. A `$FOLLOW` hop reads no field of the table it leaves, and a path that ends on a relation reads the related
+ * primary key.
+ */
+export function getPathFields(collection: string, { parts, hops, field }: ResolvedPath): PathField[] {
+	const fields = hops.flatMap((hop, table): PathField[] => {
+		const part = parts[table]!;
+		if (isImplicitRelation(part)) return [];
+
+		const relational = { collection: hop.from, field: part.split(':')[0]!, table };
+		if (hop.type !== 'a2o') return [relational];
+
+		return [relational, { collection: hop.from, field: hop.collectionField, table }];
+	});
+
+	fields.push({ collection: hops.at(-1)?.to ?? collection, field: field.field, table: hops.length });
+
+	return fields;
+}
+
 function primaryKeyInfo(ctx: BuildContext, collection: string): FieldOverview {
 	const collectionOverview = ctx.schema.collections[collection]!;
 	return collectionOverview.fields[collectionOverview.primary]!;

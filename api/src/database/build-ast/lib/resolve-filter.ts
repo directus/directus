@@ -2,10 +2,24 @@ import type { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@dir
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldFilterOperator, FieldFunction, Filter } from '@directus/types';
 import { getOutputTypeForFunction, isImplicitRelation, isObject } from '@directus/utils';
+import { uniq } from 'lodash-es';
 import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
-import { assertCasesResolve, type ResolvedCase } from './resolve-cases.js';
-import { getHopCases, type PathMode, type ResolvedHop, type ResolvedPath, resolvePath } from './resolve-path.js';
+import {
+	assertCaseResolves,
+	assertCasesResolve,
+	getGuardedBy,
+	resolveCases,
+	type ResolvedCase,
+} from './resolve-cases.js';
+import {
+	getHopCases,
+	getPathFields,
+	type PathMode,
+	type ResolvedHop,
+	type ResolvedPath,
+	resolvePath,
+} from './resolve-path.js';
 
 export type ResolvedFilter = ResolvedFilterEntry[];
 
@@ -35,6 +49,11 @@ export type ResolvedFilterEntry =
 			operator: keyof FieldFilterOperator;
 			/** The value to compare with, cast when relevant (e.g. for numeric `'5'` to `5`) */
 			value: unknown;
+			/**
+			 * One per table of the path whose field only some of its rows can read. `[]` for a system filter and under full
+			 * access
+			 */
+			guards: ResolvedGuard[];
 	  }
 	| {
 			/** A check on an o2m or o2a field's related rows (e.g. `{ comments: { _some: { text: { _eq: 'a' } } } }`) */
@@ -49,7 +68,20 @@ export type ResolvedFilterEntry =
 			 * The related collection's cases that limit the rows that can match. `[]` for full access
 			 */
 			cases: ResolvedCase[];
+			/**
+			 * The cases that grant the relational field on the filtered collection, any one being enough. `[]` when every row
+			 * can read it, for a system filter and under full access
+			 */
+			guard: ResolvedCase[];
 	  };
+
+/** The rows of one of a path's tables that can read the field the path reads there */
+export interface ResolvedGuard {
+	/** `0` for the filtered collection, `n` for the target of the path's nth hop */
+	table: number;
+	/** The cases that grant the field, any one being enough */
+	cases: ResolvedCase[];
+}
 
 /**
  * Resolves and checks a filter, keeping its shape since the SQL mirrors it.
@@ -147,8 +179,8 @@ function resolveRelationalEntry(
 
 	if (path.length > 1) throw placementError;
 
-	const { hops } = resolvePath(ctx, collection, path, mode, nodePath, 'related');
-	const hop = hops[0];
+	const resolvedPath = resolvePath(ctx, collection, path, mode, nodePath, 'related');
+	const hop = resolvedPath.hops[0];
 
 	if (!hop || (hop.type !== 'o2m' && hop.type !== 'o2a')) throw placementError;
 
@@ -160,7 +192,10 @@ function resolveRelationalEntry(
 	// An empty sub-filter adds no SQL, so its cases don't need to resolve
 	if (!isObject(subFilter) || Object.keys(subFilter).length > 0) assertCasesResolve(hop.to, cases);
 
-	return { kind: 'relational', operator, hop, filter, cases };
+	// The path's only guardable field is the relational field, on the filtered collection
+	const guard = mode === 'user' && ctx.rules ? (resolveGuards(ctx, collection, resolvedPath)[0]?.cases ?? []) : [];
+
+	return { kind: 'relational', operator, hop, filter, cases, guard };
 }
 
 function resolveCondition(
@@ -188,7 +223,28 @@ function resolveCondition(
 		// `validateOperator` has checked it
 		operator: operator as keyof FieldFilterOperator,
 		value: castValue(type, operator, value),
+		guards: mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [],
 	};
+}
+
+/**
+ * The guards of a user path. A path that ends on a relation reads no field of the related rows.
+ */
+function resolveGuards(ctx: BuildContext, collection: string, path: ResolvedPath): ResolvedGuard[] {
+	return getPathFields(collection, path).flatMap(({ collection: holder, field, table }) => {
+		if (table === path.parts.length) return [];
+
+		const access = resolveCases(ctx, holder, []);
+		const { cases } = access;
+		const granting = uniq(getGuardedBy(access, holder, field));
+
+		// A row is only read through a rule, so when every rule grants the field, no row hides it
+		if (granting.length === 0 || granting.length === cases.length) return [];
+
+		for (const index of granting) assertCaseResolves(holder, cases[index]!);
+
+		return [{ table, cases: granting.map((index) => cases[index]!) }];
+	});
 }
 
 /** Casts the value to numbers when the field or function is numeric. Operators without a value are skipped */

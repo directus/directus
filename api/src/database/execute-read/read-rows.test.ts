@@ -182,6 +182,19 @@ describe('executePlan', () => {
 		expect(await ids('articles', { filter: { comments: { _nnull: true } } }, rows)).toEqual([2]);
 	});
 
+	test('should only match the related rows of an alias field where it can be read', async () => {
+		const some = (text: string) => ({ comments: { _some: { text: { _eq: text } } } });
+		const none = (text: string) => ({ comments: { _none: { text: { _eq: text } } } });
+
+		expect(await ids('articles', { filter: some('x') }, fieldRules)).toEqual([]);
+		expect(await ids('articles', { filter: some('a') }, fieldRules)).toEqual([1, 3]);
+		expect(await ids('articles', { filter: none('a') }, fieldRules)).toEqual([2, 4, 5, 6, 7, 8]);
+
+		expect(await ids('articles', { filter: some('x') }, null)).toEqual([2]);
+		expect(await ids('articles', { filter: some('a') }, null)).toEqual([1, 3, 5, 7]);
+		expect(await ids('articles', { filter: none('a') }, null)).toEqual([2, 4, 6, 8]);
+	});
+
 	test('should only follow a $FOLLOW through the rows that can read its link', async () => {
 		const rows: Partial<Permission>[] = [
 			{ collection: 'articles' },
@@ -197,6 +210,32 @@ describe('executePlan', () => {
 
 		expect(await ids('articles', { filter: some }, null)).toEqual([1, 2, 3, 5, 7]);
 		expect(await ids('articles', { filter: through }, null)).toEqual([1, 3, 5, 7]);
+	});
+
+	test('should only read an a2o where its collection field can be read too', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles', fields: ['id', 'item'] },
+			{ collection: 'articles', permissions: itemRule, fields: ['item', 'collection'] },
+			{ collection: 'pages' },
+			{ collection: 'headings' },
+		];
+
+		const query = { fields: ['id', 'item:pages.title'], filter: { id: { _in: [1, 5] } } };
+		const filter = { 'item:pages': { title: { _eq: 'other' } } };
+
+		expect(await read('articles', query, rows)).toEqual([
+			{ id: 1, item: { title: 'a page' } },
+			{ id: 5, item: null },
+		]);
+
+		expect(await ids('articles', { filter }, rows)).toEqual([]);
+
+		expect(await read('articles', query, null)).toEqual([
+			{ id: 1, item: { title: 'a page' } },
+			{ id: 5, item: { title: 'other' } },
+		]);
+
+		expect(await ids('articles', { filter }, null)).toEqual([5]);
 	});
 
 	test('should only sort by related rows the rules allow', async () => {
@@ -216,6 +255,29 @@ describe('executePlan', () => {
 
 		expect(await ids('users', query('beta'), rows)).toEqual([]);
 		expect(await ids('users', query('alpha'), rows)).toEqual([1]);
+	});
+
+	test('should filter on a field as null where the rules hide it', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles', fields: ['id'] },
+			{ collection: 'articles', permissions: itemRule, fields: ['*'] },
+		];
+
+		expect(await ids('articles', { filter: { title: { _eq: 'beta' } } }, rows)).toEqual([]);
+		expect(await ids('articles', { filter: { title: { _eq: 'alpha' } } }, rows)).toEqual([1]);
+		expect(await ids('articles', { filter: { title: { _null: true } } }, rows)).toEqual([2, 4, 5, 7]);
+	});
+
+	test('should only match a _json filter where the rules let the row read the field', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles', fields: ['id'] },
+			{ collection: 'articles', permissions: itemRule, fields: ['*'] },
+		];
+
+		const query = (b: number) => ({ filter: { data: { _json: { 'a.b': { _eq: b } } } } }) as Query;
+
+		expect(await ids('articles', query(2), rows)).toEqual([]);
+		expect(await ids('articles', query(1), rows)).toEqual([1]);
 	});
 
 	test('should AND a deep filter on the link column with the parent keys', async () => {
@@ -334,6 +396,15 @@ describe('executePlan', () => {
 			]);
 		});
 
+		test('should sort the items a to-many filter matches under field rules', async () => {
+			const query = { fields: ['id', 'title'], filter: { comments: { text: { _eq: 'a' } } }, sort: ['-id'] };
+
+			expect(await read('articles', query, fieldSplits)).toEqual([
+				{ id: 3, title: 'gamma' },
+				{ id: 1, title: 'alpha' },
+			]);
+		});
+
 		test('should only apply the rules that grant a requested field', async () => {
 			expect(await read('articles', { fields: ['comments.text'], filter: { id: { _eq: 1 } } }, fieldSplits)).toEqual([
 				{ comments: [{ text: 'b' }, { text: 'a' }, { text: 'a' }, { text: 'c' }] },
@@ -379,6 +450,17 @@ describe('executePlan', () => {
 				{ id: 1, author: { name: 'ada', id: 1 } },
 				{ id: 2, author: null },
 			]);
+		});
+
+		test('should filter on a path only where the rules let each row read it', async () => {
+			const byAuthor = { filter: { author: { name: { _nnull: true } } } };
+			const byCount = { filter: { 'count(comments)': { _gt: 1 } } };
+
+			expect(await ids('articles', byAuthor, null)).toEqual([1, 2, 5, 7, 8]);
+			expect(await ids('articles', byAuthor, fieldSplits)).toEqual([1, 8]);
+			expect(await ids('articles', byCount, null)).toEqual([1, 2, 5, 7]);
+			expect(await ids('articles', byCount, fieldSplits)).toEqual([1]);
+			expect(await ids('articles', { filter: { title: { _nnull: true } } }, fieldSplits)).toEqual([1, 3, 6, 8]);
 		});
 
 		test('should give each field on the rows of the policies that grant it', async () => {
@@ -670,6 +752,32 @@ describe('executePlan', () => {
 				{ id: 1, comments: [{ id: 2 }, { id: 3 }] },
 				{ id: 2, comments: [{ id: 7 }, { id: 8 }] },
 				{ id: 5, comments: [] },
+			]);
+		});
+
+		test('should page an o2m filtered through a to-many relation under field rules', async () => {
+			const query = {
+				fields: ['id', 'comments.id', 'comments.text', 'comments.article.title'],
+				filter: { id: { _in: [1, 2] } },
+				deep: {
+					comments: {
+						_filter: { article: { tags: { tags_id: { name: { _eq: 'red' } } } } },
+						_sort: ['-id'],
+						_limit: 3,
+					},
+				},
+			};
+
+			expect(await read('articles', query, fieldSplits)).toEqual([
+				{
+					id: 1,
+					comments: [
+						{ id: 5, text: 'c', article: { title: 'alpha' } },
+						{ id: 4, text: 'a', article: { title: 'alpha' } },
+						{ id: 2, text: 'a', article: { title: 'alpha' } },
+					],
+				},
+				{ id: 2, comments: null },
 			]);
 		});
 

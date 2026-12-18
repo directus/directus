@@ -381,6 +381,55 @@ describe('planRead', () => {
 		]);
 	});
 
+	test('should guard a filtered path by the cases of its own table inline and of a joined table by its keys', () => {
+		const { root } = plan('articles', { fields: ['id'], filter: { author: { name: { _nnull: true } } } }, [
+			{ collection: 'articles', fields: ['id'] },
+			{ collection: 'articles', permissions: itemRule, fields: ['*'] },
+			{ collection: 'users', fields: ['id'] },
+			{ collection: 'users', permissions: { name: { _eq: 'a' } }, fields: ['*'] },
+		]);
+
+		const users = root.statement.joins[0]!.source.alias;
+		const [{ filters }] = root.statement.where as [Extract<ReadWhereEntry, { kind: 'logical' }>];
+
+		expect(filters[0]).toEqual([
+			{
+				kind: 'conditional',
+				expr: {
+					kind: 'when',
+					expr: column(users, 'name'),
+					where: [
+						{
+							kind: 'logical',
+							operator: '_or',
+							filters: [
+								[{ kind: 'conditional', expr: column('articles', 'status'), operator: '_eq', value: 'published' }],
+							],
+						},
+						{
+							kind: 'relational',
+							operator: '_some',
+							key: { table: users, column: 'id' },
+							cast: false,
+							statement: expect.objectContaining({
+								source: { collection: 'users', alias: expect.any(String) },
+								where: [
+									{
+										kind: 'logical',
+										operator: '_or',
+										filters: [[expect.objectContaining({ operator: '_eq', value: 'a' })]],
+									},
+								],
+							}),
+						},
+					],
+				},
+				operator: '_nnull',
+				value: true,
+			},
+		]);
+	});
+
 	test.each([
 		{ name: 'a rule', permissions: { author: { name: { _eq: 'a' } } } },
 		{ name: 'a stale rule', permissions: { author: { org: { _eq: 1 } } } },
