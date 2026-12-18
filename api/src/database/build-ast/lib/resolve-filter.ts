@@ -1,7 +1,7 @@
 import type { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@directus/constants';
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldFilterOperator, FieldFunction, Filter } from '@directus/types';
-import { getOutputTypeForFunction, isObject } from '@directus/utils';
+import { getOutputTypeForFunction, isImplicitRelation, isObject } from '@directus/utils';
 import type { BuildContext } from '../build-ast.js';
 import { validateOperator } from '../utils/validate-operator.js';
 import { assertCasesResolve, type ResolvedCase } from './resolve-cases.js';
@@ -154,7 +154,8 @@ function resolveRelationalEntry(
 
 	const hopNodePath = [nodePath, path[0]].filter(Boolean).join('.');
 	const filter = resolveFilter(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
-	const cases = ctx.rules ? getHopCases(ctx, hop) : [];
+	const isFollow = mode === 'user' && isImplicitRelation(path[0]!);
+	const cases = ctx.rules ? getHopCases(ctx, hop, isFollow ? hopNodePath : undefined) : [];
 
 	// An empty sub-filter adds no SQL, so its cases don't need to resolve
 	if (!isObject(subFilter) || Object.keys(subFilter).length > 0) assertCasesResolve(hop.to, cases);

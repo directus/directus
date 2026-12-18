@@ -43,8 +43,8 @@ export function buildFlagsNode(
 		}),
 	);
 
-	const guarded = fields.map((field, index) => ({ name: field, target: columns[index]! }));
-	const cases = ctx.rules ? resolveNodeCases(ctx, collection, guarded) : [];
+	const guarded = fields.map((field, index) => ({ name: field, reads: [], target: columns[index]! }));
+	const cases = ctx.rules ? resolveNodeCases(ctx, collection, guarded, '') : [];
 
 	return {
 		collection,

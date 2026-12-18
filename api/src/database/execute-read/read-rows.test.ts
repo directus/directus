@@ -182,6 +182,23 @@ describe('executePlan', () => {
 		expect(await ids('articles', { filter: { comments: { _nnull: true } } }, rows)).toEqual([2]);
 	});
 
+	test('should only follow a $FOLLOW through the rows that can read its link', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles' },
+			{ collection: 'comments', fields: ['id', 'text'] },
+			{ collection: 'comments', permissions: { text: { _eq: 'x' } }, fields: ['article'] },
+		];
+
+		const some = { '$FOLLOW(comments, article)': { _some: { id: { _nnull: true } } } };
+		const through = { '$FOLLOW(comments, article)': { text: { _eq: 'a' } } };
+
+		expect(await ids('articles', { filter: some }, rows)).toEqual([2]);
+		expect(await ids('articles', { filter: through }, rows)).toEqual([]);
+
+		expect(await ids('articles', { filter: some }, null)).toEqual([1, 2, 3, 5, 7]);
+		expect(await ids('articles', { filter: through }, null)).toEqual([1, 3, 5, 7]);
+	});
+
 	test('should only sort by related rows the rules allow', async () => {
 		const rows: Partial<Permission>[] = [
 			{ collection: 'articles' },

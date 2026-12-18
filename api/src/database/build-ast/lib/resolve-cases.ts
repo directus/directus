@@ -82,6 +82,27 @@ export function getGuardedBy(access: Access, collection: string, field: string):
 }
 
 /**
+ * Indexes of the cases that grant every one of the fields, `[]` when every readable row may read them all, or `null`
+ * when no case grants them all.
+ */
+export function getGuardedByAll({ caseMap, unconditional }: Access, fields: string[]): number[] | null {
+	// `null` while every row may read the fields so far
+	let granting: number[] | null = null;
+
+	for (const field of fields) {
+		if (unconditional.has('*') || unconditional.has(field)) continue;
+
+		const guardedBy = [...(caseMap['*'] ?? []), ...(caseMap[field] ?? [])];
+
+		granting = granting ? granting.filter((index) => guardedBy.includes(index)) : guardedBy;
+
+		if (granting.length === 0) return null;
+	}
+
+	return granting ?? [];
+}
+
+/**
  * When every case's rule ends up in the SQL, each must resolve. Next to a `{}` case none ends up in the WHERE, so none
  * has to.
  */

@@ -428,4 +428,14 @@ describe('buildAst', () => {
 
 		expect(build({ group: ['json(data, a)'] })).not.toThrow();
 	});
+
+	test('should require the link of a $FOLLOW to be readable', () => {
+		const rules = rulesFrom([{ collection: 'articles' }, { collection: 'comments', fields: ['id', 'text'] }]);
+		const build = (query: Query) => () => buildAst({ collection: 'articles', query }, { schema, rules });
+		const error = createFieldsForbiddenError('$FOLLOW(comments, article)', 'comments', ['article']);
+
+		expect(build({ filter: { '$FOLLOW(comments, article)': { _some: { id: { _eq: 1 } } } } })).toThrow(error);
+		expect(build({ filter: { '$FOLLOW(comments, article)': { text: { _eq: 'a' } } } })).toThrow(error);
+		expect(build({ sort: ['$FOLLOW(comments, article).text'] })).toThrow(error);
+	});
 });

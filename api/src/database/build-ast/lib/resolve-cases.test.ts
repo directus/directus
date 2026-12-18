@@ -52,14 +52,14 @@ describe('resolveCases', () => {
 	});
 
 	test.each([
-		['title', 'title'],
-		['author.name', 'author'],
-		['comments.text', 'comments'],
-		['item:pages.title', 'item'],
-		['count(comments)', 'comments'],
+		['title', ['title']],
+		['author.name', ['author']],
+		['comments.text', ['comments']],
+		['item:pages.title', ['item', 'collection']],
+		['count(comments)', ['comments']],
 	])('should deny a stale rule the case of %s uses, even next to {}', (field, granted) => {
 		const rules = rulesFrom([
-			{ collection: 'articles', permissions: { owner: { _eq: 1 } }, fields: [granted] },
+			{ collection: 'articles', permissions: { owner: { _eq: 1 } }, fields: granted },
 			{ collection: 'articles', permissions: {}, fields: ['id'] },
 			{ collection: 'users' },
 			{ collection: 'comments' },

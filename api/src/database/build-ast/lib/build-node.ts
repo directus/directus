@@ -3,6 +3,7 @@ import type { FieldOverview, Query, Relation } from '@directus/types';
 import { getRelationInfo, isCollectionActive } from '@directus/utils';
 import { isEmpty, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
+import { createFieldsForbiddenError } from '../../../permissions/utils/create-error.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { extractFunctionName } from '../../../utils/extract-function-name.js';
 import { parseFilterKey } from '../../../utils/parse-filter-key.js';
@@ -18,7 +19,7 @@ import { type ClassifiedField, classifyField } from './classify-field.js';
 import {
 	assertCaseResolves,
 	assertCasesResolve,
-	getGuardedBy,
+	getGuardedByAll,
 	resolveCases,
 	type ResolvedCase,
 } from './resolve-cases.js';
@@ -147,14 +148,18 @@ export function buildNode(input: BuildNodeInput, ctx: BuildContext): ASTNode {
 			relations.push(relation);
 			outputPaths.push([relation.fieldKey]);
 
-			guarded.push({ name: field.field, target: relation });
+			guarded.push({
+				name: field.field,
+				reads: relation.collectionField ? [relation.collectionField] : [],
+				target: relation,
+			});
 		} else {
 			const { column } = field;
 
 			if (column) columns.set(column.fieldKey, column);
 
 			outputPaths.push([field.resultKey]);
-			guarded.push({ name: field.field, target: column });
+			guarded.push({ name: field.field, reads: [], target: column });
 
 			if (field.type === 'json') {
 				jsonAliases[applyFunctionToColumnName(field.fieldKey)] = field.name;
@@ -179,7 +184,7 @@ export function buildNode(input: BuildNodeInput, ctx: BuildContext): ASTNode {
 
 	const resolvedQuery = resolveQuery(ctx, collection, query, nodePath, jsonAliases);
 
-	const cases = ctx.rules ? resolveNodeCases(ctx, collection, guarded) : [];
+	const cases = ctx.rules ? resolveNodeCases(ctx, collection, guarded, nodePath) : [];
 
 	return {
 		collection,
@@ -366,6 +371,7 @@ function buildA2oField(options: BuildA2oFieldOptions, ctx: BuildContext): Relati
 	const fieldPath = getChildNodePath(nodePath, relation.field);
 
 	assertQueryable({ collection, field: relation.field, nodePath }, ctx);
+	assertQueryable({ collection, field: relation.meta!.one_collection_field!, nodePath }, ctx);
 
 	for (const scopedCollection of uniq(nestedPaths.flatMap(({ scope }) => (scope === null ? [] : [scope])))) {
 		const scopePath = `${fieldPath}:${scopedCollection}`;
@@ -415,6 +421,8 @@ function buildA2oField(options: BuildA2oFieldOptions, ctx: BuildContext): Relati
 /** A requested field, with the column or relation that takes its `guardedBy`, or `null` when none was added */
 interface GuardedField {
 	name: string;
+	/** Other fields it's read with (e.g. an a2o's collection field) */
+	reads: string[];
 	target: { guardedBy: number[] } | null;
 }
 
@@ -422,14 +430,21 @@ interface GuardedField {
  * Resolves the node's cases and sets `guardedBy` on each requested field's column or relation. Throws if a rule the SQL
  * needs doesn't resolve.
  */
-export function resolveNodeCases(ctx: BuildContext, collection: string, fields: GuardedField[]): ResolvedCase[] {
+export function resolveNodeCases(
+	ctx: BuildContext,
+	collection: string,
+	fields: GuardedField[],
+	nodePath: string,
+): ResolvedCase[] {
 	// Aliases and functions can name the same field more than once
 	const access = resolveCases(ctx, collection, uniq(fields.map(({ name }) => name)));
 
 	assertCasesResolve(collection, access.cases);
 
-	for (const { name, target } of fields) {
-		const guardedBy = getGuardedBy(access, collection, name);
+	for (const { name, reads, target } of fields) {
+		const guardedBy = getGuardedByAll(access, [name, ...reads]);
+
+		if (!guardedBy) throw createFieldsForbiddenError(nodePath, collection, reads);
 
 		for (const index of guardedBy) {
 			assertCaseResolves(collection, access.cases[index]!);

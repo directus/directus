@@ -92,9 +92,18 @@ describe('resolvePath', () => {
 		expect(() => resolvePath(admin, 'users', ['$FOLLOW(articles, nope)', 'id'], 'user', '')).toThrow(ForbiddenError);
 	});
 
-	test('should not require permission on the $FOLLOW key', () => {
+	test('should require permission on the $FOLLOW link in user mode only', () => {
 		const ctx = context(rulesFrom([{ collection: 'users' }, { collection: 'articles', fields: ['id'] }]));
+		const path = ['$FOLLOW(articles, author)', 'id'];
 
-		expect(resolvePath(ctx, 'users', ['$FOLLOW(articles, author)', 'id'], 'user', '').hops[0]!.to).toBe('articles');
+		expect(() => resolvePath(ctx, 'users', path, 'user', '')).toThrow(
+			createFieldsForbiddenError('$FOLLOW(articles, author)', 'articles', ['author']),
+		);
+
+		expect(resolvePath(ctx, 'users', path, 'system', '').hops[0]!.to).toBe('articles');
+
+		const linked = context(rulesFrom([{ collection: 'users' }, { collection: 'articles', fields: ['id', 'author'] }]));
+
+		expect(resolvePath(linked, 'users', path, 'user', '').hops[0]!.to).toBe('articles');
 	});
 });

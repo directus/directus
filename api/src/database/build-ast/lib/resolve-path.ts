@@ -9,7 +9,7 @@ import type { BuildContext } from '../build-ast.js';
 import { assertQueryable } from '../utils/assert-queryable.js';
 import { assertScopeAllowed } from '../utils/assert-scope-allowed.js';
 import { findRelation } from '../utils/find-relation.js';
-import { assertCasesResolve, resolveCases, type ResolvedCase } from './resolve-cases.js';
+import { assertCasesResolve, getGuardedByAll, resolveCases, type ResolvedCase } from './resolve-cases.js';
 
 /**
  * Who wrote a path. A `user` path comes from the request and is checked part by part. A `system` path comes from server
@@ -86,10 +86,11 @@ export function resolvePath(
 
 	const pathAt = (length: number) => [nodePath, ...path.slice(0, length)].filter(Boolean).join('.');
 
-	const limit = (hop: ResolvedHop): ResolvedHop => {
+	// `followAt` marks a `$FOLLOW` hop, by where its target is reached
+	const limit = (hop: ResolvedHop, followAt?: string): ResolvedHop => {
 		if (mode !== 'user' || !ctx.rules) return hop;
 
-		const cases = getHopCases(ctx, hop);
+		const cases = getHopCases(ctx, hop, followAt);
 		assertCasesResolve(hop.to, cases);
 
 		return { ...hop, cases };
@@ -101,7 +102,7 @@ export function resolvePath(
 
 		if (isImplicitRelation(part)) {
 			const hop = followImplicitRelation(ctx, current, part, mode, pathAt(index + 1));
-			hops.push(isLast && usage === 'related' ? hop : limit(hop));
+			hops.push(isLast && usage === 'related' ? hop : limit(hop, pathAt(index + 1)));
 			current = hop.to;
 
 			if (isLast) {
@@ -134,8 +135,8 @@ export function resolvePath(
 				throw new InvalidQueryError({ reason: `"${current}.${fieldPart}" is not a relational field` });
 			}
 
-			// Rules and system filters keep a scope outside the allowed collections, which matches nothing
 			if (mode === 'user' && hop.type === 'a2o') {
+				assertQueryable({ collection: current, field: hop.collectionField, nodePath: pathAt(index) }, ctx);
 				assertScopeAllowed({ relation: hop.relation, collection: hop.to, nodePath: pathAt(index + 1) });
 			}
 
@@ -263,15 +264,24 @@ function withKeys(ctx: BuildContext, { relation, ...hop }: UnkeyedHop): Resolved
 }
 
 /**
- * The cases of the collection a user path's hop reaches.
+ * The cases of the collection a user path's hop reaches. `followAt` marks a `$FOLLOW` hop, by where its target is
+ * reached.
  */
-export function getHopCases(ctx: BuildContext, hop: ResolvedHop): ResolvedCase[] {
-	return resolveCases(ctx, hop.to, []).cases;
+export function getHopCases(ctx: BuildContext, hop: ResolvedHop, followAt?: string): ResolvedCase[] {
+	const access = resolveCases(ctx, hop.to, []);
+
+	if (followAt === undefined) return access.cases;
+
+	const links = [hop.toKey, ...(hop.collectionField ? [hop.collectionField] : [])];
+	const granting = getGuardedByAll(access, links);
+
+	if (!granting) throw createFieldsForbiddenError(followAt, hop.to, links);
+
+	return granting.length > 0 ? granting.map((index) => access.cases[index]!) : access.cases;
 }
 
 /**
- * Follows `$FOLLOW(collection, field)` and `$FOLLOW(collection, field, collectionField)`. The target is checked like
- * any hop and its keys must exist, but reading them needs no permission.
+ * Follows `$FOLLOW(collection, field)` and `$FOLLOW(collection, field, collectionField)`, whose link fields must exist.
  */
 function followImplicitRelation(
 	ctx: BuildContext,
@@ -290,9 +300,10 @@ function followImplicitRelation(
 	const collectionField = relationType === 'o2a' ? relation!.meta!.one_collection_field! : null;
 
 	for (const key of [relation!.field, ...(collectionField ? [collectionField] : [])]) {
-		if (ctx.schema.collections[target]!.fields[key]) continue;
-		if (mode === 'user') throw createFieldsForbiddenError(targetAt, target, [key]);
-		throw new InvalidQueryError({ reason: `Invalid filter key "${key}" on "${target}"` });
+		if (mode === 'user') assertQueryable({ collection: target, field: key, nodePath: targetAt }, ctx);
+		else if (!ctx.schema.collections[target]!.fields[key]) {
+			throw new InvalidQueryError({ reason: `Invalid filter key "${key}" on "${target}"` });
+		}
 	}
 
 	const keys = {
