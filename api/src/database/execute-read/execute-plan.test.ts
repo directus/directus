@@ -53,7 +53,6 @@ describe('executePlan', () => {
 	});
 
 	test('should not run a nested step without keys', async () => {
-		// Without the users table, the m2o statement fails if it runs
 		const knex = await createReadDatabase(seed);
 		await knex.schema.dropTable('users');
 

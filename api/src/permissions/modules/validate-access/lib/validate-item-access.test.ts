@@ -33,7 +33,6 @@ afterAll(async () => {
 	await db.destroy();
 });
 
-/** The action's rules from the given rows, with every collection readable; `null` rows mean admin */
 function useRules(action: PermissionsAction, rows: Partial<Permission>[] | null) {
 	current.rules = rows && {
 		read: rulesFrom([{ collection: 'articles' }, { collection: 'users' }, { collection: 'comments' }]).read,

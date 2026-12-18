@@ -11,9 +11,7 @@ export interface AssertScopeAllowedOptions {
 }
 
 /**
- * Checks that an a2o scope is one of the field's allowed collections. Any other collection can't be reached through the
- * field, so it's Forbidden like a missing one. Callers check this before the collection itself, so a collection outside
- * the allowed ones never reveals whether it's readable or inactive.
+ * Checks that an a2o scope is one of the field's allowed collections.
  */
 export function assertScopeAllowed({ relation, collection, nodePath }: AssertScopeAllowedOptions): void {
 	if (!relation.meta?.one_allowed_collections?.includes(collection)) {

@@ -99,7 +99,7 @@ export function assertCasesResolve(collection: string, cases: ResolvedCase[]): v
 }
 
 /**
- * Throws a plain 403 for a rule that doesn't resolve, and names the rule in the log.
+ * Throws for a rule that doesn't resolve, and names the rule in the log.
  */
 export function assertCaseResolves(collection: string, resolvedCase: ResolvedCase): void {
 	if ('filter' in resolvedCase) return;

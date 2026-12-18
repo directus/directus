@@ -8,7 +8,7 @@ import { assertQueryable } from './utils/assert-queryable.js';
 
 /**
  * Builds the root node for `MetaService.filterCount`. The node keeps every case of the collection instead of pruning
- * them by field. The collection is checked like in `buildAst`.
+ * them by field.
  */
 export function buildCountNode(
 	input: { collection: string; filter: Filter | null; search: string | null },

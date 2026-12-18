@@ -50,8 +50,7 @@ export type ResolvedFilterEntry =
 	  };
 
 /**
- * Resolves and checks a filter, keeping its shape since the SQL mirrors it. Every key is checked, even the ones dropped
- * later: extra keys of a multi-key entry and, in `user` mode, `_or` branches beside `{}`.
+ * Resolves and checks a filter, keeping its shape since the SQL mirrors it.
  */
 export function resolveFilter(
 	ctx: BuildContext,
@@ -66,7 +65,6 @@ export function resolveFilter(
 		if (key === '_and' || key === '_or') {
 			const subFilters = value as Filter[];
 
-			// In a system filter, an `_or` holding `{}` is dropped unchecked
 			if (mode !== 'user' && key === '_or' && subFilters.some((subFilter) => Object.keys(subFilter).length === 0)) {
 				entries.push({ kind: 'logical', operator: '_or', filters: [[]] });
 				continue;
@@ -91,7 +89,7 @@ export function resolveFilter(
 	return entries;
 }
 
-/** Resolves a field key through its nested keys, keeping only the first key at each level but checking them all */
+/** Resolves a field key through its nested keys, keeping only the first key at each level */
 function resolveFieldEntry(
 	ctx: BuildContext,
 	collection: string,

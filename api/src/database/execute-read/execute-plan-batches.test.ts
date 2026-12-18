@@ -11,7 +11,6 @@ vi.mock('@directus/env', async (importOriginal) => {
 	return { ...actual, useEnv: () => ({ ...actual.useEnv(), RELATIONAL_BATCH_SIZE: 2 }) };
 });
 
-// More comments than fit in one o2m batch of 2
 const seed: Record<string, Item[]> = {
 	articles: [{ id: 1 }, { id: 2 }],
 	comments: [

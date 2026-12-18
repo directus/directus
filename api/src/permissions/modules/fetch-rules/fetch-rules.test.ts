@@ -50,7 +50,7 @@ describe('fetchRules', () => {
 			update: new Map([['articles', [updateArticles]]]),
 		});
 
-		// @ts-expect-error delete wasn't requested
+		// @ts-expect-error
 		expect(rules.delete).toBeUndefined();
 	});
 

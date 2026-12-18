@@ -40,7 +40,7 @@ function mergeM2O(child: ResolvedRelation, node: ASTNode, link: ParentLink, rows
 		if (!hidden(row)) row[child.fieldKey] = null;
 	}
 
-	// The link has no null key, so a nested row whose key the user can't read is skipped
+	// The link has no null key, so a nested row with a null key is skipped
 	for (const nested of rows) {
 		for (const row of link.parents.get(nested[keyColumn]) ?? []) {
 			row[child.fieldKey] = nested;

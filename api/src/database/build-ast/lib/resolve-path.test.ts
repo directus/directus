@@ -43,7 +43,7 @@ describe('resolvePath', () => {
 		expect(() => resolvePath(admin, 'articles', ['author', 'nope'], mode, '')).toThrow(error);
 	});
 
-	test('should refuse an a2o scope outside the allowed collections as forbidden in user mode, even for admins', () => {
+	test('should refuse an a2o scope outside the allowed collections as forbidden in user mode', () => {
 		expect(() => resolvePath(admin, 'articles', ['item:users', 'name'], 'user', '')).toThrow(
 			createCollectionForbiddenError('item:users', 'users'),
 		);

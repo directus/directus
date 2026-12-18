@@ -3,7 +3,6 @@ import { MockClient } from 'knex-mock-client';
 import { expect, test, vi } from 'vitest';
 import { applyLimit, applyOffset } from './pagination.js';
 
-// Named so the helpers can tell the client type
 class Client_SQLite3 extends MockClient {}
 
 test('limit of 0', async () => {

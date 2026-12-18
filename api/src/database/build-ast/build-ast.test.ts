@@ -49,7 +49,7 @@ describe('buildAst', () => {
 		expect(root.aliasMap).toEqual({ t: 'title', data_a_b_json: 'json(data, a.b)' });
 	});
 
-	test('should check existence before permission before function type', () => {
+	test('should check existence, permission and function type', () => {
 		const rules = rulesFrom([{ collection: 'articles', fields: ['id', 'title'] }]);
 
 		const build = (fields: string[]) => () =>
@@ -90,7 +90,7 @@ describe('buildAst', () => {
 		expect(query).toEqual(copy);
 	});
 
-	test('should skip a child whose collection has no rules before checking the parent field', () => {
+	test('should skip a child whose collection has no rules', () => {
 		const rules = rulesFrom([{ collection: 'articles', fields: ['id', 'title'] }]);
 
 		const root = buildAst({ collection: 'articles', query: { fields: ['title', 'comments.text'] } }, { schema, rules });
@@ -117,7 +117,7 @@ describe('buildAst', () => {
 		).toThrow(createCollectionForbiddenError(`item:${scope}`, scope));
 	});
 
-	test('should refuse an explicitly scoped collection outside the a2o allowed collections as forbidden, even for admins', () => {
+	test('should refuse an explicitly scoped collection outside the a2o allowed collections as forbidden', () => {
 		expect(() =>
 			buildAst({ collection: 'articles', query: { fields: ['item:users.id'] } }, { schema, rules: null }),
 		).toThrow(createCollectionForbiddenError('item:users', 'users'));
@@ -173,7 +173,7 @@ describe('buildAst', () => {
 		expect(query).toEqual(before);
 	});
 
-	test('should check every requested column before any relation', () => {
+	test('should check every requested column and relation', () => {
 		const rules = rulesFrom([{ collection: 'articles', fields: ['id', 'title'] }, { collection: 'users' }]);
 
 		expect(() =>

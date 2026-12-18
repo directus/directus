@@ -158,7 +158,7 @@ describe('assertCollectionActiveWithRules', () => {
 		);
 	});
 
-	test('should hide inactivity from a non-admin without rules on the collection', () => {
+	test('should refuse an inactive collection as forbidden for a non-admin without rules on it', () => {
 		expect(() =>
 			assertCollectionActiveWithRules(
 				{ collection: 'archive', rules: rulesFrom([{ collection: 'articles' }]) },

@@ -54,7 +54,7 @@ describe('assertQueryable', () => {
 			error: createCollectionForbiddenError('item', 'missing'),
 		},
 		{
-			name: 'a missing field like a forbidden one, at the given path',
+			name: 'a missing field as forbidden, at the given path',
 			options: { collection: 'articles', field: 'missing', nodePath: 'author' },
 			rules: null,
 			error: createFieldsForbiddenError('author', 'articles', ['missing']),

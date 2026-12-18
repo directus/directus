@@ -16,7 +16,6 @@ beforeEach(() => {
 	logged.length = 0;
 });
 
-// `articles.owner` and `users.org` aren't in the schema: they stand in for deleted fields
 const stale: [string, Filter][] = [
 	['{ owner: { _eq: 1 } }', { owner: { _eq: 1 } }],
 	['{ owner: { id: { _eq: 1 } } }', { owner: { id: { _eq: 1 } } }],

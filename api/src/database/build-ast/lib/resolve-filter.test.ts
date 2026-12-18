@@ -11,7 +11,7 @@ const context = (rules: Rules<'read'> | null): BuildContext => ({ schema, rules 
 const admin = context(null);
 
 describe('resolveFilter', () => {
-	test('should check every _or branch, also next to {}', () => {
+	test('should check every _or branch next to {}', () => {
 		expect(() =>
 			resolveFilter(admin, 'articles', { _or: [{}, { title: { _gt_nope: 1 } }] } as Filter, 'user', ''),
 		).toThrow(InvalidQueryError);

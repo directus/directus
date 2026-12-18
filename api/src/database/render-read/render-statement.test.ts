@@ -37,7 +37,6 @@ describe('renderStatement', () => {
 			expect(sql).toMatch(/^select `text`, `article`, `id` from \(select /);
 			expect(sql).toContain('`directus_o2m_row` > ? and `directus_o2m_row` <= ?');
 			expect(sql).toMatch(/order by `directus_o2m_key` asc, `directus_o2m_row` asc limit \? *$/);
-			// The window's and the outer query's; none inside
 			expect(sql.match(/order by/g)).toHaveLength(2);
 			expect(bindings).toEqual([1, 2, 1, 3, 100]);
 		});
@@ -49,7 +48,6 @@ describe('renderStatement', () => {
 				/row_number\(\) over \(partition by `comments`.`article` order by `inner`.`\w+` asc, `comments`.`id` asc\)/,
 			);
 
-			// The window's and the outer query's; none inside
 			expect(sql.match(/order by/g)).toHaveLength(2);
 		});
 
