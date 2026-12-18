@@ -24,6 +24,8 @@ directus_mscl: Directus MSCL-1.0-GPL
 data_processing_agreement: Contrat sur le traitement des données personnelles
 contact_support: contacter le support technique
 setup_welcome: Bienvenue sur Directus
+setup_license_invalid: >
+  Licence invalide. Veuillez {contactSupport} pour résoudre ce problème.
 setup_license_invalid_format: Format de clé de licence invalide.
 setup_launch: Lancer Directus
 setup_license_title: Configurez votre licence
@@ -81,6 +83,9 @@ condition_rules: Règles de conditions
 input: Texte simple
 invalid_input: Saisie invalide
 invalid_file_type: Type de fichier invalide
+invalid_files_selected: 'Aucun fichier invalide | Fichier invalide sélectionné | {count} fichiers invalides sélectionnés'
+files_wrong_type: 'Les fichiers {files} ont des types invalides, type {expected} attendu.'
+files_are_empty: 'Les fichiers suivants sont vides et ne peuvent pas être téléchargés : {files}'
 not_a_number: Pas un nombre
 invalid_range_min: La valeur est inférieure au minimum de {value}
 invalid_range_max: La valeur dépasse le maximum de {value}
@@ -93,6 +98,7 @@ previous_revision: Dernière révision
 latest_revision: Dernière révision
 comparing_to: Comparé à
 compare_to_latest_to_restore: Comparer à la dernière fois pour envisager de restaurer cette révision
+select_earlier_revision_to_restore: Sélectionnez une révision précédente pour envisager de la restaurer
 enter_a_name: Saisir un nom...
 duplicate_field: Dupliquer le champ
 half_width: Demi-colonne
@@ -115,6 +121,7 @@ extension_layout: Mise en page
 extension_module: Module
 extension_panel: Panneau
 extension_theme: Thème
+extension_richtext: Texte enrichi
 extension_hook: Crochet
 extension_endpoint: Point d'accès
 extension_operation: Opération
@@ -125,6 +132,7 @@ extension_layouts: Mises en page
 extension_modules: Modules
 extension_panels: Panneaux
 extension_themes: Thèmes
+extension_richtexts: Texte enrichi
 extension_hooks: Crochets
 extension_endpoints: Points d'accès
 extension_operations: Opérations
