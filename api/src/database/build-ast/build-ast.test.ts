@@ -7,15 +7,6 @@ import { rulesFrom, schema } from '../../test-utils/build-ast.js';
 import { buildAst } from './build-ast.js';
 
 describe('buildAst', () => {
-	test("should expand * to the allowed fields in the rules' order", () => {
-		const root = buildAst(
-			{ collection: 'articles', query: {} },
-			{ schema, rules: rulesFrom([{ collection: 'articles', fields: ['title', 'id'] }]) },
-		);
-
-		expect(root.outputPaths).toEqual([['title'], ['id']]);
-	});
-
 	test('should record what each row keeps, in output order', () => {
 		const root = buildAst(
 			{
@@ -203,14 +194,14 @@ describe('buildAst', () => {
 		expect(Object.keys(root.relations[0]!.nodes)).toEqual(['pages']);
 	});
 
-	test('should expand * to the allowed fields, then the aliases of allowed fields', () => {
+	test.each(['*', '*.id'])('should expand %s to the allowed fields, then the aliases of allowed fields', (field) => {
 		const rules = rulesFrom([{ collection: 'articles', fields: ['id', 'title', 'data'] }]);
 
 		const root = buildAst(
 			{
 				collection: 'articles',
 				query: {
-					fields: ['*'],
+					fields: [field],
 					alias: { headline: 'title', secret: 'body', snippet: 'json(data, a)', broken: 'json(body)' },
 				},
 			},
