@@ -427,6 +427,24 @@ describe('buildAst', () => {
 		);
 
 		expect(build({ group: ['json(data, a)'] })).not.toThrow();
+		expect(build({ group: ['json(data, a.b)'] })).not.toThrow();
+	});
+
+	test('should refuse a relational or nested field in an aggregate or group', () => {
+		const build = (query: Query) => () => buildAst({ collection: 'articles', query }, { schema, rules: null });
+
+		const aggregateError = (field: string) =>
+			new InvalidQueryError({ reason: `Can't aggregate relational field "${field}"` });
+
+		const groupError = (field: string) =>
+			new InvalidQueryError({ reason: `Can't group by relational field "${field}"` });
+
+		expect(build({ aggregate: { max: ['author.name'] } })).toThrow(aggregateError('author.name'));
+		expect(build({ aggregate: { count: ['comments'] } })).toThrow(aggregateError('comments'));
+		expect(build({ aggregate: { sum: ['count(comments)'] } })).toThrow(aggregateError('count(comments)'));
+		expect(build({ group: ['author.name'], aggregate: { count: ['*'] } })).toThrow(groupError('author.name'));
+		expect(build({ group: ['comments'], aggregate: { count: ['*'] } })).toThrow(groupError('comments'));
+		expect(build({ group: ['author'], aggregate: { max: ['rating'] } })).not.toThrow();
 	});
 
 	test('should require the link of a $FOLLOW to be readable', () => {
@@ -463,5 +481,83 @@ describe('buildAst', () => {
 		];
 
 		expect(build(published, { sort: ['item:pages.title'] })).toThrow(error);
+	});
+
+	test('should aggregate a function but refuse the json function', () => {
+		const build = (query: Query) => () => buildAst({ collection: 'articles', query }, { schema, rules: null });
+
+		expect(build({ aggregate: { max: ['year(published_on)'] } })).not.toThrow();
+
+		for (const field of ['json(data, a)', 'json(data, a.b)']) {
+			expect(build({ aggregate: { max: [field] } })).toThrow(
+				new InvalidQueryError({ reason: `Can't aggregate json function "${field}"` }),
+			);
+		}
+	});
+
+	test('should check the permissions of a relational aggregate or group', () => {
+		const rules = rulesFrom([
+			{ collection: 'articles', fields: ['id', 'rating', 'author'] },
+			{ collection: 'users', fields: ['id'] },
+			{ collection: 'users', permissions: { name: { _nnull: true } }, fields: ['name'] },
+		]);
+
+		const build = (query: Query) => () => buildAst({ collection: 'articles', query }, { schema, rules });
+		const titleError = createFieldsForbiddenError('', 'articles', ['title']);
+
+		expect(build({ aggregate: { max: ['author.name'] } })).toThrow(
+			createFieldsForbiddenError('author', 'users', ['name']),
+		);
+
+		expect(build({ aggregate: { max: ['author.id'], sum: ['title'] } })).toThrow(titleError);
+		expect(build({ group: ['author.id'], aggregate: { sum: ['title'] } })).toThrow(titleError);
+	});
+
+	test('should only sort a grouped query by a group field or an aggregate', () => {
+		const build = (query: Query) => () => buildAst({ collection: 'articles', query }, { schema, rules: null });
+		const group = { group: ['status'], aggregate: { count: ['*'] } };
+
+		expect(build({ ...group, sort: ['title'] })).toThrow(
+			new InvalidQueryError({ reason: `Can't sort a grouped query by "title", which isn't grouped or aggregated` }),
+		);
+
+		expect(build({ ...group, sort: ['-status', 'count'] })).not.toThrow();
+	});
+
+	test('should drop the sort of a nested aggregate without a group', () => {
+		const root = buildAst(
+			{
+				collection: 'articles',
+				query: { fields: ['comments.id'], deep: { comments: { _aggregate: { count: ['*'] } } } },
+			},
+			{ schema, rules: null },
+		);
+
+		expect(root.relations[0]!.nodes['comments']!.query.sort).toBeNull();
+	});
+
+	test('should require an aggregated field to be allowed on every item', () => {
+		const rules = rulesFrom([
+			{ collection: 'articles', fields: ['id', 'status'] },
+			{ collection: 'articles', permissions: { status: { _eq: 'published' } }, fields: ['rating'] },
+		]);
+
+		const build = (query: Query) => () => buildAst({ collection: 'articles', query }, { schema, rules });
+
+		expect(build({ aggregate: { sum: ['rating'] } })).toThrow(createFieldsForbiddenError('', 'articles', ['rating']));
+		expect(build({ aggregate: { count: ['*'], max: ['status'] } })).not.toThrow();
+	});
+
+	test('should limit an aggregate to the rules that grant its fields', () => {
+		const rules = rulesFrom([
+			{ collection: 'articles', permissions: { status: { _eq: 'published' } } },
+			{ collection: 'articles', permissions: { status: { _eq: 'draft' } }, fields: [] },
+		]);
+
+		const build = (query: Query) => buildAst({ collection: 'articles', query }, { schema, rules });
+
+		expect(build({ aggregate: { sum: ['rating'] } }).cases.map(({ rule }) => rule)).toEqual([
+			{ status: { _eq: 'published' } },
+		]);
 	});
 });

@@ -24,7 +24,7 @@ import {
 	type ResolvedCase,
 } from './resolve-cases.js';
 import { type ResolvedFunction, resolvePath } from './resolve-path.js';
-import { type ResolvedQuery, resolveQuery } from './resolve-query.js';
+import { assertAggregateQuery, type ResolvedQuery, resolveQuery } from './resolve-query.js';
 
 /**
  * One collection's read AST, validated against the schema and read rules.
@@ -184,7 +184,13 @@ export function buildNode(input: BuildNodeInput, ctx: BuildContext): ASTNode {
 
 	const resolvedQuery = resolveQuery(ctx, collection, query, nodePath, jsonAliases);
 
+	for (const { path } of resolvedQuery.aggregates ?? []) {
+		if (path && path.hops.length === 0) guarded.push({ name: path.field.field, reads: [], target: null });
+	}
+
 	const cases = ctx.rules ? resolveNodeCases(ctx, collection, guarded, nodePath) : [];
+
+	if (isAggregated) assertAggregateQuery(resolvedQuery);
 
 	return {
 		collection,
@@ -418,7 +424,10 @@ function buildA2oField(options: BuildA2oFieldOptions, ctx: BuildContext): Relati
 	};
 }
 
-/** A requested field, with the column or relation that takes its `guardedBy`, or `null` when none was added */
+/**
+ * A requested or aggregated field, with the column or relation that takes its `guardedBy`, or `null` when none was
+ * added
+ */
 interface GuardedField {
 	name: string;
 	/** Other fields it's read with (e.g. an a2o's collection field) */
@@ -495,10 +504,10 @@ function expandWildcards(
 		const isTraversable = isRelationTraversable(ctx.schema, collection, field, relation);
 		// An m2o or a2o is a column too, so its foreign key stays when its relation can't be followed
 		const isForeignKey = relation.collection === collection && relation.field === field;
-		const isSkippedBacklink = query.backlink === false && relation === parent?.relation;
+		const shouldSkipBacklink = query.backlink === false && relation === parent?.relation;
 
 		if (isTraversable || isForeignKey) readableFields.push(field);
-		if (isTraversable && !isSkippedBacklink) traversedRelations.add(field);
+		if (isTraversable && !shouldSkipBacklink) traversedRelations.add(field);
 	}
 
 	const alias = query.alias ?? {};

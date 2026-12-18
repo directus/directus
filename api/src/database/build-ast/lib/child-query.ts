@@ -32,7 +32,12 @@ export function childQuery(
 	if (parent.type === 'o2m') {
 		const { relation } = parent;
 
-		query.sort = getSort({ collection: relation.collection, sort: query.sort, relation }, ctx);
+		// As at the root: a grouped query sorts by its first group field, and an aggregate without one returns one row
+		if (!isEmpty(query.aggregate) && !query.group) {
+			delete query.sort;
+		} else {
+			query.sort = getSort({ collection: relation.collection, sort: query.sort, relation, group: query.group }, ctx);
+		}
 
 		// Group by the foreign key first so grouped rows can be nested under their parent
 		if (query.group && query.group[0] !== relation.field) query.group = [relation.field, ...query.group];

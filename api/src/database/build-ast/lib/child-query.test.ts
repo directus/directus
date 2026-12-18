@@ -19,12 +19,12 @@ describe('childQuery', () => {
 		});
 	});
 
-	test('should give an o2m the default sort and its foreign key first in the group, leaving deep unchanged', () => {
+	test('should sort a grouped o2m by its first group field and put its foreign key first in the group, leaving deep unchanged', () => {
 		const parent: Query = { deep: { comments: { _group: ['text'] } }, backlink: false };
 
 		expect(childQuery(ctx, parent, 'comments', { relation: comments, type: 'o2m' }, ['text'])).toEqual({
 			group: ['article', 'text'],
-			sort: ['id'],
+			sort: ['text'],
 			fields: ['text'],
 			deep: { _group: ['text'] },
 			backlink: false,

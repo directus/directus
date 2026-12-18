@@ -1,6 +1,7 @@
 import { useEnv } from '@directus/env';
 import { InvalidQueryError } from '@directus/errors';
-import type { Filter, Query } from '@directus/types';
+import type { Aggregate, Filter, Query } from '@directus/types';
+import { isImplicitRelation, parseFilterFunctionPath } from '@directus/utils';
 import Joi from 'joi';
 import { isPlainObject, uniq } from 'lodash-es';
 import { stringify } from 'wellknown';
@@ -9,6 +10,7 @@ import { parseJsonPath } from '../database/helpers/fn/json/parse-function.js';
 import { calculateFieldDepth } from './calculate-field-depth.js';
 import { extractFunctionName } from './extract-function-name.js';
 import { getFieldRelationalDepth } from './get-field-relational-depth.js';
+import { splitFieldPath } from './split-field-path.js';
 
 const env = useEnv();
 
@@ -47,6 +49,18 @@ export function validateQuery(query: Query): Query {
 
 	if (query.sort) {
 		validateSort(query.sort);
+	}
+
+	if (query.group) {
+		validateGroup(query.group);
+	}
+
+	if (query.aggregate) {
+		validateAggregate(query.aggregate);
+	}
+
+	if (query.deep) {
+		validateDeep(query.deep);
 	}
 
 	validateRelationalDepth(query);
@@ -255,6 +269,48 @@ function validateSort(sort: string[]) {
 			// throws InvalidQueryError on invalid json() syntax
 			parseJsonFunction(field);
 		}
+	}
+}
+
+/**
+ * Groups and aggregates read the collection's own fields only, so a relational path is refused. A dot inside a json
+ * path doesn't make it relational (e.g. `json(data, a.b)`).
+ */
+function isRelationalPath(field: string): boolean {
+	return isImplicitRelation(field) || splitFieldPath(parseFilterFunctionPath(field)).length > 1;
+}
+
+function validateGroup(group: string[]) {
+	for (const field of group) {
+		if (isRelationalPath(field)) {
+			throw new InvalidQueryError({ reason: `Can't group by relational field "${field}"` });
+		}
+	}
+}
+
+/** An aggregate takes the date functions, not `json()` */
+function validateAggregate(aggregate: Aggregate) {
+	for (const fields of Object.values(aggregate)) {
+		if (!Array.isArray(fields)) continue;
+
+		for (const field of fields) {
+			if (extractFunctionName(field) === 'json') {
+				throw new InvalidQueryError({ reason: `Can't aggregate json function "${field}"` });
+			}
+
+			if (isRelationalPath(field)) {
+				throw new InvalidQueryError({ reason: `Can't aggregate relational field "${field}"` });
+			}
+		}
+	}
+}
+
+/** Validates the `_group` and `_aggregate` of each nested query in a deep query */
+function validateDeep(deep: Record<string, any>) {
+	for (const [key, value] of Object.entries(deep)) {
+		if (key === '_group' && Array.isArray(value)) validateGroup(value);
+		else if (key === '_aggregate' && isPlainObject(value)) validateAggregate(value);
+		else if (!key.startsWith('_') && isPlainObject(value)) validateDeep(value);
 	}
 }
 

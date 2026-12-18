@@ -1,5 +1,7 @@
 import { useEnv } from '@directus/env';
+import { InvalidQueryError } from '@directus/errors';
 import type { Query } from '@directus/types';
+import { splitFieldPath } from '../../../utils/split-field-path.js';
 import type { BuildContext } from '../build-ast.js';
 import { resolveAggregates, type ResolvedAggregate } from './resolve-aggregates.js';
 import { type ResolvedFilter, resolveFilter } from './resolve-filter.js';
@@ -11,6 +13,7 @@ export interface ResolvedQuery {
 	filter: ResolvedFilter | null;
 	sort: ResolvedSort[] | null;
 	search: ResolvedSearch | null;
+	/** The fields to group by, always the node's own */
 	group: ResolvedPath[] | null;
 	aggregates: ResolvedAggregate[] | null;
 	limit: number;
@@ -34,11 +37,49 @@ export function resolveQuery(
 		sort: query.sort ? resolveSort(ctx, collection, query.sort, query, nodePath, sortAliases) : null,
 		search: query.search ? resolveSearch(ctx, collection, query.search) : null,
 		group: query.group
-			? query.group.map((field) => resolvePath(ctx, collection, field.split('.'), 'user', nodePath, 'column'))
+			? query.group.map((field) => resolvePath(ctx, collection, splitFieldPath(field), 'user', nodePath, 'column'))
 			: null,
 		aggregates: query.aggregate ? resolveAggregates(ctx, collection, query.aggregate, nodePath) : null,
 		limit: typeof query.limit === 'number' ? query.limit : useEnv().QUERY_LIMIT_DEFAULT,
 		offset: query.offset ?? null,
 		page: query.page ?? null,
 	};
+}
+
+/**
+ * An aggregate or group query reads the node's own fields only, an aggregate takes no json function, and its rows hold
+ * only the group fields and the aggregates, so a sort must name one of those.
+ */
+export function assertAggregateQuery({ group, aggregates, sort }: ResolvedQuery): void {
+	for (const path of group ?? []) {
+		if (path.hops.length > 0) {
+			throw new InvalidQueryError({ reason: `Can't group by relational field "${path.parts.join('.')}"` });
+		}
+	}
+
+	for (const { path } of aggregates ?? []) {
+		if (path && (path.hops.length > 0 || path.fn?.kind === 'relationalCount')) {
+			throw new InvalidQueryError({ reason: `Can't aggregate relational field "${path.parts.join('.')}"` });
+		}
+
+		if (path?.fn?.kind === 'json') {
+			throw new InvalidQueryError({ reason: `Can't aggregate json function "${path.parts.join('.')}"` });
+		}
+	}
+
+	if (!group) return;
+
+	for (const { raw, path } of sort ?? []) {
+		if (path && findGroupIndex(group, path) === -1) {
+			throw new InvalidQueryError({
+				reason: `Can't sort a grouped query by "${raw}", which isn't grouped or aggregated`,
+			});
+		}
+	}
+}
+
+/** The index of the group field a path names, or `-1` */
+export function findGroupIndex(group: ResolvedPath[], path: ResolvedPath): number {
+	const key = path.parts.join('.');
+	return group.findIndex(({ parts }) => parts.join('.') === key);
 }

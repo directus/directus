@@ -319,6 +319,15 @@ describe('executePlan', () => {
 		expect(await read('articles', a2o, rows)).toEqual([{ id: 5, item: { title: 'other' } }]);
 	});
 
+	test('should only aggregate the rows of the rules that grant the aggregated field', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles', permissions: itemRule, fields: ['*'] },
+			{ collection: 'articles', permissions: { status: { _eq: 'draft' } }, fields: [] },
+		];
+
+		expect(await read('articles', { aggregate: { sum: ['rating'] } }, rows)).toEqual([{ sum: { rating: 8 } }]);
+	});
+
 	test('should not repeat rows through the o2m path of a rule next to {}', async () => {
 		const rows: Partial<Permission>[] = [
 			{ collection: 'articles', permissions: {}, fields: ['*'] },
