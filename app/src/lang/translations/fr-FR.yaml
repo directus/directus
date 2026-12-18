@@ -293,10 +293,14 @@ validation_value_is_invalid: La valeur est invalide
 validationError:
   eq: La valeur doit être {valid}
   neq: La valeur ne peut pas être {invalid}
+  ieq: La valeur doit être {valid} (insensible à la casse)
+  nieq: La valeur ne peut pas être {invalid} (insensible à la casse)
   in: La valeur doit être l'une de celles-ci {valid}
   nin: La valeur ne peut pas être une de celles-ci {invalid}
   contains: La valeur doit contenir {substring}
   ncontains: La valeur ne peut pas contenir {substring}
+  icontains: La valeur doit contenir {substring} (insensible à la casse)
+  nicontains: La valeur ne peut pas contenir {substring} (insensible à la casse)
   gt: La valeur doit être supérieure à {valid}
   gte: La valeur doit être supérieure ou égale à {valid}
   lt: La valeur doit être inférieure à {valid}
@@ -346,7 +350,7 @@ fields_for_policy: 'Champs que la règle {policy} peut {action}.'
 validation_for_role: 'Règles pour {action} le champ que le rôle {role} doit suivre.'
 validation_for_policy: 'Règles du champ pour {action} que la police {policy} doit suivre.'
 presets_for_role: 'Valeur par défaut du champ pour le rôle {role}.'
-presets_for_policy: 'Valeurs de champ par défaut pour la Règle {policy}.'
+presets_for_policy: 'Valeurs de champ par défaut pour la règle {policy}.'
 presets_field_warning: 'Les préréglages relationnels pour le champ "{field}" doivent être configurés avec la syntaxe "détaillée".'
 presentation_and_aliases: Présentation & Alias
 revision_post_create: Voici à quoi ressemblait cet élément lors de sa création.
@@ -560,6 +564,9 @@ translations_collection: Collection de traduction
 languages_collection: Collection de langues
 enable_translations: Activer les traductions
 manage_translation_fields: Ajouter des champs de traduction
+fields_to_translate: Champs à traduire
+fields_to_add_to_translations: Champs à ajouter aux traductions
+translations_collection_name: Nom de la collection de traductions
 translations_already_enabled: Traductions activées
 add_fields: Ajouter des champs
 show_advanced_options: Afficher les détails de la relation
@@ -568,6 +575,8 @@ translation_configuration: Configuration de la traduction
 translations_preview_collections: Collections
 translations_preview_fields: Champs
 translations_preview_relations: Relations
+ungrouped: Non groupé
+translations_enable_helper_description: Traduire le contenu en plusieurs langues.
 import_data_input_placeholder: CSV ou JSON...
 import_data_button: Commencer l'import
 import_background: Importer en arrière-plan
@@ -576,17 +585,21 @@ import_data_success: Données importées avec succès depuis {filename}
 import_upload_success: '{filename} a été téléchargé avec succès. Importation des données en arrière-plan.'
 import_data_errors: Erreur d'importation
 import_data_error: La structure des données de ce fichier ne correspond pas à la collection.
+import_data_validation_errors_notice: 'Les lignes suivantes ont des valeurs invalides :'
+import_data_error_row: 'Ligne {rows}{field}:'
+export_flow: Exporter le flux
 export_flows: Exporter les flux
 flow_import_input_placeholder: JSON...
 flow_import_success: Flux importé avec succès.
 flow_import_failed: Impossible d'importer le flux
 flow_import_not_json: Ce fichier n'est pas un JSON valide.
 flow_import_invalid_file: Ce fichier n'est pas un flux exporté.
+flow_import_foreign_operation: Ce fichier contient une opération qui appartient à un flux différent.
 snapshot:
   export: Exporter le schéma
   download: Télécharger Snapshot (JSON)
 label_import: Importer
-label_export: Export
+label_export: Exporter
 import_export: Importer/Exporter
 format: Format
 last_page: Dernière page
@@ -602,6 +615,7 @@ system: Système
 add_field_related: Ajouter le champ à la collection associée
 interface_label: Interface
 display_label: Affichage
+x_axis_display_field: Champ d'affichage de l'axe X
 today: Aujourd'hui
 yesterday: Hier
 delete_comment: Supprimer le commentaire
@@ -655,6 +669,8 @@ crop_tool: Recadrer
 focal_point_tool: Point focal
 cancel_crop: Annuler le recadrage
 cancel_selection: Annuler la sélection
+preset_previews: Prévisualisation des préréglages
+preset_count: 'Pas de préréglage | 1 préréglage | {count} préréglages'
 original: Initial
 url: URL
 import_label: Importer
@@ -690,12 +706,18 @@ download_file: Télécharger le fichier
 open_file_in_tab: Ouvrir le fichier dans un nouvel onglet
 start_export: Démarrer l'export
 not_available_for_local_downloads: Indisponible pour les téléchargements en local
+exporting_folder_not_selectable: Le fichier sera sauvegardé dans le dossier par défaut du projet
+exporting_folder_root: Le fichier sera sauvegardé à la racine de la bibliothèque de fichiers
 exporting_all_items_in_collection: Export de la totalité des {total} éléments dans la collection {collection}.
 exporting_limited_items_in_collection: '{count} sur {total} éléments dans {collection} seront exportés.'
 exporting_no_items_to_export: Aucun élément à exporter. Ajustez la configuration d'export et/ou ajoutez des éléments à la collection.
 exporting_download_hint: Une fois le fichier {format} créé, il sera sauvegardé dans la bibliothèque de fichiers.
 exporting_library_hint: Une fois le fichier {format} créé, il sera sauvegardé dans la bibliothèque de fichiers.
 exporting_library_hint_forced: Cet export sera traité en lots et, une fois terminé, le fichier {format} sera sauvegardé dans la bibliothèque de fichiers.
+exporting_too_large_to_download: >-
+  Cette exportation est trop volumineuse pour être téléchargée directement et doit être sauvegardée dans la bibliothèque de fichiers, ce que vous n'avez pas la permission de faire. Diminuez la limite ou ajustez le filtre, ou contactez un administrateur.
+exporting_library_access_warning: >-
+  Toute personne ayant un accès en lecture aux fichiers, y compris les utilisateurs non authentifiés si la règle publique le permet, sera en mesure de voir et de télécharger le fichier exporté. Reportez-vous à la {docs} pour plus d'informations.
 collection_key: Clé de la collection
 name: Nom
 primary_key_field: Champ de clé primaire
@@ -712,6 +734,7 @@ manual_string: Chaîne de caractère saisie manuellement
 save_and_create_new: Enregistrer et en créer un nouveau
 save_and_stay: Enregistrer et rester
 save_and_quit: Enregistrer et quitter
+default_save_action_note: L'action que le bouton Enregistrer effectue par défaut lors de l'édition d'un élément.
 publish_and_quit: Publier et quitter
 publish_without_review: Publier sans révision
 publish_anyway: Publier quand même
@@ -749,6 +772,8 @@ list-m2a: Constructeur (M2A)
 item_count: 'Aucun élément | Un élément | {count} éléments'
 filtered_item_count: 'Aucun élément filtré | Un élément filtré | {count} éléments filtrés'
 no_items_copy: Il n’y a pas encore d’élément dans cette collection.
+no_versions: 'Pas de version "{version}"'
+no_versions_copy: 'Il n''y a pas encore de version "{version}" dans cette collection.'
 file_count: 'Aucun fichier | Un fichier | {count} fichiers'
 no_files_copy: Il n'y a aucun fichier ici.
 user_count: 'Aucun utilisateur | Un seul utilisateur | {count} utilisateurs'
@@ -768,6 +793,7 @@ no_collections: Aucune collection
 create_collection: Créer une collection
 no_collections_copy_admin: Vous n'avez pas encore de collection. Cliquez sur le bouton ci-dessous pour commencer.
 no_collections_copy: Vous n'avez pas encore de Collections. Veuillez contacter votre administrateur système.
+relationship_not_setup: La relation n'est pas configurée correctement ou vous n'avez pas la permission d'y accéder
 no_singleton_relations: Les relations avec les Singletons ne sont pas prises en charge
 display_template_not_setup: L'option d'affichage du modèle est mal configurée
 collection_field_not_setup: L'option de champ de collection est mal configurée
@@ -779,6 +805,7 @@ copy: Copier
 copy_to: Copier vers...
 no_other_dashboards_copy: Vous n'avez pas encore d'autres tableaux de bord.
 inactive: Inactif
+inactive_license: Inactive (Limite de licence dépassée)
 users: Utilisateurs
 roles: Rôles
 activity: Activité
@@ -855,17 +882,21 @@ errors:
   INVALID_OTP: Mauvais mot de passe unique
   INVALID_PAYLOAD: Données invalides
   INVALID_PROVIDER: L'utilisateur appartient à un autre fournisseur d'authentification
+  INVALID_PROVIDER_CONFIG: Configuration du fournisseur invalide
   INVALID_QUERY: Requête invalide
   INVALID_TOKEN: Jeton non valide
   INVALID_USER: Échec de l'authentification utilisateur
   ITEM_LIMIT_REACHED: Nombre d'éléments max atteint
   ITEM_NOT_FOUND: Élément introuvable
+  LICENSE_INVALID: La clé de licence ne peut pas être appliquée
   LIMIT_EXCEEDED: 'Limite dépassée'
   METHOD_NOT_ALLOWED: Méthode non autorisée
   NOT_NULL_VIOLATION: La valeur ne peut pas être nulle
+  PROJECT_LOCKED: Le projet a été verrouillé. Contactez votre administrateur pour résoudre le problème.
   RANGE_NOT_SATISFIABLE: Plage non valide
   RECORD_NOT_UNIQUE: Valeur dupliquée détecté
   REQUESTS_EXCEEDED: Limite de requêtes atteinte
+  RESOURCE_RESTRICTED: Ressource restreinte
   ROUTE_NOT_FOUND: Introuvable
   SERVICE_UNAVAILABLE: Service indisponible
   TOKEN_EXPIRED: Jeton expiré
@@ -877,12 +908,14 @@ errors:
   VALUE_OUT_OF_RANGE: La valeur est en dehors des limites
   VALUE_TOO_LONG: La valeur est trop longue
 security: Sécurité
+value_securely_stored: Valeur enregistrée en toute sécurité
 bookmark_name: Nom du favori...
 create_bookmark: Ajouter comme favori
 edit_bookmark: Modifier le favori
 edit_personal_bookmark: Modifier le marque-page personnel
 edit_role_bookmark: Modifier le marque-page du rôle
 edit_global_bookmark: Modifier le marque-page global
+cannot_edit_personal_bookmarks: Impossible de modifier les favoris personnels
 cannot_edit_role_bookmarks: Impossible de modifier les marque-pages du rôle
 cannot_edit_global_bookmarks: Impossible de modifier les signets globaux
 bookmarks: Favoris
@@ -908,6 +941,7 @@ active_users: Utilisateurs actifs
 suspended_users: Utilisateurs Suspendus
 invited_users: Utilisateurs invités
 delete_collection: Supprimer la collection
+activate_collection: Activer la collection
 deactivate_collection: Désactiver la collection
 deactivated_collections: Collections désactivées
 update_collection_success: Collection mise à jour
@@ -954,6 +988,8 @@ advanced: Avancé
 operators:
   eq: Égal à
   neq: Différent de
+  ieq: Égal (insensible à la casse)
+  nieq: N'est pas égal (insensible)
   lt: Moins que
   gt: Plus grand que
   lte: Inférieur ou égal à
@@ -965,14 +1001,15 @@ operators:
   contains: Contient
   ncontains: Ne contient pas
   icontains: Contient (insensible)
+  nicontains: Ne contient pas (insensible)
   starts_with: Commence par
   nstarts_with: Ne commence pas par
-  istarts_with: Commence par (insensible à la casse)
-  nistarts_with: Ne commence pas par (insensible à la casse)
+  istarts_with: Commence par (insensible)
+  nistarts_with: Ne commence pas par (insensible)
   ends_with: Termine par
   nends_with: Ne finit pas par
-  iends_with: Se termine par (insensible à la casse)
-  niends_with: Ne se termine pas par (insensible à la casse)
+  iends_with: Se termine par (insensible)
+  niends_with: Ne se termine pas par (insensible)
   between: Est entre
   nbetween: N'est pas entre
   empty: Est vide
