@@ -10,7 +10,7 @@ const { mockApplyFunctionToColumnName } = vi.hoisted(() => ({
 	mockApplyFunctionToColumnName: vi.fn((col: string) => col),
 }));
 
-vi.mock('../../../database/run-ast/utils/apply-function-to-column-name.js', () => ({
+vi.mock('../../../utils/apply-function-to-column-name.js', () => ({
 	applyFunctionToColumnName: mockApplyFunctionToColumnName,
 }));
 

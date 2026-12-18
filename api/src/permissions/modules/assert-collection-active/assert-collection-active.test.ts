@@ -1,9 +1,11 @@
 import { CollectionInactiveError, ForbiddenError } from '@directus/errors';
 import type { Accountability, SchemaOverview } from '@directus/types';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { rulesFrom } from '../../../test-utils/build-ast.js';
 import type { Context } from '../../types.js';
+import { createCollectionForbiddenError } from '../../utils/create-error.js';
 import { validateCollectionAccess } from '../validate-access/lib/validate-collection-access.js';
-import { assertCollectionActive } from './assert-collection-active.js';
+import { assertCollectionActive, assertCollectionActiveWithRules } from './assert-collection-active.js';
 
 vi.mock('../validate-access/lib/validate-collection-access.js');
 
@@ -133,4 +135,44 @@ test('Checks permissions for the requested collection and action', async () => {
 		{ accountability: auth, action: 'delete', collection: 'archive' },
 		ctx,
 	);
+});
+
+describe('assertCollectionActiveWithRules', () => {
+	const schema = context(['archive']).schema;
+
+	test('should return for an active collection', () => {
+		expect(
+			assertCollectionActiveWithRules({ collection: 'articles', rules: rulesFrom([]) }, { schema }),
+		).toBeUndefined();
+	});
+
+	test('should refuse a collection that is not on the schema', () => {
+		expect(() => assertCollectionActiveWithRules({ collection: 'nope', rules: null }, { schema })).toThrow(
+			createCollectionForbiddenError('', 'nope'),
+		);
+	});
+
+	test('should report inactivity to an admin', () => {
+		expect(() => assertCollectionActiveWithRules({ collection: 'archive', rules: null }, { schema })).toThrow(
+			new CollectionInactiveError({ collection: 'archive' }),
+		);
+	});
+
+	test('should refuse an inactive collection as forbidden for a non-admin without rules on it', () => {
+		expect(() =>
+			assertCollectionActiveWithRules(
+				{ collection: 'archive', rules: rulesFrom([{ collection: 'articles' }]) },
+				{ schema },
+			),
+		).toThrow(createCollectionForbiddenError('', 'archive'));
+	});
+
+	test('should report inactivity to a non-admin with rules on the collection', () => {
+		expect(() =>
+			assertCollectionActiveWithRules(
+				{ collection: 'archive', rules: rulesFrom([{ collection: 'archive' }]) },
+				{ schema },
+			),
+		).toThrow(new CollectionInactiveError({ collection: 'archive' }));
+	});
 });

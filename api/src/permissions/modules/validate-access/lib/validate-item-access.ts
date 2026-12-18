@@ -1,13 +1,10 @@
 import type { Accountability, PermissionsAction, PrimaryKey } from '@directus/types';
 import { toBoolean } from '@directus/utils';
-import { fetchPermittedAstRootFields } from '../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js';
-import type { AST } from '../../../../types/index.js';
-import { fetchPermissions } from '../../../lib/fetch-permissions.js';
-import { fetchPolicies } from '../../../lib/fetch-policies.js';
+import { buildFlagsNode } from '../../../../database/build-ast/build-flags-node.js';
+import { planRead } from '../../../../database/plan-read/plan-read.js';
+import { renderStatement } from '../../../../database/render-read/render-statement.js';
 import type { Context } from '../../../types.js';
-import { fetchAllowedFields } from '../../fetch-allowed-fields/fetch-allowed-fields.js';
-import { injectCases } from '../../process-ast/lib/inject-cases.js';
-import { validateAst } from '../../process-ast/validate-ast.js';
+import { fetchRules } from '../../fetch-rules/fetch-rules.js';
 
 export interface ValidateItemAccessOptions {
 	accountability: Accountability;
@@ -66,73 +63,46 @@ export async function validateItemAccess(
 	// When we're looking up access to specific items, we have to read them from the database to
 	// make sure you are allowed to access them.
 
-	const ast: AST = {
-		type: 'root',
-		name: options.collection,
-		query: { limit: isSingleton && !hasPrimaryKeys ? 1 : primaryKeys!.length },
-		// Act as if every field was a "normal" field
-		children:
-			options.fields?.map((field) => ({ type: 'field', name: field, fieldKey: field, whenCase: [], alias: false })) ??
-			[],
-		cases: [],
+	const rules = await fetchRules({ accountability: options.accountability, action: options.action }, context);
+
+	// The build reads `rules.read`, so put the action's rules there
+	const ctx = { schema: context.schema, rules: rules && { read: rules[options.action] } };
+
+	const input = {
+		collection: options.collection,
+		fields: options.fields ?? [],
+		keys: hasPrimaryKeys ? primaryKeys! : null,
+		limit: isSingleton && !hasPrimaryKeys ? 1 : primaryKeys!.length,
 	};
 
-	await validateAst({ ast, ...options }, context);
+	let node = buildFlagsNode(input, ctx);
+	let hasItemRules = false;
+	let permissionedFields: string[] = [];
 
-	// Inject the filter after the permissions have been processed, as to not require access to the primary key
-	// Skip adding filter for singletons without explicit PKs
-	if (hasPrimaryKeys) {
-		ast.query.filter = {
-			[primaryKeyField]: {
-				_in: primaryKeys!,
-			},
-		};
-	}
-
-	let hasItemRules;
-	let permissionedFields;
-
-	// Inject the root fields after the permissions have been processed, as to not require access to all collection fields
 	if (options.returnAllowedRootFields) {
-		const allowedFields = await fetchAllowedFields(
-			{ accountability: options.accountability, action: options.action, collection: options.collection },
-			context,
+		const schemaFields = Object.keys(collectionInfo.fields);
+		const collectionRules = ctx.rules?.read.get(options.collection);
+		const allowedFields = collectionRules ? collectionRules.allowedFields : null;
+
+		permissionedFields = allowedFields
+			? [...allowedFields].filter((field) => field in collectionInfo.fields)
+			: schemaFields;
+
+		hasItemRules = (collectionRules?.permissions ?? []).some(
+			(permission) => permission.permissions && Object.keys(permission.permissions).length > 0,
 		);
 
-		const schemaFields = Object.keys(context.schema.collections[options.collection]!.fields);
-		const hasWildcard = allowedFields.includes('*');
-		permissionedFields = hasWildcard ? schemaFields : allowedFields;
-
-		const policies = await fetchPolicies(options.accountability, context);
-
-		const permissions = await fetchPermissions(
-			{ action: options.action, policies, collections: [options.collection], accountability: options.accountability },
-			context,
-		);
-
-		// Only inject cases if there are item-level permission rules
-		hasItemRules = permissions.some((p) => p.permissions && Object.keys(p.permissions).length > 0);
-
-		if (hasItemRules) {
-			// Create children only for fields that exist in schema and are allowed by permissions
-			ast.children = permissionedFields.map((field) => ({
-				type: 'field',
-				name: field,
-				fieldKey: field,
-				whenCase: [],
-				alias: false,
-			}));
-
-			injectCases(ast, permissions);
-		}
+		// Request every allowed field so each item returns the ones it allows
+		if (hasItemRules) node = buildFlagsNode({ ...input, fields: permissionedFields }, ctx);
 	}
 
-	const items = await fetchPermittedAstRootFields(ast, {
-		schema: context.schema,
-		accountability: options.accountability,
-		knex: context.knex,
-		action: options.action,
-	});
+	const { statement } = planRead(node, { flagsOnly: true }).root;
+
+	const items: Record<string, unknown>[] = await renderStatement(
+		statement,
+		{ keys: [], pagination: null },
+		{ knex: context.knex, schema: context.schema },
+	);
 
 	const expectedCount = isSingleton && !hasPrimaryKeys ? 1 : primaryKeys!.length;
 	const hasAccess = items && items.length === expectedCount;
@@ -149,7 +119,7 @@ export async function validateItemAccess(
 
 	// If specific fields were requested, verify they are all accessible
 	if (options.fields) {
-		accessAllowed = items.every((item: any) => options.fields!.every((field) => toBoolean(item[field])));
+		accessAllowed = items.every((item) => options.fields!.every((field) => toBoolean(item[field])));
 	}
 
 	// If returnAllowedRootFields, return intersection of allowed fields across all items
@@ -158,12 +128,12 @@ export async function validateItemAccess(
 		if (!hasItemRules) {
 			return {
 				accessAllowed,
-				allowedRootFields: permissionedFields!,
+				allowedRootFields: permissionedFields,
 			};
 		}
 
 		const allowedRootFields =
-			items.length > 0 ? Object.keys(items[0]!).filter((field) => items.every((item: any) => item[field] === 1)) : [];
+			items.length > 0 ? Object.keys(items[0]!).filter((field) => items.every((item) => item[field] === 1)) : [];
 
 		return {
 			accessAllowed,

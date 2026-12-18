@@ -21,14 +21,15 @@ import type Keyv from 'keyv';
 import type { Knex } from 'knex';
 import { assign, clone, cloneDeep, difference, omit, pick, without } from 'lodash-es';
 import { getCache } from '../cache.js';
+import { buildAst } from '../database/build-ast/build-ast.js';
 import { translateDatabaseError } from '../database/errors/translate.js';
-import { getAstFromQuery } from '../database/get-ast-from-query/get-ast-from-query.js';
+import { executePlan } from '../database/execute-read/execute-plan.js';
 import { getHelpers } from '../database/helpers/index.js';
 import getDatabase, { getDatabaseClient } from '../database/index.js';
-import { runAst } from '../database/run-ast/run-ast.js';
+import { planRead } from '../database/plan-read/plan-read.js';
 import emitter from '../emitter.js';
 import { assertCollectionActive } from '../permissions/modules/assert-collection-active/assert-collection-active.js';
-import { validateAst } from '../permissions/modules/process-ast/validate-ast.js';
+import { fetchRules } from '../permissions/modules/fetch-rules/fetch-rules.js';
 import { processPayload } from '../permissions/modules/process-payload/process-payload.js';
 import { validateAccess } from '../permissions/modules/validate-access/validate-access.js';
 import { createMutationTracker } from '../utils/create-mutation-tracker.js';
@@ -537,33 +538,22 @@ export class ItemsService<Item extends AnyItem = AnyItem, Collection extends str
 					)
 				: query;
 
-		let ast = await getAstFromQuery(
-			{
-				collection: this.collection,
-				query: updatedQuery,
-				accountability: this.accountability,
-			},
-			{
-				schema: this.schema,
-				knex: this.knex,
-			},
-		);
-
-		ast = await validateAst(
-			{ ast, action: 'read', accountability: this.accountability },
+		const rules = await fetchRules(
+			{ accountability: this.accountability, action: 'read' },
 			{ knex: this.knex, schema: this.schema },
 		);
 
-		const records = await runAst(ast, this.schema, this.accountability, {
+		const ast = buildAst({ collection: this.collection, query: updatedQuery }, { schema: this.schema, rules });
+
+		const plan = planRead(ast);
+
+		const records = await executePlan(plan, {
 			knex: this.knex,
+			schema: this.schema,
+			accountability: this.accountability,
 			// GraphQL requires relational keys to be returned regardless
 			stripNonRequested: opts?.stripNonRequested !== undefined ? opts.stripNonRequested : true,
 		});
-
-		// TODO when would this happen?
-		if (records === null) {
-			throw new ForbiddenError();
-		}
 
 		const filteredRecords =
 			opts?.emitEvents !== false

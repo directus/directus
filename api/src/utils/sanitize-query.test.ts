@@ -170,6 +170,12 @@ describe('group', () => {
 
 		expect(sanitizedQuery.group).toEqual(['group_a']);
 	});
+
+	test('should leave group out when it is empty', async () => {
+		const sanitizedQuery = await sanitizeQuery({ groupBy: [] }, null as any);
+
+		expect(sanitizedQuery).not.toHaveProperty('group');
+	});
 });
 
 describe('aggregate', () => {

@@ -21,4 +21,9 @@ export class CapabilitiesHelper extends DatabaseHelper {
 	getMaxBindings(): number {
 		return Infinity;
 	}
+
+	/** Whether `getMaxBindings` limits a whole statement's bindings or the values of a single `IN` list */
+	getMaxBindingsScope(): 'statement' | 'list' {
+		return 'statement';
+	}
 }

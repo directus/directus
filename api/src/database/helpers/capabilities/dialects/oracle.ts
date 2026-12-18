@@ -6,4 +6,8 @@ export class CapabilitiesHelperOracle extends CapabilitiesHelper {
 		// https://docs.oracle.com/en/error-help/db/ora-01795/
 		return 1000;
 	}
+
+	override getMaxBindingsScope(): 'statement' | 'list' {
+		return 'list';
+	}
 }
