@@ -452,6 +452,7 @@ describe('planRead', () => {
 	test('should restrict a searched field by its rules', () => {
 		const { root } = plan('articles', { fields: ['title'], search: 'a' }, [
 			{ collection: 'articles', fields: ['title'], permissions: itemRule },
+			{ collection: 'articles', fields: ['id'], permissions: {} },
 		]);
 
 		const search = root.statement.where.at(-1) as Extract<ReadWhereEntry, { kind: 'search' }>;

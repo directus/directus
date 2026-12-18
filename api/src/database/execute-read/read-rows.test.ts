@@ -160,6 +160,16 @@ describe('executePlan', () => {
 		return result.map(({ id }) => id);
 	};
 
+	test('should only search a field on the rows a * rule grants it', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles', permissions: {}, fields: ['id', 'status'] },
+			{ collection: 'articles', permissions: itemRule, fields: ['*'] },
+		];
+
+		expect(await ids('articles', { search: 'beta' }, rows)).toEqual([]);
+		expect(await ids('articles', { search: 'alpha' }, rows)).toEqual([1]);
+	});
+
 	test('should AND a deep filter on the link column with the parent keys', async () => {
 		const rows: Partial<Permission>[] = [
 			{ collection: 'articles' },

@@ -40,7 +40,10 @@ describe('resolveSearch', () => {
 
 	test('should limit fields to allowed ones under item rules', () => {
 		const ctx = context(
-			rulesFrom([{ collection: 'articles', fields: ['title'], permissions: { status: { _eq: 'x' } } }]),
+			rulesFrom([
+				{ collection: 'articles', fields: ['title'], permissions: { status: { _eq: 'x' } } },
+				{ collection: 'articles', fields: ['id'], permissions: {} },
+			]),
 		);
 
 		expect(resolveSearch(ctx, 'articles', 'a').fields).toEqual([
@@ -48,8 +51,21 @@ describe('resolveSearch', () => {
 		]);
 	});
 
+	test('should not guard a field every rule grants', () => {
+		const ctx = context(
+			rulesFrom([{ collection: 'articles', fields: ['*'], permissions: { status: { _eq: 'published' } } }]),
+		);
+
+		expect(resolveSearch(ctx, 'articles', 'a').fields.every(({ guardedBy }) => guardedBy.length === 0)).toBe(true);
+	});
+
 	test('should deny a stale rule a searched field uses', () => {
-		const ctx = context(rulesFrom([{ collection: 'articles', fields: ['title'], permissions: { owner: { _eq: 1 } } }]));
+		const ctx = context(
+			rulesFrom([
+				{ collection: 'articles', fields: ['title'], permissions: { owner: { _eq: 1 } } },
+				{ collection: 'articles', fields: ['id'], permissions: {} },
+			]),
+		);
 
 		expect(() => resolveSearch(ctx, 'articles', 'a')).toThrow(new ForbiddenError());
 	});
@@ -76,7 +92,24 @@ describe('resolveSearch', () => {
 		);
 
 		expect(resolveSearch(ctx, 'articles', 'a').fields).toEqual([
-			{ field: expect.objectContaining({ field: 'title' }), guardedBy: [0, 1] },
+			{ field: expect.objectContaining({ field: 'title' }), guardedBy: [] },
+		]);
+	});
+
+	test('should guard the fields a * rule with an item filter grants', () => {
+		const ctx = context(
+			rulesFrom([
+				{ collection: 'articles', fields: ['id', 'status'], permissions: {} },
+				{ collection: 'articles', fields: ['*'], permissions: { status: { _eq: 'published' } } },
+			]),
+		);
+
+		expect(resolveSearch(ctx, 'articles', 'a').fields.map(({ field, guardedBy }) => [field.field, guardedBy])).toEqual([
+			['title', [1]],
+			['status', []],
+			['body', [1]],
+			['item', [1]],
+			['collection', [1]],
 		]);
 	});
 });
