@@ -24,12 +24,18 @@ directus_mscl: Directus MSCL-1.0-GPL
 data_processing_agreement: Contrat sur le traitement des données personnelles
 contact_support: contacter le support technique
 setup_welcome: Bienvenue sur Directus
+setup_save_accept_license: >
+  En enregistrant, vous acceptez les conditions de {directusMscl} et {privacyPolicy}.
 setup_license_invalid: >
   Licence invalide. Veuillez {contactSupport} pour résoudre ce problème.
 setup_license_invalid_format: Format de clé de licence invalide.
+setup_accept_license: J'accepte les conditions de {directusMscl} et {privacyPolicy}
+setup_marketing_emails: Envoyez-moi les mises à jour de produits et les notes de version
 setup_launch: Lancer Directus
 setup_license_title: Configurez votre licence
 license_onboarding_title: Vous avez une clé de licence ?
+license_onboarding_desc: >
+  Inscrivez-le ci-dessous pour débloquer votre forfait complet. Les entreprises qualifiées dont le revenu annuel est inférieur à 5 millions de dollars peuvent être admissibles à notre {oig}.
 project_usage: Pour quoi utilisez-vous Directus ?
 project_usage_personal: Projet personnel / parallèle
 project_usage_commercial: Entreprise / Commercial
@@ -37,9 +43,11 @@ project_usage_community: Open Source / Communautaire
 org_name: Nom de l’organisation
 org_name_placeholder: Acme Inc.
 license_key_option: J’ai une clé de licence
+license_key_option_desc: 'Forfait OIG, Team ou Entreprise'
 core_option: J'utilise le plan de base
 core_option_desc: Gratuit, aucune clé requise
 remind_later: Rappeler plus tard
+remind_next_login: Nous vous le rappellerons à votre prochaine connexion
 setup_project: Configurer un projet
 enter_license_key: Entrez votre clé de licence
 license_valid: Licence valide
@@ -89,7 +97,7 @@ invalid_input: Saisie invalide
 invalid_file_type: Type de fichier invalide
 invalid_files_selected: 'Aucun fichier invalide | Fichier invalide sélectionné | {count} fichiers invalides sélectionnés'
 files_wrong_type: 'Les fichiers {files} ont des types invalides, type {expected} attendu.'
-files_are_empty: 'Les fichiers suivants sont vides et ne peuvent pas être téléchargés : {files}'
+files_are_empty: 'Les fichiers suivants sont vides et ne peuvent pas être importés : {files}'
 not_a_number: Pas un nombre
 invalid_range_min: La valeur est inférieure au minimum de {value}
 invalid_range_max: La valeur dépasse le maximum de {value}
@@ -285,7 +293,9 @@ nested_files_folders_will_be_moved: Le contenu du dossier sera déplacé vers le
 delete_folder_dialog:
   move_content: Monter le contenu d'un niveau
   delete_content: Supprimer tout le contenu
+  content_behavior: Que souhaitez-vous faire du contenu du dossier ?
 delete_flow_folder_dialog:
+  content_behavior: Que souhaitez-vous faire des sous-dossiers de ce dossier ? Vos flux ne seront pas supprimés.
   move_content: Supprimer ce dossier uniquement
   delete_content: Supprimer ce dossier et ses sous-dossiers
 validation_errors_notice: 'Les champs suivants contiennent des valeurs invalides:'
@@ -321,6 +331,9 @@ validationError:
   iends_with: La valeur doit se terminer par {substring}
   nends_with: La valeur ne peut pas se terminer par {substring}
   niends_with: La valeur ne peut pas se terminer par {substring}
+  confirm_password: Les mots de passe sont différents
+  org_name: Veuillez inclure un nom d'organisation
+  unsafe: La valeur n'est pas un nombre valide
 all_access: Accès total
 no_access: Aucun accès
 use_custom: Personnalisé
@@ -400,7 +413,9 @@ field_in_collection: '{field} ({collection})'
 reset_page_preferences: Réinitialiser les préférences de la page
 hidden_field: Champ masqué
 hidden_on_detail: Masqué dans les détails
+clear_hidden_field: Effacer la ou les valeurs
 readonly_field_label: Désactiver le champ dans l'application
+required_readonly_field_warning: Activer lecture seule et obligatoire sur un champ empêche l'enregistrement d'un élément si la valeur est vide.
 key: Clé
 alias: Alias
 bigInteger: Grand entier
@@ -508,6 +523,7 @@ field_key: Identifiant du champ
 finish_setup: Terminer la configuration
 dismiss: Ignorer
 toggle_raw_editor: Activer/désactiver l'éditeur de texte brut
+toggle_variable_input: Activer/désactiver l'entrée de variable
 raw_editor_placeholder: "{'{'}{'{'}$trigger.payload.example{'}'}{'}'}"
 raw_value: Valeur brute
 copy_raw_value: Copier la valeur brute
@@ -582,7 +598,7 @@ import_data_button: Commencer l'import
 import_background: Importer en arrière-plan
 import_data_indeterminate: Import des données...
 import_data_success: Données importées avec succès depuis {filename}
-import_upload_success: '{filename} a été téléchargé avec succès. Importation des données en arrière-plan.'
+import_upload_success: '{filename} a été importé avec succès. Importation des données en arrière-plan.'
 import_data_errors: Erreur d'importation
 import_data_error: La structure des données de ce fichier ne correspond pas à la collection.
 import_data_validation_errors_notice: 'Les lignes suivantes ont des valeurs invalides :'
@@ -681,7 +697,7 @@ copy_id_fail: Identifiant non copié
 dimensions: Dimensions
 size: Taille
 created: Créé
-uploaded: Téléchargé
+uploaded: Importé
 modified: Modifié
 owner: Propriétaire
 edited_by: Modifié par
@@ -925,6 +941,7 @@ unexpected_error_copy: Une erreur inattendue est survenue. Veuillez réessayer.
 copy_details: Copier les détails
 no_app_access: Pas d'accès à l'application
 no_app_access_copy: Cet utilisateur n'est pas autorisé à utiliser l'application d'administration.
+password_reset_sent: Si vous avez un compte et qu'il prend en charge la réinitialisation du mot de passe, nous avons envoyé un lien sécurisé à votre adresse e-mail
 password_reset_successful: Mot de passe réinitialisé avec succès
 back: Retour
 filter: Filtre
@@ -1031,6 +1048,7 @@ items: Éléments
 upload_file: Envoyer le fichier
 upload_file_indeterminate: Envoi du fichier...
 upload_file_success: Fichier envoyé
+upload_files_empty: Aucun fichier à importer
 upload_files_indeterminate: 'Envoi des fichiers {done}/{total}'
 upload_files_success: '{count} fichiers envoyés'
 upload_pending: Envoi en attente
@@ -1053,6 +1071,7 @@ translations_display_template: Modèle d'affichage des traductions
 n_items_selected: 'Aucun élément sélectionné | 1 élément sélectionné | {n} éléments sélectionnés'
 per_page: Par page
 all_files: Tous les fichiers
+all_flows: Tous les flux
 my_files: Mes fichiers
 recent_files: Fichiers Récents
 create_folder: Créer un Dossier
@@ -1094,13 +1113,18 @@ label: Étiquette
 flows: Flux
 flow: Flux
 select_a_flow: Sélectionner un flux
+run_flow_confirm: Voulez-vous vraiment exécuter ce flux ?
+run_flow_anyway: Exécuter le flux quand même
 run_flow_on_current_collection: Exécuter ce flux sur la collection actuelle
 run_flow_on_current: Exécuter le flux sur l'élément actuel
+run_flow_on_current_edited_confirm: Cet élément peut être mis à jour par ce flux, êtes-vous sûr de vouloir l'exécuter ?
 run_flow_on_selected: Sélectionner un ou plusieurs éléments | Exécuter le flux sur l'élément sélectionné | Exécuter le flux sur les {n} éléments sélectionnés
 run_flow: Exécuter le flux
+trigger_flow_success: Le flux "{flow}" s'est exécuté avec succès
 field_name_placeholder: Saisir un nom de champ...
 field_key_placeholder: Saisir un identifiant de champ...
 trigger: Déclencheur
+trigger_type: Type de déclencheur
 trigger_options: Options de Déclenchement
 view_trigger: Voir le déclencheur
 create_trigger: Créer un Déclencheur
@@ -1109,6 +1133,8 @@ change_trigger: Changer le Déclencheur
 flow_delete_confirm: Êtes-vous sûr de vouloir supprimer le Flux "{flow}" ? Cette action ne peut pas être annulée.
 set_flow_active: Activer le Flux
 set_flow_inactive: Désactiver le Flux
+set_flows_active: Activer le flux
+set_flows_inactive: Désactiver le flux
 edit_flow: Modifier le Flux
 delete_flow: Supprimer le Flux
 no_other_flows_copy: Vous n'avez pas encore d'autres Flux.
@@ -1138,14 +1164,22 @@ visual_editor: Éditeur visuel
 toggle_navigation: Afficher/cacher la navigation
 toggle_sidebar: Afficher/masquer la barre latérale
 toggle_editable_elements: Activer/désactiver les éléments modifiables
+editing_draft_version: Édition en cours sur la version brouillon
 no_url: Aucune URL fournie
 no_url_copy: Veuillez ajouter une URL dans les paramètres.
 invalid_url: URL invalide
 insights: Tableaux de bord
+overview: Vue d'ensemble
 deployment:
   deployment: Déploiement
+  overview:
+    overview: Vue d'ensemble
+    providers: Fournisseurs
+    configure: Configurer
   provider:
     settings:
+      settings: 'Configuration {provider}'
+      edit_configuration: Modifier la configuration
       delete: Supprimer la configuration
       delete_confirm: Cette action est définitive et ne peut pas être annulée. Êtes-vous sûr de vouloir continuer ?
     vercel:
@@ -1159,6 +1193,12 @@ deployment:
       log_all: Tous les niveaux de log
   target_value:
     preview: Prévisualiser
+  dashboard:
+    success_rate: 'Taux de succès : {value}%'
+  range:
+    1d: Dernières 24 heures
+    7d: 7 derniers jours
+    30d: 30 derniers jours
 dashboard: Tableau de bord
 panel: Panneau
 panel_options: Options de panneau
@@ -1208,6 +1248,7 @@ right_align: Aligné à droite
 fit_to_screen: Ajuster à l'écran
 image_url: Url de l’image
 alt_text: Texte alternatif
+caption: Légende
 media: Média
 quality: Qualité
 width: Largeur
@@ -1229,6 +1270,7 @@ unlimited: Illimité
 open_link_in: Ouvrir le lien dans
 new_tab: Nouvel onglet
 save_image: Enregistrer l'image
+save_link: Enregistrer le lien
 save_media: Enregistrer le média
 wysiwyg_options:
   aligncenter: Centrer
@@ -1299,6 +1341,7 @@ wysiwyg_options:
   table_split_cell: Diviser la cellule
   table_delete: Supprimer le tableau
   visualaid: Voir les éléments invisibles
+  show_html_comments: Afficher les commentaires HTML
   source_code: Modifier le code source
   source_code_normalization_notice: Le balisage que l'éditeur ne peut pas représenter est normalisé lorsque vous enregistrez.
   source_code_normalize_title: Certaines balises seront supprimées
@@ -1327,6 +1370,8 @@ wysiwyg_options:
   rtl: De droite à gauche
   lazy_loading: Image à chargement différée
   lazy_loading_label: Autoriser le chargement différé
+  inline_image: Image en ligne
+  inline_image_label: Afficher dans la ligne de texte
 dropdown: Liste déroulante
 choices: Liste de choix
 choices_option_configured_incorrectly: Choix configurés incorrectement
@@ -1340,21 +1385,44 @@ appearance_light: Clair
 appearance_dark: Sombre
 other: Autre...
 adding_user: Ajout de l'utilisateur
+more_users: Cliquez pour voir plus
 unknown_user: Utilisateur inconnu
+unknown_version: Version inconnue
+unknown_revision: Version inconnue
 creating_in: 'Création de l''élément dans {collection}'
 editing_in: 'Modification de l''élément dans {collection}'
 viewing_in: 'Consulter l''élément de {collection}'
 creating_unit: 'Création de {unit}'
 editing_unit: 'Modification de {unit}'
 editing_in_batch: 'Modification par lot de {count} élément(s)'
+batch_edit_versioned_notice: Les modifications multiples aux éléments versionnés apportent des modifications à la version publiée de chaque élément, donc toutes les modifications seront immédiatement mises en ligne. Ce comportement va changer dans une prochaine version.
 no_options_available: Aucune option disponible
 settings_data_model: Modèle de données
 settings_roles: Rôles Utilisateur
 settings_permissions: Règles d'accès
 settings_project: Réglages
+settings_license: Licence
 licensing:
+  unlicensed: Sans licence
+  current_plan: Forfait actuel
+  expires_on: 'Expire le {date}'
+  renews_on: 'Renouvellement le {date}'
+  add: Ajouter une licence
+  manage: Gérer la licence
+  upgrade_plan: Passer à un forfait supérieur
+  included: Inclus
+  not_included: Non inclus
   unlimited: Illimité
+  plan_usage: Votre utilisation du forfait
+  addons: Modules complémentaires
+  addon_purchase: Acheter
   addon_manage: Gérer
+  contact_sales: Contacter les ventes
+  addon_purchase_dialog_title: 'Acheter plus de {name}'
+  addon_summary_purchase: '{new} total.'
+  addon_summary_active: '{active} actuel'
+  addon_summary_pending: '{active} actuel → {effective} en vigueur lors du prochain renouvellement ({date}). Augmentez pour annuler la désactivation en attente.'
+  addon_summary_upgrade: '{active} actuel + {difference} unité(s) = {new} unité(s) au total'
   addon_update: Mettre à jour
   deactivate: Désactiver la licence
   deactivate_confirm_title: Désactiver la licence ?
@@ -1372,6 +1440,7 @@ licensing:
     flows: Flux
   badge:
     non_prod: Non-Production
+danger_zone: Zone dangereuse
 settings_appearance: Personnalisation du thème
 settings_ai: IA
 settings_system_logs: Journaux système
@@ -1396,6 +1465,8 @@ unsaved_changes: Modifications non enregistrées
 unsaved_changes_copy: Êtes-vous sûr de vouloir quitter cette page?
 unsaved_changes_collab: Modifications collaboratives non enregistrées
 unsaved_changes_copy_collab: Vous éditez cet objet avec d'autres. Vos modifications resteront dans la session collaborative pour l'instant, mais peuvent être perdues si personne ne les enregistre.
+leave_page: Quitter la page
+cancel_anyway: Annuler quand même
 discard_changes: Annuler les modifications
 discard_all_changes: Ignorer toutes les modifications
 discard_changes_copy: Êtes-vous sûr de vouloir annuler vos modifications ?
@@ -1414,6 +1485,10 @@ no_layout_collection_selected_yet: Aucune mise en page/collection sélectionnée
 batch_delete_confirm: >-
   Aucun élément n’a été sélectionné | Êtes-vous sûr de bien vouloir supprimer cet élément ? Vous ne pourrez pas revenir en arrière ! | Êtes-vous sûr de bien vouloir supprimer ces {count} éléments ?  Vous ne pourrez pas revenir en arrière !
 cancel: Annuler
+license:
+  seats_limit:
+    title: L'utilisateur sera créé mais placé dans un état inactif.
+  contact_sales: Contacter les ventes
 no_upscale: Ne pas agrandir les images
 no_extensions: Aucune extension
 no_extensions_copy: Aucune extension n'a encore été installée.
@@ -1428,6 +1503,8 @@ source_local: Local
 source_module: Module Node
 collection: Collection
 collections: Collections
+collection_inactive: Cette collection est inactive
+collection_inactive_copy: Cette vue fait référence à {collection}, qui est inactif.
 content: Contenu
 singleton: Singleton
 singleton_label: Est un objet unique
@@ -1526,6 +1603,7 @@ fields:
     tags: Étiquettes
     user_preferences: Préférences utilisateur
     language: Langue
+    text_direction: Direction du texte
     tfa_secret: Authentification à deux facteurs
     admin_options: Options d'Administration
     status: État
@@ -1535,6 +1613,7 @@ fields:
     status_active: Actif
     status_suspended: Suspendu
     status_archived: Archivé
+    status_inactive_license_exceeded: Inactive (Limite de licence dépassée)
     role: Rôle
     token: Token
     provider: Fournisseur
@@ -1571,6 +1650,7 @@ fields:
     project_color: Couleur du projet
     project_logo: Logo du projet
     default_language: Langue par défaut
+    project_owner: Propriétaire du projet
     branding: Image de marque (Logo)
     public_foreground: Image au premier plan de l'accueil
     public_background: Image en arrière-plan de l'accueil
@@ -1583,6 +1663,8 @@ fields:
     auth_login_attempts: Tentatives de connexion
     files_and_thumbnails: Fichiers et stockage
     storage_default_folder: Dossier par défaut
+    default_exports_folder: Dossier d'exports par défaut
+    default_exports_folder_note: Dossier utilisé pour les exportations enregistrées dans la bibliothèque de fichiers lorsqu'aucun dossier n'est spécifié. À défaut, le dossier par défaut est utilisé.
     storage_asset_presets: Préréglages de transformation
     storage_asset_transform: Transformations autorisées
     overrides: Personnalisations de l'application
@@ -1606,9 +1688,13 @@ fields:
     live_preview: Aperçu en direct
     preview_base_url: URL de base pour l'aperçu
     visual_editor_urls: URL pour l'éditeur visuel
+    report_feature_url: URL de demande de fonctionnalité
+    report_bug_url: URL de signalement des bogues
+    report_error_url: URL de signalement des erreurs
     collaborative_editing: Édition collaborative
     collaborative_editing_enabled: Activer l'édition collaborative
     collaborative_editing_note: Les WebSockets sont nécessaires pour que l'édition collaborative puisse fonctionner.
+    mcp_allow_deletes: Autoriser la suppression
     ai_header_name: En-tête
   directus_shares:
     name: Nom
@@ -1633,6 +1719,7 @@ fields:
     users: Membres avec le rôle
     parent: Rôle parent
     children: Rôles enfants
+    policies: Règles
   directus_policies:
     name: Nom de la Règle
     description: Description
@@ -1682,6 +1769,7 @@ field_options:
     only_track_activity: Enregistrer seulement l'activité
     do_not_track_anything: Ne rien enregistrer
     collection_setup: Configuration de la collection
+    collection_naming_translations_note: "Remplacer le nom d'affichage de la collection dans l'application en fonction de la langue de l'utilisateur."
     note_placeholder: Une description de cette collection...
     hidden_label: Cacher dans l'application
     singleton: Est un objet unique
@@ -1701,6 +1789,7 @@ field_options:
     accountability_divider: Traçabilité
     duplication_divider: Duplication
     preview_divider: Prévisualiser
+    content_translations_divider: Traductions du contenu
     content_versioning_divider: Versionnement du contenu
     enable_versioning: Activer la gestion des versions
     interval_default: 'Par défaut ({minutes} Minutes)'
@@ -1782,6 +1871,9 @@ ai:
   unknown: Inconnu
   items: Éléments
   content: Contenu
+  upload_file_subtitle: Importer des fichiers locaux
+  file_upload_failed: 'Importation échouée pour {name}'
+  file_upload_not_supported: L'importation de fichiers n'est pas prise en charge pour ce fournisseur
   settings: Réglages
   tool_approval:
     disabled: Désactivé
@@ -1805,6 +1897,7 @@ share: Partage
 share_item: Partager l'élément
 shared_with_you: Un élément a été partagé avec vous
 shared_enter_passcode: Saisir le mot de passe pour poursuivre...
+generate: Générer
 shared_leave_blank_for_passwordless_access: Laisser vide pour un accès sans mot de passe
 shared_leave_blank_for_unlimited: Laisser vide pour illimité
 shared_times_remaining: Ce lien ne peut être utilisé que {n} fois
@@ -2141,7 +2234,7 @@ interfaces:
   system-folder:
     folder: Répertoire racine
     description: Sélectionner un dossier
-    field_hint: Dossier par défaut pour les fichiers téléchargés sans dossier spécifié. N'affecte pas les fichiers existants.
+    field_hint: Dossier par défaut pour les fichiers importés sans dossier spécifié. N'affecte pas les fichiers existants.
     root_name: Bibliothèque de fichiers racine
     system_default: Paramètres par défaut du système
   select-radio:
@@ -2209,6 +2302,9 @@ interfaces:
     color_off: Couleur à la dé-sélection
     label_placeholder: Entrer un libellé...
     label_default: Activé
+    control: Contrôle
+    control_note: Afficher le champ comme une case à cocher ou une switch
+    checkbox: Case à cocher
   translations:
     display_template: Modèle d'affichage
     no_collection: Aucune collection
@@ -2346,6 +2442,7 @@ displays:
     down: Bas
     nearest: Le plus proche
     up: Haut
+    timezone: Fuseau horaire
   file:
     file: Fichier
     description: Afficher les fichiers
@@ -2515,6 +2612,8 @@ left: Gauche
 start: Début
 end: Fin
 donut: Donut
+continuous: En continu
+gap: Espace
 panels:
   metric:
     name: Indicateurs
@@ -2751,6 +2850,8 @@ series_grouping: Groupement de séries
 date_precision: Précision de la date
 export_dashboard: Exporter le tableau de bord
 duplicate_dashboard: Dupliquer le tableau de bord
+duplicate_policy: Dupliquer la règle
+duplicate_flow: Dupliquer le flux
 search_dashboard: Rechercher le tableau de bord...
 search_flow: Rechercher le flux...
 percent: Pourcent
@@ -2760,4 +2861,7 @@ license_grace_key_modal:
   optional: Facultatif
 license_banner:
   remind_later: Rappeler plus tard
+accepted: Accepté
 set_to_now: Configurer à maintenant
+aria:
+  more_options: Plus d’options
