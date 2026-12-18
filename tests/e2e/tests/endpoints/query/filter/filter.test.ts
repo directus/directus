@@ -295,12 +295,12 @@ test(`_some and _none on an o2a relation`, async () => {
 
 	await api.request(createItem(collections.text_blocks, { text: `${marker}-free` }));
 
-	const readTexts = async (operator: '_some' | '_none') => {
+	const readTexts = async (operator: '_some' | '_none', follow = `$FOLLOW(${collections.articles_blocks},item)`) => {
 		const result = await api.request(
 			readItems(collections.text_blocks, {
 				filter: {
 					text: { _starts_with: marker },
-					[`$FOLLOW(${collections.articles_blocks},item,collection)`]: {
+					[follow]: {
 						[operator]: { articles_id: { title: { _eq: marker } } },
 					},
 				},
@@ -312,6 +312,11 @@ test(`_some and _none on an o2a relation`, async () => {
 
 	expect(await readTexts('_some')).toEqual([`${marker}-linked`]);
 	expect(await readTexts('_none')).toEqual([`${marker}-free`]);
+
+	const threeArguments = `$FOLLOW(${collections.articles_blocks},item,collection)`;
+
+	expect(await readTexts('_some', threeArguments)).toEqual([`${marker}-linked`]);
+	expect(await readTexts('_none', threeArguments)).toEqual([`${marker}-free`]);
 });
 
 test(`refuses an _or holding {} in a user filter`, async () => {

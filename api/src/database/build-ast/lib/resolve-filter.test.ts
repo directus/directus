@@ -49,6 +49,20 @@ describe('resolveFilter', () => {
 		]);
 	});
 
+	test('should follow an a2o with the 2-argument $FOLLOW like the 3-argument one', () => {
+		const resolve = (key: string) =>
+			resolveFilter(admin, 'pages', { [key]: { _some: { title: { _eq: 'a' } } } }, 'user', '');
+
+		expect(resolve('$FOLLOW(articles, item)')).toEqual([
+			expect.objectContaining({
+				kind: 'relational',
+				hop: expect.objectContaining({ type: 'o2a', from: 'pages', to: 'articles', collectionField: 'collection' }),
+			}),
+		]);
+
+		expect(resolve('$FOLLOW(articles, item)')).toEqual(resolve('$FOLLOW(articles, item, collection)'));
+	});
+
 	test('should refuse _some on an m2o', () => {
 		expect(() => resolveFilter(admin, 'articles', { author: { _some: { id: { _eq: 1 } } } }, 'user', '')).toThrow(
 			placementError('_some'),

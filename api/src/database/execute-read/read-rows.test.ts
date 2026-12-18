@@ -912,6 +912,10 @@ describe('executePlan', () => {
 			const filter = { '$FOLLOW(articles, item, collection)': { status: { _eq: 'published' } } };
 
 			expect(await ids('pages', { filter }, null)).toEqual([1]);
+
+			const twoArguments = { '$FOLLOW(articles, item)': { status: { _eq: 'published' } } };
+
+			expect(await ids('pages', { filter: twoArguments }, null)).toEqual([1]);
 		});
 
 		test('should filter and sort through an a2o collection', async () => {

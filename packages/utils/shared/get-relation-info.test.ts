@@ -1,4 +1,5 @@
 import { SchemaBuilder } from '@directus/schema-builder';
+import type { Relation, RelationMeta } from '@directus/types';
 import { describe, expect, test } from 'vitest';
 import { getRelationInfo, isImplicitRelation } from './get-relation-info.js';
 
@@ -60,6 +61,33 @@ describe('getRelationInfo', () => {
 			},
 			relationType: 'o2a',
 			oppositeCollection: 'test_collection',
+		});
+	});
+
+	test('Generate an o2a relation object for an implicit relation on an a2o field', () => {
+		const a2o: Relation = {
+			collection: 'blocks',
+			field: 'item',
+			related_collection: null,
+			schema: null,
+			meta: {
+				one_collection_field: 'collection',
+				one_allowed_collections: ['text_blocks', 'number_blocks'],
+			} as RelationMeta,
+		};
+
+		const result = getRelationInfo([a2o], 'text_blocks', '$FOLLOW(blocks, item)');
+
+		expect(result).toEqual({
+			relation: {
+				collection: 'blocks',
+				field: 'item',
+				related_collection: 'text_blocks',
+				schema: null,
+				meta: { one_collection_field: 'collection' },
+			},
+			relationType: 'o2a',
+			oppositeCollection: 'blocks',
 		});
 	});
 

@@ -11,7 +11,7 @@ What has to change so that filters work exactly as described in [README.md](./RE
 | Logical operator movement                             | `shiftLogicalOperatorsUp` in `parse-filter.ts`                                                      | ⚠️ moves operators out past o2m fields that have no explicit `_some` (wrong order)   |
 | `_some`/`_none` after an m2o, a2o or `$FOLLOW`        | refused unless at the top level (`resolveRelationalEntry`)                                          | ❌                                                                                   |
 | Implicit Some                                         | an o2m inside a conditional path becomes a row-repeating join                                       | ❌                                                                                   |
-| `$FOLLOW(coll, a2oField)` with 2 arguments            | treated as o2m; o2a needs a 3rd argument                                                            | ❌                                                                                   |
+| `$FOLLOW(coll, a2oField)` with 2 arguments            | treated as o2m; o2a needs a 3rd argument                                                            | ✅ (Phase 3 step 4)                                                                  |
 | An empty m2o makes `_none` match                      | `key NOT IN (...)` on a NULL key → no match                                                         | ❌                                                                                   |
 | `count(tags).tag` is invalid                          | `resolvePath` drops the function from non-last parts and follows `tags`                             | ❌ (looks like a silent bug)                                                         |
 | Logical simplifications (flatten, unwrap, dedupe)     | none                                                                                                | ❌                                                                                   |
@@ -214,9 +214,10 @@ type ResolvedFilterEntry =
    repeated-rows wrapper for filters is removed; the wrapper is only planned for a sort through an o2m, so `firstRow` is
    gone.
 3. ✅ Refuse a function on any part that isn't the last (`count(tags).tag`), with a test.
-4. 2-argument `$FOLLOW(coll, field)`: look up the real relation in `ctx.schema.relations` (in `getRelationInfo` or
+4. ✅ 2-argument `$FOLLOW(coll, field)`: look up the real relation in `ctx.schema.relations` (in `getRelationInfo` or
    `followImplicitRelation`). If it's an a2o, produce an o2a hop and take `collectionField` from
-   `relation.meta.one_collection_field`. Decide whether the 3-argument form stays.
+   `relation.meta.one_collection_field`. Done in `getRelationInfo`. The 3-argument form stays, since existing filters
+   and `get-permissions-for-share` use it.
 5. ✅ `_json`: resolve each JSON path as `fn: { kind: 'json', path }` on the field, with the inner operators mapped
    through `mapOperator` and inner `_and`/`_or` as logical entries. Store the return type (numeric or text) on the fn;
    today `applyJsonOperator` infers it from the value. Done: each path is a conditional entry on the field with
@@ -282,8 +283,8 @@ Validation rules keep `shiftLogicalOperatorsUp`, as `generateJoi` reads a single
 Done. The unit tests were added with each phase. The e2e tests in `tests/endpoints/query/filter/filter.test.ts` cover
 negated operators with NULL, `_some`/`_none` after an m2o (including an item without one), the Tic/Tac/Toe case,
 operators directly on an o2m field, a2o scope inside `_some` and validation of `deep._filter`. They pass on SQLite,
-Postgres and MySQL, together with the `_json` and primitive operator e2e tests. `$FOLLOW` on an a2o waits for Phase 3
-step 4.
+Postgres and MySQL, together with the `_json` and primitive operator e2e tests. `$FOLLOW` on an a2o is covered since
+Phase 3 step 4.
 
 - Unit tests for `normalizeFilter`: one test per README example, input → output exactly as written.
 - `resolveFilter` tests for the new placements and refusals.
@@ -329,7 +330,7 @@ Each step can be its own commit, with tests passing.
 - Should logical operator movement move from `parseFilter` into build-ast (recommended)?
 - ~~How should a top-level user `filter: {}` be handled?~~ Decided: as no filter. The README's "Empty filters" section
   could say so.
-- Does the 3-argument `$FOLLOW(coll, field, collectionField)` form stay, or is it deprecated?
+- ~~Does the 3-argument `$FOLLOW(coll, field, collectionField)` form stay, or is it deprecated?~~ It stays.
 - Is it acceptable that `_not` matches rows whose field the user can't read (it doesn't reveal the value)?
 - Should the in-memory evaluators change in the same release (Phase 5)?
 - Should `validateFilter` live in `@directus/utils` so the app can show the same errors before sending a request?
