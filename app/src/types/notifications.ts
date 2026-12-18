@@ -1,3 +1,5 @@
+import { ToastActionItem } from "@/components/v-toast/types";
+
 export interface SnackbarRaw {
 	id?: string;
 	persist?: boolean;
@@ -16,6 +18,7 @@ export interface SnackbarRaw {
 	dismissIcon?: string;
 	dismissText?: string;
 	dismissAction?: () => void | Promise<void>;
+	actions?: ToastActionItem[];
 }
 
 export interface Snackbar extends SnackbarRaw {

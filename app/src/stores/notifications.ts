@@ -85,12 +85,6 @@ export const useNotificationsStore = defineStore({
 				];
 			}
 
-			if (notification.persist !== true) {
-				setTimeout(() => {
-					this.remove(id);
-				}, 3000);
-			}
-
 			return id;
 		},
 		hide(id: string) {
