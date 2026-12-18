@@ -59,10 +59,10 @@ describe('renderStatement', () => {
 			const { sql, bindings } = render({ data: { _json: { 'a.b': { _gt: 3 }, c: { _nin: ['x'] } } } } as Filter);
 
 			expect(sql).toContain(
-				'where (json_extract(`articles`.`data`, ?) > ? and json_extract(`articles`.`data`, ?) not in (?))',
+				'where (json_extract(`articles`.`data`, ?) > ? and (not (json_extract(`articles`.`data`, ?) in (?)) or json_extract(`articles`.`data`, ?) is null))',
 			);
 
-			expect(bindings.slice(0, 4)).toEqual(['$.a.b', 3, '$.c', 'x']);
+			expect(bindings.slice(0, 5)).toEqual(['$.a.b', 3, '$.c', 'x', '$.c']);
 		});
 
 		test('should AND the guards of a guarded JSON field instead of reading it through CASE WHEN', () => {
@@ -107,9 +107,11 @@ describe('renderStatement', () => {
 				{ collection: 'users', fields: ['*'] },
 			];
 
-			expect(render({ filter: filter('_none') }, rows)).toMatch(
-				/\(CASE WHEN \(`articles`\.`status` = \?\) THEN `\w+`\.`id` END\) not in \(select/,
-			);
+			const sql = render({ filter: filter('_none') }, rows);
+			const key = /\(CASE WHEN \(`articles`\.`status` = \?\) THEN `\w+`\.`id` END\)/.source;
+
+			// An article whose author can't be read, or has none, has no related articles, so `_none` matches it
+			expect(sql).toMatch(new RegExp(`\\(not \\(${key} in \\(select .+\\) or ${key} is null\\)`));
 		});
 	});
 

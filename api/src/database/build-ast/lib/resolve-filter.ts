@@ -303,6 +303,7 @@ function resolveJsonFilter(
 		}
 
 		const numeric = typeof value === 'number' || (Array.isArray(value) && typeof value[0] === 'number');
+
 		const fn = {
 			kind: 'json' as const,
 			path: jsonPath,

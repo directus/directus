@@ -229,6 +229,17 @@ type ResolvedFilterEntry =
 
 ## Phase 4: Plan and render
 
+✅ Done. `ReadWhereEntry` has a `not` entry (`filter` plus `nullable`, the expression tested for `IS NULL`, `null` when
+it can't be `NULL`), rendered as `NOT (<filter>) OR <nullable> IS NULL`. `not(_null)` and `not(_empty)` stay `_nnull`
+and `_nempty`. Relational entries lost `operator` (always `_some`, also dropped from the alias seed); `not(relational)`
+tests the key for `NULL` only after an m2o/a2o prefix. Conditions without a value to compare (a GraphQL variable left
+out, a `_between` without two values) are dropped in the plan, not in `applyOperatorToRaw`, which now only handles the
+plan operators, their `i` variants, `_nnull` and `_nempty`. `insensitive` still renders through the `i` operators
+(`LOWER()` on the column and the value). A guarded expression is `NULL` where the field can't be read, so `_neq` and
+`_none` match those rows too; this doesn't reveal the value, as the row matches whatever it holds. Updated e2e
+expectations: `field-types/primitive/operators.test.ts` (negated operators now include the blank row) and
+`endpoints/query/json/filter.test.ts` (Epsilon has no `brand`/`level`).
+
 1. **`plan-where.ts`**
    - Add a `not` `ReadWhereEntry`.
    - Relational entries: claim the prefix joins with `joinTables` (m2o/a2o left joins). `key` is the last prefix table's

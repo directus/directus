@@ -1,4 +1,4 @@
-import type { LOGICAL_FILTER_OPERATORS, RELATIONAL_FILTER_OPERATORS } from '@directus/constants';
+import type { LOGICAL_FILTER_OPERATORS } from '@directus/constants';
 import type { FieldFilterOperator } from '@directus/types';
 import { toQueryOperator } from '../../build-ast/lib/map-operator.js';
 import type { ResolvedCase } from '../../build-ast/lib/resolve-cases.js';
@@ -15,13 +15,13 @@ export type ReadWhere = ReadWhereEntry[];
 export type ReadWhereEntry =
 	| { kind: 'logical'; operator: (typeof LOGICAL_FILTER_OPERATORS)[number]; filters: ReadWhere[] }
 	| { kind: 'conditional'; expr: ReadExpr; operator: keyof FieldFilterOperator; value: unknown }
-	| {
-			kind: 'relational';
-			operator: (typeof RELATIONAL_FILTER_OPERATORS)[number];
-			/** The outer key matched against the keys the statement reads */
-			key: ReadExpr;
-			statement: ReadStatement;
-	  }
+	/** `_some`: whether the outer key is among the keys the statement reads */
+	| { kind: 'relational'; key: ReadExpr; statement: ReadStatement }
+	/**
+	 * Every row the filter doesn't return: `NOT (<filter>) OR <nullable> IS NULL`, as a comparison with `NULL` is neither
+	 * true nor false. `nullable` is `null` when the expression can't be `NULL`.
+	 */
+	| { kind: 'not'; filter: ReadWhereEntry; nullable: ReadExpr | null }
 	/** Relational count: `<count alias>.<fk> = <outer>.<pk>` */
 	| { kind: 'link'; left: ReadRef; right: ReadRef }
 	/** Parent keys, rendered as `_in` */
@@ -31,9 +31,6 @@ export type ReadWhereEntry =
 /**
  * Plans a user or system filter, claiming each condition's joins as the walk reaches it. A user `_or` holding `{}`
  * matches everything, so it's dropped along with its joins.
- *
- * A `not` is planned as the negated query operator (e.g. `_neq`, `_none`), so the SQL stays as it was until `_not`
- * gets its own NULL handling.
  */
 export function planFilter(scope: JoinScope, filter: ResolvedFilter): ReadWhere {
 	const where: ReadWhere = [];
@@ -54,10 +51,10 @@ export function planFilter(scope: JoinScope, filter: ResolvedFilter): ReadWhere 
 
 				continue;
 			case 'conditional':
-				where.push(planCondition(scope, entry, false));
+				where.push(...planCondition(scope, entry));
 				continue;
 			case 'relational':
-				where.push(...planRelational(scope, entry, '_some'));
+				where.push(planRelational(scope, entry));
 				continue;
 		}
 	}
@@ -65,31 +62,62 @@ export function planFilter(scope: JoinScope, filter: ResolvedFilter): ReadWhere 
 	return where;
 }
 
+/**
+ * `_not` of a condition or `_some`. `_null` and `_empty` are always true or false, so their negation stays a plain
+ * `IS NOT NULL` or not empty.
+ */
 function planNegated(scope: JoinScope, entry: ResolvedFilterEntry): ReadWhere {
 	switch (entry.kind) {
-		case 'conditional':
-			return [planCondition(scope, entry, true)];
-		case 'relational':
-			return planRelational(scope, entry, '_none');
+		case 'conditional': {
+			const [condition] = planCondition(scope, entry);
+			if (!condition) return [];
+
+			if (entry.operator === '_null' || entry.operator === '_empty') {
+				return [{ ...condition, operator: entry.operator === '_null' ? '_nnull' : '_nempty' }];
+			}
+
+			return [{ kind: 'not', filter: condition, nullable: condition.expr }];
+		}
+
+		case 'relational': {
+			const relational = planRelational(scope, entry);
+			// The primary key of the filtered table is never `NULL`, a key read through an m2o or a2o can be
+			const nullable = entry.prefix.hops.length > 0 ? relational.key : null;
+
+			return [{ kind: 'not', filter: relational, nullable }];
+		}
+
 		default:
 			throw new Error(`Can't negate a ${entry.kind} filter entry`);
 	}
 }
 
+/** A condition, or none when it has no value to compare, like a GraphQL variable left out */
 function planCondition(
 	scope: JoinScope,
 	entry: Extract<ResolvedFilterEntry, { kind: 'conditional' }>,
-	negated: boolean,
-): ReadWhereEntry {
+): Extract<ReadWhereEntry, { kind: 'conditional' }>[] {
 	const { operator, insensitive, value } = entry;
+	const takesValue = operator !== '_null' && operator !== '_empty';
 
-	return {
-		kind: 'conditional',
-		expr: guardedPathExpr(scope, entry),
-		// Today's query operators read `_null` and `_empty` as true unless their value is `false`
-		operator: toQueryOperator({ operator, insensitive, negated }) as keyof FieldFilterOperator,
-		value: operator === '_null' || operator === '_empty' ? true : value,
-	};
+	if (takesValue && !hasComparableValue(operator, value)) return [];
+
+	return [
+		{
+			kind: 'conditional',
+			expr: guardedPathExpr(scope, entry),
+			operator: toQueryOperator({ operator, insensitive, negated: false }) as keyof FieldFilterOperator,
+			value: takesValue ? value : true,
+		},
+	];
+}
+
+function hasComparableValue(operator: string, value: unknown): boolean {
+	if (value === undefined) return false;
+	if (operator !== '_between') return true;
+
+	const list = typeof value === 'string' ? value.split(',') : value;
+	return Array.isArray(list) && list.length === 2;
 }
 
 /**
@@ -99,22 +127,18 @@ function planCondition(
 function planRelational(
 	scope: JoinScope,
 	entry: Extract<ResolvedFilterEntry, { kind: 'relational' }>,
-	operator: (typeof RELATIONAL_FILTER_OPERATORS)[number],
-): ReadWhere {
+): Extract<ReadWhereEntry, { kind: 'relational' }> {
 	const { prefix, hop, guards } = entry;
 	const tables = joinTables(scope, prefix);
 	const ref: ReadRef = { table: tables.at(-1)!, column: hop.fromKey };
 	// The related keys are cast to text for an o2a hop
 	const key: ReadExpr = hop.type === 'o2a' ? { kind: 'castKey', ref } : { kind: 'ref', ref };
 
-	return [
-		{
-			kind: 'relational',
-			operator,
-			key: withGuards(scope, prefix.hops, tables, key, guards),
-			statement: planRelatedKeys(entry, operator, tables.at(-1)!),
-		},
-	];
+	return {
+		kind: 'relational',
+		key: withGuards(scope, prefix.hops, tables, key, guards),
+		statement: planRelatedKeys(entry, tables.at(-1)!),
+	};
 }
 
 /**
@@ -184,7 +208,6 @@ function withGuards(
 		return [
 			{
 				kind: 'relational',
-				operator: '_some',
 				key: { kind: 'ref', ref: { table: tables[table]!, column: target.key } },
 				statement: planAllowedKeys(target, cases, { guarded: tables[table]! }),
 			},
@@ -199,7 +222,6 @@ function withGuards(
  */
 function planRelatedKeys(
 	{ hop, filter, cases, guard }: Extract<ResolvedFilterEntry, { kind: 'relational' }>,
-	operator: (typeof RELATIONAL_FILTER_OPERATORS)[number],
 	parent: string,
 ): ReadStatement {
 	// Named by how the hop joins; the rows it matches are limited by the entry's cases
@@ -207,7 +229,7 @@ function planRelatedKeys(
 
 	const source: ReadSource = {
 		collection: hop.to,
-		alias: generateAlias(JSON.stringify({ parent, hop: join, operator })),
+		alias: generateAlias(JSON.stringify({ parent, hop: join })),
 	};
 
 	const sub = createJoinScope(source);
@@ -229,7 +251,6 @@ function planRelatedKeys(
 	if (guard.length > 0) {
 		where.push({
 			kind: 'relational',
-			operator: '_some',
 			key: { kind: 'ref', ref: keyRef },
 			statement: planAllowedKeys({ collection: hop.from, key: hop.fromKey }, guard, { guard: source.alias }),
 		});

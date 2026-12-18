@@ -13,12 +13,11 @@ const NUMBER_TYPES = ['integer', 'float', 'decimal'];
 
 type NumericField = FieldOverview & { type: NumericType };
 
-/** Operators that read no value, or only whether it is null or false */
+/** Operators that read no value */
 const VALUELESS_OPERATORS = ['_null', '_nnull', '_empty', '_nempty'];
-const NULL_OPERATORS = ['_eq', '_ieq', '_neq', '_nieq'];
 
 /** Operators that read the column by name rather than as an expression */
-const NAMED_COLUMN_OPERATORS = ['_intersects', '_nintersects', '_intersects_bbox', '_nintersects_bbox'];
+const NAMED_COLUMN_OPERATORS = ['_intersects', '_intersects_bbox'];
 
 export function renderJoin(builder: Knex.QueryBuilder, { source, on }: ReadJoin, context: RenderContext): void {
 	const table = { [source.alias]: source.collection };
@@ -91,6 +90,10 @@ function renderEntry(
 
 		case 'relational':
 			renderRelatedKeys(builder, entry, logical, context);
+			return;
+
+		case 'not':
+			renderNot(builder, entry, logical, context);
 			return;
 
 		case 'search':
@@ -233,7 +236,7 @@ export function renderWhen(
 	return knex.raw(`(CASE WHEN ${sql} THEN ?? END) AS ??`, [...bindings, as]);
 }
 
-/** `_some`/`_none`: whether the key is among the related keys */
+/** `_some`: whether the key is among the related keys */
 function renderRelatedKeys(
 	builder: Knex.QueryBuilder,
 	entry: Extract<ReadWhereEntry, { kind: 'relational' }>,
@@ -246,11 +249,21 @@ function renderRelatedKeys(
 		renderInto(subquery, entry.statement, null, context);
 	};
 
-	if (entry.operator === '_some') {
-		builder[logical].whereIn(key as unknown as string, relatedKeys);
-	} else {
-		builder[logical].whereNotIn(key as unknown as string, relatedKeys);
-	}
+	builder[logical].whereIn(key as unknown as string, relatedKeys);
+}
+
+/** `NOT (<filter>) OR <nullable> IS NULL`, so rows where the compared value is `NULL` match too */
+function renderNot(
+	builder: Knex.QueryBuilder,
+	{ filter, nullable }: Extract<ReadWhereEntry, { kind: 'not' }>,
+	logical: 'and' | 'or',
+	context: RenderContext,
+): void {
+	builder[logical].where((group) => {
+		group.whereNot((negated) => renderEntry(negated, filter, 'and', context));
+
+		if (nullable) group.orWhereNull(renderExpr(nullable, false, context) as unknown as string);
+	});
 }
 
 /**
@@ -289,9 +302,7 @@ function renderCondition(
 	const raw = renderExpr(expr, false, context);
 	let compareValue = value;
 
-	const takesValue = !VALUELESS_OPERATORS.includes(operator) && !(value === null && NULL_OPERATORS.includes(operator));
-
-	if (takesValue && value !== undefined && !column.fn && DATE_TYPES.includes(column.field.type)) {
+	if (!VALUELESS_OPERATORS.includes(operator) && !column.fn && DATE_TYPES.includes(column.field.type)) {
 		compareValue = Array.isArray(value)
 			? value.map((entry) => context.helpers.date.parse(entry))
 			: context.helpers.date.parse(value as string);
