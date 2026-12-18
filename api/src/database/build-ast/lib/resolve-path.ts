@@ -149,10 +149,11 @@ export function resolvePath(
 				functionName === 'count' && info.type === 'alias' ? followRelation(ctx, current, fieldName) : null;
 
 			if (countHop) {
+				checkHopTarget(ctx, countHop.to, mode, [pathAt(index), fieldName].filter(Boolean).join('.'));
+
 				let cases: ResolvedCase[] = [];
 
 				if (mode === 'user' && ctx.rules) {
-					checkHopTarget(ctx, countHop.to, 'user', [pathAt(index), fieldName].filter(Boolean).join('.'));
 					cases = resolveCases(ctx, countHop.to, []).cases;
 					assertCasesResolve(countHop.to, cases);
 				}

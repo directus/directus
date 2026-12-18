@@ -45,5 +45,5 @@ export function buildAst({ collection, query }: BuildAstOptions, context: BuildC
 		rootQuery.sort = getSort({ collection, sort: query.sort, group: query.group }, ctx);
 	}
 
-	return buildNode(ctx, { collection, query: rootQuery, nodePath: '' });
+	return buildNode({ collection, query: rootQuery, nodePath: '' }, ctx);
 }

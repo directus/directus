@@ -2,7 +2,7 @@ import type { PrimaryKey } from '@directus/types';
 import { uniq } from 'lodash-es';
 import { createFieldsForbiddenError } from '../../permissions/utils/create-error.js';
 import type { BuildContext } from './build-ast.js';
-import { type ASTNode, type FieldNode, resolveColumns, resolveNodeCases } from './lib/build-node.js';
+import { type ASTNode, type ResolvedColumn, resolveNodeCases } from './lib/build-node.js';
 import { resolveFilter } from './lib/resolve-filter.js';
 import { assertQueryable } from './utils/assert-queryable.js';
 import { getAllowedFields } from './utils/get-allowed-fields.js';
@@ -30,21 +30,26 @@ export function buildFlagsNode(
 	const forbidden = !allowed || allowed.has('*') ? [] : fields.filter((field) => !allowed.has(field));
 	if (forbidden.length > 0) throw createFieldsForbiddenError('', collection, forbidden);
 
-	const fieldNodes: FieldNode[] = fields.map((field) => ({
-		type: 'field',
-		fieldKey: field,
-		field,
-		fn: null,
-		resultKey: field,
-		guardedBy: [],
-	}));
+	// The primary key is injected after the fields when they don't include it
+	const selected = fields.includes(collectionOverview.primary) ? fields : [...fields, collectionOverview.primary];
 
-	const cases = ctx.rules ? resolveNodeCases(ctx, collection, fieldNodes) : [];
+	const columns = selected.map(
+		(field): ResolvedColumn => ({
+			fieldKey: field,
+			field: collectionOverview.fields[field]!,
+			fn: null,
+			as: field,
+			guardedBy: [],
+		}),
+	);
+
+	const guarded = fields.map((field, index) => ({ name: field, target: columns[index]! }));
+	const cases = ctx.rules ? resolveNodeCases(ctx, collection, guarded) : [];
 
 	return {
 		collection,
 		keyColumns: [collectionOverview.primary],
-		columns: resolveColumns(ctx, { collection, query: { fields } }, fieldNodes),
+		columns,
 		relations: [],
 		query: {
 			filter: keys

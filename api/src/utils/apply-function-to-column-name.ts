@@ -12,17 +12,16 @@ import { REGEX_BETWEEN_PARENS } from '@directus/constants';
  * ```
  */
 export function applyFunctionToColumnName(column: string): string {
-	if (column.includes('(') && column.includes(')')) {
-		const functionName = column.split('(')[0];
-		const columnName = column.match(REGEX_BETWEEN_PARENS)![1];
+	const columnName = column.match(REGEX_BETWEEN_PARENS)?.[1];
 
-		if (functionName === 'json') {
-			const slug = columnName?.replace(/[.[\],\s]+/g, '_');
-			return `${slug}${slug?.endsWith('_') ? '' : '_'}${functionName}`;
-		} else {
-			return `${columnName}_${functionName}`;
-		}
-	} else {
-		return column;
+	if (!columnName) return column;
+
+	const functionName = column.split('(')[0];
+
+	if (functionName === 'json') {
+		const slug = columnName.replace(/[.[\],\s]+/g, '_');
+		return `${slug}${slug.endsWith('_') ? '' : '_'}${functionName}`;
 	}
+
+	return `${columnName}_${functionName}`;
 }

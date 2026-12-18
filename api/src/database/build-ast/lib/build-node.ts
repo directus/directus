@@ -1,6 +1,6 @@
 import { InvalidQueryError } from '@directus/errors';
 import type { FieldOverview, Query, Relation } from '@directus/types';
-import { getFunctionsForType, getRelationInfo, isCollectionActive, isImplicitRelation } from '@directus/utils';
+import { getRelationInfo, isCollectionActive } from '@directus/utils';
 import { isEmpty, uniq } from 'lodash-es';
 import { assertCollectionActiveWithRules } from '../../../permissions/modules/assert-collection-active/assert-collection-active.js';
 import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
@@ -25,8 +25,6 @@ import {
 import { type ResolvedFunction, resolvePath } from './resolve-path.js';
 import { type ResolvedQuery, resolveQuery } from './resolve-query.js';
 
-type CollectionScope = Record<string, string[]>;
-
 /**
  * One collection's read AST, validated against the schema and read rules.
  * Its properties describe this node only, with nested nodes under `relations`.
@@ -36,7 +34,7 @@ export interface ASTNode {
 	collection: string;
 	/** The columns that identify a row (e.g. primary key) */
 	keyColumns: string[];
-	/** The columns to select, plus `injected` ones the read needs but the query didn't request (e.g. foreign keys) */
+	/** The columns to select, plus the keys the read needs but the query didn't request (e.g. foreign keys) */
 	columns: ResolvedColumn[];
 	/** The requested relational fields */
 	relations: ResolvedRelation[];
@@ -62,8 +60,6 @@ export interface ResolvedColumn {
 	fn: ResolvedFunction | null;
 	/** The column's SQL alias, so its key in each fetched row (e.g. `date_created_year` for `year(date_created)`) */
 	as: string;
-	/** True when the read needs the column but the query didn't request it (e.g. a foreign key) */
-	injected: boolean;
 	/** Indexes of the `cases` that grant this field; rows matching none get `null` for it. `[]` always returns it */
 	guardedBy: number[];
 }
@@ -91,21 +87,17 @@ export type ResolvedRelation = {
 	  }
 );
 
-/**
- * A requested field of a node, checked and classified (e.g. `title`, `json(data, a)`, an m2o with its nested nodes).
- */
-export type FieldNode =
-	| ColumnFieldNode
-	| {
-			type: ResolvedRelation['type'];
-			fieldKey: string;
-			relation: Relation;
-			nodes: Record<string, ASTNode>;
-			guardedBy: number[];
-	  };
+/** A field read as a relation: the field it reads, without its alias, and the relation with its nested nodes */
+type RelationField = { field: string; relation: ResolvedRelation };
 
-/** A field read as a column: its classified key, with the cases that grant it */
-type ColumnFieldNode = Extract<ClassifiedField, { type: 'field' | 'json' | 'count' }> & { guardedBy: number[] };
+/** A field read as a column: as classified, with the column it selects, or `null` when its field doesn't exist */
+type ColumnField = ClassifiedColumn & { column: ResolvedColumn | null };
+
+/** A requested key classified as a column */
+type ClassifiedColumn = Extract<ClassifiedField, { type: 'field' | 'json' | 'count' }>;
+
+/** A path requested under a relational key, if any, and the a2o collection it's scoped to, if any */
+type NestedPath = Pick<Extract<ClassifiedField, { type: 'relational' }>, 'scope' | 'rest'>;
 
 export interface BuildNodeInput {
 	/** The collection the node reads */
@@ -118,187 +110,214 @@ export interface BuildNodeInput {
 	parent?: { relation: Relation; type: ResolvedRelation['type'] };
 }
 
-/** Builds a node and its nested nodes, with its fields in requested order */
-export function buildNode(ctx: BuildContext, input: BuildNodeInput): ASTNode {
-	const { collection, query } = input;
+/**
+ * Builds a node and its nested nodes: its fields in requested order, then the injected keys, the query, and the cases
+ * that guard the fields.
+ */
+export function buildNode(input: BuildNodeInput, ctx: BuildContext): ASTNode {
+	const { collection, query, nodePath, parent } = input;
 	const collectionOverview = ctx.schema.collections[collection]!;
-	const fieldNodes = walkFields(ctx, input);
 
-	const cases = ctx.rules ? resolveNodeCases(ctx, collection, fieldNodes) : [];
+	const columns = new Map<string, ResolvedColumn>();
+	const relations: ResolvedRelation[] = [];
+	const outputPaths: string[][] = [];
+	const jsonAliases: Record<string, string> = {};
+	const guarded: GuardedField[] = [];
 
-	const node: ASTNode = {
-		collection,
-		keyColumns: [collectionOverview.primary],
-		columns: resolveColumns(ctx, input, fieldNodes),
-		relations: [],
-		query: resolveQuery(ctx, collection, query, input.nodePath, jsonAliases(fieldNodes)),
-		cases,
-		outputPaths: [...fieldNodes.map(outputPathOf), ...aggregatePaths(query)],
-		aliasMap: { ...query.alias, ...jsonAliases(fieldNodes) },
+	// A column the query needs but wasn't requested (e.g. a foreign key) is injected but not returned
+	const inject = (field: string) => {
+		if (!columns.has(field)) {
+			columns.set(field, {
+				fieldKey: field,
+				field: collectionOverview.fields[field]!,
+				fn: null,
+				as: field,
+				guardedBy: [],
+			});
+		}
 	};
 
-	for (const fieldNode of fieldNodes) {
-		if (isColumnFieldNode(fieldNode)) continue;
+	for (const field of resolveQueryableFields(input, ctx)) {
+		if ('relation' in field) {
+			const { relation } = field;
 
-		const relation = {
-			fieldKey: fieldNode.fieldKey,
-			foreignKey: fieldNode.relation.field,
-			nodes: fieldNode.nodes,
-			guardedBy: fieldNode.guardedBy,
-		};
+			if (relation.type !== 'o2m') inject(relation.foreignKey);
+			if (relation.collectionField) inject(relation.collectionField);
 
-		node.relations.push(
-			fieldNode.type === 'a2o'
-				? { ...relation, type: 'a2o', collectionField: fieldNode.relation.meta!.one_collection_field! }
-				: { ...relation, type: fieldNode.type, collectionField: null },
-		);
-	}
+			relations.push(relation);
+			outputPaths.push([relation.fieldKey]);
 
-	return node;
-}
+			guarded.push({ name: field.field, target: relation });
+		} else {
+			const { column } = field;
 
-/**
- * Turns a node's fields into field nodes, in order: expands wildcards, then reads every key, then builds each relation
- * with its nested nodes. A relation that resolves takes the place of a column under the same key.
- */
-function walkFields(ctx: BuildContext, input: BuildNodeInput): FieldNode[] {
-	const { keys, relations } = readFields(ctx, input);
-	const built = new Map<string, FieldNode | null>();
+			if (column) columns.set(column.fieldKey, column);
 
-	// Relations build in order of their first relational key, integer-like names first, which decides the error thrown
-	for (const [root, nestedFields] of Object.entries(relations)) {
-		built.set(root, buildRelationField(ctx, input, root, nestedFields));
-	}
+			outputPaths.push([field.resultKey]);
+			guarded.push({ name: field.field, target: column });
 
-	const fieldNodes: FieldNode[] = [];
-
-	for (const [fieldKey, column] of keys) {
-		const fieldNode = built.get(fieldKey) ?? column;
-
-		if (fieldNode) fieldNodes.push(fieldNode);
-	}
-
-	return fieldNodes;
-}
-
-/**
- * Classifies each expanded key and checks each column as it goes. Returns the keys in order of first appearance, each
- * with its column if requested as one, and the relational keys' nested fields grouped under their root: one list, or one
- * per a2o collection scope.
- */
-function readFields(
-	ctx: BuildContext,
-	input: BuildNodeInput,
-): { keys: Map<string, ColumnFieldNode | null>; relations: Record<string, string[] | CollectionScope> } {
-	const { collection, query, nodePath } = input;
-	const collectionOverview = ctx.schema.collections[collection]!;
-	const keys = new Map<string, ColumnFieldNode | null>();
-	const relations: Record<string, string[] | CollectionScope> = Object.create(null);
-
-	for (const fieldKey of expandWildcards(ctx, input)) {
-		const classified = classifyField(ctx, collection, fieldKey, query.alias);
-
-		switch (classified.type) {
-			case 'relational': {
-				const { root, scope, rest } = classified;
-				if (!keys.has(root)) keys.set(root, null);
-
-				const nestedFields = (relations[root] ??= scope ? { [scope]: [] } : []);
-
-				if (rest !== null) {
-					if (scope) {
-						if (scope in nestedFields === false) (nestedFields as CollectionScope)[scope] = [];
-
-						(nestedFields as CollectionScope)[scope]!.push(rest);
-					} else {
-						(nestedFields as string[]).push(rest);
-					}
-				}
-
-				continue;
+			if (field.type === 'json') {
+				jsonAliases[applyFunctionToColumnName(field.fieldKey)] = field.name;
 			}
-
-			case 'scope': {
-				const { root, scope } = classified;
-				if (!keys.has(root)) keys.set(root, null);
-
-				if (root in relations === false) {
-					relations[root] = { [scope]: [] };
-				} else if (scope in relations[root]! === false) {
-					(relations[root] as CollectionScope)[scope] = [];
-				}
-
-				continue;
-			}
-
-			case 'count':
-				assertQueryable({ collection, field: classified.counted.field, nodePath }, ctx);
-
-				assertQueryable(
-					{ collection: classified.counted.collection, nodePath: joinPath(nodePath, classified.counted.field) },
-					ctx,
-				);
-
-				break;
-
-			case 'json':
-				assertQueryable({ collection, field: classified.field, nodePath }, ctx);
-				checkFunction(collectionOverview.fields[classified.field]!, 'json');
-				break;
-
-			case 'field':
-				assertQueryable({ collection, field: classified.field, nodePath }, ctx);
-				if (classified.fn) checkFunction(collectionOverview.fields[classified.field]!, classified.fn);
-				break;
 		}
-
-		keys.set(fieldKey, { ...classified, guardedBy: [] });
 	}
 
-	return { keys, relations };
+	if (parent?.type === 'o2m') {
+		inject(parent.relation.field);
+
+		if (parent.relation.meta?.sort_field) {
+			inject(parent.relation.meta.sort_field);
+		}
+	}
+
+	// Grouped or aggregated rows aren't items, so they have no primary key
+	const isAggregated = !!query.group || !isEmpty(query.aggregate);
+
+	if (!isAggregated) {
+		inject(collectionOverview.primary);
+	}
+
+	const resolvedQuery = resolveQuery(ctx, collection, query, nodePath, jsonAliases);
+
+	const cases = ctx.rules ? resolveNodeCases(ctx, collection, guarded) : [];
+
+	return {
+		collection,
+		keyColumns: [collectionOverview.primary],
+		columns: [...columns.values()],
+		relations,
+		query: resolvedQuery,
+		cases,
+		// Aggregate rows hold only the requested functions, so each is kept whole, even an empty one
+		outputPaths: [...outputPaths, ...Object.keys(query.aggregate ?? {}).map((fn) => [fn])],
+		aliasMap: { ...query.alias, ...jsonAliases },
+	};
+}
+
+/** A requested key's column, if requested as one, and its nested paths, if relational */
+interface RequestedKey {
+	columnField: ColumnField | null;
+	/** The paths requested under the key, in requested order, if it's relational */
+	nestedPaths: NestedPath[] | null;
 }
 
 /**
- * Builds a relational field and its nested nodes. Returns null, without an error, for a field that isn't a relation, an
- * implicit `$FOLLOW`, an o2a, and an m2o or o2m whose related collection the user can't read.
+ * Resolves a node's requested fields in requested order, each as its relation with its nested nodes, or else its
+ * column. A key whose related collection the user can't read (see `buildRelationField`) falls back to its column, or is
+ * left out when it has none.
  */
-function buildRelationField(
-	ctx: BuildContext,
-	input: BuildNodeInput,
-	fieldKey: string,
-	nestedFields: string[] | CollectionScope,
-): FieldNode | null {
-	const { collection, query } = input;
-	const fieldName = query.alias && fieldKey in query.alias ? query.alias[fieldKey]! : fieldKey;
+function resolveQueryableFields(input: BuildNodeInput, ctx: BuildContext): (ColumnField | RelationField)[] {
+	const { collection, query, nodePath } = input;
+	// In order of first appearance, a relational key under its root
+	const keys = new Map<string, RequestedKey>();
 
-	// Implicit $FOLLOW relations are only supported in filters, not as queryable fields
-	if (isImplicitRelation(fieldName)) return null;
+	for (const fieldKey of expandWildcards(input, ctx)) {
+		const classified = classifyField(ctx, collection, fieldKey, query.alias);
+		const key = classified.type === 'relational' ? classified.root : fieldKey;
+		const requested = keys.get(key) ?? { columnField: null, nestedPaths: null };
 
-	const knownRelation = findRelation(ctx.schema, collection, fieldName);
-	if (!knownRelation) return null;
+		keys.set(key, requested);
 
-	const { relation, relationType, oppositeCollection } = getRelationInfo([knownRelation], collection, fieldName);
+		if (classified.type === 'relational') {
+			(requested.nestedPaths ??= []).push({ scope: classified.scope, rest: classified.rest });
+		} else {
+			const column = resolveColumn({ collection, nodePath, classified }, ctx);
 
-	if (!relation || !relationType || relationType === 'o2a') return null;
+			requested.columnField = { ...classified, column };
+		}
+	}
 
-	if (relationType === 'a2o') return buildA2oField(ctx, input, fieldKey, relation, nestedFields);
+	// Relations are built only once every key is read: a relation's nested fields can come after its first key (e.g.
+	// `author.name,title,author.id`), and a later key can make a column a relation root (e.g. `author,author.name`)
+	const fields: (ColumnField | RelationField)[] = [];
 
-	if (!oppositeCollection) return null;
+	for (const [fieldKey, { columnField, nestedPaths }] of keys) {
+		// A relation that resolves takes the place of a column under the same key
+		const relationField = nestedPaths
+			? buildRelationField({ collection, query, nodePath, fieldKey, nestedPaths }, ctx)
+			: null;
 
-	return buildRelatedField(ctx, input, fieldKey, relation, relationType, oppositeCollection, nestedFields as string[]);
+		const field = relationField ?? columnField;
+
+		if (field) fields.push(field);
+	}
+
+	return fields;
 }
 
-/** Builds an m2o or o2m field and its related collection's node */
-function buildRelatedField(
-	ctx: BuildContext,
-	input: BuildNodeInput,
-	fieldKey: string,
-	relation: Relation,
-	relationType: 'm2o' | 'o2m',
-	relatedCollection: string,
-	nestedFields: string[],
-): FieldNode | null {
-	const { collection, query, nodePath } = input;
+interface ResolveColumnOptions extends Pick<BuildNodeInput, 'collection' | 'nodePath'> {
+	/** The requested key, classified as a column */
+	classified: ClassifiedColumn;
+}
+
+/**
+ * The column a requested key selects, resolved and checked like a sort's path. A count whose argument nests
+ * parentheses (e.g. `count((comments))`) names no field: its field and collection are checked, but it isn't selected.
+ */
+function resolveColumn(options: ResolveColumnOptions, ctx: BuildContext): ResolvedColumn | null {
+	const { collection, nodePath, classified } = options;
+
+	if (classified.type === 'count' && !ctx.schema.collections[collection]!.fields[classified.field]) {
+		const { counted } = classified;
+		assertQueryable({ collection, field: counted.field, nodePath }, ctx);
+		assertQueryable({ collection: counted.collection, nodePath: getChildNodePath(nodePath, counted.field) }, ctx);
+		return null;
+	}
+
+	const { field, fn } = resolvePath(ctx, collection, [classified.name], 'user', nodePath, 'column');
+
+	return { fieldKey: classified.fieldKey, field, fn, as: classified.resultKey, guardedBy: [] };
+}
+
+interface BuildRelationFieldOptions extends Pick<BuildNodeInput, 'collection' | 'query' | 'nodePath'> {
+	/** The requested key, alias included */
+	fieldKey: string;
+	/** The paths requested under the key, in requested order */
+	nestedPaths: NestedPath[];
+}
+
+/**
+ * Builds a relational field and its nested nodes. Returns null, without an error, for an m2o or o2m whose related
+ * collection the user can't read. Throws for a field that isn't a relation (e.g. `title.id`, an implicit `$FOLLOW`) and
+ * for a collection scope on an m2o or o2m.
+ */
+function buildRelationField(options: BuildRelationFieldOptions, ctx: BuildContext): RelationField | null {
+	const { collection, query, nodePath, fieldKey, nestedPaths } = options;
+	const fieldName = query.alias && fieldKey in query.alias ? query.alias[fieldKey]! : fieldKey;
+	const relation = findRelation(ctx.schema, collection, fieldName);
+
+	const { relationType, oppositeCollection } = relation
+		? getRelationInfo([relation], collection, fieldName)
+		: { relationType: null, oppositeCollection: null };
+
+	if (relation && relationType === 'a2o') return buildA2oField({ ...options, relation }, ctx);
+
+	const isRelated = (relationType === 'm2o' || relationType === 'o2m') && oppositeCollection !== null;
+	const isScoped = nestedPaths.some(({ scope }) => scope !== null);
+
+	if (relation && isRelated && !isScoped) {
+		return buildRelatedField({ ...options, relation, relationType, relatedCollection: oppositeCollection }, ctx);
+	}
+
+	assertQueryable({ collection, field: fieldName, nodePath }, ctx);
+
+	throw new InvalidQueryError({
+		reason: isRelated
+			? 'A collection scope can only be used on a many-to-any field'
+			: `Field "${fieldKey}" in collection "${collection}" is not a relational field`,
+	});
+}
+
+interface BuildRelatedFieldOptions extends BuildRelationFieldOptions {
+	relation: Relation;
+	relationType: 'm2o' | 'o2m';
+	/** The collection on the other side of the relation */
+	relatedCollection: string;
+}
+
+/** Builds an m2o or o2m field and its related collection's node, from unscoped nested paths */
+function buildRelatedField(options: BuildRelatedFieldOptions, ctx: BuildContext): RelationField | null {
+	const { collection, query, nodePath, fieldKey, relation, relationType, relatedCollection, nestedPaths } = options;
 	const field = relationType === 'o2m' ? relation.meta!.one_field! : relation.field;
 
 	// Skip related collections the user can't read
@@ -308,41 +327,51 @@ function buildRelatedField(
 	assertCollectionActiveWithRules({ collection: relatedCollection, rules: ctx.rules }, ctx);
 
 	const parent = { relation, type: relationType };
+	const fields = nestedPaths.flatMap(({ rest }) => (rest === null ? [] : [rest]));
 
-	const node = buildNode(ctx, {
-		collection: relatedCollection,
-		query: childQuery(ctx, query, fieldKey, parent, nestedFields),
-		nodePath: joinPath(nodePath, field),
-		parent,
-	});
+	const node = buildNode(
+		{
+			collection: relatedCollection,
+			query: childQuery(ctx, query, fieldKey, parent, fields),
+			nodePath: getChildNodePath(nodePath, field),
+			parent,
+		},
+		ctx,
+	);
 
-	return { type: relationType, fieldKey, relation, nodes: { [relatedCollection]: node }, guardedBy: [] };
+	return {
+		field,
+		relation: {
+			type: relationType,
+			fieldKey,
+			foreignKey: relation.field,
+			nodes: { [relatedCollection]: node },
+			guardedBy: [],
+			collectionField: null,
+		},
+	};
+}
+
+interface BuildA2oFieldOptions extends BuildRelationFieldOptions {
+	relation: Relation;
 }
 
 /**
- * Builds an a2o field and a node per active, readable allowed collection, requested or not. A collection the query
- * scopes explicitly must be queryable; the others are left out when they are missing, inactive or unreadable.
+ * Builds an a2o field and a node per active, readable allowed collection, requested or not, each reading the unscoped
+ * paths and its own scoped ones in requested order.
  */
-function buildA2oField(
-	ctx: BuildContext,
-	input: BuildNodeInput,
-	fieldKey: string,
-	relation: Relation,
-	nestedFields: string[] | CollectionScope,
-): FieldNode {
-	const { collection, query, nodePath } = input;
+function buildA2oField(options: BuildA2oFieldOptions, ctx: BuildContext): RelationField {
+	const { collection, query, nodePath, fieldKey, relation, nestedPaths } = options;
 	const parent = { relation, type: 'a2o' as const };
-	const fieldPath = joinPath(nodePath, relation.field);
+	const fieldPath = getChildNodePath(nodePath, relation.field);
 
 	assertQueryable({ collection, field: relation.field, nodePath }, ctx);
 
-	if (!Array.isArray(nestedFields)) {
-		for (const scopedCollection of Object.keys(nestedFields)) {
-			const scopePath = `${fieldPath}:${scopedCollection}`;
+	for (const scopedCollection of uniq(nestedPaths.flatMap(({ scope }) => (scope === null ? [] : [scope])))) {
+		const scopePath = `${fieldPath}:${scopedCollection}`;
 
-			assertScopeAllowed({ relation, collection: scopedCollection, nodePath: scopePath });
-			assertQueryable({ collection: scopedCollection, nodePath: scopePath }, ctx);
-		}
+		assertScopeAllowed({ relation, collection: scopedCollection, nodePath: scopePath });
+		assertQueryable({ collection: scopedCollection, nodePath: scopePath }, ctx);
 	}
 
 	const allowedCollections = relation.meta!.one_allowed_collections!.filter(
@@ -355,121 +384,61 @@ function buildA2oField(
 	const nodes: Record<string, ASTNode> = {};
 
 	for (const scopedCollection of allowedCollections) {
-		const fields = Array.isArray(nestedFields) ? nestedFields : nestedFields[scopedCollection] || [];
+		const fields = nestedPaths.flatMap(({ scope, rest }) =>
+			rest !== null && (scope === null || scope === scopedCollection) ? [rest] : [],
+		);
 
-		nodes[scopedCollection] = buildNode(ctx, {
-			collection: scopedCollection,
-			query: childQuery(ctx, query, `${fieldKey}:${scopedCollection}`, parent, fields),
-			nodePath: `${fieldPath}:${scopedCollection}`,
-			parent,
-		});
+		nodes[scopedCollection] = buildNode(
+			{
+				collection: scopedCollection,
+				query: childQuery(ctx, query, `${fieldKey}:${scopedCollection}`, parent, fields),
+				nodePath: `${fieldPath}:${scopedCollection}`,
+				parent,
+			},
+			ctx,
+		);
 	}
 
-	return { type: 'a2o', fieldKey, relation, nodes, guardedBy: [] };
+	return {
+		field: relation.field,
+		relation: {
+			type: 'a2o',
+			fieldKey,
+			foreignKey: relation.field,
+			nodes,
+			guardedBy: [],
+			collectionField: relation.meta!.one_collection_field!,
+		},
+	};
+}
+
+/** A requested field, with the column or relation that takes its `guardedBy`, or `null` when none was added */
+interface GuardedField {
+	name: string;
+	target: { guardedBy: number[] } | null;
 }
 
 /**
- * Resolves the node's cases and sets `guardedBy` on each field node. Throws if a rule the SQL needs doesn't resolve.
+ * Resolves the node's cases and sets `guardedBy` on each requested field's column or relation. Throws if a rule the SQL
+ * needs doesn't resolve.
  */
-export function resolveNodeCases(ctx: BuildContext, collection: string, fieldNodes: FieldNode[]): ResolvedCase[] {
+export function resolveNodeCases(ctx: BuildContext, collection: string, fields: GuardedField[]): ResolvedCase[] {
 	// Aliases and functions can name the same field more than once
-	const access = resolveCases(ctx, collection, uniq(fieldNodes.map(getFieldName)));
+	const access = resolveCases(ctx, collection, uniq(fields.map(({ name }) => name)));
 
 	assertCasesResolve(collection, access.cases);
 
-	for (const fieldNode of fieldNodes) {
-		fieldNode.guardedBy = getGuardedBy(access, collection, getFieldName(fieldNode));
+	for (const { name, target } of fields) {
+		const guardedBy = getGuardedBy(access, collection, name);
 
-		for (const index of fieldNode.guardedBy) {
+		for (const index of guardedBy) {
 			assertCaseResolves(collection, access.cases[index]!);
 		}
+
+		if (target) target.guardedBy = guardedBy;
 	}
 
 	return access.cases;
-}
-
-/**
- * The columns a node selects, in order: its fields and relation keys, the o2m foreign key and sort field, then the
- * primary key.
- */
-export function resolveColumns(
-	ctx: BuildContext,
-	input: Pick<BuildNodeInput, 'collection' | 'query' | 'parent'>,
-	fieldNodes: FieldNode[],
-): ResolvedColumn[] {
-	const { collection, query } = input;
-	const collectionOverview = ctx.schema.collections[collection]!;
-	const columns = new Map<string, ResolvedColumn>();
-
-	const inject = (field: string) => {
-		if (columns.has(field)) return;
-
-		columns.set(field, {
-			fieldKey: field,
-			field: collectionOverview.fields[field]!,
-			fn: null,
-			as: field,
-			injected: true,
-			guardedBy: [],
-		});
-	};
-
-	for (const fieldNode of fieldNodes) {
-		if (isColumnFieldNode(fieldNode)) {
-			// A requested field takes the place of a key an earlier relation injected
-			if (columns.has(fieldNode.fieldKey) && !columns.get(fieldNode.fieldKey)!.injected) continue;
-
-			const info = collectionOverview.fields[fieldNode.field];
-
-			if (!info) continue;
-
-			columns.set(fieldNode.fieldKey, {
-				fieldKey: fieldNode.fieldKey,
-				field: info,
-				fn: resolveColumnFunction(ctx, collection, fieldNode),
-				as: fieldNode.resultKey,
-				injected: false,
-				guardedBy: fieldNode.guardedBy,
-			});
-
-			continue;
-		}
-
-		if (fieldNode.type === 'm2o') inject(fieldNode.relation.field);
-
-		if (fieldNode.type === 'a2o') {
-			inject(fieldNode.relation.field);
-			inject(fieldNode.relation.meta!.one_collection_field!);
-		}
-	}
-
-	if (input.parent?.type === 'o2m') {
-		const { relation } = input.parent;
-		inject(relation.field);
-		if (relation.meta?.sort_field) inject(relation.meta.sort_field);
-	}
-
-	const isAggregate = !!query.group || !isEmpty(query.aggregate);
-
-	if (!isAggregate) inject(collectionOverview.primary);
-
-	return [...columns.values()];
-}
-
-function resolveColumnFunction(
-	ctx: BuildContext,
-	collection: string,
-	fieldNode: ColumnFieldNode,
-): ResolvedFunction | null {
-	switch (fieldNode.type) {
-		case 'json':
-			return { kind: 'json', path: fieldNode.path };
-		case 'count':
-			// A selected count(o2m) resolves its hop like a user path, so it reads under the counted collection's cases
-			return resolvePath(ctx, collection, [fieldNode.name], 'user', '').fn;
-		case 'field':
-			return fieldNode.fn ? { kind: 'column', name: fieldNode.fn } : null;
-	}
 }
 
 /**
@@ -478,8 +447,11 @@ function resolveColumnFunction(
  * an alias of a relational field taking the rest of the path. Allowed fields are in rule order, keeping only the
  * traversable relations. When no rule allows a field, nothing is read, wildcard or not.
  */
-function expandWildcards(ctx: BuildContext, input: BuildNodeInput): string[] {
-	const { collection, query, parent } = input;
+function expandWildcards(
+	options: Pick<BuildNodeInput, 'collection' | 'query' | 'parent'>,
+	ctx: BuildContext,
+): string[] {
+	const { collection, query, parent } = options;
 	const fieldsInCollection = Object.keys(ctx.schema.collections[collection]!.fields);
 	const allowed = getAllowedFields(ctx, collection);
 
@@ -538,51 +510,6 @@ function isAllowedAlias(aliasValue: string, allowedFields: string[]): boolean {
 	return allowedFields.includes(parseFilterKey(aliasValue).fieldName);
 }
 
-function outputPathOf(fieldNode: FieldNode): string[] {
-	return [isColumnFieldNode(fieldNode) ? fieldNode.resultKey : fieldNode.fieldKey];
-}
-
-function isColumnFieldNode(fieldNode: FieldNode): fieldNode is ColumnFieldNode {
-	return fieldNode.type === 'field' || fieldNode.type === 'json' || fieldNode.type === 'count';
-}
-
-/** Aggregate rows hold only the requested functions, so each is kept whole, even an empty one */
-function aggregatePaths(query: Query): string[][] {
-	return Object.keys(query.aggregate ?? {}).map((fn) => [fn]);
-}
-
-/** Generated names of the selected json columns, so a sort can refer to them */
-function jsonAliases(fieldNodes: FieldNode[]): Record<string, string> {
-	const aliases: Record<string, string> = {};
-
-	for (const fieldNode of fieldNodes) {
-		if (fieldNode.type === 'json') {
-			aliases[applyFunctionToColumnName(fieldNode.fieldKey)] = fieldNode.name;
-		}
-	}
-
-	return aliases;
-}
-
-function checkFunction(info: FieldOverview, functionName: string): void {
-	if (!(getFunctionsForType(info.type) as string[]).includes(functionName)) {
-		throw new InvalidQueryError({ reason: `Invalid function specified "${functionName}"` });
-	}
-}
-
-function joinPath(nodePath: string, field: string): string {
+function getChildNodePath(nodePath: string, field: string): string {
 	return nodePath ? `${nodePath}.${field}` : field;
-}
-
-/** The field a field node reads, without its alias or function */
-function getFieldName(fieldNode: FieldNode): string {
-	switch (fieldNode.type) {
-		case 'o2m':
-			return fieldNode.relation.meta!.one_field!;
-		case 'a2o':
-		case 'm2o':
-			return fieldNode.relation.field;
-		default:
-			return fieldNode.field;
-	}
 }

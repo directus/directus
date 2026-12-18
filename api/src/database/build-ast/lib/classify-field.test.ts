@@ -9,8 +9,8 @@ describe('classifyField', () => {
 		expect(classifyField(ctx, 'articles', 'title', undefined)).toEqual({
 			type: 'field',
 			fieldKey: 'title',
+			name: 'title',
 			field: 'title',
-			fn: null,
 			resultKey: 'title',
 		});
 	});
@@ -19,8 +19,8 @@ describe('classifyField', () => {
 		expect(classifyField(ctx, 'articles', 'year(published_on)', undefined)).toEqual({
 			type: 'field',
 			fieldKey: 'year(published_on)',
+			name: 'year(published_on)',
 			field: 'published_on',
-			fn: 'year',
 			resultKey: 'published_on_year',
 		});
 	});
@@ -29,8 +29,8 @@ describe('classifyField', () => {
 		expect(classifyField(ctx, 'articles', 'headline', { headline: 'title' })).toEqual({
 			type: 'field',
 			fieldKey: 'headline',
+			name: 'title',
 			field: 'title',
-			fn: null,
 			resultKey: 'headline',
 		});
 	});
@@ -41,7 +41,6 @@ describe('classifyField', () => {
 			fieldKey: 'json(data, a)',
 			name: 'json(data, a)',
 			field: 'data',
-			path: '.a',
 			resultKey: 'data_a_json',
 		});
 	});
@@ -69,18 +68,34 @@ describe('classifyField', () => {
 		expect(classifyField(ctx, 'articles', 'count(data)', undefined)).toEqual({
 			type: 'field',
 			fieldKey: 'count(data)',
+			name: 'count(data)',
 			field: 'data',
-			fn: 'count',
 			resultKey: 'data_count',
 		});
 	});
+
+	test.each(['year()', 'json()'])(
+		'should classify %s, a function without an argument, as a field named as written',
+		(fieldKey) => {
+			expect(classifyField(ctx, 'articles', fieldKey, undefined)).toEqual({
+				type: 'field',
+				fieldKey,
+				name: fieldKey,
+				field: fieldKey,
+				resultKey: fieldKey,
+			});
+		},
+	);
 
 	test.each([
 		['author.name', { type: 'relational', root: 'author', scope: null, rest: 'name' }],
 		['comments', { type: 'relational', root: 'comments', scope: null, rest: null }],
 		['item:pages.title', { type: 'relational', root: 'item', scope: 'pages', rest: 'title' }],
 		['author.year(name)', { type: 'relational', root: 'author', scope: null, rest: 'year(name)' }],
-		['item:pages', { type: 'scope', root: 'item', scope: 'pages' }],
+		['item:pages', { type: 'relational', root: 'item', scope: 'pages', rest: null }],
+		['item:', { type: 'relational', root: 'item', scope: '', rest: null }],
+		['item:.title', { type: 'relational', root: 'item', scope: '', rest: 'title' }],
+		['item:pages:headings.title', { type: 'relational', root: 'item', scope: 'pages:headings', rest: 'title' }],
 	])('should classify %s as a relation', (fieldKey, expected) => {
 		expect(classifyField(ctx, 'articles', fieldKey, undefined)).toEqual(expected);
 	});
@@ -105,8 +120,8 @@ describe('classifyField', () => {
 		expect(classifyField(ctx, 'articles', 'writer', { writer: 'author' })).toEqual({
 			type: 'field',
 			fieldKey: 'writer',
+			name: 'author',
 			field: 'author',
-			fn: null,
 			resultKey: 'writer',
 		});
 	});

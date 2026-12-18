@@ -13,7 +13,7 @@ describe('buildAst', () => {
 			{ schema, rules: rulesFrom([{ collection: 'articles', fields: ['title', 'id'] }]) },
 		);
 
-		expect(root.columns.filter((column) => !column.injected).map((column) => column.fieldKey)).toEqual(['title', 'id']);
+		expect(root.outputPaths).toEqual([['title'], ['id']]);
 	});
 
 	test('should record what each row keeps, in output order', () => {
@@ -123,6 +123,72 @@ describe('buildAst', () => {
 		).toThrow(createCollectionForbiddenError('item:users', 'users'));
 	});
 
+	test.each(['author:users.name', 'author:users', 'comments:comments.text'])(
+		'should refuse a collection scope on a field that is not an a2o (%s)',
+		(field) => {
+			expect(() => buildAst({ collection: 'articles', query: { fields: [field] } }, { schema, rules: null })).toThrow(
+				new InvalidQueryError({ reason: 'A collection scope can only be used on a many-to-any field' }),
+			);
+		},
+	);
+
+	test.each([
+		{ field: 'item:', scope: '' },
+		{ field: 'item:.id', scope: '' },
+		{ field: 'item:pages:headings.id', scope: 'pages:headings' },
+	])('should refuse an a2o scope that names no single allowed collection as forbidden ($field)', ({ field, scope }) => {
+		expect(() => buildAst({ collection: 'articles', query: { fields: [field] } }, { schema, rules: null })).toThrow(
+			createCollectionForbiddenError(`item:${scope}`, scope),
+		);
+	});
+
+	test.each([
+		{ fields: ['data.a'], field: 'data' },
+		{ fields: ['title:pages'], field: 'title' },
+		{ fields: ['title', 'title.id'], field: 'title' },
+	])('should refuse a path on a field that is not relational ($fields)', ({ fields, field }) => {
+		expect(() => buildAst({ collection: 'articles', query: { fields } }, { schema, rules: null })).toThrow(
+			new InvalidQueryError({ reason: `Field "${field}" in collection "articles" is not a relational field` }),
+		);
+	});
+
+	test.each(['missing.id', 'missing:pages.id'])('should refuse a path whose field does not exist (%s)', (field) => {
+		expect(() => buildAst({ collection: 'articles', query: { fields: [field] } }, { schema, rules: null })).toThrow(
+			createFieldsForbiddenError('', 'articles', ['missing']),
+		);
+	});
+
+	test.each(['data.a', 'title:pages', 'author:users.name', 'item:.id', 'item:pages:headings.id'])(
+		'should refuse a malformed path on a field the user cannot query as forbidden (%s)',
+		(field) => {
+			const rules = rulesFrom([
+				{ collection: 'articles', fields: ['id'] },
+				{ collection: 'users' },
+				{ collection: 'pages' },
+			]);
+
+			expect(() => buildAst({ collection: 'articles', query: { fields: [field] } }, { schema, rules })).toThrow(
+				createFieldsForbiddenError('', 'articles', [field.split(/[.:]/)[0]!]),
+			);
+		},
+	);
+
+	test.each([
+		{ fields: ['item.id', 'item:pages.title'], pages: ['id', 'title'], headings: ['id'] },
+		{ fields: ['item:pages.title', 'item.id'], pages: ['title', 'id'], headings: ['id'] },
+		{ fields: ['item:pages', 'item.id'], pages: ['id'], headings: ['id'] },
+		{ fields: ['item:pages.title', 'item:headings.id'], pages: ['title'], headings: ['id'] },
+	])(
+		"should read an a2o's unscoped fields for every collection, after or before its scoped ones ($fields)",
+		(input) => {
+			const root = buildAst({ collection: 'articles', query: { fields: input.fields } }, { schema, rules: null });
+			const { nodes } = root.relations[0]!;
+
+			expect(nodes['pages']!.outputPaths).toEqual(input.pages.map((field) => [field]));
+			expect(nodes['headings']!.outputPaths).toEqual(input.headings.map((field) => [field]));
+		},
+	);
+
 	test('should leave out the a2o collections a scoped query does not name when they are inactive or unreadable', () => {
 		const rules = rulesFrom([{ collection: 'articles' }, { collection: 'pages' }]);
 		const root = buildAst({ collection: 'articles', query: { fields: ['item:pages.title'] } }, { schema, rules });
@@ -161,7 +227,7 @@ describe('buildAst', () => {
 		);
 
 		expect(root.relations.map((relation) => relation.fieldKey)).toContain('writer');
-		expect(root.columns.find((column) => column.fieldKey === 'headline')).toMatchObject({ injected: false });
+		expect(root.outputPaths).toContainEqual(['headline']);
 	});
 
 	test('should leave the input query unchanged', () => {
@@ -181,7 +247,7 @@ describe('buildAst', () => {
 		).toThrow(createFieldsForbiddenError('', 'articles', ['body']));
 	});
 
-	test('should build relations in the order of their first relational key', () => {
+	test('should build relations in the order of their first key', () => {
 		const rules = rulesFrom([
 			{ collection: 'articles' },
 			{ collection: 'comments', fields: ['id'] },
@@ -193,7 +259,7 @@ describe('buildAst', () => {
 				{ collection: 'articles', query: { fields: ['author', 'comments.text', 'author.name'] } },
 				{ schema, rules },
 			),
-		).toThrow(createFieldsForbiddenError('comments', 'comments', ['text']));
+		).toThrow(createFieldsForbiddenError('author', 'users', ['name']));
 	});
 
 	test('should not select a count whose argument nests parentheses', () => {
@@ -205,6 +271,18 @@ describe('buildAst', () => {
 		expect(root.columns.map((column) => column.fieldKey)).toEqual(['id']);
 	});
 
+	test('should refuse a function without an argument as a field that does not exist', () => {
+		expect(() => buildAst({ collection: 'articles', query: { fields: ['year()'] } }, { schema, rules: null })).toThrow(
+			createFieldsForbiddenError('', 'articles', ['year()']),
+		);
+	});
+
+	test('should refuse json() without an argument as invalid syntax, like a sort on it', () => {
+		expect(() => buildAst({ collection: 'articles', query: { fields: ['json()'] } }, { schema, rules: null })).toThrow(
+			new InvalidQueryError({ reason: 'Invalid json() syntax' }),
+		);
+	});
+
 	test('should require rules on the counted collection of a selected count', () => {
 		const rules = rulesFrom([{ collection: 'articles' }]);
 
@@ -213,7 +291,20 @@ describe('buildAst', () => {
 		).toThrow(createCollectionForbiddenError('comments', 'comments'));
 	});
 
-	test('should order columns and mark injected ones', () => {
+	test.each<{ name: string; query: Query }>([
+		{ name: 'a selected count', query: { fields: ['count(comments)'] } },
+		{ name: 'a filter on a count', query: { filter: { 'count(comments)': { _gt: 0 } } } },
+		{ name: 'a sort on a count', query: { sort: ['count(comments)'] } },
+	])('should refuse $name of an inactive collection, even with full access', ({ query }) => {
+		const comments = { ...schema.collections['comments']!, status: 'archived' };
+		const withInactive = { ...schema, collections: { ...schema.collections, comments } };
+
+		expect(() => buildAst({ collection: 'articles', query }, { schema: withInactive, rules: null })).toThrow(
+			CollectionInactiveError,
+		);
+	});
+
+	test('should order columns as requested, then the o2m foreign key and the primary key', () => {
 		const root = buildAst(
 			{ collection: 'articles', query: { fields: ['title', 'author.name', 'comments.text'] } },
 			{ schema, rules: null },
@@ -221,17 +312,8 @@ describe('buildAst', () => {
 
 		const comments = root.relations.find((child) => child.type === 'o2m')!.nodes['comments']!;
 
-		expect(root.columns.map((column) => [column.fieldKey, column.injected])).toEqual([
-			['title', false],
-			['author', true],
-			['id', true],
-		]);
-
-		expect(comments.columns.map((column) => [column.fieldKey, column.injected])).toEqual([
-			['text', false],
-			['article', true],
-			['id', true],
-		]);
+		expect(root.columns.map((column) => column.fieldKey)).toEqual(['title', 'author', 'id']);
+		expect(comments.columns.map((column) => column.fieldKey)).toEqual(['text', 'article', 'id']);
 	});
 
 	test('should select a field an a2o child also needs as requested, under its rules', () => {
@@ -246,10 +328,10 @@ describe('buildAst', () => {
 			{ schema, rules },
 		);
 
-		expect(root.columns.map(({ fieldKey, injected, guardedBy }) => [fieldKey, injected, guardedBy])).toEqual([
-			['item', true, []],
-			['collection', false, [0]],
-			['id', true, []],
+		expect(root.columns.map(({ fieldKey, guardedBy }) => [fieldKey, guardedBy])).toEqual([
+			['item', []],
+			['collection', [0]],
+			['id', []],
 		]);
 	});
 

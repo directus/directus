@@ -12,10 +12,7 @@ describe('buildFlagsNode', () => {
 	test('should take an o2m alias name as a plain column and inject the primary key', () => {
 		const node = build([{ collection: 'articles' }], ['comments']);
 
-		expect(node.columns.map(({ fieldKey, injected }) => [fieldKey, injected])).toEqual([
-			['comments', false],
-			['id', true],
-		]);
+		expect(node.columns.map(({ fieldKey }) => fieldKey)).toEqual(['comments', 'id']);
 	});
 
 	test('should refuse an inactive collection', () => {
