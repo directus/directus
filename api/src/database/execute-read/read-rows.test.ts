@@ -280,6 +280,24 @@ describe('executePlan', () => {
 		expect(await ids('articles', query(1), rows)).toEqual([1]);
 	});
 
+	test('should sort a group descending by the values its rules show', async () => {
+		const rows: Partial<Permission>[] = [
+			{ collection: 'articles', permissions: { status: { _eq: 'draft' } }, fields: ['status'] },
+			{ collection: 'articles', fields: ['id', 'rating'] },
+		];
+
+		const query: Query = { group: ['status', 'rating'], aggregate: { count: ['*'] }, sort: ['-status', 'rating'] };
+
+		expect(await read('articles', query, rows)).toEqual([
+			{ count: 1, status: 'draft', rating: 3 },
+			{ count: 1, status: 'draft', rating: 4 },
+			{ count: 2, status: null, rating: null },
+			{ count: 1, status: null, rating: 1 },
+			{ count: 1, status: null, rating: 2 },
+			{ count: 2, status: null, rating: 5 },
+		]);
+	});
+
 	test('should AND a deep filter on the link column with the parent keys', async () => {
 		const rows: Partial<Permission>[] = [
 			{ collection: 'articles' },
@@ -816,6 +834,13 @@ describe('executePlan', () => {
 			]);
 		});
 
+		test("should give an o2m's groups per parent", async () => {
+			expect(await comments({ _group: ['text'] }, { id: { _in: [1, 2] } }, ['id', 'comments.text'])).toEqual([
+				{ id: 1, comments: [{ text: 'a' }, { text: 'b' }, { text: 'c' }, { text: null }] },
+				{ id: 2, comments: [{ text: 'x' }, { text: null }] },
+			]);
+		});
+
 		test('should page a self-referencing o2m', async () => {
 			const query = { fields: ['id', 'children.name'], deep: { children: { _limit: 1, _sort: ['-name'] } } };
 
@@ -1012,6 +1037,40 @@ describe('executePlan', () => {
 			expect(await read('articles', query, null)).toEqual([
 				{ status: 'draft', sum: { rating: 7 }, avg: { rating: 3.5 } },
 				{ status: 'published', sum: { rating: 8 }, avg: { rating: 8 / 3 } },
+			]);
+		});
+
+		test('should aggregate a function under the field as written', async () => {
+			const aggregate = { min: ['year(published_on)'], max: ['year(published_on)', 'published_on'] };
+
+			expect(await read('articles', { aggregate, filter: { id: { _in: [1, 2] } } }, null)).toEqual([
+				{ min: { 'year(published_on)': 2023 }, max: { 'year(published_on)': 2024, published_on: '2024-01-15' } },
+			]);
+
+			expect(await read('articles', { aggregate: { countDistinct: ['year(published_on)'] } }, null)).toEqual([
+				{ countDistinct: { 'year(published_on)': 2 } },
+			]);
+		});
+
+		test('should sort groups by an aggregated function', async () => {
+			const query = {
+				group: ['status'],
+				aggregate: { max: ['month(published_on)'] },
+				sort: ['-max.month(published_on)', 'status'],
+			};
+
+			expect(await read('articles', query, null)).toEqual([
+				{ status: 'draft', max: { 'month(published_on)': 6 } },
+				{ status: 'published', max: { 'month(published_on)': 1 } },
+				{ status: 'archived', max: { 'month(published_on)': null } },
+			]);
+		});
+
+		test('should group on a function', async () => {
+			expect(await read('articles', { group: ['json(data, a.b)'], aggregate: { count: ['*'] } }, null)).toEqual([
+				{ data_a_b_json: null, count: 6 },
+				{ data_a_b_json: 1, count: 1 },
+				{ data_a_b_json: 2, count: 1 },
 			]);
 		});
 

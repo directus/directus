@@ -1,6 +1,7 @@
 import type { Query } from '@directus/types';
 import { splitFieldPath } from '../../../utils/split-field-path.js';
 import type { ASTNode, ResolvedColumn, ResolvedRelation } from '../../build-ast/lib/build-node.js';
+import { findGroupIndex } from '../../build-ast/lib/resolve-query.js';
 import type { ResolvedSort } from '../../build-ast/lib/resolve-sort.js';
 import { generateQueryAlias } from './generate-alias.js';
 import {
@@ -61,8 +62,11 @@ export interface ReadPagination {
 export type ReadSelect =
 	/** A column, sort column, CASE WHEN or relation access flag */
 	| { kind: 'expr'; expr: ReadExpr; as: string }
-	/** A list column uses Knex's list form, `count(distinct(<column>))`, as `filterCount` writes it */
-	| { kind: 'aggregate'; method: string; column: ReadRef | [ReadRef] | '*'; as: string | null }
+	/**
+	 * A list column uses Knex's list form, `count(distinct(<column>))`, as `filterCount` writes it; an expression is a
+	 * field's function (e.g. `max(year(published_on))`)
+	 */
+	| { kind: 'aggregate'; method: string; column: ReadRef | [ReadRef] | ReadExpr | '*'; as: string | null }
 	| { kind: 'rowNumber'; as: string; partition: ReadRef; order: ReadOrder[] }
 	/** Inner query: `COUNT(CASE WHEN …) AS <prefix>_<alias>` */
 	| { kind: 'countWhen'; expr: ReadExpr; as: string }
@@ -202,13 +206,14 @@ function planAggregateStatement(
 ): ReadStatement {
 	const { source } = scope;
 	const { query } = node;
+	// First, so the aggregates see the joins the columns claim
+	const columns = planColumns(scope, node, false);
 	const aggregates = planAggregates(node, source, scope.joins.length > 0, scope.toMany > 0);
 
 	const hasCaseWhen =
 		node.columns.some(({ guardedBy }) => guardedBy.length > 0) ||
 		node.relations.some(({ type, guardedBy }) => type === 'o2m' && guardedBy.length > 0);
 
-	let order: ReadOrder[] = sorts.map(({ expr, order }) => ({ expr, order, as: null }));
 	let group: ReadGroup | null = null;
 
 	if (query.group) {
@@ -217,23 +222,25 @@ function planAggregateStatement(
 			if (!hasCaseWhen) return expr;
 
 			const index = node.columns.findIndex(({ fieldKey }) => fieldKey === path.parts.join('.'));
-			const when = planWhen(scope, node.cases, node.columns[index]!.guardedBy);
+			const { guardedBy } = node.columns[index]!;
+
+			const selected: ReadExpr =
+				guardedBy.length > 0 ? { kind: 'when', expr, where: planWhen(scope, node.cases, guardedBy) } : expr;
 
 			// Group by select position (after the aggregates) where the dialect allows it
-			return { kind: 'position', position: index + 1 + aggregates.length, expr: { kind: 'when', expr, where: when } };
+			return { kind: 'position', position: index + 1 + aggregates.length, expr: selected };
 		});
 
 		group = { by, sortFields: null };
-
-		const sort = query.sort?.length === 1 ? query.sort[0]! : null;
-
-		// The sort the group adds, using the group's own expression
-		if (hasCaseWhen && sort?.order === 'asc' && sort.raw === query.group[0]!.parts.join('.')) {
-			order = [{ expr: by[0]!, order: 'asc', as: null }];
-		}
 	}
 
-	const columns = planColumns(scope, node, false);
+	// A grouped query sorts by a group field or an aggregate; a group field orders by the group's own expression
+	const order: ReadOrder[] = sorts.map(({ expr, order }, index) => {
+		const path = query.sort![index]!.path;
+		const position = path && query.group ? findGroupIndex(query.group, path) : -1;
+
+		return { expr: position === -1 ? expr : group!.by[position]!, order, as: null };
+	});
 
 	if (query.search) where.push(planSearch(scope, query.search));
 
@@ -290,8 +297,12 @@ function planAggregates(node: ASTNode, source: ReadSource, hasJoins: boolean, de
 	let countAll = false;
 
 	for (const { fn, path } of node.query.aggregates ?? []) {
-		const field = path?.field.field ?? '*';
-		const column: ReadRef | '*' = path ? { table: source.alias, column: field } : '*';
+		// As written, so a function's result keeps its own name (e.g. `max->year(published_on)`)
+		const field = path?.parts.join('.') ?? '*';
+
+		let column: ReadRef | ReadExpr | '*' = '*';
+		if (path?.fn) column = planExpr(source.alias, source.collection, path);
+		else if (path) column = { table: source.alias, column: path.field.field };
 
 		if (fn === 'countAll') {
 			if (countAll) continue;

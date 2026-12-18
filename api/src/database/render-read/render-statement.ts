@@ -196,6 +196,18 @@ function renderSelects(builder: Knex.QueryBuilder, selects: ReadSelect[], contex
 					break;
 				}
 
+				// Knex drops the alias of an aggregate over a raw expression
+				if (select.column !== '*' && 'kind' in select.column) {
+					const [name, distinct] = method.endsWith('Distinct')
+						? [method.slice(0, -'Distinct'.length), 'distinct ']
+						: [method, ''];
+
+					const expr = renderExpr(select.column, false, context);
+
+					builder.select(knex.raw(`${name}(${distinct}?) as ??`, [expr, select.as]));
+					break;
+				}
+
 				const column = select.column === '*' ? '*' : `${select.column.table}.${select.column.column}`;
 
 				if (select.as) builder[method](column, { as: select.as });

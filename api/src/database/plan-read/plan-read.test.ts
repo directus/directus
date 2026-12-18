@@ -557,6 +557,31 @@ describe('planRead', () => {
 		});
 	});
 
+	test('should aggregate a function under the field as written', () => {
+		const { root } = plan('articles', { aggregate: { max: ['year(published_on)', 'published_on'] } });
+
+		expect(root.statement.select).toEqual([
+			{
+				kind: 'aggregate',
+				method: 'max',
+				column: {
+					kind: 'column',
+					table: 'articles',
+					collection: 'articles',
+					field: schema.collections['articles']!.fields['published_on'],
+					fn: { kind: 'column', name: 'year' },
+				},
+				as: 'max->year(published_on)',
+			},
+			{
+				kind: 'aggregate',
+				method: 'max',
+				column: { table: 'articles', column: 'published_on' },
+				as: 'max->published_on',
+			},
+		]);
+	});
+
 	test('should order by an aggregate name', () => {
 		const { root } = plan('articles', { group: ['status'], aggregate: { sum: ['rating'] }, sort: ['-sum.rating'] });
 
