@@ -1,7 +1,7 @@
-import type { Filter } from '@directus/types';
+import type { Filter, Permission } from '@directus/types';
 import createKnex from 'knex';
 import { describe, expect, test } from 'vitest';
-import { schema } from '../../test-utils/build-ast.js';
+import { rulesFrom, schema } from '../../test-utils/build-ast.js';
 import { buildAst } from '../build-ast/build-ast.js';
 import { planRead } from '../plan-read/plan-read.js';
 import { renderStatement } from './render-statement.js';
@@ -41,6 +41,43 @@ describe('renderStatement', () => {
 
 			expect(render('pages', filter)).toMatch(
 				/CAST\(`pages`\.`id` AS CHAR\(255\)\) in \(select CAST\(`\w+`\.`item` AS CHAR\(255\)\) AS `item` from/,
+			);
+		});
+	});
+
+	describe('_some and _none after an m2o', () => {
+		const filter = (operator: string) => ({
+			author: { '$FOLLOW(articles, author)': { [operator]: { title: { _eq: 'a' } } } },
+		});
+
+		const render = (query: Record<string, unknown>, rows: Partial<Permission>[] | null = null) => {
+			const ast = buildAst(
+				{ collection: 'articles', query: { fields: ['id'], ...query } },
+				{
+					schema,
+					rules: rows ? rulesFrom(rows) : null,
+				},
+			);
+
+			return renderStatement(planRead(ast).root.statement, { keys: [], pagination: null }, { knex, schema }).toSQL()
+				.sql;
+		};
+
+		test('should match the key of the joined m2o against the related keys', () => {
+			expect(render({ filter: filter('_some') })).toMatch(
+				/left join `users` as `(\w+)` on `articles`\.`author` = `\1`\.`id` where `\1`\.`id` in \(select `\w+`\.`author` from `articles`/,
+			);
+		});
+
+		test('should read the key as NULL where the m2o field is not readable', () => {
+			const rows = [
+				{ collection: 'articles', fields: ['id', 'title'] },
+				{ collection: 'articles', permissions: { status: { _eq: 'published' } }, fields: ['*'] },
+				{ collection: 'users', fields: ['*'] },
+			];
+
+			expect(render({ filter: filter('_none') }, rows)).toMatch(
+				/\(CASE WHEN \(`articles`\.`status` = \?\) THEN `\w+`\.`id` END\) not in \(select/,
 			);
 		});
 	});

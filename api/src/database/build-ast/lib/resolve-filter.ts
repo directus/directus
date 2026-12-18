@@ -69,6 +69,11 @@ export type ResolvedFilterEntry =
 			 * `_none` is this inside a `not`
 			 */
 			kind: 'relational';
+			/**
+			 * The m2o and a2o hops that lead to the field holding the related rows (e.g. `author` in
+			 * `{ author: { articles: { _some: … } } }`). Empty when the field is on the filtered collection
+			 */
+			prefix: Pick<ResolvedPath, 'parts' | 'hops'>;
 			/** The hop (e.g. join) to the related rows */
 			hop: ResolvedHop;
 			/** The filter on the related rows */
@@ -78,7 +83,12 @@ export type ResolvedFilterEntry =
 			 */
 			cases: ResolvedCase[];
 			/**
-			 * The cases that grant the relational field on the filtered collection, any one being enough. `[]` when every row
+			 * One per table of the prefix whose link field only some of its rows can read. `[]` for a system filter and under
+			 * full access
+			 */
+			guards: ResolvedGuard[];
+			/**
+			 * The cases that grant the relational field on the table holding it, any one being enough. `[]` when every row
 			 * can read it, for a system filter and under full access
 			 */
 			guard: ResolvedCase[];
@@ -183,27 +193,38 @@ function resolveRelationalEntry(
 	nodePath: string,
 ): ResolvedFilterEntry {
 	const placementError = new InvalidQueryError({
-		reason: `"${operator}" can only be used with top level relational alias field`,
+		reason: `"${operator}" can only be used on an o2m or o2a field, reached through m2o and a2o fields`,
 	});
 
-	if (path.length > 1) throw placementError;
-
 	const resolvedPath = resolvePath(ctx, collection, path, mode, nodePath, 'related');
-	const hop = resolvedPath.hops[0];
+	const hop = resolvedPath.hops.at(-1);
+	const prefixHops = resolvedPath.hops.slice(0, -1);
 
 	if (!hop || (hop.type !== 'o2m' && hop.type !== 'o2a')) throw placementError;
+	if (prefixHops.some(({ type }) => type !== 'm2o' && type !== 'a2o')) throw placementError;
 
-	const hopNodePath = [nodePath, path[0]].filter(Boolean).join('.');
+	const hopNodePath = [nodePath, ...path].filter(Boolean).join('.');
 	const filter = resolveFilter(ctx, hop.to, (subFilter ?? {}) as Filter, mode, hopNodePath);
-	const isFollow = mode === 'user' && isImplicitRelation(path[0]!);
+	const isFollow = mode === 'user' && isImplicitRelation(path.at(-1)!);
 	const cases = ctx.rules ? getHopCases(ctx, hop, isFollow ? hopNodePath : undefined) : [];
 
 	// An empty sub-filter adds no SQL, so its cases don't need to resolve
 	if (!isObject(subFilter) || Object.keys(subFilter).length > 0) assertCasesResolve(hop.to, cases);
 
-	// The path's only guardable field is the relational field, on the filtered collection
-	const guard = mode === 'user' && ctx.rules ? (resolveGuards(ctx, collection, resolvedPath)[0]?.cases ?? []) : [];
-	const entry: ResolvedFilterEntry = { kind: 'relational', hop, filter, cases, guard };
+	// The relational field sits on the table the last hop leaves; the prefix's link fields on the tables before it
+	const allGuards = mode === 'user' && ctx.rules ? resolveGuards(ctx, collection, resolvedPath) : [];
+	const guard = allGuards.find(({ table }) => table === prefixHops.length)?.cases ?? [];
+	const guards = allGuards.filter(({ table }) => table < prefixHops.length);
+
+	const entry: ResolvedFilterEntry = {
+		kind: 'relational',
+		prefix: { parts: resolvedPath.parts.slice(0, -1), hops: prefixHops },
+		hop,
+		filter,
+		cases,
+		guards,
+		guard,
+	};
 
 	return operator === '_none' ? { kind: 'not', filter: entry } : entry;
 }

@@ -17,10 +17,48 @@ describe('resolveFilter', () => {
 		).toThrow(InvalidQueryError);
 	});
 
-	test('should refuse _some below the top level', () => {
-		expect(() =>
-			resolveFilter(admin, 'articles', { author: { comments: { _some: { id: { _eq: 1 } } } } }, 'user', ''),
-		).toThrow(new InvalidQueryError({ reason: '"_some" can only be used with top level relational alias field' }));
+	const placementError = (operator: string) =>
+		new InvalidQueryError({
+			reason: `"${operator}" can only be used on an o2m or o2a field, reached through m2o and a2o fields`,
+		});
+
+	test('should resolve _some after an m2o, keeping the m2o as its prefix', () => {
+		const filter = { author: { '$FOLLOW(articles, author)': { _some: { title: { _eq: 'a' } } } } };
+
+		expect(resolveFilter(admin, 'articles', filter, 'user', '')).toEqual([
+			expect.objectContaining({
+				kind: 'relational',
+				prefix: { parts: ['author'], hops: [expect.objectContaining({ type: 'm2o', to: 'users' })] },
+				hop: expect.objectContaining({ type: 'o2m', from: 'users', to: 'articles' }),
+			}),
+		]);
+	});
+
+	test('should resolve _none after a scoped a2o', () => {
+		const filter = { 'item:pages': { '$FOLLOW(articles, item, collection)': { _none: { title: { _eq: 'a' } } } } };
+
+		expect(resolveFilter(admin, 'articles', filter, 'user', '')).toEqual([
+			{
+				kind: 'not',
+				filter: expect.objectContaining({
+					kind: 'relational',
+					prefix: { parts: ['item:pages'], hops: [expect.objectContaining({ type: 'a2o', to: 'pages' })] },
+					hop: expect.objectContaining({ type: 'o2a', from: 'pages', to: 'articles' }),
+				}),
+			},
+		]);
+	});
+
+	test('should refuse _some on an m2o', () => {
+		expect(() => resolveFilter(admin, 'articles', { author: { _some: { id: { _eq: 1 } } } }, 'user', '')).toThrow(
+			placementError('_some'),
+		);
+	});
+
+	test('should refuse _none after an o2m', () => {
+		const filter = { comments: { article: { comments: { _none: { id: { _eq: 1 } } } } } };
+
+		expect(() => resolveFilter(admin, 'articles', filter, 'user', '')).toThrow(placementError('_none'));
 	});
 
 	const relationalFilters = ['comments', '$FOLLOW(comments, article)'].flatMap((key) =>

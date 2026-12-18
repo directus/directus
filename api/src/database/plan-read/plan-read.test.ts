@@ -178,8 +178,7 @@ describe('planRead', () => {
 		expect(entry).toMatchObject({
 			kind: 'relational',
 			operator: '_some',
-			key: { table: 'articles', column: 'id' },
-			cast: false,
+			key: { kind: 'ref', ref: { table: 'articles', column: 'id' } },
 		});
 
 		expect(entry.statement.source.collection).toBe('comments');
@@ -226,6 +225,41 @@ describe('planRead', () => {
 		expect(plan('articles', { fields: ['id'], filter: { comments: { _some: {} } } }).root.statement.where).toEqual([]);
 	});
 
+	test('should join the m2o before a _some and match the joined key', () => {
+		const { root } = plan('articles', {
+			fields: ['id'],
+			filter: { author: { '$FOLLOW(articles, author)': { _some: { title: { _eq: 'a' } } } } },
+		});
+
+		const users = root.statement.joins[0]!.source;
+
+		expect(users.collection).toBe('users');
+
+		expect(root.statement.where[0]).toMatchObject({
+			kind: 'relational',
+			operator: '_some',
+			key: { kind: 'ref', ref: { table: users.alias, column: 'id' } },
+			statement: { source: { collection: 'articles' } },
+		});
+	});
+
+	test('should name the subquery of a _some by the table it hangs from', () => {
+		const children = { _some: { name: { _eq: 'a' } } };
+
+		const { root } = plan('categories', {
+			fields: ['id'],
+			filter: { _and: [{ children }, { parent: { children } }] },
+		});
+
+		const [{ filters }] = root.statement.where as [Extract<ReadWhereEntry, { kind: 'logical' }>];
+
+		const aliases = filters.map(
+			(where) => (where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>).statement.source.alias,
+		);
+
+		expect(new Set(aliases).size).toBe(2);
+	});
+
 	test('should cast the key of an o2a _some', () => {
 		const { root } = plan('pages', {
 			fields: ['id'],
@@ -235,8 +269,7 @@ describe('planRead', () => {
 		expect(root.statement.where[0]).toMatchObject({
 			kind: 'relational',
 			operator: '_some',
-			key: { table: 'pages', column: 'id' },
-			cast: true,
+			key: { kind: 'castKey', ref: { table: 'pages', column: 'id' } },
 			statement: { select: [{ kind: 'expr', expr: { kind: 'ref' }, as: 'item' }] },
 		});
 	});
@@ -280,7 +313,7 @@ describe('planRead', () => {
 
 			const entry = root.statement.where[0] as Extract<ReadWhereEntry, { kind: 'relational' }>;
 
-			expect(entry.cast).toBe(true);
+			expect(entry.key).toEqual({ kind: 'castKey', ref: { table: 'pages', column: 'id' } });
 
 			expect(entry.statement.select).toEqual([
 				{
@@ -409,8 +442,7 @@ describe('planRead', () => {
 						{
 							kind: 'relational',
 							operator: '_some',
-							key: { table: users, column: 'id' },
-							cast: false,
+							key: { kind: 'ref', ref: { table: users, column: 'id' } },
 							statement: expect.objectContaining({
 								source: { collection: 'users', alias: expect.any(String) },
 								where: [

@@ -201,8 +201,11 @@ type ResolvedFilterEntry =
 
 ## Phase 3: Paths (`resolvePath`)
 
-1. Allow `_some`/`_none` after a prefix of m2o, a2o (scoped) or `$FOLLOW` hops. The relational entry gets the full
-   `ResolvedPath`; drop the `path.length > 1` check. Keep the error when the last hop isn't o2m or o2a.
+1. ✅ Allow `_some`/`_none` after a prefix of m2o and a2o (scoped) hops. The relational entry has a `prefix` (its m2o
+   and a2o hops) with `guards` for their link fields; the plan joins the prefix like a condition's path and matches the
+   last joined table's key, wrapped in `CASE WHEN` where a link field is guarded. The subquery's alias is seeded with
+   the table it hangs from, so the same relation reached from two tables gets two subqueries. Until Phase 4, `_none`
+   doesn't match an item whose m2o is empty or unreadable (`NULL NOT IN (…)`).
 2. For `usage: 'filter'`, refuse o2m/o2a hops inside a conditional path. Once normalization has run, reaching one is an
    internal error.
 3. Refuse a function on any part that isn't the last (`count(tags).tag`), with a test.
@@ -271,7 +274,7 @@ Permission validation rules go through `generateJoi`, so align these, or documen
 1. ✅ Phase 0 decision and Phase 0b stage split.
 2. ✅ Phase 1: write and test `normalizeFilter` (`normalize-filter.ts`), not wired in yet. No behavior change.
 3. ✅ Phase 2: the new `ResolvedFilter` shape with `mapOperator`. No behavior change; independent of step 2.
-4. Phase 3 step 1: relational entries with a prefix path (`_some` after m2o, a2o or `$FOLLOW`).
+4. ✅ Phase 3 step 1: relational entries with a prefix path (`_some` after m2o, a2o or `$FOLLOW`).
 5. Wire `normalizeFilter` into `resolveFilter` and remove the logical operator movement from the build-ast input
    (`sanitizeFilter`, and permission rules in `process-permissions`; validation rules keep it for `generateJoi`). This
    finishes Phase 0 and is the first behavior change: Implicit Some grouping, and no operators moved out past o2m

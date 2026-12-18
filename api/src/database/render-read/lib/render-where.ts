@@ -240,18 +240,16 @@ function renderRelatedKeys(
 	logical: 'and' | 'or',
 	context: RenderContext,
 ): void {
-	const key = entry.cast
-		? context.knex.raw(context.helpers.schema.castA2oPrimaryKey(), [ref(entry.key)])
-		: ref(entry.key);
+	const key = renderExpr(entry.key, false, context);
 
 	const relatedKeys = (subquery: Knex.QueryBuilder) => {
 		renderInto(subquery, entry.statement, null, context);
 	};
 
 	if (entry.operator === '_some') {
-		builder[logical].whereIn(key as string, relatedKeys);
+		builder[logical].whereIn(key as unknown as string, relatedKeys);
 	} else {
-		builder[logical].whereNotIn(key as string, relatedKeys);
+		builder[logical].whereNotIn(key as unknown as string, relatedKeys);
 	}
 }
 
