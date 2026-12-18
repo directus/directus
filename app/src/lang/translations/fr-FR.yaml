@@ -63,9 +63,9 @@ skip: Ignorer
 continue: Continuer
 first_name: Prénom
 last_name: Nom
-admin_email: Courriel de l'administrateur
-owner_email: Adresse courriel du propriétaire
-email_address: Adresse courriel
+admin_email: E-mail de l'administrateur
+owner_email: E-mail du propriétaire
+email_address: Adresse mail
 identifier: Identifiant
 avatar: Avatar
 application: Application
@@ -587,7 +587,10 @@ translations_already_enabled: Traductions activées
 add_fields: Ajouter des champs
 show_advanced_options: Afficher les détails de la relation
 hide_advanced_options: Masquer les détails de la relation
+translations_field_name_required: Tous les noms de champs de traduction sont requis.
+translations_duplicate_field_names: Les noms des champs de traduction doivent être uniques.
 translation_configuration: Configuration de la traduction
+translations_fields_up_to_date: Tous les champs éligibles sont déjà présents dans la collection de traductions.
 translations_preview_collections: Collections
 translations_preview_fields: Champs
 translations_preview_relations: Relations
@@ -1432,7 +1435,7 @@ licensing:
   resolve_submit: Désactiver les éléments sélectionnés
   resolve_show_n_more: 'Afficher {count} de plus'
   resolve_section_flows: Flux
-  resolve_sso_admin_email: Adresse courriel
+  resolve_sso_admin_email: Adresse mail
   resolve_sso_admin_password: Mot de passe
   key: Clé de licence
   entitlements:
@@ -1488,7 +1491,17 @@ cancel: Annuler
 license:
   seats_limit:
     title: L'utilisateur sera créé mais placé dans un état inactif.
+  collections_limit:
+    title: Limite de collecte atteinte
+  max_capacity:
+    label: capacité maximale
+  manage_plan: Gérer le forfait
+  collections_remaining: '{n} collection restante | {n} collections restantes'
+  flows_limit:
+    title: Limite de flux atteinte
+  flows_remaining: '{n} flux restant | {n} flux restants'
   contact_sales: Contacter les ventes
+  locked_status_notice: 'Votre instance Directus est verrouillée. Gérez la licence ou {contactSupport} pour résoudre.'
 no_upscale: Ne pas agrandir les images
 no_extensions: Aucune extension
 no_extensions_copy: Aucune extension n'a encore été installée.
@@ -1867,6 +1880,8 @@ show_more: Afficher plus
 show_less: Afficher moins
 retry: Réessayer
 ai:
+  flow_operations:
+    model: Modèle
   input: Texte simple
   unknown: Inconnu
   items: Éléments
@@ -1966,6 +1981,7 @@ colors:
 junction_collection: Collection de jointure
 latency: Latence
 login: Se connecter
+logout: Se déconnecter
 my_activity: Mon activité
 not_authenticated: Non authentifié
 authenticated: Authentifié
@@ -2069,6 +2085,7 @@ interfaces:
     link: Liens
     button: Boutons
     error: Impossible d’effectuer cette action
+    action_type: Type d'action
   select-multiple-checkbox:
     checkboxes: Cases à cocher (choix multiples)
     description: Choisissez entre plusieurs options via les cases à cocher
@@ -2144,6 +2161,9 @@ interfaces:
   file:
     file: Fichier
     description: Sélectionner ou Transférer un fichier
+    allowed_mime_types: Types MIME autorisés
+    mime_types_placeholder: Sélectionner ou ajouter les types MIME autorisés...
+    mime_types_note: Notez que le paramètre global FILES_MIME_TYPE_ALLOW_LIST défini dans votre env prendra la priorité sur la sélection ci-dessus.
   files:
     files: Fichiers
     description: Sélectionner ou Transférer plusieurs fichiers
@@ -2253,6 +2273,7 @@ interfaces:
     incompatible_data: Les données actuelles ne sont pas compatibles avec l'interface répéteur et seront remplacées lors de l'ajout d'éléments dans le répéteur
     interface_group: Options d'interface
     display_group: Options d'affichage
+    edit_mode: Mode édition
     edit_mode_drawer: Tiroir
     edit_mode_inline: En ligne
   slider:
@@ -2303,8 +2324,9 @@ interfaces:
     label_placeholder: Entrer un libellé...
     label_default: Activé
     control: Contrôle
-    control_note: Afficher le champ comme une case à cocher ou une switch
+    control_note: Afficher le champ comme une case à cocher ou un interrupteur
     checkbox: Case à cocher
+    switch: Interrupteur
   translations:
     display_template: Modèle d'affichage
     no_collection: Aucune collection
@@ -2315,6 +2337,16 @@ interfaces:
     default_language: Langue par défaut
     language_field: Champ d'indicateur de langue
     language_direction_field: Champ de direction de la langue
+    ai_translate: Traduire avec l'IA
+    ai_translate_short: Traduire
+    ai_translate_tooltip: Traduire automatiquement votre contenu avec l'IA
+    model: Modèle
+    no_source_content: Les champs source sélectionnés n'ont pas de contenu à traduire.
+    no_additional_languages: Aucune langue supplémentaire configurée.
+    empty: (vide)
+    field_empty_tooltip: Ce champ n'a pas de contenu source à traduire
+    ai_translating: Traduction en cours...
+    ai_translating_progress: 'Traduction {done} de {total} langages...'
   list-o2m-tree-view:
     description: Arborescence pour les éléments récursifs imbriqués de type "one-to-many"
     recursive_only: La vue en arborescence ne fonctionne que pour les relations récursives.
@@ -2335,6 +2367,10 @@ interfaces:
     folder_note: Dossier pour les fichiers téléchargés. Cela n'affecte pas les fichiers existants.
     imageToken: Jeton d'accès statique
     imageToken_label: Le jeton d’accès statique est ajouté à l’URL des ressources
+    media_preview_iframe_title: Aperçu du média
+    preserve: Préserver
+    do_not_wrap: Ne pas envelopper
+    auto_height: Hauteur automatique
   input-block-editor:
     input-block-editor: Éditeur de blocs
     description: Éditeur de style avancé, produit des données propres en JSON à l'aide de Editor.js
@@ -2391,9 +2427,14 @@ interfaces:
   input-password:
     input-password: Saisissez le mot de passe
     description: Saisie de mot de passe avec affichage masqué/visible
+  flow-select:
+    flow-select: Sélection de flux
   header:
     header: En-tête
     links: Liens
+    action_type: Type d'action
+    help:
+      title: Aide
 displays:
   translations:
     translations: Traductions
@@ -2697,6 +2738,7 @@ triggers:
     collection_and_item: Pages des collections et des éléments
     collection_only: Page de la Collection Uniquement
     item_only: Page de l'élément uniquement
+    hidden: Aucun (masqué)
     collection_page: Page de la collection
     require_selection: Sélection obligatoire
 a_flow_uuid: Choisir un flux à exécuter...
@@ -2713,6 +2755,8 @@ operations:
     type_text: Texte
     view_fields: Champs
     view_json: JSON
+    starting_points:
+      translate: Traduire
   condition:
     name: Condition
   exec:
