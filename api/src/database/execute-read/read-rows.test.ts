@@ -1,8 +1,8 @@
-import type { Item, Permission } from '@directus/types';
+import type { DeepQuery, Filter, Item, Permission, Query } from '@directus/types';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createDefaultAccountability } from '../../permissions/utils/create-default-accountability.js';
-import { corpus, rulesFrom, schema } from '../../test-utils/build-ast.js';
+import { rulesFrom, schema } from '../../test-utils/build-ast.js';
 import { createReadDatabase } from '../../test-utils/read-database.js';
 import { buildAst } from '../build-ast/build-ast.js';
 import { planRead } from '../plan-read/plan-read.js';
@@ -14,14 +14,13 @@ const seed: Record<string, Item[]> = {
 		{ id: 2, name: 'bob', password: null },
 		{ id: 3, name: null, password: 'hidden' },
 	],
-	// Authors that are shared, missing (99) and null; items in every collection, missing, null and non-canonical ('01')
 	articles: [
 		{
 			id: 1,
 			title: 'alpha',
 			status: 'published',
 			rating: 5,
-			published_on: '2024-01-15',
+			published_on: new Date(2024, 0, 15).getTime(),
 			body: 'a body',
 			data: '{"a":{"b":1}}',
 			uid: '5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b',
@@ -34,7 +33,7 @@ const seed: Record<string, Item[]> = {
 			title: 'beta',
 			status: 'draft',
 			rating: 3,
-			published_on: '2023-06-01',
+			published_on: new Date(2023, 5, 1).getTime(),
 			data: '{"a":{"b":2}}',
 			author: 1,
 			item: '1',
@@ -47,7 +46,6 @@ const seed: Record<string, Item[]> = {
 		{ id: 7, title: 'epsilon', status: 'archived', rating: 5, author: 2, item: '01', collection: 'pages' },
 		{ id: 8, title: 'zeta', status: 'published', rating: null, author: 1, item: '2', collection: 'headings' },
 	],
-	// 0 to 5 per article, with ties and nulls on text; one without an article, one on a missing article
 	comments: [
 		{ id: 1, text: 'b', article: 1, data: '{"a":1}' },
 		{ id: 2, text: 'a', article: 1 },
@@ -115,7 +113,6 @@ const seed: Record<string, Item[]> = {
 
 const itemRule = { status: { _eq: 'published' } };
 
-// `title` and `comments` only where the item rule matches
 const fieldRules: Partial<Permission>[] = [
 	{ collection: 'articles', permissions: itemRule, fields: ['title', 'comments'] },
 	{ collection: 'articles', permissions: {}, fields: ['id', 'author'] },
@@ -123,207 +120,18 @@ const fieldRules: Partial<Permission>[] = [
 	{ collection: 'users' },
 ];
 
-type Case = (typeof corpus)[number] & { stripNonRequested?: boolean };
-
-const cases: Case[] = [
-	...corpus,
-	...corpus
-		.filter(({ name }) => name.startsWith('field split on'))
-		.map((entry) => ({ ...entry, name: `${entry.name}, without stripping`, stripNonRequested: false })),
-	{
-		name: 'alias only',
-		collection: 'articles',
-		query: { fields: ['headline'], alias: { headline: 'title' } },
-		rows: null,
-	},
-	{
-		name: 'aliases with fields',
-		collection: 'articles',
-		query: { fields: ['headline', 'id'], alias: { headline: 'title' } },
-		rows: null,
-	},
-	{
-		name: 'alias that looks like a function, of a json field',
-		collection: 'articles',
-		query: { fields: ['id', 'f(x)'], alias: { 'f(x)': 'json(data, a.b)' } },
-		rows: null,
-	},
-	{
-		name: 'without stripping',
-		collection: 'articles',
-		query: { fields: ['title', 'author.name', 'comments.text', 'item:pages.title', 'tags.tags_id.name'] },
-		rows: null,
-		stripNonRequested: false,
-	},
-	// The aliased m2o lands after the o2m flag, which the o2m list replaces at the end of the row
-	{
-		name: 'without stripping, o2m access flags',
-		collection: 'articles',
-		query: { fields: ['id', 'title', 'a2.name', 'comments.text'], alias: { a2: 'author' } },
-		rows: fieldRules,
-		stripNonRequested: false,
-	},
-	{ name: 'o2m access flags', collection: 'articles', query: { fields: ['comments.text', 'id'] }, rows: fieldRules },
-	{ name: 'o2m with no subfields', collection: 'articles', query: { fields: ['id', 'comments'] }, rows: null },
-	{ name: 'scoped a2o with no subfields', collection: 'articles', query: { fields: ['item:pages'] }, rows: null },
-	{
-		name: 'self o2m',
-		collection: 'categories',
-		query: { fields: ['children.name'] },
-		rows: null,
-	},
-	{
-		name: 'self o2m with its m2o',
-		collection: 'categories',
-		query: { fields: ['id', 'name', 'parent.name', 'children.name', 'children.children.id'] },
-		rows: null,
-	},
-	{
-		name: 'nested m2o under an o2m',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.article.title'] },
-		rows: null,
-	},
-	// No a2o target in the test schema has an m2o, so this uses an a2o under a nested m2o instead
-	{
-		name: 'a2o under a nested m2o',
-		collection: 'comments',
-		query: { fields: ['text', 'article.title', 'article.item:pages.title', 'article.item:headings.id'] },
-		rows: null,
-	},
-	{ name: 'every a2o collection', collection: 'comments', query: { fields: ['id', 'article.item.*'] }, rows: null },
-	{
-		name: 'a2o with no readable collection',
-		collection: 'articles',
-		query: { fields: ['id', 'item.*'] },
-		rows: [{ collection: 'articles' }],
-	},
-	{
-		name: 'aliased field on an a2o node',
-		collection: 'articles',
-		query: { fields: ['id', 'item:pages.t'], deep: { 'item:pages': { _alias: { t: 'title' } } } },
-		rows: null,
-	},
-	{
-		name: 'o2m node with only an aliased field',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.t'], deep: { comments: { _alias: { t: 'text' } } } },
-		rows: null,
-	},
-	{ name: 'aliased m2o', collection: 'articles', query: { fields: ['a2.name'], alias: { a2: 'author' } }, rows: null },
-	{ name: 'aliased a2o', collection: 'articles', query: { fields: ['id', 'i.*'], alias: { i: 'item' } }, rows: null },
-	{
-		name: 'nested m2o without keys',
-		collection: 'articles',
-		query: { fields: ['id', 'author.name'], filter: { author: { _null: true } } },
-		rows: null,
-	},
-	{
-		name: 'o2m under a hidden parent key',
-		collection: 'articles',
-		query: { fields: ['title', 'comments.text'] },
-		rows: [
-			{ collection: 'articles', permissions: itemRule, fields: ['id'] },
-			{ collection: 'articles', permissions: {}, fields: ['title', 'comments'] },
-			{ collection: 'comments' },
-		],
-	},
-	{
-		name: 'o2m page, offset and limit',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.text'], deep: { comments: { _limit: 2, _offset: 1, _page: 2 } } },
-		rows: null,
-	},
-	{
-		name: 'o2m nullable sort with ties',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.text'], deep: { comments: { _sort: ['-text'], _limit: 3 } } },
-		rows: null,
-	},
-	{
-		name: 'o2m nullable sort, ascending',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.text'], deep: { comments: { _sort: ['text'] } } },
-		rows: null,
-	},
-	{
-		name: 'o2m m2o sort',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.text'], deep: { comments: { _sort: ['article.title', 'text'], _limit: 2 } } },
-		rows: null,
-	},
-	{
-		name: 'o2m to-many filter (inner/wrapper)',
-		collection: 'articles',
-		query: {
-			fields: ['id', 'comments.text'],
-			deep: {
-				comments: { _filter: { article: { tags: { tags_id: { name: { _eq: 'red' } } } } }, _limit: 2, _offset: 1 },
-			},
-		},
-		rows: null,
-	},
-	{
-		name: 'o2m multi-relational sort (firstRow wrapper)',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.text'], deep: { comments: { _sort: ['article.tags.tags_id'], _limit: 2 } } },
-		rows: null,
-	},
-	{
-		name: 'o2m with item rules and a limit',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.text'], deep: { comments: { _limit: 1, _offset: 1 } } },
-		rows: [{ collection: 'articles' }, { collection: 'comments', permissions: { text: { _nnull: true } } }],
-	},
-	{
-		name: 'o2m group (fallback)',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.text'], deep: { comments: { _group: ['text'] } } },
-		rows: null,
-	},
-	{
-		name: 'self o2m with a limit',
-		collection: 'categories',
-		query: { fields: ['id', 'children.name'], deep: { children: { _limit: 1, _sort: ['-name'] } } },
-		rows: null,
-	},
-	{
-		name: 'o2m without a limit',
-		collection: 'articles',
-		query: { fields: ['id', 'comments.id'], deep: { comments: { _limit: -1, _offset: 1 } } },
-		rows: null,
-	},
-	{
-		name: 'everything',
-		collection: 'articles',
-		query: { fields: ['*', 'author.*', 'comments.*', 'item.*', 'tags.*.*'] },
-		rows: null,
-	},
-	{ name: 'users with a password', collection: 'users', query: {}, rows: [{ collection: 'users' }] },
-	{ name: 'underscored key', collection: 'underscored', query: { fields: ['name'] }, rows: null },
-	{
-		name: 'functions',
-		collection: 'articles',
-		query: { fields: ['id', 'year(published_on)', 'json(data, a.b)'] },
-		rows: null,
-	},
-	{
-		name: 'aggregates',
-		collection: 'articles',
-		query: { aggregate: { count: ['*', 'id'], sum: ['rating'] } },
-		rows: null,
-	},
-	{ name: 'empty aggregate', collection: 'articles', query: { fields: ['title'], aggregate: {} }, rows: null },
-	{ name: 'empty aggregate, no fields', collection: 'articles', query: { fields: [], aggregate: {} }, rows: null },
-	{ name: 'aggregate without a field', collection: 'articles', query: { aggregate: { count: [] } }, rows: null },
-	{ name: 'countAll as GraphQL asks', collection: 'articles', query: { aggregate: { countAll: [] } }, rows: null },
-	{
-		name: 'group on a function',
-		collection: 'articles',
-		query: { group: ['year(published_on)'], aggregate: { count: ['*'] } },
-		rows: null,
-	},
-];
+const fieldSplits: Partial<Permission>[] = Object.entries({
+	articles: itemRule,
+	users: { name: { _nnull: true } },
+	comments: { text: { _nnull: true } },
+	pages: { title: { _nnull: true } },
+	headings: {},
+	tags: {},
+	articles_tags_junction: {},
+}).flatMap(([collection, permissions]) => [
+	{ collection, policy: 'p1', fields: ['id'] },
+	{ collection, policy: 'p2', permissions, fields: ['*'] },
+]);
 
 describe('executePlan', () => {
 	let db: Knex;
@@ -336,21 +144,789 @@ describe('executePlan', () => {
 		await db.destroy();
 	});
 
-	test.each(cases)('should give the rows for $name', async ({ collection, query, rows, stripNonRequested = true }) => {
-		const rules = rows ? rulesFrom(rows) : null;
-		const accountability = rows ? createDefaultAccountability() : null;
-		let ast;
+	const read = (collection: string, query: Query, rows: Partial<Permission>[] | null, stripNonRequested = true) => {
+		const ast = buildAst({ collection, query }, { schema, rules: rows ? rulesFrom(rows) : null });
 
-		try {
-			ast = buildAst({ collection, query }, { schema, rules });
-		} catch (error) {
-			expect((error as Error).message).toMatchSnapshot();
-			return;
-		}
+		return executePlan(planRead(ast), {
+			knex: db,
+			schema,
+			accountability: rows ? createDefaultAccountability() : null,
+			stripNonRequested,
+		});
+	};
 
-		const result = await executePlan(planRead(ast), { knex: db, schema, accountability, stripNonRequested });
+	const ids = async (collection: string, query: Query, rows: Partial<Permission>[] | null) => {
+		const result = await read(collection, { fields: ['id'], ...query }, rows);
+		return result.map(({ id }) => id);
+	};
 
-		// Stringified so the snapshot keeps the response's key order
-		expect(JSON.stringify(result, null, '\t')).toMatchSnapshot();
+	describe('field rules', () => {
+		test('should null a field on the rows its rules hide', async () => {
+			expect(await read('articles', { fields: ['id', 'title'] }, fieldSplits)).toEqual([
+				{ id: 1, title: 'alpha' },
+				{ id: 2, title: null },
+				{ id: 3, title: 'gamma' },
+				{ id: 4, title: null },
+				{ id: 5, title: null },
+				{ id: 6, title: 'delta' },
+				{ id: 7, title: null },
+				{ id: 8, title: 'zeta' },
+			]);
+		});
+
+		test('should null an m2o and an a2o on the rows their rules hide', async () => {
+			const query = { fields: ['id', 'author.name', 'item.*'], filter: { id: { _in: [1, 2, 8] } } };
+
+			expect(await read('articles', query, fieldSplits)).toEqual([
+				{ id: 1, author: { name: 'ada' }, item: { id: 1, title: 'a page' } },
+				{ id: 2, author: null, item: null },
+				{ id: 8, author: { name: 'ada' }, item: { id: 2, title: 'heading two' } },
+			]);
+		});
+
+		test('should null an o2m, an m2m and a count on the rows their rules hide', async () => {
+			const query = {
+				fields: ['id', 'comments.id', 'comments.text', 'tags.tags_id.name', 'count(comments)'],
+				filter: { id: { _in: [1, 2, 3] } },
+			};
+
+			expect(await read('articles', query, fieldSplits)).toEqual([
+				{
+					id: 1,
+					comments: [
+						{ id: 1, text: 'b' },
+						{ id: 2, text: 'a' },
+						{ id: 3, text: null },
+						{ id: 4, text: 'a' },
+						{ id: 5, text: 'c' },
+					],
+					tags: [{ tags_id: { name: 'red' } }, { tags_id: { name: 'green' } }],
+					comments_count: 5,
+				},
+				{ id: 2, comments: null, tags: null, comments_count: null },
+				{ id: 3, comments: [{ id: 9, text: 'a' }], tags: [{ tags_id: null }], comments_count: 1 },
+			]);
+		});
+
+		test('should null an m2o under an o2m on the rows its rules hide', async () => {
+			const query = { fields: ['id', 'comments.id', 'comments.article.title'], filter: { id: { _in: [1, 2] } } };
+			const article = { title: 'alpha' };
+
+			expect(await read('articles', query, fieldSplits)).toEqual([
+				{
+					id: 1,
+					comments: [
+						{ id: 1, article },
+						{ id: 2, article },
+						{ id: 3, article: null },
+						{ id: 4, article },
+						{ id: 5, article },
+					],
+				},
+				{ id: 2, comments: null },
+			]);
+		});
+
+		test('should only apply the rules that grant a requested field', async () => {
+			expect(await read('articles', { fields: ['comments.text'], filter: { id: { _eq: 1 } } }, fieldSplits)).toEqual([
+				{ comments: [{ text: 'b' }, { text: 'a' }, { text: 'a' }, { text: 'c' }] },
+			]);
+
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles', permissions: { status: { _eq: 'a' } }, fields: ['id', 'title'] },
+				{ collection: 'articles', permissions: { rating: { _gt: 1 } }, fields: ['body'] },
+			];
+
+			expect(await read('articles', { fields: ['id', 'title'] }, rows)).toEqual([]);
+		});
+
+		test('should link an o2m to its parents where the rules hide their keys', async () => {
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles', permissions: itemRule, fields: ['id'] },
+				{ collection: 'articles', permissions: {}, fields: ['title', 'comments'] },
+				{ collection: 'comments' },
+			];
+
+			const query = { fields: ['title', 'comments.text'], filter: { title: { _in: ['beta', 'gamma'] } } };
+
+			expect(await read('articles', query, rows)).toEqual([
+				{ title: 'beta', comments: [{ text: 'x' }, { text: null }, { text: 'x' }] },
+				{ title: 'gamma', comments: [{ text: 'a' }] },
+			]);
+		});
+
+		test('should give an o2m only where its rules let the parent read it', async () => {
+			const query = { fields: ['id', 'comments.text'], filter: { id: { _in: [1, 2, 4] } } };
+
+			expect(await read('articles', query, fieldRules)).toEqual([
+				{ id: 1, comments: [{ text: 'b' }, { text: 'a' }, { text: null }, { text: 'a' }, { text: 'c' }] },
+				{ id: 2, comments: null },
+				{ id: 4, comments: [] },
+			]);
+		});
+
+		test('should keep the keys it added and drop the access flags without stripping', async () => {
+			const query = { fields: ['id', 'author.name'], filter: { id: { _in: [1, 2] } } };
+
+			expect(await read('articles', query, fieldSplits, false)).toEqual([
+				{ id: 1, author: { name: 'ada', id: 1 } },
+				{ id: 2, author: null },
+			]);
+		});
+
+		test('should give each field on the rows of the policies that grant it', async () => {
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles', policy: 'p1', permissions: itemRule, fields: ['id', 'title'] },
+				{
+					collection: 'articles',
+					policy: 'p2',
+					permissions: { rating: { _gt: 3 } },
+					fields: ['id', 'status', 'author'],
+				},
+				{ collection: 'users' },
+			];
+
+			expect(await read('articles', { fields: ['id', 'title', 'status', 'author.name'] }, rows)).toEqual([
+				{ id: 1, title: 'alpha', status: 'published', author: { name: 'ada' } },
+				{ id: 3, title: 'gamma', status: null, author: null },
+				{ id: 4, title: null, status: null, author: null },
+				{ id: 5, title: null, status: 'draft', author: { name: 'bob' } },
+				{ id: 6, title: 'delta', status: null, author: null },
+				{ id: 7, title: null, status: 'archived', author: { name: 'bob' } },
+				{ id: 8, title: 'zeta', status: null, author: null },
+			]);
+		});
+
+		test('should give the fields of a {} rule on every row next to an item rule', async () => {
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles', permissions: itemRule },
+				{ collection: 'articles', permissions: {}, fields: ['id', 'title'] },
+			];
+
+			const query = { fields: ['id', 'title', 'status'], filter: { id: { _in: [1, 2] } } };
+
+			expect(await read('articles', query, rows)).toEqual([
+				{ id: 1, title: 'alpha', status: 'published' },
+				{ id: 2, title: 'beta', status: null },
+			]);
+		});
+
+		test("should read an o2m, a count and an a2o under the related collections' rules", async () => {
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles' },
+				{ collection: 'comments', permissions: { text: { _nnull: true } }, fields: ['id', 'text'] },
+				{ collection: 'pages', permissions: { title: { _contains: 'a' } } },
+			];
+
+			const query = {
+				fields: ['id', 'comments.text', 'count(comments)', 'item:pages.title'],
+				filter: { id: { _in: [1, 5, 7] } },
+			};
+
+			expect(await read('articles', query, rows)).toEqual([
+				{
+					id: 1,
+					comments: [{ text: 'b' }, { text: 'a' }, { text: 'a' }, { text: 'c' }],
+					comments_count: 4,
+					item: { title: 'a page' },
+				},
+				{ id: 5, comments: [{ text: 'b' }, { text: 'a' }], comments_count: 2, item: null },
+				{ id: 7, comments: [{ text: 'd' }, { text: 'a' }], comments_count: 2, item: { title: 'a page' } },
+			]);
+		});
+
+		test("should check a rule's relations without the related collections' rules", async () => {
+			const rule = (permissions: Filter) => [
+				{ collection: 'articles', permissions },
+				{ collection: 'users', permissions: { name: { _nnull: true } } },
+				{ collection: 'comments', permissions: { text: { _nnull: true } } },
+			];
+
+			expect(await ids('articles', {}, rule({ 'count(comments)': { _gt: 2 } }))).toEqual([1, 2, 7]);
+			expect(await ids('articles', {}, rule({ author: { name: { _eq: 'ada' } } }))).toEqual([1, 2, 8]);
+		});
+
+		test('should leave out a relation whose collection has no rules', async () => {
+			const rows: Partial<Permission>[] = [{ collection: 'articles' }, { collection: 'users' }];
+			const query = { fields: ['title', 'comments.text', 'author.name'], filter: { id: { _in: [1, 3] } } };
+
+			expect(await read('articles', query, rows)).toEqual([
+				{ title: 'alpha', author: { name: 'ada' } },
+				{ title: 'gamma', author: null },
+			]);
+		});
+	});
+
+	describe('relations', () => {
+		test('should collapse a relation without requested fields to its keys', async () => {
+			expect(await read('articles', { fields: ['id', 'comments'], filter: { id: { _in: [1, 4] } } }, null)).toEqual([
+				{ id: 1, comments: [1, 2, 3, 4, 5] },
+				{ id: 4, comments: [] },
+			]);
+
+			expect(
+				await read('articles', { fields: ['id', 'item:pages'], filter: { id: { _in: [1, 5, 6] } } }, null),
+			).toEqual([
+				{ id: 1, item: 1 },
+				{ id: 5, item: 2 },
+				{ id: 6, item: null },
+			]);
+
+			expect(await read('articles', { fields: [], filter: { id: { _in: [1, 2] } } }, null)).toEqual([1, 2]);
+		});
+
+		test('should give the keys of the relations * reads next to a requested relation', async () => {
+			expect(await read('articles', { fields: ['*', 'author.name'], filter: { id: { _eq: 5 } } }, null)).toEqual([
+				{
+					id: 5,
+					title: 'alpha',
+					status: 'draft',
+					rating: 4,
+					published_on: null,
+					body: null,
+					data: '[1,2]',
+					uid: null,
+					author: { name: 'bob' },
+					comments: [10, 11],
+					tags: [4, 5],
+					item: '2',
+					collection: 'pages',
+				},
+			]);
+		});
+
+		test('should merge an a2o from each of its collections', async () => {
+			expect(await read('articles', { fields: ['id', 'item.*'] }, null)).toEqual([
+				{ id: 1, item: { id: 1, title: 'a page' } },
+				{ id: 2, item: { id: 1, title: 'heading one' } },
+				{ id: 3, item: null },
+				{ id: 4, item: null },
+				{ id: 5, item: { id: 2, title: 'other' } },
+				{ id: 6, item: null },
+				{ id: 7, item: { id: 1, title: 'a page' } },
+				{ id: 8, item: { id: 2, title: 'heading two' } },
+			]);
+		});
+
+		test('should null an a2o without a readable collection', async () => {
+			const result = await read('articles', { fields: ['id', 'item.*'], filter: { id: { _in: [1, 2] } } }, [
+				{ collection: 'articles' },
+			]);
+
+			expect(result).toEqual([
+				{ id: 1, item: null },
+				{ id: 2, item: null },
+			]);
+		});
+
+		test('should nest an a2o under an m2o', async () => {
+			const query = {
+				fields: ['id', 'article.item:pages.title', 'article.item:headings.id'],
+				filter: { id: { _in: [1, 6, 9, 16] } },
+			};
+
+			expect(await read('comments', query, null)).toEqual([
+				{ id: 1, article: { item: { title: 'a page' } } },
+				{ id: 6, article: { item: { id: 1 } } },
+				{ id: 9, article: { item: null } },
+				{ id: 16, article: null },
+			]);
+		});
+
+		test('should nest an m2o back to the parent under an o2m', async () => {
+			const query = { fields: ['id', 'comments.article.title'], filter: { id: { _in: [2, 4] } } };
+
+			expect(await read('articles', query, null)).toEqual([
+				{
+					id: 2,
+					comments: [{ article: { title: 'beta' } }, { article: { title: 'beta' } }, { article: { title: 'beta' } }],
+				},
+				{ id: 4, comments: [] },
+			]);
+		});
+
+		test('should read a self-referencing o2m and m2o', async () => {
+			const query = { fields: ['id', 'parent.name', 'children.name', 'children.children.id'] };
+
+			expect(await read('categories', query, null)).toEqual([
+				{
+					id: 1,
+					parent: null,
+					children: [
+						{ name: 'child a', children: [{ id: 4 }] },
+						{ name: 'child b', children: [] },
+					],
+				},
+				{ id: 2, parent: { name: 'root' }, children: [{ name: 'grandchild', children: [] }] },
+				{ id: 3, parent: { name: 'root' }, children: [] },
+				{ id: 4, parent: { name: 'child a' }, children: [] },
+				{ id: 5, parent: null, children: [] },
+			]);
+		});
+
+		test('should read an m2m through its junction', async () => {
+			const query = { fields: ['id', 'tags.tags_id.name'], filter: { id: { _in: [1, 3, 4] } } };
+
+			expect(await read('articles', query, null)).toEqual([
+				{ id: 1, tags: [{ tags_id: { name: 'red' } }, { tags_id: { name: 'green' } }] },
+				{ id: 3, tags: [{ tags_id: null }] },
+				{ id: 4, tags: [] },
+			]);
+		});
+
+		test('should give an m2o requested next to its key as the related item', async () => {
+			const query = { fields: ['id', 'author', 'author.name'], filter: { id: { _in: [1, 3, 4] } } };
+
+			expect(await read('articles', query, null)).toEqual([
+				{ id: 1, author: { name: 'ada' } },
+				{ id: 3, author: null },
+				{ id: 4, author: null },
+			]);
+		});
+
+		test('should alias relations and the fields of their nodes', async () => {
+			const filter = { id: { _in: [1, 2, 4] } };
+
+			expect(await read('articles', { fields: ['a.name'], alias: { a: 'author' }, filter }, null)).toEqual([
+				{ a: { name: 'ada' } },
+				{ a: { name: 'ada' } },
+				{ a: null },
+			]);
+
+			expect(await read('articles', { fields: ['id', 'i.*'], alias: { i: 'item' }, filter }, null)).toEqual([
+				{ id: 1, i: { id: 1, title: 'a page' } },
+				{ id: 2, i: { id: 1, title: 'heading one' } },
+				{ id: 4, i: null },
+			]);
+
+			const deep = { author: { _alias: { n: 'name' } }, comments: { _alias: { t: 'text' } } };
+
+			expect(await read('articles', { fields: ['id', 'author.n', 'comments.t'], deep, filter }, null)).toEqual([
+				{ id: 1, author: { n: 'ada' }, comments: [{ t: 'b' }, { t: 'a' }, { t: null }, { t: 'a' }, { t: 'c' }] },
+				{ id: 2, author: { n: 'ada' }, comments: [{ t: 'x' }, { t: null }, { t: 'x' }] },
+				{ id: 4, author: null, comments: [] },
+			]);
+
+			const a2o = { fields: ['id', 'item:pages.t'], deep: { 'item:pages': { _alias: { t: 'title' } } }, filter };
+
+			expect(await read('articles', a2o, null)).toEqual([
+				{ id: 1, item: { t: 'a page' } },
+				{ id: 2, item: 1 },
+				{ id: 4, item: null },
+			]);
+		});
+	});
+
+	describe('nested pagination', () => {
+		const comments = (deep: DeepQuery, filter: Filter, fields = ['id', 'comments.id']) =>
+			read('articles', { fields, filter, deep: { comments: deep } }, null);
+
+		test('should page, offset and limit an o2m per parent', async () => {
+			expect(await comments({ _limit: 2, _offset: 1, _page: 2 }, { id: { _in: [1, 2, 7] } })).toEqual([
+				{ id: 1, comments: [{ id: 4 }, { id: 5 }] },
+				{ id: 2, comments: [] },
+				{ id: 7, comments: [{ id: 15 }] },
+			]);
+
+			expect(await comments({ _limit: -1, _offset: 1 }, { id: { _in: [1, 2] } })).toEqual([
+				{ id: 1, comments: [{ id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] },
+				{ id: 2, comments: [{ id: 7 }, { id: 8 }] },
+			]);
+		});
+
+		test('should sort an o2m per parent, nulls last', async () => {
+			const filter = { id: { _in: [1, 7] } };
+			const fields = ['id', 'comments.text'];
+
+			expect(await comments({ _sort: ['text'] }, filter, fields)).toEqual([
+				{ id: 1, comments: [{ text: 'a' }, { text: 'a' }, { text: 'b' }, { text: 'c' }, { text: null }] },
+				{ id: 7, comments: [{ text: 'a' }, { text: 'd' }, { text: null }, { text: null }] },
+			]);
+
+			expect(await comments({ _sort: ['-text'], _limit: 3 }, filter, fields)).toEqual([
+				{ id: 1, comments: [{ text: 'c' }, { text: 'b' }, { text: 'a' }] },
+				{ id: 7, comments: [{ text: 'd' }, { text: 'a' }, { text: null }] },
+			]);
+		});
+
+		test('should sort an o2m through an m2o', async () => {
+			expect(await comments({ _sort: ['article.title', 'text'], _limit: 2 }, { id: { _in: [1, 2] } })).toEqual([
+				{ id: 1, comments: [{ id: 3 }, { id: 2 }] },
+				{ id: 2, comments: [{ id: 7 }, { id: 6 }] },
+			]);
+		});
+
+		test('should page an o2m filtered through a to-many relation', async () => {
+			const deep = { _filter: { article: { tags: { tags_id: { name: { _eq: 'red' } } } } }, _limit: 2, _offset: 1 };
+
+			expect(await comments(deep, { id: { _in: [1, 2, 5] } })).toEqual([
+				{ id: 1, comments: [{ id: 2 }, { id: 3 }] },
+				{ id: 2, comments: [{ id: 7 }, { id: 8 }] },
+				{ id: 5, comments: [] },
+			]);
+		});
+
+		test('should keep one row per item for an o2m sorted through a to-many relation', async () => {
+			expect(await comments({ _sort: ['article.tags.tags_id'], _limit: 2 }, { id: { _in: [1, 2] } })).toEqual([
+				{ id: 1, comments: [{ id: 1 }, { id: 2 }] },
+				{ id: 2, comments: [{ id: 6 }, { id: 7 }] },
+			]);
+		});
+
+		test('should page an o2m under its rules', async () => {
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles' },
+				{ collection: 'comments', permissions: { text: { _nnull: true } } },
+			];
+
+			const query = {
+				fields: ['id', 'comments.id'],
+				filter: { id: { _in: [1, 2, 3] } },
+				deep: { comments: { _limit: 1, _offset: 1 } },
+			};
+
+			expect(await read('articles', query, rows)).toEqual([
+				{ id: 1, comments: [{ id: 2 }] },
+				{ id: 2, comments: [{ id: 8 }] },
+				{ id: 3, comments: [] },
+			]);
+		});
+
+		test('should page a self-referencing o2m', async () => {
+			const query = { fields: ['id', 'children.name'], deep: { children: { _limit: 1, _sort: ['-name'] } } };
+
+			expect(await read('categories', query, null)).toEqual([
+				{ id: 1, children: [{ name: 'child b' }] },
+				{ id: 2, children: [{ name: 'grandchild' }] },
+				{ id: 3, children: [] },
+				{ id: 4, children: [] },
+				{ id: 5, children: [] },
+			]);
+		});
+
+		test("should page an m2o or an a2o collection across every parent's keys", async () => {
+			const m2o = { fields: ['id', 'author.name'], filter: { id: { _in: [1, 5] } }, deep: { author: { _offset: 1 } } };
+
+			expect(await read('articles', m2o, null)).toEqual([
+				{ id: 1, author: null },
+				{ id: 5, author: { name: 'bob' } },
+			]);
+
+			const a2o = {
+				fields: ['id', 'item:pages.title', 'item:headings.title'],
+				filter: { id: { _in: [1, 2, 5] } },
+				deep: { 'item:pages': { _limit: 1, _page: 2 } },
+			};
+
+			expect(await read('articles', a2o, null)).toEqual([
+				{ id: 1, item: null },
+				{ id: 2, item: { title: 'heading one' } },
+				{ id: 5, item: null },
+			]);
+		});
+	});
+
+	describe('relational filters', () => {
+		test.each([
+			{ type: 'o2m', collection: 'articles', field: 'comments', filter: { text: { _eq: 'a' } }, ids: [1, 3, 5, 7] },
+			{
+				type: 'm2m',
+				collection: 'articles',
+				field: 'tags',
+				filter: { tags_id: { name: { _eq: 'red' } } },
+				ids: [1, 2, 7],
+			},
+			{ type: 'o2a', collection: 'pages', field: '$FOLLOW(articles, item, collection)', filter: itemRule, ids: [1] },
+		])('should match _some and _none on an $type', async ({ collection, field, filter, ids: some }) => {
+			const all = await ids(collection, {}, null);
+			const none = all.filter((id) => !some.includes(id));
+
+			expect(await ids(collection, { filter: { [field]: { _some: filter } } }, null)).toEqual(some);
+			expect(await ids(collection, { filter: { [field]: { _none: filter } } }, null)).toEqual(none);
+			expect(await ids(collection, {}, [{ collection, permissions: { [field]: { _some: filter } } }])).toEqual(some);
+			expect(await ids(collection, {}, [{ collection, permissions: { [field]: { _none: filter } } }])).toEqual(none);
+		});
+
+		test("should match _some and _none under the related collection's rules", async () => {
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles' },
+				{ collection: 'comments', permissions: { article: { _neq: 1 } } },
+			];
+
+			const filter = (operator: string) => ({ filter: { comments: { [operator]: { text: { _eq: 'a' } } } } });
+
+			expect(await ids('articles', filter('_some'), rows)).toEqual([3, 5, 7]);
+			expect(await ids('articles', filter('_none'), rows)).toEqual([1, 2, 4, 6, 8]);
+		});
+
+		test('should filter through an o2a with $FOLLOW', async () => {
+			const filter = { '$FOLLOW(articles, item, collection)': { status: { _eq: 'published' } } };
+
+			expect(await ids('pages', { filter }, null)).toEqual([1]);
+		});
+
+		test('should filter and sort through an a2o collection', async () => {
+			expect(await ids('articles', { filter: { 'item:pages': { title: { _eq: 'other' } } } }, null)).toEqual([5]);
+			expect(await ids('articles', { sort: ['item:pages.title', 'id'] }, null)).toEqual([2, 3, 4, 6, 7, 8, 1, 5]);
+		});
+
+		test('should filter on paths through the same relation', async () => {
+			const filter = { _and: [{ author: { name: { _eq: 'bob' } } }, { author: { id: { _gt: 1 } } }] };
+
+			expect(await ids('articles', { filter }, null)).toEqual([5, 7]);
+			expect(await ids('categories', { filter: { parent: { name: { _eq: 'root' } } } }, null)).toEqual([2, 3]);
+		});
+
+		test('should filter and sort on the foreign key of a related item', async () => {
+			const query = { filter: { article: { author: { _eq: 2 } } }, sort: ['-article.author', 'id'] };
+
+			expect(await ids('comments', query, null)).toEqual([10, 11, 12, 13, 14, 15]);
+		});
+
+		test('should sort the items a to-many filter matches once each', async () => {
+			const filter = { comments: { text: { _eq: 'a' } } };
+
+			expect(await ids('articles', { filter, sort: ['-title'] }, null)).toEqual([3, 7, 1, 5]);
+			expect(await ids('articles', { filter, sort: ['-author.name', 'id'] }, null)).toEqual([5, 7, 1, 3]);
+		});
+
+		test('should sort each item once by its first row through a to-many relation', async () => {
+			expect(await ids('articles', { sort: ['tags.tags_id', 'id'] }, null)).toEqual([3, 4, 6, 8, 1, 2, 7, 5]);
+		});
+	});
+
+	describe('operators', () => {
+		test.each([
+			{ filter: { rating: { _between: [2, 4] } }, ids: [2, 5, 6] },
+			{ filter: { rating: { _nbetween: [2, 4] } }, ids: [1, 4, 7] },
+			{ filter: { rating: { _in: [1, 2] } }, ids: [4, 6] },
+			{ filter: { rating: { _eq: null } }, ids: [3, 8] },
+			{ filter: { title: { _ncontains: 'a' } }, ids: [7] },
+			{ filter: { title: { _icontains: 'ALP' } }, ids: [1, 5] },
+			{ filter: { _or: [{ title: {} }, { status: { _eq: 'draft' } }] }, ids: [2, 5] },
+		] as { filter: Filter; ids: number[] }[])(
+			'should filter articles on $filter',
+			async ({ filter, ids: expected }) => {
+				expect(await ids('articles', { filter }, null)).toEqual(expected);
+			},
+		);
+
+		test.each([
+			{ filter: { text: { _empty: true } }, ids: [3, 7, 12, 13] },
+			{ filter: { text: { _nempty: false } }, ids: [3, 7, 12, 13] },
+			{ filter: { text: { _nempty: true } }, ids: [1, 2, 4, 5, 6, 8, 9, 10, 11, 14, 15, 16, 17] },
+		] as { filter: Filter; ids: number[] }[])(
+			'should filter comments on $filter',
+			async ({ filter, ids: expected }) => {
+				expect(await ids('comments', { filter }, null)).toEqual(expected);
+			},
+		);
+
+		test('should filter on a function', async () => {
+			expect(await ids('articles', { filter: { 'year(published_on)': { _nnull: true } } }, null)).toEqual([1, 2]);
+		});
+	});
+
+	describe('aggregates', () => {
+		test('should count every item', async () => {
+			expect(await read('articles', { aggregate: { count: ['*'] } }, null)).toEqual([{ count: 8 }]);
+			expect(await read('articles', { aggregate: { countAll: [] } }, null)).toEqual([{ countAll: 8 }]);
+		});
+
+		test('should give each aggregate under its function', async () => {
+			const aggregate = { count: ['id'], countDistinct: ['id'], countAll: ['*'], sum: ['rating'] };
+
+			expect(await read('articles', { aggregate }, null)).toEqual([
+				{ count: { id: 8 }, countDistinct: { id: 8 }, countAll: 8, sum: { rating: 20 } },
+			]);
+		});
+
+		test('should count each item once through a filter that repeats rows', async () => {
+			const filter = { comments: { text: { _eq: 'a' } } };
+
+			expect(await read('articles', { aggregate: { count: ['*'] }, filter }, null)).toEqual([{ count: 4 }]);
+
+			expect(
+				await read('articles', { aggregate: { count: ['id'], countDistinct: ['id'], countAll: ['*'] }, filter }, null),
+			).toEqual([{ count: { id: 4 }, countDistinct: { id: 4 }, countAll: 4 }]);
+
+			const byAuthor = { aggregate: { countDistinct: ['id'] }, filter: { author: { name: { _eq: 'ada' } } } };
+
+			expect(await read('articles', byAuthor, null)).toEqual([{ countDistinct: { id: 3 } }]);
+		});
+
+		test('should aggregate the searched items', async () => {
+			expect(await read('articles', { aggregate: { count: ['*'] }, search: 'alpha' }, null)).toEqual([{ count: 2 }]);
+		});
+
+		test('should sort groups by an aggregate', async () => {
+			const sum = { group: ['status'], aggregate: { sum: ['rating'] }, sort: ['-sum.rating', 'status'] };
+			const count = { group: ['status'], aggregate: { count: ['*'] }, sort: ['count', 'status'] };
+
+			expect(await read('articles', sum, null)).toEqual([
+				{ status: 'published', sum: { rating: 8 } },
+				{ status: 'draft', sum: { rating: 7 } },
+				{ status: 'archived', sum: { rating: 5 } },
+			]);
+
+			expect(await read('articles', count, null)).toEqual([
+				{ status: 'archived', count: 1 },
+				{ status: 'draft', count: 2 },
+				{ status: 'published', count: 5 },
+			]);
+		});
+
+		test('should page groups', async () => {
+			const query = {
+				group: ['status'],
+				aggregate: { sum: ['rating'], avg: ['rating'] },
+				sort: ['status'],
+				limit: 2,
+				offset: 1,
+			};
+
+			expect(await read('articles', query, null)).toEqual([
+				{ status: 'draft', sum: { rating: 7 }, avg: { rating: 3.5 } },
+				{ status: 'published', sum: { rating: 8 }, avg: { rating: 8 / 3 } },
+			]);
+		});
+
+		test('should give the group in place of the requested fields', async () => {
+			const query = { fields: ['title'], group: ['status'], aggregate: { count: ['*'] } };
+
+			expect(await read('articles', query, null)).toEqual([
+				{ status: 'archived', count: 1 },
+				{ status: 'draft', count: 2 },
+				{ status: 'published', count: 5 },
+			]);
+		});
+
+		test('should give the requested fields for an empty aggregate', async () => {
+			const query = { fields: ['title'], aggregate: {}, filter: { id: { _in: [1, 2] } } };
+
+			expect(await read('articles', query, null)).toEqual([{ title: 'alpha' }, { title: 'beta' }]);
+		});
+	});
+
+	describe('fields', () => {
+		test('should conceal a concealed field that has a value', async () => {
+			expect(await read('users', {}, [{ collection: 'users' }])).toEqual([
+				{ id: 1, name: 'ada', password: '**********' },
+				{ id: 2, name: 'bob', password: null },
+				{ id: 3, name: null, password: '**********' },
+			]);
+		});
+
+		test('should read a collection whose key starts with an underscore', async () => {
+			expect(await read('underscored', { fields: ['name'] }, null)).toEqual([{ name: 'u1' }, { name: 'u2' }]);
+		});
+
+		test('should give only the readable fields by default', async () => {
+			const rows = [{ collection: 'articles', fields: ['id', 'title'] }];
+
+			expect(await read('articles', { filter: { id: { _in: [1, 2] } } }, rows)).toEqual([
+				{ id: 1, title: 'alpha' },
+				{ id: 2, title: 'beta' },
+			]);
+		});
+
+		test('should give functions under their output names', async () => {
+			const query = {
+				fields: ['id', 'json(data, a.b)', 'count(comments)', 'comments.json(data, a)'],
+				filter: { id: { _in: [1, 2] } },
+			};
+
+			expect(await read('articles', query, null)).toEqual([
+				{
+					id: 1,
+					data_a_b_json: 1,
+					comments_count: 5,
+					comments: [
+						{ data_a_json: 1 },
+						{ data_a_json: null },
+						{ data_a_json: null },
+						{ data_a_json: 2 },
+						{ data_a_json: null },
+					],
+				},
+				{
+					id: 2,
+					data_a_b_json: 2,
+					comments_count: 3,
+					comments: [{ data_a_json: null }, { data_a_json: null }, { data_a_json: null }],
+				},
+			]);
+		});
+
+		test('should sort by the output name of a function', async () => {
+			const query = {
+				fields: ['id', 'json(data, a.b)'],
+				sort: ['-data_a_b_json', 'id'],
+				filter: { id: { _in: [1, 2, 3] } },
+			};
+
+			expect(await read('articles', query, null)).toEqual([
+				{ id: 2, data_a_b_json: 2 },
+				{ id: 1, data_a_b_json: 1 },
+				{ id: 3, data_a_b_json: null },
+			]);
+		});
+
+		test('should give a field under its alias', async () => {
+			const filter = { id: { _in: [1, 2] } };
+
+			expect(await read('articles', { fields: ['headline'], alias: { headline: 'title' }, filter }, null)).toEqual([
+				{ headline: 'alpha' },
+				{ headline: 'beta' },
+			]);
+
+			expect(
+				await read('articles', { fields: ['id', 'f(x)'], alias: { 'f(x)': 'json(data, a.b)' }, filter }, null),
+			).toEqual([
+				{ id: 1, 'f(x)': 1 },
+				{ id: 2, 'f(x)': 2 },
+			]);
+		});
+
+		test('should sort by the manual sort field, or the key where the rules hide it', async () => {
+			expect(await ids('sorted', {}, null)).toEqual([4, 2, 3, 1]);
+			expect(await ids('sorted', {}, [{ collection: 'sorted', fields: ['id'] }])).toEqual([1, 2, 3, 4]);
+		});
+
+		test('should expand wildcards, with or without the backlink', async () => {
+			const articleComments = async (backlink: boolean) => {
+				const [comment] = await read('comments', { fields: ['*.*.*'], backlink, filter: { id: { _eq: 6 } } }, null);
+				return comment!['article'].comments;
+			};
+
+			expect(await articleComments(false)).toEqual([6, 7, 8]);
+
+			expect(await articleComments(true)).toEqual([
+				{ id: 6, text: 'x', data: null, article: 2 },
+				{ id: 7, text: null, data: null, article: 2 },
+				{ id: 8, text: 'x', data: null, article: 2 },
+			]);
+		});
+
+		test('should search text, numbers and uuids', async () => {
+			expect(await ids('articles', { search: '5' }, null)).toEqual([1, 5, 7]);
+			expect(await ids('articles', { search: '5d3b6f5e-2c1a-4b8e-9f0a-1c2d3e4f5a6b' }, null)).toEqual([1]);
+
+			expect(await ids('articles', { search: 'abc' }, [{ collection: 'articles', fields: ['id', 'rating'] }])).toEqual(
+				[],
+			);
+
+			const rows: Partial<Permission>[] = [
+				{ collection: 'articles', permissions: itemRule, fields: ['id', 'title'] },
+				{ collection: 'articles', permissions: { rating: { _gt: 3 } }, fields: ['id', 'body'] },
+			];
+
+			expect(await ids('articles', { search: 'a' }, rows)).toEqual([1, 3, 6, 8]);
+		});
+
+		test('should page the root', async () => {
+			expect(await ids('articles', { limit: 2, offset: 1, page: 2 }, null)).toEqual([3, 4]);
+			expect(await ids('articles', { limit: -1, offset: 6 }, null)).toEqual([7, 8]);
+		});
 	});
 });
