@@ -15,6 +15,7 @@ import {
 import api from '@/api';
 import { i18n } from '@/lang';
 import sdk, { requestEndpoint } from '@/sdk';
+import { getAssetUrl } from '@/utils/get-asset-url';
 import { notify } from '@/utils/notify';
 import { unexpectedError } from '@/utils/unexpected-error';
 
@@ -172,7 +173,7 @@ export const useAiContextStore = defineStore('ai-context-store', () => {
 					} else if (isFileContext(item)) {
 						const assetResponse = await api.get(`/assets/${item.data.id}`, { responseType: 'blob' });
 						file = new File([assetResponse.data], item.data.filename_download, { type: item.data.type });
-						displayUrl = `/assets/${item.data.id}`;
+						displayUrl = getAssetUrl(item.data.id);
 					} else {
 						return null;
 					}
