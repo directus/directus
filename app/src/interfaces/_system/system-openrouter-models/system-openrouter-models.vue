@@ -12,6 +12,7 @@ import VListItem from '@/components/v-list-item.vue';
 import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
 import SelectListItem from '@/components/v-select/select-list-item.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const props = defineProps<{
 	value: OpenRouterModel[] | null;
@@ -85,6 +86,8 @@ function addCustomModel(modelId: string) {
 	setSelected([...selectedIds.value, modelId]);
 	search.value = '';
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -92,6 +95,7 @@ function addCustomModel(modelId: string) {
 		<VMenu v-model="menuActive" attached :close-on-content-click="false" :disabled="menuDisabled">
 			<template #activator="{ toggle, active }">
 				<VInput
+					v-bind="fieldAria"
 					readonly
 					clickable
 					:model-value="displayText"
@@ -117,6 +121,7 @@ function addCustomModel(modelId: string) {
 							small
 							:nullable="false"
 							:placeholder="$t('search')"
+							:aria-label="$t('search')"
 							@click.stop.prevent
 							@keydown:enter="customModelId && addCustomModel(customModelId)"
 						>

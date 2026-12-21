@@ -2,7 +2,8 @@ services:
   ldap:
     # Ships with the directory below already configured:
     #   Admin DN: cn=Manager,dc=my-domain,dc=com  Password: secret  Base DN: dc=my-domain,dc=com
-    image: cleanstart/openldap:latest
+    # Pinned: the :latest rebuild of 2026-12-16 exits with "No passwd entry for user ldap"
+    image: cleanstart/openldap@sha256:c5e6c34a42a45bcaa49c236770de7ace2da660ffa39a548a3b3371dbfbf85c6e
     platform: linux/amd64
     ports:
       - ${LDAP_PORT}:389

@@ -9,6 +9,7 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
 import VMenu from '@/components/v-menu.vue';
 import VRemove from '@/components/v-remove.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import 'vue-virtual-scroller/dist/vue-virtual-scroller.css';
 
 withDefaults(
@@ -182,6 +183,8 @@ function useIconsPerRow(
 		defaultIconsPerRow,
 	};
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -189,6 +192,7 @@ function useIconsPerRow(
 		<template #activator="{ active, activate, deactivate, toggle }">
 			<VInput
 				v-model="searchQuery"
+				v-bind="fieldAria"
 				:disabled
 				:non-editable
 				:placeholder="value ? formatTitle(value) : $t('interfaces.select-icon.search_for_icon')"

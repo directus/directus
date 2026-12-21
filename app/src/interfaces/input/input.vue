@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { APP_NUMERIC_TYPES } from '@/constants';
 
 const props = withDefaults(
@@ -66,10 +67,13 @@ const inputType = computed(() => {
 
 const isInteger = computed(() => ['bigInteger', 'integer'].includes(props.type!));
 const isFloat = computed(() => ['float', 'decimal'].includes(props.type!));
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VInput
+		v-bind="fieldAria"
 		:autofocus="autofocus"
 		:model-value="value"
 		:nullable="!clear"

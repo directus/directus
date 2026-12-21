@@ -28,6 +28,7 @@ import { useCollectionPermissions } from '@/composables/use-permissions';
 import InterfaceSystemField from '@/interfaces/_system/system-field/system-field.vue';
 import InterfaceSystemFields from '@/interfaces/_system/system-fields/system-fields.vue';
 import InterfaceSystemFilter from '@/interfaces/_system/system-filter/system-filter.vue';
+import { useFieldsStore } from '@/stores/fields';
 import { useServerStore } from '@/stores/server';
 import { useSettingsStore } from '@/stores/settings';
 import type { APIError } from '@/types/error';
@@ -80,6 +81,7 @@ const { createAllowed: createFilesAllowed } = useCollectionPermissions('directus
 
 const { info } = useServerStore();
 const settingsStore = useSettingsStore();
+const fieldsStore = useFieldsStore();
 
 const queryLimitMax = info.queryLimit === undefined || info.queryLimit.max === -1 ? Infinity : info.queryLimit.max;
 const defaultLimit = info.queryLimit !== undefined ? Math.min(25, queryLimitMax) : 25;
@@ -89,7 +91,11 @@ const isVirtualField = (fieldName: string) => fieldName.startsWith('$');
 const isExportableField = (field: { field: string }) => isVirtualField(field.field) === false;
 
 const sanitizeExportFields = (fieldNames: string[] | undefined) => {
-	return fieldNames?.filter((fieldName) => isVirtualField(fieldName) === false) ?? [];
+	return (
+		fieldNames?.filter(
+			(fieldName) => isVirtualField(fieldName) === false && fieldsStore.getField(collection.value, fieldName) !== null,
+		) ?? []
+	);
 };
 
 const getDefaultExportFields = () => {

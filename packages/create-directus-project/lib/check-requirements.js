@@ -1,9 +1,7 @@
 /* eslint-disable no-console */
 
-import { readFileSync } from 'node:fs';
 import chalk from 'chalk';
-
-const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+import pkg from '../package.json' with { type: 'json' };
 
 /**
  * Checks if the current Node.js version meets the requirements for Directus.

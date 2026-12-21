@@ -6,19 +6,16 @@
  * Only `styles` and `themeAttr` use the `| raw` filter (CSS and HTML attribute, respectively).
  */
 
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { flatten } from 'flat';
 import { Liquid } from 'liquidjs';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // ---------------------------------------------------------------------------
 // Liquid engine scoped to our templates directory
 // ---------------------------------------------------------------------------
 
 const liquid = new Liquid({
-	root: join(__dirname, 'templates'),
+	root: join(import.meta.dirname, 'templates'),
 	extname: '.liquid',
 	outputEscape: 'escape',
 });
@@ -70,6 +67,7 @@ const lightRules: Record<string, unknown> = {
 	...baseRules,
 	foreground: '#4f5464',
 	foregroundAccent: '#172940',
+	foregroundInverted: '#fff',
 	foregroundSubdued: '#a2b5cd',
 	background: '#fff',
 	backgroundNormal: '#f0f4f9',
@@ -85,6 +83,7 @@ const darkRules: Record<string, unknown> = {
 	...baseRules,
 	foreground: '#c9d1d9',
 	foregroundAccent: '#f0f6fc',
+	foregroundInverted: '#0d1117',
 	foregroundSubdued: '#666672',
 	background: '#0d1117',
 	backgroundNormal: '#21262e',
@@ -179,7 +178,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .logo {
@@ -202,104 +201,142 @@ body {
 }
 
 
+::selection {
+  background: var(--theme--background-accent);
+}
+
 h1 {
   font-family: var(--theme--fonts--display--font-family);
-  font-weight: var(--theme--fonts--display--font-weight);
-  font-size: 1.25rem;
+  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   text-align: center;
-  margin-bottom: 1.5rem;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--theme--foreground-accent);
 }
 
 h1 strong { font-weight: 700; }
 
-.details {
-  border: var(--theme--border-width) solid var(--theme--form--field--input--border-color);
-  border-radius: var(--theme--border-radius);
-  overflow: hidden;
-  margin-bottom: 1.25rem;
-}
-
-.details-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--theme--foreground-subdued);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.625rem var(--theme--form--field--input--padding);
-  border-bottom: var(--theme--border-width) solid var(--theme--form--field--input--border-color);
-  background: var(--theme--background-subdued);
-}
-
-.detail-row {
-  display: flex;
-  align-items: baseline;
-  padding: 0.5rem var(--theme--form--field--input--padding);
+.account {
+  margin-top: 0.5rem;
+  text-align: center;
   font-size: 0.875rem;
-  border-bottom: var(--theme--border-width) solid var(--theme--border-color-subdued);
+  color: var(--theme--foreground);
+  overflow-wrap: anywhere;
 }
 
-.detail-row:last-child { border-bottom: none; }
+.account strong { color: var(--theme--foreground-accent); font-weight: 600; }
+.account .email::before { content: "("; }
+.account .email::after { content: ")"; }
 
-.detail-key {
-  color: var(--theme--foreground-subdued);
-  min-width: 7rem;
-  flex-shrink: 0;
+.section {
+  margin-top: 1.75rem;
 }
 
-@media (max-width: 479px) {
-  .detail-row { flex-direction: column; gap: 0.125rem; }
-  .detail-key { min-width: 0; }
-}
-
-.detail-value {
+h2 {
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: var(--theme--foreground-accent);
-  word-break: break-all;
+  margin-bottom: 0.5rem;
+}
+
+.body, .note {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--theme--foreground);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.note { margin-top: 0.75rem; }
+
+.facts {
+  border: var(--theme--border-width) solid var(--theme--border-color);
+  border-radius: var(--theme--border-radius);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.fact + .fact { border-top: 1px solid var(--theme--border-color); }
+
+dt { color: var(--theme--foreground); }
+
+dd {
+  color: var(--theme--foreground-accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+dd.mono {
   font-family: var(--theme--fonts--monospace--font-family);
+  font-weight: 500;
   font-size: 0.8125rem;
 }
 
-.detail-value.name {
-  font-family: var(--theme--fonts--sans--font-family);
-  font-size: 0.875rem;
-  font-weight: 600;
+@media (max-width: 479px) {
+  .fact { grid-template-columns: 1fr; gap: 0.125rem; }
 }
 
-.note {
-  margin-bottom: 1.5rem;
-  line-height: 1.6;
-  color: var(--theme--foreground-subdued);
+.warn {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--theme--border-radius);
+  background: color-mix(in srgb, var(--theme--background), var(--theme--danger) 10%);
+  color: var(--theme--foreground-accent);
   font-size: 0.875rem;
+  line-height: 1.5;
 }
 
-.note strong { color: var(--theme--foreground); }
+.warn svg { flex-shrink: 0; margin-top: 0.0625rem; color: var(--theme--danger); }
+
+.card > .warn { margin-top: 1.5rem; }
+.card > .body { margin-top: 1rem; }
 
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.625rem;
+  margin-top: 2rem;
 }
 
 button {
-  padding: 0.5rem 1.25rem;
+  padding: 0.625rem 1.25rem;
   border: var(--theme--border-width) solid transparent;
   border-radius: var(--theme--border-radius);
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
-  transition: opacity 0.15s;
+  transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
 }
 
-button:hover { opacity: 0.85; }
-button:active { opacity: 0.7; }
+button:focus-visible {
+  /* Not the project color, which can match the card (white branding on a white card) */
+  outline: 2px solid var(--theme--foreground-accent);
+  outline-offset: 2px;
+}
 
-.btn-approve { background: var(--theme--primary); color: #fff; }
-.btn-cancel { background: var(--theme--background); color: var(--theme--foreground); border-color: var(--theme--border-color-accent); }
+/* Same colors as the Studio's primary and secondary buttons (v-button) */
+.btn-approve { background: var(--theme--primary); color: var(--theme--foreground-inverted); }
+.btn-approve:hover { background: var(--theme--primary-accent); }
+.btn-cancel { background: var(--theme--background-normal); color: var(--theme--foreground); }
+.btn-cancel:hover { background: var(--theme--background-accent); }
 
-.redirect-warn {
-  font-size: 0.75rem;
-  color: var(--theme--danger);
-  font-family: var(--theme--fonts--sans--font-family);
+@media (max-width: 479px) {
+  .actions { flex-direction: column-reverse; }
+  button { width: 100%; padding-block: 0.75rem; }
 }`;
 }
 
@@ -313,6 +350,10 @@ export interface PageOpts {
 	projectColor: string;
 	logoUrl: string | null;
 	appearance: string;
+	/** The signed-in user, shown on the consent page so they can tell which account they're granting */
+	account?: { name: string; email: string | null };
+	/** Whether the project allows MCP delete actions (`mcp_allow_deletes`) */
+	allowDeletes?: boolean;
 }
 
 export type RegistrationType = 'dcr' | 'cimd';
@@ -334,7 +375,15 @@ export interface ConsentPageData {
 const DEFAULT_PROJECT_COLOR = '#6644ff';
 
 function validateProjectColor(color: string): string {
-	return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : DEFAULT_PROJECT_COLOR;
+	if (!/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(color)) {
+		return DEFAULT_PROJECT_COLOR;
+	}
+
+	// Strip alpha so a transparent color can't render an invisible logo tile or Approve button
+	const digits = color.slice(1);
+	if (digits.length === 4) return `#${digits.slice(0, 3)}`;
+	if (digits.length === 8) return `#${digits.slice(0, 6)}`;
+	return color;
 }
 
 /**
@@ -364,6 +413,8 @@ function buildTemplateData(opts: PageOpts) {
 		logoUrl: customLogo ? opts.logoUrl : null,
 		logoDataUri: !customLogo ? logoDataUri : null,
 		logoAlt: customLogo ? opts.projectName : 'Directus',
+		account: opts.account,
+		allowDeletes: Boolean(opts.allowDeletes),
 	};
 }
 

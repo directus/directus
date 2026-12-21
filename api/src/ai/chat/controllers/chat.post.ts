@@ -32,7 +32,6 @@ export const aiChatPostHandler: RequestHandler = async (req, res, _next) => {
 		chatRequestTools: requestedTools,
 		accountability: req.accountability!,
 		schema: req.schema,
-		systemPrompt: aiSettings.ai_system_prompt,
 		...(toolApprovals && { toolApprovals }),
 	});
 

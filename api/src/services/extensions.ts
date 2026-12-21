@@ -81,6 +81,12 @@ export class ExtensionsService {
 	async install(extensionId: string, versionId: string) {
 		const { extension, version } = await this.preInstall(extensionId, versionId);
 
+		if (this.extensionsManager.extensions.some((installed) => installed.name === extension.data.name)) {
+			throw new InvalidPayloadError({
+				reason: `An extension named "${extension.data.name}" is already installed`,
+			});
+		}
+
 		await this.extensionsItemService.createOne({
 			id: extensionId,
 			enabled: true,

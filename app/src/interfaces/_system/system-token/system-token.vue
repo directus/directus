@@ -14,6 +14,7 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
 import VNotice from '@/components/v-notice.vue';
 import { useClipboard } from '@/composables/use-clipboard';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const props = withDefaults(
 	defineProps<{
@@ -166,11 +167,14 @@ function select(event: FocusEvent) {
 function deselect() {
 	window.getSelection()?.removeAllRanges();
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<div class="system-token">
 		<VInput
+			v-bind="fieldAria"
 			:model-value="localValue ?? undefined"
 			:type="localValue ? 'text' : 'password'"
 			:placeholder="placeholder ?? undefined"
