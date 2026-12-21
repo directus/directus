@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import api from '@/api';
 import VSelect from '@/components/v-select/v-select.vue';
 import VSkeletonLoader from '@/components/v-skeleton-loader.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { unexpectedError } from '@/utils/unexpected-error';
 import { userName } from '@/utils/user-name';
 import DrawerCollection from '@/views/private/components/drawer-collection.vue';
@@ -112,12 +113,14 @@ async function loadItemName() {
 		loading.value = false;
 	}
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<div>
 		<VSkeletonLoader v-if="loading"></VSkeletonLoader>
-		<VSelect v-else :model-value="value" :items="options" @update:model-value="onSelect" />
+		<VSelect v-else v-bind="fieldAria" :model-value="value" :items="options" @update:model-value="onSelect" />
 		<DrawerCollection
 			v-if="collection !== null"
 			:active="collection !== null"

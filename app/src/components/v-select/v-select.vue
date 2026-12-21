@@ -16,6 +16,7 @@ import VListItemIcon from '@/components/v-list-item-icon.vue';
 import VListItem from '@/components/v-list-item.vue';
 import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
+import { useAriaAttrs } from '@/composables/use-aria-attrs';
 import { useFocusin } from '@/composables/use-focusin';
 import DisplayColor from '@/displays/color/color.vue';
 
@@ -100,6 +101,10 @@ const props = withDefaults(
 );
 
 const emit = defineEmits(['update:modelValue', 'group-toggle']);
+
+defineOptions({ inheritAttrs: false });
+
+const { ariaAttrs, rootAttrs } = useAriaAttrs();
 
 const { t } = useI18n();
 
@@ -281,6 +286,7 @@ function useDisplayValue() {
 	<VMenu
 		ref="menu"
 		v-model="menuActive"
+		v-bind="rootAttrs"
 		class="v-select"
 		:disabled="isDisabled"
 		:attached="attached ?? !inline"
@@ -292,6 +298,7 @@ function useDisplayValue() {
 		<template #activator="{ toggle, active }">
 			<button
 				v-if="inline"
+				v-bind="ariaAttrs"
 				type="button"
 				:disabled="disabled"
 				:aria-pressed="active"
@@ -311,6 +318,7 @@ function useDisplayValue() {
 				}"
 			>
 				<VInput
+					v-bind="ariaAttrs"
 					:full-width="fullWidth"
 					readonly
 					:model-value="displayValue.text"
@@ -364,7 +372,14 @@ function useDisplayValue() {
 
 			<VListItem v-if="internalItemsCount > 10 || search">
 				<VListItemContent>
-					<VInput v-model="search" autofocus small :placeholder="$t('search')" @click.stop.prevent>
+					<VInput
+						v-model="search"
+						autofocus
+						small
+						:placeholder="$t('search')"
+						:aria-label="$t('search')"
+						@click.stop.prevent
+					>
 						<template #append>
 							<VIcon small name="search" />
 						</template>

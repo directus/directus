@@ -3,6 +3,7 @@ import type { DisplayConfig } from '@directus/extensions';
 import { computed, inject, ref, watch } from 'vue';
 import VNotice from '@/components/v-notice.vue';
 import VSelect from '@/components/v-select/v-select.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { useExtensions } from '@/extensions';
 
 const props = defineProps<{
@@ -41,6 +42,8 @@ const items = computed(() => {
 			};
 		});
 });
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -49,6 +52,7 @@ const items = computed(() => {
 	</VNotice>
 	<VSelect
 		v-else
+		v-bind="fieldAria"
 		:items="items"
 		:model-value="value"
 		:placeholder="$t('interfaces.system-display.placeholder')"

@@ -8,7 +8,7 @@ exports[`should hide items not matching search value > object items 1`] = `
     <!--v-if-->
     <div data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub">
       <div data-v-cdcb6889="" id="v-list-item-content-stub">
-        <div data-v-cdcb6889="" id="v-input-stub" autofocus="" small="" placeholder="search" modelvalue="Item 1"></div>
+        <div data-v-cdcb6889="" id="v-input-stub" autofocus="" small="" placeholder="search" aria-label="search" modelvalue="Item 1"></div>
       </div>
     </div>
     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub" style="--select-list-item-font-family: var(--v-select-font-family);" active="false" clickable="true" value="item1">
@@ -69,7 +69,7 @@ exports[`should hide items not matching search value > string items 1`] = `
     <!--v-if-->
     <div data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub">
       <div data-v-cdcb6889="" id="v-list-item-content-stub">
-        <div data-v-cdcb6889="" id="v-input-stub" autofocus="" small="" placeholder="search" modelvalue="Item 1"></div>
+        <div data-v-cdcb6889="" id="v-input-stub" autofocus="" small="" placeholder="search" aria-label="search" modelvalue="Item 1"></div>
       </div>
     </div>
     <div data-v-e8b3360c="" data-v-cdcb6889="" data-v-ff20e609-s="" id="v-list-item-stub" style="--select-list-item-font-family: var(--v-select-font-family);" active="false" clickable="true" value="Item 1">

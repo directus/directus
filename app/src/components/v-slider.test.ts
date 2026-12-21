@@ -142,3 +142,11 @@ test('does not render ticks when tick count exceeds limit', () => {
 
 	expect(wrapper.find('.ticks').exists()).toBe(false);
 });
+
+test('puts aria attributes on the range input and not on the root', () => {
+	const wrapper = mount(VSlider, { attrs: { 'aria-labelledby': 'label-1', class: 'custom' } });
+
+	expect(wrapper.get('input').attributes('aria-labelledby')).toBe('label-1');
+	expect(wrapper.attributes('aria-labelledby')).toBeUndefined();
+	expect(wrapper.classes()).toContain('custom');
+});

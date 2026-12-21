@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 defineOptions({ inheritAttrs: false });
 
@@ -30,16 +31,20 @@ const hidden = ref<boolean>(true);
 function toggleHidePassword() {
 	hidden.value = !hidden.value;
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VInput
+		v-bind="fieldAria"
 		:model-value="value"
 		:type="hidden ? 'password' : 'text'"
 		:autocomplete="autocomplete"
 		:autofocus="autofocus"
 		:placeholder="placeholder ?? $t('password')"
 		:disabled="disabled"
+		:aria-label="$attrs['aria-label'] ?? fieldAria['aria-label']"
 		@update:model-value="emit('input', $event)"
 	>
 		<template #append>

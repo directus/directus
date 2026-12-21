@@ -184,6 +184,7 @@ useHead({ title });
 						:class="{ invalid: passwordWrong }"
 						type="password"
 						:placeholder="$t('shared_enter_passcode')"
+						:aria-label="$t('shared_enter_passcode')"
 						@update:model-value="password = $event"
 					/>
 					<VButton :busy="authenticating" @click="authenticate">

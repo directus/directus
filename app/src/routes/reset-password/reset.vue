@@ -58,10 +58,11 @@ useHead({
 
 <template>
 	<form @submit.prevent="onSubmit">
-		<VInput :model-value="email" disabled />
+		<VInput :model-value="email" disabled :aria-label="$t('email')" />
 		<VInput
 			v-model="password"
 			:placeholder="$t('password')"
+			:aria-label="$t('password')"
 			autofocus
 			autocomplete="username"
 			type="password"
