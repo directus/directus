@@ -1,6 +1,6 @@
 {
 	"name": "@directus/storage",
-	"version": "13.0.0",
+	"version": "13.0.1",
 	"description": "Object storage abstraction layer for Directus",
 	"homepage": "https://directus.com",
 	"repository": {
