@@ -194,6 +194,7 @@ watch(selectedProviderName, (val) => {
 						type="text"
 						autocomplete="one-time-code"
 						:placeholder="$t('otp')"
+						:aria-label="$t('otp')"
 						class="otp-input"
 						@keydown.enter.prevent="onSubmitOTP"
 					>

@@ -3,6 +3,7 @@ import { FlowRaw } from '@directus/types';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import VSelect from '@/components/v-select/v-select.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { useFlowsStore } from '@/stores/flows';
 import { translate } from '@/utils/translate-literal';
 
@@ -31,10 +32,13 @@ const flows = computed(() =>
 			color: flow.color,
 		})),
 );
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VSelect
+		v-bind="fieldAria"
 		:model-value="value"
 		:items="flows"
 		item-icon="icon"

@@ -11,6 +11,7 @@ import VRemove from '@/components/v-remove.vue';
 import VSelect from '@/components/v-select/v-select.vue';
 import VSlider from '@/components/v-slider.vue';
 import { useFocusin } from '@/composables/use-focusin';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { isCssVar as isCssVarUtil } from '@/utils/is-css-var';
 import { isHex } from '@/utils/is-hex';
 
@@ -312,6 +313,8 @@ function useColor() {
 		return arr.map((x) => Math.round(x));
 	}
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -327,6 +330,7 @@ function useColor() {
 		<template #activator="{ activate, toggle }">
 			<VInput
 				v-model="input"
+				v-bind="fieldAria"
 				:disabled
 				:non-editable
 				:placeholder="placeholder || $t('interfaces.select-color.placeholder')"

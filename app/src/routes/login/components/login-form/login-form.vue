@@ -110,8 +110,20 @@ async function onSubmit() {
 
 <template>
 	<form novalidate @submit.prevent="onSubmit">
-		<VInput v-model="email" autofocus autocomplete="username" type="email" :placeholder="$t('email')" />
-		<InterfaceSystemInputPassword :value="password" autocomplete="current-password" @input="password = $event" />
+		<VInput
+			v-model="email"
+			autofocus
+			autocomplete="username"
+			type="email"
+			:placeholder="$t('email')"
+			:aria-label="$t('email')"
+		/>
+		<InterfaceSystemInputPassword
+			:value="password"
+			autocomplete="current-password"
+			:aria-label="$t('password')"
+			@input="password = $event"
+		/>
 
 		<TransitionExpand>
 			<VInput
@@ -120,6 +132,7 @@ async function onSubmit() {
 				type="text"
 				autocomplete="one-time-code"
 				:placeholder="$t('otp')"
+				:aria-label="$t('otp')"
 				autofocus
 			/>
 		</TransitionExpand>

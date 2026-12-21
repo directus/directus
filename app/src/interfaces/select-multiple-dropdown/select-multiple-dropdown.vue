@@ -3,6 +3,7 @@ import { sortBy } from 'lodash-es';
 import { computed } from 'vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
 import VSelect from '@/components/v-select/v-select.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 type Option = {
 	text: string;
@@ -38,10 +39,13 @@ function updateValue(value: string[]) {
 
 	emit('input', sortedValue);
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VSelect
+		v-bind="fieldAria"
 		multiple
 		:model-value="value"
 		:items="items"

@@ -218,7 +218,14 @@ function cancelAndClose() {
 						{{ $t('enter_password_to_enable_tfa') }}
 					</VCardTitle>
 					<VCardText>
-						<VInput v-model="password" :nullable="false" type="password" :placeholder="$t('password')" autofocus />
+						<VInput
+							v-model="password"
+							:nullable="false"
+							type="password"
+							:placeholder="$t('password')"
+							:aria-label="$t('password')"
+							autofocus
+						/>
 
 						<VError v-if="error" :error="error" />
 					</VCardText>
@@ -238,7 +245,14 @@ function cancelAndClose() {
 						<VCardText>
 							<canvas :id="canvasID" class="qr" />
 							<output class="secret">{{ secret }}</output>
-							<VInput ref="inputOTP" v-model="otp" type="text" :placeholder="$t('otp')" :nullable="false" />
+							<VInput
+								ref="inputOTP"
+								v-model="otp"
+								type="text"
+								:placeholder="$t('otp')"
+								:aria-label="$t('otp')"
+								:nullable="false"
+							/>
 							<VError v-if="error" :error="error" />
 						</VCardText>
 						<VCardActions>
@@ -257,7 +271,14 @@ function cancelAndClose() {
 						{{ $t('enter_otp_to_disable_tfa') }}
 					</VCardTitle>
 					<VCardText>
-						<VInput v-model="otp" type="text" :placeholder="$t('otp')" :nullable="false" autofocus />
+						<VInput
+							v-model="otp"
+							type="text"
+							:placeholder="$t('otp')"
+							:aria-label="$t('otp')"
+							:nullable="false"
+							autofocus
+						/>
 						<VError v-if="error" :error="error" />
 					</VCardText>
 					<VCardActions>
