@@ -213,6 +213,7 @@ function clearFilters() {
 					<template #activator="{ on }">
 						<PrivateViewHeaderBarActionButton
 							v-tooltip.bottom="batchDeleteAllowed ? $t('delete_label') : $t('not_allowed')"
+							:aria-label="$t('delete_label')"
 							:disabled="batchDeleteAllowed !== true"
 							kind="danger"
 							variant="ghost"
@@ -238,6 +239,7 @@ function clearFilters() {
 				<PrivateViewHeaderBarActionButton
 					v-if="selection.length > 0"
 					v-tooltip.bottom="batchEditAllowed ? $t('edit') : $t('not_allowed')"
+					:aria-label="$t('edit')"
 					variant="ghost"
 					:disabled="batchEditAllowed === false"
 					icon="edit"

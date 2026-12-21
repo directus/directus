@@ -229,6 +229,7 @@ async function batchDelete() {
 			<PrivateViewHeaderBarActionButton
 				v-if="selection.length > 0"
 				v-tooltip.bottom="createAllowed ? $t('export_dashboard') : $t('not_allowed')"
+				:aria-label="$t('export_dashboard')"
 				:disabled="createAllowed !== true"
 				variant="ghost"
 				icon="download"
@@ -244,6 +245,7 @@ async function batchDelete() {
 				<template #activator="{ on }">
 					<PrivateViewHeaderBarActionButton
 						v-tooltip.bottom="batchDeleteAllowed ? $t('delete_label') : $t('not_allowed')"
+						:aria-label="$t('delete_label')"
 						:disabled="batchDeleteAllowed !== true"
 						kind="danger"
 						variant="ghost"

@@ -196,6 +196,20 @@ describe('PrivateViewHeaderBarActionButton', () => {
 		expect(button.props('exact')).toBe(true);
 	});
 
+	test('keeps its aria-label when the tooltip gives the reason it is disabled', () => {
+		const wrapper = mount(PrivateViewHeaderBarActionButton, {
+			...mountOptions,
+			props: {
+				icon: 'delete',
+				disabled: true,
+				tooltip: 'Not Allowed',
+			},
+			attrs: { 'aria-label': 'Delete' },
+		});
+
+		expect(wrapper.get('button').attributes('aria-label')).toBe('Delete');
+	});
+
 	test('emits click event when VButton is clicked', async () => {
 		const wrapper = mount(PrivateViewHeaderBarActionButton, {
 			...mountOptions,

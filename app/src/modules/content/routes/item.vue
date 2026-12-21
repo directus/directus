@@ -278,11 +278,8 @@ useHead({
 	},
 });
 
-const archiveTooltip = computed(() => {
-	if (archiveAllowed.value === false) return t('not_allowed');
-	if (isArchived.value === true) return t('unarchive');
-	return t('archive');
-});
+const archiveLabel = computed(() => (isArchived.value ? t('unarchive') : t('archive')));
+const archiveTooltip = computed(() => (archiveAllowed.value === false ? t('not_allowed') : archiveLabel.value));
 
 useShortcut(
 	'meta+s',
@@ -1119,6 +1116,7 @@ function useAutoSwitchToDraft() {
 					<PrivateViewHeaderBarActionButton
 						v-if="collectionInfo.meta && collectionInfo.meta.singleton === false"
 						:tooltip="deleteAllowed ? $t('delete_label') : $t('not_allowed')"
+						:aria-label="$t('delete_label')"
 						icon="delete"
 						kind="danger"
 						variant="ghost"
@@ -1152,6 +1150,7 @@ function useAutoSwitchToDraft() {
 					<PrivateViewHeaderBarActionButton
 						v-if="collectionInfo.meta && collectionInfo.meta.singleton === false"
 						:tooltip="archiveTooltip"
+						:aria-label="archiveLabel"
 						:icon="isArchived ? 'unarchive' : 'archive'"
 						kind="warning"
 						variant="ghost"

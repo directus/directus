@@ -491,6 +491,7 @@ function getInactiveCollection(error: any): string | null {
 									? $t(`delete_${bookmarkScope}_bookmark`)
 									: $t(`cannot_edit_${bookmarkScope}_bookmarks`)
 							"
+							:aria-label="$t(`delete_${bookmarkScope}_bookmark`)"
 							:disabled="!hasBookmarkPermission"
 							icon="bookmark"
 							icon-filled
@@ -518,6 +519,7 @@ function getInactiveCollection(error: any): string | null {
 					<template #activator="{ on }">
 						<PrivateViewHeaderBarActionButton
 							v-tooltip.bottom="batchDeleteAllowed ? $t('delete_label') : $t('not_allowed')"
+							:aria-label="$t('delete_label')"
 							:disabled="batchDeleteAllowed !== true"
 							icon="delete"
 							kind="danger"
@@ -555,6 +557,7 @@ function getInactiveCollection(error: any): string | null {
 					<template #activator="{ on }">
 						<PrivateViewHeaderBarActionButton
 							v-tooltip.bottom="batchArchiveAllowed ? $t('archive') : $t('not_allowed')"
+							:aria-label="$t('archive')"
 							:disabled="batchArchiveAllowed !== true"
 							icon="archive"
 							variant="ghost"
@@ -579,6 +582,7 @@ function getInactiveCollection(error: any): string | null {
 				<PrivateViewHeaderBarActionButton
 					v-if="selection.length > 0 && !isVersion"
 					v-tooltip.bottom="batchEditAllowed ? $t('edit') : $t('not_allowed')"
+					:aria-label="$t('edit')"
 					variant="ghost"
 					:disabled="batchEditAllowed === false"
 					icon="edit"

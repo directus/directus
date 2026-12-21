@@ -230,6 +230,13 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 		return true;
 	};
 
+	// A control that already has this text as its name must not also have it as its description
+	const describe = (control: HTMLElement) => {
+		if (control.getAttribute('aria-label') === content) return;
+		addDescribedBy(control);
+		described = control;
+	};
+
 	const enter = () => {
 		let delay = 500;
 		if (binding.modifiers['instant']) delay = 0;
@@ -245,11 +252,7 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 			return;
 		}
 
-		// The tooltip already is the name of this control, so it must not also be its description
-		if (target !== named?.control) {
-			addDescribedBy(target);
-			described = target;
-		}
+		describe(target);
 
 		// Mouse clicks also move focus, but hover already handles those
 		if (!target.matches(':focus-visible')) {
@@ -313,12 +316,11 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 	// A value change re-binds while the control may still be focused or hovered, and no new event will fire
 	const active = document.activeElement;
 
-	if (owns(active) && active !== named?.control) {
-		addDescribedBy(active);
-		described = active;
-	}
+	const focused = owns(active) ? active : null;
 
-	if (described?.matches(':focus-visible') || element.matches(':hover')) {
+	if (focused) describe(focused);
+
+	if (focused?.matches(':focus-visible') || element.matches(':hover')) {
 		openTooltip(buildPayload(0), true);
 	}
 }

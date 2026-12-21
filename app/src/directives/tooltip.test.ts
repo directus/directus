@@ -376,6 +376,17 @@ describe('Tooltip directive', () => {
 		expect(withLabel.getAttribute('aria-label')).toBe('Store');
 	});
 
+	it('describes a control with its own label only when the tooltip adds information', () => {
+		const sameText = mount('<button aria-label="Delete"></button>', 'Delete');
+		focus(sameText);
+		expect(sameText.hasAttribute('aria-describedby')).toBe(false);
+
+		const reason = mount('<button aria-label="Delete"></button>', 'Not Allowed');
+		focus(reason);
+		expect(reason.getAttribute('aria-label')).toBe('Delete');
+		expect(reason.getAttribute('aria-describedby')).toBe(TOOLTIP_CONTENT_ID);
+	});
+
 	it('does not name a control when the wrapper has more than one', () => {
 		const element = mount('<div><button></button><button></button></div>');
 
@@ -471,6 +482,20 @@ describe('Tooltip directive', () => {
 		expect(getGlobalTooltip().state.open).toBe(true);
 		expect(getGlobalTooltip().state.content).toBe('Expand');
 		expect(button.getAttribute('aria-describedby')).toBe(TOOLTIP_CONTENT_ID);
+	});
+
+	it('shows the new value when it changes while the control it names is focused', () => {
+		const button = mount('<button></button>', 'Archive');
+
+		focus(button);
+
+		directive.updated!(button, makeBinding({ value: 'Unarchive', oldValue: 'Archive' }), null!, null!);
+		vi.advanceTimersByTime(0);
+
+		expect(getGlobalTooltip().state.open).toBe(true);
+		expect(getGlobalTooltip().state.content).toBe('Unarchive');
+		expect(button.getAttribute('aria-label')).toBe('Unarchive');
+		expect(button.hasAttribute('aria-describedby')).toBe(false);
 	});
 
 	it('shows the new value when it changes while the control is hovered', () => {
