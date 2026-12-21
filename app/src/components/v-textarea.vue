@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useAriaAttrs } from '@/composables/use-aria-attrs';
+
+defineOptions({ inheritAttrs: false });
 
 interface Props {
 	/** Disables the input */
@@ -36,6 +39,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits(['update:modelValue']);
 
+const { rootAttrs } = useAriaAttrs();
+
 const listeners = computed(() => ({
 	input: emitValue,
 	blur: trimIfEnabled,
@@ -62,6 +67,7 @@ function trimIfEnabled() {
 
 <template>
 	<div
+		v-bind="rootAttrs"
 		class="v-textarea"
 		:class="{
 			disabled,

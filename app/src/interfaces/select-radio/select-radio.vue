@@ -97,6 +97,7 @@ const customIcon = computed(() => {
 				ref="customInput"
 				v-model="otherValue"
 				:placeholder="$t('other')"
+				:aria-label="$t('other')"
 				:disabled="disabled"
 				@change="$emit('input', otherValue)"
 			/>

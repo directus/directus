@@ -9,6 +9,7 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
 import VNotice from '@/components/v-notice.vue';
 import VProgressCircular from '@/components/v-progress-circular.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { useServerStore } from '@/stores/server';
 import { getDirectusUrlWithUtm } from '@/utils/directus-url';
 import { localizedFormat } from '@/utils/localized-format';
@@ -114,11 +115,14 @@ onMounted(() => {
 		validate(props.value);
 	}
 });
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<div class="license-key" :class="{ masked: isLicenseKeyMasked }">
 		<VInput
+			v-bind="fieldAria"
 			:model-value="isLicenseKeyMasked ? undefined : (value ?? undefined)"
 			class="license-input"
 			:placeholder="placeholder"

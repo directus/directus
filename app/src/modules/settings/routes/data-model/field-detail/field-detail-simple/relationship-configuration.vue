@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LOCAL_TYPES } from '@directus/constants';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import RelatedCollectionSelect from '../shared/related-collection-select.vue';
 import RelatedFieldSelect from '../shared/related-field-select.vue';
@@ -34,61 +34,85 @@ const availableCollections = computed(() => {
 		},
 	];
 });
+
+const uid = useId();
 </script>
 
 <template>
 	<div class="relationship">
 		<div v-if="localType === 'm2o'" class="field full">
-			<div class="label type-label">
+			<div :id="`${uid}-related-collection`" class="label type-label">
 				{{ $t('related_collection') }}
-				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled />
+				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled aria-hidden="true" />
 			</div>
 
-			<RelatedCollectionSelect v-model="relatedCollectionM2O" />
+			<RelatedCollectionSelect
+				v-model="relatedCollectionM2O"
+				:aria-labelledby="`${uid}-related-collection`"
+				aria-required="true"
+			/>
 		</div>
 
 		<template v-else-if="localType === 'o2m'">
 			<div class="field half-left">
-				<div class="label type-label">
+				<div :id="`${uid}-related-collection-2`" class="label type-label">
 					{{ $t('related_collection') }}
-					<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled />
+					<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled aria-hidden="true" />
 				</div>
 
-				<RelatedCollectionSelect v-model="o2mCollection" />
+				<RelatedCollectionSelect
+					v-model="o2mCollection"
+					:aria-labelledby="`${uid}-related-collection-2`"
+					aria-required="true"
+				/>
 			</div>
 
 			<div class="field half-right">
-				<div class="label type-label">
+				<div :id="`${uid}-foreign-key`" class="label type-label">
 					{{ $t('foreign_key') }}
-					<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled />
+					<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled aria-hidden="true" />
 				</div>
 
-				<RelatedFieldSelect v-model="o2mField" :collection="o2mCollection" :disabled="!o2mCollection" />
+				<RelatedFieldSelect
+					v-model="o2mField"
+					:collection="o2mCollection"
+					:disabled="!o2mCollection"
+					:aria-labelledby="`${uid}-foreign-key`"
+					aria-required="true"
+				/>
 			</div>
 		</template>
 
 		<div v-if="localType === 'm2m'" class="field full">
-			<div class="label type-label">
+			<div :id="`${uid}-related-collection-3`" class="label type-label">
 				{{ $t('related_collection') }}
-				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled />
+				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled aria-hidden="true" />
 			</div>
 
-			<RelatedCollectionSelect v-model="relatedCollectionM2O" />
+			<RelatedCollectionSelect
+				v-model="relatedCollectionM2O"
+				:aria-labelledby="`${uid}-related-collection-3`"
+				aria-required="true"
+			/>
 		</div>
 
 		<div v-if="localType === 'translations'" class="field full">
-			<div class="label type-label">
+			<div :id="`${uid}-languages-collection`" class="label type-label">
 				{{ $t('languages_collection') }}
-				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled />
+				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled aria-hidden="true" />
 			</div>
 
-			<RelatedCollectionSelect v-model="relatedCollectionM2O" />
+			<RelatedCollectionSelect
+				v-model="relatedCollectionM2O"
+				:aria-labelledby="`${uid}-languages-collection`"
+				aria-required="true"
+			/>
 		</div>
 
 		<div v-if="localType === 'm2a'" class="field full">
-			<div class="label type-label">
+			<div :id="`${uid}-related-collections`" class="label type-label">
 				{{ $t('related_collections') }}
-				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled />
+				<VIcon v-tooltip="$t('required')" class="required-mark" sup name="star" filled aria-hidden="true" />
 			</div>
 
 			<VSelect
@@ -101,6 +125,8 @@ const availableCollections = computed(() => {
 				item-disabled="meta.singleton"
 				multiple
 				:multiple-preview-threshold="0"
+				:aria-labelledby="`${uid}-related-collections`"
+				aria-required="true"
 			/>
 		</div>
 	</div>

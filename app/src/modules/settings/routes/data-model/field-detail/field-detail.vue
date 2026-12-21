@@ -118,6 +118,7 @@ async function save() {
 				autofocus
 				type="search"
 				:placeholder="$t('search_field')"
+				:aria-label="$t('search_field')"
 				:full-width="false"
 			>
 				<template #prepend>

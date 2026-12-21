@@ -3,6 +3,7 @@ import { Field } from '@directus/types';
 import { computed, inject, ref, watch } from 'vue';
 import VNotice from '@/components/v-notice.vue';
 import VSelect from '@/components/v-select/v-select.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { useFieldsStore } from '@/stores/fields';
 
 const props = withDefaults(
@@ -60,6 +61,8 @@ const selectItems = computed(() =>
 		};
 	}),
 );
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -71,6 +74,7 @@ const selectItems = computed(() =>
 	</VNotice>
 	<VSelect
 		v-else
+		v-bind="fieldAria"
 		:show-deselect="allowNone"
 		:model-value="value"
 		:disabled="disabled"

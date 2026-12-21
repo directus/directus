@@ -426,6 +426,7 @@ defineExpose({ abort });
 						class="browse"
 						type="file"
 						tabindex="-1"
+						aria-hidden="true"
 						:multiple="multiple"
 						:accept="accept"
 						@cancel="userSelectOpen = false"
