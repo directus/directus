@@ -2788,7 +2788,7 @@ operations:
     payload: Données utiles
     query: Requête
   json-web-token:
-    name:
+    name: JSON Web Token (JWT)
     description: Signer et vérifier les tokens Web JSON
     operation: Opération
     secret: Mot de passe
