@@ -16,7 +16,7 @@ function onClosed(notification: ToastNotification) {
 	// The toast also unmounts when the caller removes it from the store, and that is not a close.
 	if (!queue.value.some(({ id }) => id === notification.id)) return;
 
-	notificationsStore.remove(notification.id);
+	notificationsStore.remove(notification.id, { immediate: true });
 	notification.onClose?.();
 }
 </script>

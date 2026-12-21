@@ -10,6 +10,9 @@ import type {
 	ToastNotificationRaw,
 } from '@/types/notifications';
 
+/** Time in milliseconds that a toast stays on screen before `remove()` takes it away */
+export const MIN_TOAST_TIME = 1500;
+
 export const useNotificationsStore = defineStore({
 	id: 'notificationsStore',
 	state: () => ({
@@ -67,7 +70,18 @@ export const useNotificationsStore = defineStore({
 			this.queue = [...this.queue, { ...toast, id, timestamp: Date.now() }];
 			return id;
 		},
-		remove(id: string) {
+		/** Waits until the toast was on screen for `MIN_TOAST_TIME`, unless `immediate` is set */
+		remove(id: string, { immediate = false } = {}) {
+			const toast = this.queue.find((toast) => toast.id === id);
+			if (!toast) return;
+
+			const remaining = immediate ? 0 : MIN_TOAST_TIME - (Date.now() - toast.timestamp);
+
+			if (remaining > 0) {
+				setTimeout(() => this.remove(id, { immediate: true }), remaining);
+				return;
+			}
+
 			this.queue = this.queue.filter((toast) => toast.id !== id);
 		},
 		addDialog(dialog: DialogNotificationRaw) {

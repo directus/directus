@@ -79,9 +79,10 @@ describe('onClose', () => {
 		await nextTick();
 		await nextTick();
 
-		store.remove(id);
+		store.remove(id, { immediate: true });
 		await leave();
 
+		expect(store.queue).toHaveLength(0);
 		expect(onClose).not.toHaveBeenCalled();
 	});
 });
