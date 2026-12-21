@@ -1,17 +1,20 @@
 import { Notification } from '@directus/types';
-import { reverse, sortBy } from 'lodash-es';
 import { nanoid } from 'nanoid';
 import { defineStore } from 'pinia';
 import { useUserStore } from './user';
 import api from '@/api';
-import { Snackbar, SnackbarRaw } from '@/types/notifications';
+import type {
+	DialogNotification,
+	DialogNotificationRaw,
+	ToastNotification,
+	ToastNotificationRaw,
+} from '@/types/notifications';
 
 export const useNotificationsStore = defineStore({
 	id: 'notificationsStore',
 	state: () => ({
-		dialogs: [] as Snackbar[],
-		queue: [] as Snackbar[],
-		previous: [] as Snackbar[],
+		dialogs: [] as DialogNotification[],
+		queue: [] as ToastNotification[],
 		notifications: [] as Notification[],
 		unread: 0,
 		overlayIsActive: false,
@@ -59,76 +62,24 @@ export const useNotificationsStore = defineStore({
 		setOverlayIsActive(active: boolean) {
 			this.overlayIsActive = active;
 		},
-		add(notification: SnackbarRaw) {
+		add(toast: ToastNotificationRaw) {
 			const id = nanoid();
-			const timestamp = Date.now();
-
-			if (notification.dialog === true) {
-				notification.persist = true;
-
-				this.dialogs = [
-					...this.dialogs,
-					{
-						...notification,
-						id,
-						timestamp,
-					},
-				];
-			} else {
-				this.queue = [
-					...this.queue,
-					{
-						...notification,
-						id,
-						timestamp,
-					},
-				];
-			}
-
+			this.queue = [...this.queue, { ...toast, id, timestamp: Date.now() }];
 			return id;
 		},
-		hide(id: string) {
-			const queues = [...this.queue, ...this.dialogs];
-			const toBeHidden = queues.find((n) => n.id === id);
-			if (!toBeHidden) return;
-
-			if (toBeHidden.dialog === true) this.dialogs = this.dialogs.filter((n) => n.id !== id);
-			else this.queue = this.queue.filter((n) => n.id !== id);
-
-			this.previous = [...this.previous, toBeHidden];
-		},
 		remove(id: string) {
-			const queues = [...this.queue, ...this.dialogs];
-
-			const toBeRemoved = queues.find((n) => n.id === id);
-			if (!toBeRemoved) return;
-
-			if (toBeRemoved.dialog === true) this.dialogs = this.dialogs.filter((n) => n.id !== id);
-			else this.queue = this.queue.filter((n) => n.id !== id);
+			this.queue = this.queue.filter((toast) => toast.id !== id);
 		},
-		update(id: string, updates: Partial<Snackbar>) {
-			this.queue = this.queue.map(updateIfNeeded);
-			this.dialogs = this.dialogs.map(updateIfNeeded);
-			this.previous = this.queue.map(updateIfNeeded);
-
-			function updateIfNeeded(notification: Snackbar) {
-				if (notification.id === id) {
-					return {
-						...notification,
-						...updates,
-					};
-				}
-
-				return notification;
-			}
+		addDialog(dialog: DialogNotificationRaw) {
+			const id = nanoid();
+			this.dialogs = [...this.dialogs, { ...dialog, id, timestamp: Date.now() }];
+			return id;
 		},
-	},
-	getters: {
-		lastFour(): Snackbar[] {
-			const all = [...this.queue, ...this.previous.filter((l) => l.dialog !== true)];
-			const chronologicalAll = reverse(sortBy(all, ['timestamp']));
-			const newestFour = chronologicalAll.slice(0, 4);
-			return reverse(newestFour);
+		removeDialog(id: string) {
+			this.dialogs = this.dialogs.filter((dialog) => dialog.id !== id);
+		},
+		update(id: string, updates: Partial<ToastNotificationRaw>) {
+			this.queue = this.queue.map((toast) => (toast.id === id ? { ...toast, ...updates } : toast));
 		},
 	},
 });

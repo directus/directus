@@ -106,6 +106,10 @@ vi.mock('vue-i18n', () => ({
 	})),
 }));
 
+vi.mock('@/lang', () => ({
+	i18n: { global: { t: vi.fn((key) => key) } },
+}));
+
 vi.mock('vue-router', () => ({
 	useRouter: vi.fn(() => mockRouter),
 }));

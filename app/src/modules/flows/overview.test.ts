@@ -10,6 +10,7 @@ import { Tooltip } from '@/__utils__/tooltip';
 import type { GlobalMountOptions } from '@/__utils__/types';
 import type { Header } from '@/components/v-table/types';
 import { i18n } from '@/lang';
+import { useNotificationsStore } from '@/stores/notifications';
 
 vi.mock('file-saver', () => ({
 	saveAs: vi.fn(),
@@ -551,11 +552,12 @@ describe('FlowsOverview - import export', () => {
 
 		expect(unexpectedError).not.toHaveBeenCalled();
 
-		expect(notify).toHaveBeenCalledWith({
+		expect(notify).not.toHaveBeenCalled();
+
+		expect(useNotificationsStore().addDialog).toHaveBeenCalledWith({
 			title: 'flow_import_failed',
 			text: 'flow_import_not_json',
 			type: 'error',
-			dialog: true,
 		});
 	});
 });

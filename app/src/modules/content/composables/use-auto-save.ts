@@ -138,8 +138,7 @@ export function useAutoSave(
 			icon: 'cloud_off',
 			persist: true,
 			closeable: true,
-			alwaysShowText: true,
-			dismissAction: () => {
+			onClose: () => {
 				errorNotificationId = null;
 			},
 		});

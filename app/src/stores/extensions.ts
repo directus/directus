@@ -59,18 +59,11 @@ export const useExtensionsStore = defineStore('extensions', () => {
 				!reloadNotificationVisible.value
 			) {
 				notificationsStore.add({
-					id: 'reload-required',
 					title: t('reload_required'),
 					text: t('extension_reload_required_copy'),
 					type: 'warning',
-					dialog: false,
 					persist: true,
-					alwaysShowText: true,
-					dismissIcon: 'refresh',
-					dismissText: t('extension_reload_now'),
-					dismissAction: () => {
-						window.location.reload();
-					},
+					actions: [{ label: t('extension_reload_now'), handler: () => window.location.reload() }],
 				});
 
 				reloadNotificationVisible.value = true;

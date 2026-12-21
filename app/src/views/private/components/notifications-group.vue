@@ -2,10 +2,9 @@
 import { ToastProvider, ToastViewport } from 'reka-ui';
 import { computed, toRefs } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { ToastActionItem } from '@/components/v-toast/types';
 import VToast from '@/components/v-toast/v-toast.vue';
 import { useNotificationsStore } from '@/stores/notifications';
-import type { Snackbar } from '@/types/notifications';
+import type { ToastNotification } from '@/types/notifications';
 
 const notificationsStore = useNotificationsStore();
 const queue = toRefs(notificationsStore).queue;
@@ -13,18 +12,12 @@ const queue = toRefs(notificationsStore).queue;
 const overlayIsActive = computed(() => notificationsStore.overlayIsActive);
 const { t } = useI18n();
 
-function getActions(notification: Snackbar): ToastActionItem[] | undefined {
-	if (notification.actions) return notification.actions;
+function onClosed(notification: ToastNotification) {
+	// The toast also unmounts when the caller removes it from the store, and that is not a close.
+	if (!queue.value.some(({ id }) => id === notification.id)) return;
 
-	if (notification.showReload) {
-		return [{ label: t('reload_page'), handler: () => window.location.reload() }];
-	}
-
-	if (notification.dismissAction) {
-		return [{ label: notification.dismissText ?? t('dismiss'), handler: notification.dismissAction }];
-	}
-
-	return undefined;
+	notificationsStore.remove(notification.id);
+	notification.onClose?.();
 }
 </script>
 
@@ -40,12 +33,12 @@ function getActions(notification: Snackbar): ToastActionItem[] | undefined {
 				:description="notification.text"
 				:type="notification.type"
 				:icon="notification.icon"
-				:actions="getActions(notification)"
+				:actions="notification.actions"
 				:duration="notification.persist ? Infinity : undefined"
 				:loading="notification.loading"
 				:progress="notification.progress"
 				:closeable="notification.closeable"
-				@closed="notificationsStore.remove(notification.id)"
+				@closed="onClosed(notification)"
 			/>
 
 			<ToastViewport as-child :label="`${t('notifications')} ({hotkey})`">

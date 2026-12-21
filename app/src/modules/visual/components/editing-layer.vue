@@ -407,13 +407,12 @@ function useItemWithEdits() {
 		const { key, editConfig, rect } = data as { key: string; editConfig: EditConfig; rect: DOMRect };
 
 		if (!key || !editConfig?.collection || !editConfig.item || (!createNew && editConfig.item === '+')) {
-			notificationsStore.add({
+			notificationsStore.addDialog({
 				title: t(`errors.ITEM_NOT_FOUND`),
 				text: `${t('collection')}: ${JSON.stringify(editConfig.collection)}, ${t('primary_key')}: ${JSON.stringify(
 					editConfig.item,
 				)}`,
 				type: 'error',
-				dialog: true,
 			});
 
 			resetEditConfigData();
