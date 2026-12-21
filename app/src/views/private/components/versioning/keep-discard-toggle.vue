@@ -88,6 +88,10 @@ function focusOtherOption(event: KeyboardEvent) {
 		font-weight: var(--theme--fonts--title--font-weight);
 		line-height: 1.1875rem;
 		white-space: nowrap;
+
+		&:disabled {
+			cursor: not-allowed;
+		}
 	}
 
 	.option.selected {
