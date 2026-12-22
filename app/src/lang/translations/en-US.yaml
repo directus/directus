@@ -824,6 +824,8 @@ reset_display: Reset Display
 list-m2a: Builder (M2A)
 item_count: 'No Items | One Item | {count} Items'
 filtered_item_count: 'No Filtered Items | One Filtered Item | {count} Filtered Items'
+invalid_count: '{count} Invalid'
+needs_to_be_resolved: Needs to be Resolved
 no_items_copy: There are no items in this collection yet.
 no_versions: 'No "{version}" version'
 no_versions_copy: 'There are no "{version}" versions in this collection yet.'
