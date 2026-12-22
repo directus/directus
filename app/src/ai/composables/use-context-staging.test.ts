@@ -326,23 +326,26 @@ describe('useContextStaging', () => {
 				writable: true,
 			});
 
-			Object.defineProperty(window, 'location', {
-				value: { origin: 'http://localhost:3000' },
-				writable: true,
-			});
+			const originalHref = window.location.href;
 
-			const { stageVisualElement } = useContextStaging();
-			const element = { collection: 'posts', item: '1', key: 'key-1' };
+			try {
+				window.location.href = 'http://localhost:3000/admin';
 
-			const result = await stageVisualElement(element);
+				const { stageVisualElement } = useContextStaging();
+				const element = { collection: 'posts', item: '1', key: 'key-1' };
 
-			expect(postMessageMock).toHaveBeenCalledWith(
-				{ action: 'stage-visual-element', data: { element } },
-				'http://localhost:3000',
-			);
+				const result = await stageVisualElement(element);
 
-			expect(notify).toHaveBeenCalledWith({ title: 'ai.element_staged' });
-			expect(result).toBe(true);
+				expect(postMessageMock).toHaveBeenCalledWith(
+					{ action: 'stage-visual-element', data: { element } },
+					'http://localhost:3000',
+				);
+
+				expect(notify).toHaveBeenCalledWith({ title: 'ai.element_staged' });
+				expect(result).toBe(true);
+			} finally {
+				window.location.href = originalHref;
+			}
 		});
 
 		test('returns false for invalid collection', async () => {
