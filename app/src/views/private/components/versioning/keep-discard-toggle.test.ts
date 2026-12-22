@@ -46,6 +46,7 @@ test('disabled shows no selection and ignores clicks', async () => {
 
 	expect(buttons.every((button) => button.attributes('disabled') !== undefined)).toBe(true);
 	expect(checked(wrapper)).toEqual(['false', 'false']);
+	expect(buttons.some((button) => button.classes('selected'))).toBe(false);
 
 	await buttons[1]!.trigger('click');
 
@@ -65,4 +66,16 @@ test('an arrow key moves focus to the other option without changing the value', 
 	await discard!.trigger('keydown', { key: 'ArrowUp' });
 
 	expect(document.activeElement).toBe(keep!.element);
+});
+
+test('other keys keep their default behavior', () => {
+	const wrapper = mount(KeepDiscardToggle, { global, props: { modelValue: 'keep' }, attachTo: document.body });
+	const keep = wrapper.findAll('button')[0]!.element as HTMLElement;
+	const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+
+	keep.focus();
+	keep.dispatchEvent(event);
+
+	expect(event.defaultPrevented).toBe(false);
+	expect(document.activeElement).toBe(keep);
 });

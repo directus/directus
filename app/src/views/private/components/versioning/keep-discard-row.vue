@@ -32,7 +32,14 @@ const titleId = useId();
 		<div class="text">
 			<div class="title">
 				<span :id="titleId">{{ title }}</span>
-				<RouterLink v-if="to" :to target="_blank" class="open" :aria-label="t('open_in_new_window')">
+				<RouterLink
+					v-if="to"
+					:to
+					target="_blank"
+					class="open"
+					:aria-label="t('open_in_new_window')"
+					:aria-describedby="titleId"
+				>
 					<VIcon name="open_in_new" />
 				</RouterLink>
 			</div>

@@ -12,8 +12,8 @@ const value = defineModel<KeepDiscardValue>({ default: 'keep' });
 const { t } = useI18n();
 
 const options: { value: KeepDiscardValue; text: string }[] = [
-	{ value: 'keep', text: t('keep') },
-	{ value: 'discard', text: t('discard') },
+	{ value: 'keep', text: 'keep' },
+	{ value: 'discard', text: 'discard' },
 ];
 
 const ARROW_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -46,7 +46,7 @@ function focusOtherOption(event: KeyboardEvent) {
 			:disabled
 			@click="value = option.value"
 		>
-			{{ option.text }}
+			{{ t(option.text) }}
 		</button>
 	</div>
 </template>
