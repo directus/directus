@@ -1,6 +1,6 @@
 {
 	"name": "@directus/api",
-	"version": "42.0.0",
+	"version": "43.0.0",
 	"description": "Directus is a real-time API and App dashboard for managing SQL database content",
 	"keywords": [
 		"directus",

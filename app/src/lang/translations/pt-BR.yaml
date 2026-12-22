@@ -1481,8 +1481,6 @@ fields:
     mcp_allow_deletes_note:
       - Pode causar perda de dados. </strong> Desativado por padrão para segurança
     mcp_prompts_collection: Coleção de Prompts da IA
-    mcp_system_prompt_divider: Configuração do Prompt do Sistema
-    mcp_system_prompt_enabled: Usar Prompt do Sistema
     ai_openai_compatible_name: Nome do Provedor
     ai_header_name: Cabeçalho
   directus_shares:

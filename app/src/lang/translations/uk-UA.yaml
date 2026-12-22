@@ -1428,10 +1428,6 @@ fields:
     mcp_allow_deletes_note:
       - Може спричинити втрату даних.</strong>За замовчуванням вимкнено з міркувань безпеки.'
     mcp_prompts_collection: Збірка запитів для ШІ
-    mcp_system_prompt_divider: Налаштування системних підказок
-    mcp_system_prompt_enabled: Використовувати системне підказування
-    mcp_system_prompt: Користувацький Системний рядок
-    mcp_system_prompt_note: 'Спеціальний запит щодо заміни стандартної системи. Залиште порожнім, щоб використовувати стандартну (якщо вказано вище).'
     ai_header_name: Заголовок
   directus_shares:
     name: Назва

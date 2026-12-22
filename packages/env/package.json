@@ -1,6 +1,6 @@
 {
 	"name": "@directus/env",
-	"version": "8.0.0",
+	"version": "9.0.0",
 	"description": "Utilities around using global env configuration",
 	"homepage": "https://directus.com",
 	"repository": {

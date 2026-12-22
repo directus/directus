@@ -776,6 +776,7 @@ copy: העתק
 copy_to: העתק אל...
 no_other_dashboards_copy: אין לך עדיין מרכזי בקרה אחרים.
 inactive: לא פעיל
+inactive_license: לא פעיל (חריגה מרישיון)
 users: משתמשים
 roles: תפקידים
 activity: פעילות
@@ -1416,7 +1417,6 @@ licensing:
   resolve_acknowledge: אשר
   resolve_submit: השבת פריטים נבחרים
   resolve_show_n_more: 'הצג {count} נוספים'
-  resolve_available: זמין
   resolve_section_collections: אוספי נתונים
   resolve_section_seats: מושבי משתמשים
   resolve_section_flows: תהליכים
@@ -1467,7 +1467,6 @@ settings_appearance: מראה
 ai_assistant: עוזר AI
 ai_disabled_by_env: תכונות AI Assistant הושבתו באמצעות משתנה סביבה.
 mcp_disabled_by_env: תכונות MCP הושבתו באמצעות משתנה סביבה.
-mcp_oauth_disabled_by_env: MCP OAuth מושבת על ידי משתנה הסביבה MCP_OAUTH_ENABLED.
 mcp_oauth_dcr_disabled_by_env: Dynamic Client Registration מושבת על ידי משתנה הסביבה MCP_OAUTH_DCR_ENABLED.
 mcp_oauth_cimd_disabled_by_env: Client ID Metadata Documents מושבתים על ידי משתנה הסביבה MCP_OAUTH_CIMD_ENABLED.
 mcp_oauth_clients: 'לקוחות MCP OAuth'
@@ -1760,10 +1759,6 @@ fields:
     mcp_allow_deletes_note:
       - עלול לגרום לאובדן נתונים.</strong> מושבת כברירת מחדל מטעמי בטיחות.'
     mcp_prompts_collection: אוסף הנחיות AI
-    mcp_system_prompt_divider: הגדרת הנחיית מערכת
-    mcp_system_prompt_enabled: השתמש בהנחיית מערכת
-    mcp_system_prompt: הנחיית מערכת מותאמת אישית
-    mcp_system_prompt_note: 'הנחיית מערכת מותאמת אישית שתחליף את ברירת המחדל. השאר ריק כדי להשתמש בברירת המחדל (אם הופעלה למעלה).'
     mcp_oauth_enabled: 'OAuth מופעל'
     mcp_oauth_enabled_note: 'אפשר ללקוחות MCP לבצע אימות באמצעות OAuth 2.1'
     mcp_oauth_dcr_enabled: 'רישום לקוח דינמי'

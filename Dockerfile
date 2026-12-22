@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.4
 
-ARG NODE_VERSION=26.15.0
+ARG NODE_VERSION=26.15.1
 
 ####################################################################################################
 ## Build Packages
