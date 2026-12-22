@@ -873,8 +873,8 @@ catalogs:
       specifier: 3.0.1
       version: 3.0.1
     minimatch:
-      specifier: 11.0.10
-      version: 11.0.10
+      specifier: 11.0.11
+      version: 11.0.11
     mitt:
       specifier: 3.0.1
       version: 3.0.1
@@ -936,8 +936,8 @@ catalogs:
       specifier: 8.0.1
       version: 8.0.1
     papaparse:
-      specifier: 5.5.3
-      version: 5.5.3
+      specifier: 5.7.1
+      version: 5.7.1
     pg:
       specifier: 8.16.3
       version: 8.16.3
@@ -1126,7 +1126,7 @@ catalogs:
       version: 8.23.1
 
 overrides:
-  nodemon>minimatch: 11.0.10
+  nodemon>minimatch: 11.0.11
   tar: 8.1.3
   terser: 5.51.4
   pm2>ws: 8.23.1
@@ -1484,7 +1484,7 @@ importers:
         version: 3.0.1
       minimatch:
         specifier: 'catalog:'
-        version: 11.0.10
+        version: 11.0.11
       mnemonist:
         specifier: 'catalog:'
         version: 0.40.3
@@ -1523,7 +1523,7 @@ importers:
         version: 8.0.1
       papaparse:
         specifier: 'catalog:'
-        version: 5.5.3
+        version: 5.7.1
       pino:
         specifier: 'catalog:'
         version: 9.7.0
@@ -10961,6 +10961,10 @@ packages:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
+  minimatch@11.0.11:
+    resolution: {integrity: sha512-GGZfWn3zoRfFgA8C/jQuw2NYC9NRF8T9NpQARab2t1QDZg5zTnfOMtq/1RzIVv0/L5AAdtEZOguGVfQYCws6bQ==}
+    engines: {node: 20 || >=22}
+
   minimist-options@4.1.0:
     resolution: {integrity: sha512-Q4r8ghd80yhO/0j1O3B2BjweX3fiHg9cdOwjJd2J76Q135c+NDxGCqdYKQ1SKBuFfgWbAUzBfvYjPUEeNgqN1A==}
     engines: {node: '>= 6'}
@@ -11363,8 +11367,8 @@ packages:
   package-manager-detector@0.2.11:
     resolution: {integrity: sha512-BEnLolu+yuz22S56CU1SUKq3XC3PkwD5wv4ikR4MfGvnRVcmzXR9DwSlW2fEamyTPyXHomBJRzgapeuBvRNzJQ==}
 
-  papaparse@5.5.3:
-    resolution: {integrity: sha512-5QvjGxYVjxO59MGU2lHVYpRWBBtKHnlIAcSe1uNFCkkptUh63NFRj0FJQm7nR67puEruUci/ZkjmEFrjCAyP4A==}
+  papaparse@5.7.1:
+    resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
 
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
@@ -18804,7 +18808,7 @@ snapshots:
       express: 5.3.0(supports-color@10.2.2)
       http-errors: 2.0.1
       meriyah: 6.1.4
-      minimatch: 11.0.10
+      minimatch: 11.0.11
       module-details-from-path: 1.0.4
       mustache: 4.2.0
       pluralize: 8.0.0
@@ -21505,6 +21509,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.13
 
+  minimatch@11.0.11:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.0.13
+
   minimist-options@4.1.0:
     dependencies:
       arrify: 1.0.1
@@ -21735,7 +21744,7 @@ snapshots:
       chokidar: 3.6.0
       debug: 4.4.3(supports-color@5.5.0)
       ignore-by-default: 1.0.1
-      minimatch: 11.0.10
+      minimatch: 11.0.11
       pstree.remy: 1.1.8
       semver: 7.8.6
       simple-update-notifier: 2.0.0
@@ -21961,7 +21970,7 @@ snapshots:
     dependencies:
       quansync: 0.2.11
 
-  papaparse@5.5.3: {}
+  papaparse@5.7.1: {}
 
   parent-module@1.0.1:
     dependencies:
@@ -22753,7 +22762,7 @@ snapshots:
 
   readdir-glob@4.0.0:
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.11
 
   readdirp@3.6.0:
     dependencies:

@@ -13,7 +13,7 @@ shellEmulator: true
 savePrefix: ''
 
 overrides:
-  nodemon>minimatch: 11.0.10
+  nodemon>minimatch: 11.0.11
   tar: 8.1.3
   terser: 5.51.4
   pm2>ws: 8.23.1
@@ -289,7 +289,7 @@ catalog:
   micromustache: 8.0.3
   mime: 4.1.0
   mime-types: 3.0.1
-  minimatch: 11.0.10
+  minimatch: 11.0.11
   mitt: 3.0.1
   mnemonist: 0.40.3
   ms: 2.1.3
@@ -310,7 +310,7 @@ catalog:
   p-limit: 7.2.0
   p-queue: 8.1.0
   p-retry: 8.0.1
-  papaparse: 5.5.3
+  papaparse: 5.7.1
   pg: 8.16.3
   pinia: 2.3.1
   pino: 9.7.0
