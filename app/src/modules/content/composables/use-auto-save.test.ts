@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
 import { AUTO_SAVE_DEBOUNCE_MS, AUTO_SAVE_RETRY_DELAYS_MS, useAutoSave } from './use-auto-save';
-import type { SnackbarRaw } from '@/types/notifications';
+import type { ToastNotificationRaw } from '@/types/notifications';
 
 vi.mock('vue-i18n', () => ({
 	useI18n: () => ({ t: (key: string) => key }),
@@ -10,10 +10,10 @@ vi.mock('vue-i18n', () => ({
 
 const collectionsStoreMock = { getCollection: vi.fn(() => null as any) };
 const serverStoreMock = { info: { autoSave: { revisionInterval: 300 } as { revisionInterval: number } | undefined } };
-let lastAddedNotification: SnackbarRaw | null = null;
+let lastAddedNotification: ToastNotificationRaw | null = null;
 
 const notificationsStoreMock = {
-	add: vi.fn((raw: SnackbarRaw) => {
+	add: vi.fn((raw: ToastNotificationRaw) => {
 		lastAddedNotification = raw;
 		return 'notification-id';
 	}),
@@ -133,7 +133,7 @@ describe('useAutoSave', () => {
 	});
 
 	describe('error notification', () => {
-		it('shows a persistent error toast with alwaysShowText when save fails', async () => {
+		it('shows a persistent error toast when save fails', async () => {
 			const error = new Error('boom');
 			const { edits } = setup({ saveCallback: () => Promise.reject(error) });
 
@@ -149,10 +149,9 @@ describe('useAutoSave', () => {
 				icon: 'cloud_off',
 				persist: true,
 				closeable: true,
-				alwaysShowText: true,
 			});
 
-			expect(typeof lastAddedNotification!.dismissAction).toBe('function');
+			expect(typeof lastAddedNotification!.onClose).toBe('function');
 		});
 
 		it('does not stack a second toast while one is already showing', async () => {
@@ -166,15 +165,14 @@ describe('useAutoSave', () => {
 			expect(notificationsStoreMock.add).toHaveBeenCalledTimes(1);
 		});
 
-		it('dismissAction clears the stored id so the next failure can surface a fresh toast', async () => {
+		it('onClose clears the stored id so the next failure can surface a fresh toast', async () => {
 			const { edits } = setup({ saveCallback: () => Promise.reject(new Error('boom')) });
 
 			edits.value = { title: 'a' };
 			await flushDebounce();
 			expect(notificationsStoreMock.add).toHaveBeenCalledTimes(1);
 
-			// User dismisses — fires dismissAction
-			lastAddedNotification!.dismissAction!();
+			lastAddedNotification!.onClose!();
 
 			edits.value = { title: 'ab' };
 			await flushDebounce();

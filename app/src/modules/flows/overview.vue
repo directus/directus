@@ -39,6 +39,7 @@ import DisplayLabels from '@/displays/labels/labels.vue';
 import { router } from '@/router';
 import { useFlowsStore } from '@/stores/flows';
 import { useLicenseStore } from '@/stores/license';
+import { useNotificationsStore } from '@/stores/notifications';
 import { useRelationsStore } from '@/stores/relations';
 import { extractErrorCode } from '@/utils/extract-error-code';
 import { filterItems } from '@/utils/filter-items';
@@ -67,6 +68,7 @@ const { createAllowed: operationsCreateAllowed } = useCollectionPermissions('dir
 const { createAllowed: createFolderAllowed } = useCollectionPermissions('directus_folders');
 
 const licenseStore = useLicenseStore();
+const notificationsStore = useNotificationsStore();
 
 const duplicateAllowed = computed(() => createAllowed.value && operationsCreateAllowed.value);
 
@@ -350,7 +352,11 @@ async function importFlows(file: File) {
 		return true;
 	} catch (error) {
 		if (error instanceof FlowImportError) {
-			notify({ title: t('flow_import_failed'), text: t(error.translationKey), type: 'error', dialog: true });
+			notificationsStore.addDialog({
+				title: t('flow_import_failed'),
+				text: t(error.translationKey),
+				type: 'error',
+			});
 		} else {
 			unexpectedError(error);
 		}

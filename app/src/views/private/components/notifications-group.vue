@@ -1,35 +1,51 @@
 <script setup lang="ts">
+import { ToastProvider, ToastViewport } from 'reka-ui';
 import { computed, toRefs } from 'vue';
-import NotificationItem from './notification-item.vue';
+import { useI18n } from 'vue-i18n';
+import VToast from '@/components/v-toast/v-toast.vue';
 import { useNotificationsStore } from '@/stores/notifications';
+import type { ToastNotification } from '@/types/notifications';
 
 const notificationsStore = useNotificationsStore();
 const queue = toRefs(notificationsStore).queue;
 
 const overlayIsActive = computed(() => notificationsStore.overlayIsActive);
+const { t } = useI18n();
+
+function onClosed(notification: ToastNotification) {
+	// The toast also unmounts when the caller removes it from the store, and that is not a close.
+	if (!queue.value.some(({ id }) => id === notification.id)) return;
+
+	notificationsStore.remove(notification.id, { immediate: true });
+	notification.onClose?.();
+}
 </script>
 
 <template>
-	<TransitionGroup class="notifications-group" :class="{ overlay: overlayIsActive }" name="slide-fade" tag="div">
+	<div class="notifications-group" :class="{ overlay: overlayIsActive }">
 		<slot />
-		<NotificationItem
-			v-for="notification in queue"
-			:id="notification.id"
-			:key="notification.id"
-			:title="notification.title"
-			:text="notification.text"
-			:icon="notification.icon"
-			:type="notification.type"
-			:loading="notification.loading"
-			:progress="notification.progress"
-			:show-reload="notification.showReload"
-			:show-close="notification.persist === true && notification.closeable !== false"
-			:always-show-text="notification.alwaysShowText"
-			:dismiss-icon="notification.dismissIcon"
-			:dismiss-text="notification.dismissText"
-			:dismiss-action="notification.dismissAction"
-		/>
-	</TransitionGroup>
+
+		<ToastProvider :label="t('notifications')">
+			<VToast
+				v-for="notification in queue"
+				:key="notification.id"
+				:title="notification.title"
+				:description="notification.text"
+				:type="notification.type"
+				:icon="notification.icon"
+				:actions="notification.actions"
+				:duration="notification.persist ? Infinity : undefined"
+				:loading="notification.loading"
+				:progress="notification.progress"
+				:closeable="notification.closeable"
+				@closed="onClosed(notification)"
+			/>
+
+			<ToastViewport as-child :label="`${t('notifications')} ({hotkey})`">
+				<ol class="toasts" />
+			</ToastViewport>
+		</ToastProvider>
+	</div>
 </template>
 
 <style lang="scss" scoped>
@@ -41,7 +57,7 @@ const overlayIsActive = computed(() => notificationsStore.overlayIsActive);
 	display: flex;
 	flex-direction: column;
 	align-items: end;
-	inline-size: 14.375rem;
+	max-inline-size: calc(100% - 1.75rem);
 
 	&.overlay {
 		z-index: 700;
@@ -49,26 +65,12 @@ const overlayIsActive = computed(() => notificationsStore.overlayIsActive);
 	}
 }
 
-.notification-item {
-	transition: all 400ms cubic-bezier(0, 0, 0.2, 1.25);
-}
-
-.slide-fade-enter-active {
-	transform: translateX(0) scaleY(1) scaleX(1);
-	opacity: 1;
-}
-
-.slide-fade-enter-from {
-	transform: translateX(2.8125rem) scaleY(0) scaleX(0);
-	transform-origin: right bottom;
-	opacity: 0;
-}
-
-.slide-fade-leave-to {
-	transform: translateX(2.8125rem) scaleX(0);
-	transform-origin: right;
-	opacity: 0;
-	transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
-	transition-duration: 200ms;
+.toasts {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	align-items: end;
+	max-inline-size: 100%;
+	outline: none;
 }
 </style>

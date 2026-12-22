@@ -123,11 +123,10 @@ function validFiles(files: FileList) {
 			);
 		}
 
-		notificationsStore.add({
+		notificationsStore.addDialog({
 			title: t('invalid_files_selected', { count: totalErrors }, totalErrors),
 			text: errorParts.join('\n'),
 			type: 'error',
-			dialog: true,
 		});
 
 		return false;

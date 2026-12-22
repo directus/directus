@@ -14,7 +14,7 @@ import { DEFAULT_REPORT_BUG_URL } from '@/constants';
 import { useNotificationsStore } from '@/stores/notifications';
 import { useSettingsStore } from '@/stores/settings';
 import { useUserStore } from '@/stores/user';
-import { Snackbar } from '@/types/notifications';
+import type { DialogNotification } from '@/types/notifications';
 
 const notificationsStore = useNotificationsStore();
 const { isAdmin, currentUser } = useUserStore();
@@ -69,12 +69,12 @@ function getErrorUrl(error: undefined | Error) {
 	return render(settings.value.report_error_url, renderScope);
 }
 
-const done = async (notification: Snackbar) => {
+const done = async (notification: DialogNotification) => {
 	if (notification.dismissAction) {
 		await notification.dismissAction();
 	}
 
-	notificationsStore.remove(notification.id);
+	notificationsStore.removeDialog(notification.id);
 };
 </script>
 

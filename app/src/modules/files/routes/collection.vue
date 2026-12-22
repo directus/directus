@@ -267,7 +267,7 @@ function useFileUpload() {
 		showDropEffect.value = false;
 
 		if (dragNotificationID) {
-			notificationsStore.remove(dragNotificationID);
+			notificationsStore.remove(dragNotificationID, { immediate: true });
 		}
 	}
 
@@ -324,7 +324,7 @@ function useFileUpload() {
 		dragCounter.value = 0;
 
 		if (dragNotificationID) {
-			notificationsStore.remove(dragNotificationID);
+			notificationsStore.remove(dragNotificationID, { immediate: true });
 		}
 
 		const files = getDroppedFiles(event.dataTransfer);

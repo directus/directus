@@ -17,6 +17,7 @@ import { debounce, isEmpty, isEqual, isMatch, throttle } from 'lodash-es';
 import { computed, onBeforeUnmount, onMounted, ref, Ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { i18n } from '@/lang';
 import { sdk as baseSDK, SdkClient } from '@/sdk';
 import { useFieldsStore } from '@/stores/fields';
 import { useNotificationsStore } from '@/stores/notifications';
@@ -90,7 +91,7 @@ sdk.onWebSocket('message', async (message: ServerMessage | ServerError) => {
 		notify({
 			title: message.message,
 			code: message.code,
-			showReload: true,
+			actions: [{ label: i18n.global.t('reload_page'), handler: () => window.location.reload() }],
 		});
 
 		return;
