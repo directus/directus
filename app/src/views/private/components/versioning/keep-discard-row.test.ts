@@ -7,7 +7,7 @@ import { i18n } from '@/lang';
 
 const global: GlobalMountOptions = {
 	plugins: [i18n],
-	stubs: { VIcon: true, VListItem: { template: '<li><slot /></li>' }, RouterLink: { template: '<a><slot /></a>' } },
+	stubs: { VIcon: true, VListItem: { template: '<li><slot /></li>' } },
 };
 
 test('labels the toggle with the title and passes the value through', async () => {
@@ -38,10 +38,13 @@ test('replaces the toggle with a resolve message when items are invalid', () => 
 	expect(wrapper.text()).toContain('Needs to be Resolved');
 });
 
-test('only shows the open link when a destination is given', () => {
-	const withLink = mount(KeepDiscardRow, { global, props: { title: 'Drafts', count: 1, to: '/content/posts' } });
-	const withoutLink = mount(KeepDiscardRow, { global, props: { title: 'Drafts', count: 1 } });
+test('only shows the open button when openable, and emits open on click', async () => {
+	const openable = mount(KeepDiscardRow, { global, props: { title: 'Drafts', count: 1, openable: true } });
+	const notOpenable = mount(KeepDiscardRow, { global, props: { title: 'Drafts', count: 1 } });
 
-	expect(withLink.find('a.open').exists()).toBe(true);
-	expect(withoutLink.find('a.open').exists()).toBe(false);
+	expect(notOpenable.find('button.open').exists()).toBe(false);
+
+	await openable.find('button.open').trigger('click');
+
+	expect(openable.emitted('open')).toHaveLength(1);
 });

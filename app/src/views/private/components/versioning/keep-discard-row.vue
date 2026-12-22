@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { type RouteLocationRaw, RouterLink } from 'vue-router';
 import KeepDiscardToggle from './keep-discard-toggle.vue';
 import type { KeepDiscardValue } from './types';
 import VIcon from '@/components/v-icon/v-icon.vue';
@@ -11,14 +10,16 @@ const {
 	title,
 	count,
 	invalidCount = 0,
-	to,
+	openable = false,
 } = defineProps<{
 	title: string;
 	count: number;
 	invalidCount?: number;
-	/** Where the open-in-new icon next to the title links to, such as the collection filtered to this group */
-	to?: RouteLocationRaw;
+	/** Shows the open-in-new icon next to the title, which emits `open` so the caller can show the group's items */
+	openable?: boolean;
 }>();
+
+const emit = defineEmits<{ open: [] }>();
 
 const value = defineModel<KeepDiscardValue>({ default: 'keep' });
 
@@ -32,16 +33,16 @@ const titleId = useId();
 		<div class="text">
 			<div class="title">
 				<span :id="titleId">{{ title }}</span>
-				<RouterLink
-					v-if="to"
-					:to
-					target="_blank"
+				<button
+					v-if="openable"
+					type="button"
 					class="open"
-					:aria-label="t('open_in_new_window')"
+					:aria-label="t('open')"
 					:aria-describedby="titleId"
+					@click="emit('open')"
 				>
 					<VIcon name="open_in_new" />
-				</RouterLink>
+				</button>
 			</div>
 
 			<div class="counts">
@@ -63,13 +64,13 @@ const titleId = useId();
 
 <style lang="scss" scoped>
 .keep-discard-row {
-	--keep-discard-row--padding: 0.5625rem 0.5rem 0.5625rem 0.875rem;
+	--keep-discard-row--padding: 0.5625rem 0.5625rem 0.5625rem 0.875rem;
 	--keep-discard-row--gap: 0.375rem;
 	--keep-discard-row--icon-size: 0.875rem;
 	--keep-discard-row--meta-color: var(--theme--foreground-subdued);
 	--v-list-item-padding: var(--keep-discard-row--padding);
 
-	gap: 0.75rem;
+	gap: var(--keep-discard-row--gap);
 	align-items: center;
 
 	.text {
@@ -91,9 +92,16 @@ const titleId = useId();
 	}
 
 	.title {
+		max-inline-size: 100%;
 		color: var(--theme--foreground);
-		font-size: 0.875rem;
+		font-size: 0.8125rem;
 		line-height: 1.1875rem;
+
+		span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 	}
 
 	.open {
@@ -101,6 +109,7 @@ const titleId = useId();
 		--v-icon-color: var(--keep-discard-row--meta-color);
 
 		display: flex;
+		flex-shrink: 0;
 
 		&:hover {
 			--v-icon-color: var(--theme--foreground);
@@ -125,7 +134,7 @@ const titleId = useId();
 	.needs-to-be-resolved {
 		padding-inline: 0.25rem;
 		color: var(--theme--danger);
-		font-size: 0.875rem;
+		font-size: 0.8125rem;
 		font-weight: var(--theme--fonts--title--font-weight);
 		white-space: nowrap;
 	}
