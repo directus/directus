@@ -139,7 +139,14 @@ useHead({
 				{{ canSkipPassword ? $t('tfa_setup_description') : $t('enter_password_to_enable_tfa') }}
 			</div>
 			<div v-if="!canSkipPassword">
-				<VInput v-model="password" :nullable="false" type="password" :placeholder="$t('password')" autofocus />
+				<VInput
+					v-model="password"
+					:nullable="false"
+					type="password"
+					:placeholder="$t('password')"
+					:aria-label="$t('password')"
+					autofocus
+				/>
 			</div>
 			<VError v-if="error" :error="error" />
 			<div class="actions">
@@ -158,7 +165,14 @@ useHead({
 				<div>
 					<canvas :id="canvasID" class="qr" />
 					<output class="secret">{{ secret }}</output>
-					<VInput ref="inputOTP" v-model="otp" type="text" :placeholder="$t('otp')" :nullable="false" />
+					<VInput
+						ref="inputOTP"
+						v-model="otp"
+						type="text"
+						:placeholder="$t('otp')"
+						:aria-label="$t('otp')"
+						:nullable="false"
+					/>
 					<VError v-if="error" :error="error" />
 				</div>
 				<div class="actions">

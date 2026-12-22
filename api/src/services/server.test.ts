@@ -15,6 +15,7 @@ vi.mock('@directus/env', async () => {
 		MCP_OAUTH_ENABLED: true,
 		MCP_OAUTH_DCR_ENABLED: false,
 		MCP_OAUTH_CIMD_ENABLED: true,
+		PUBLIC_URL: 'https://cms.example.com',
 	});
 });
 
@@ -104,6 +105,24 @@ describe('ServerService', () => {
 		expect(info['mcp_oauth_enabled']).toBe(true);
 		expect(info['mcp_oauth_dcr_enabled']).toBe(false);
 		expect(info['mcp_oauth_cimd_enabled']).toBe(true);
+	});
+
+	test.each([
+		['PUBLIC_URL is invalid', { PUBLIC_URL: '/' }],
+		['MCP_ENABLED is false', { MCP_ENABLED: false }],
+	])('serverInfo reports mcp_oauth_enabled as false when %s', async (_label, envOverrides) => {
+		setEnv(envOverrides);
+		tracker.on.select('directus_users').response([{ id: 'user-id' }]);
+
+		const service = new ServerService({
+			knex: db,
+			schema: {} as any,
+			accountability: { user: 'user-id', admin: false } as any,
+		});
+
+		const info = await service.serverInfo();
+
+		expect(info['mcp_oauth_enabled']).toBe(false);
 	});
 
 	test('serverInfo defaults project_owner_enabled to true for authenticated users', async () => {

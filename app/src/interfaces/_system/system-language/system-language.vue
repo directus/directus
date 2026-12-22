@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import VSelect from '@/components/v-select/v-select.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import availableLanguages from '@/lang/available-languages.yaml';
 
 const props = defineProps<{
@@ -23,10 +24,13 @@ const languages = Object.entries(availableLanguages).map(([key, value]) => ({
 if (props.includeProjectDefault) {
 	languages.splice(0, 0, { text: t('fields.directus_settings.default_language'), value: null });
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VSelect
+		v-bind="fieldAria"
 		:model-value="value"
 		:items="languages"
 		:disabled="disabled"

@@ -51,7 +51,14 @@ useHead({
 
 <template>
 	<form @submit.prevent="onSubmit">
-		<VInput v-model="email" autofocus autocomplete="username" type="email" :placeholder="$t('email')" />
+		<VInput
+			v-model="email"
+			autofocus
+			autocomplete="username"
+			type="email"
+			:placeholder="$t('email')"
+			:aria-label="$t('email')"
+		/>
 		<VNotice v-if="done" type="success">{{ $t('password_reset_sent') }}</VNotice>
 		<VNotice v-if="error" type="danger">
 			{{ errorFormatted }}

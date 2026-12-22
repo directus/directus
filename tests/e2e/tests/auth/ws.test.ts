@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { createDirectus, createUser, rest, staticToken } from '@directus/sdk';
+import {
+	createCollection,
+	createDirectus,
+	createItem,
+	createUser,
+	deleteCollection,
+	rest,
+	staticToken,
+} from '@directus/sdk';
 import { port } from '@utils/constants.js';
+import { getUID } from '@utils/getUID.js';
 import { expect, test } from 'vitest';
 
 const api = createDirectus(`http://localhost:${port}`).with(rest()).with(staticToken('admin'));
@@ -211,4 +220,85 @@ test('auth refresh', async () => {
 		status: 'ok',
 		refresh_token: expect.any(String),
 	});
+});
+
+/**
+ * Regression test for GHSA-43w7-r97m-44c8. The auth message's `access_token` was adopted from the
+ * client without a type check, so on MySQL/MariaDB the number 7 matched the static token `7x...`.
+ */
+test('auth ignores a numeric access_token sent alongside a refresh token', async () => {
+	const collection = `${getUID()}_numeric_token`;
+	const victimToken = `7x${randomUUID()}`;
+
+	await api.request(
+		createCollection({
+			collection,
+			fields: [
+				{
+					field: 'id',
+					type: 'integer',
+					schema: { is_primary_key: true, has_auto_increment: true },
+					meta: { hidden: true },
+				},
+				{ field: 'secret', type: 'string', schema: {}, meta: {} },
+			],
+			schema: {},
+			meta: { singleton: false },
+		}),
+	);
+
+	try {
+		await api.request(createItem(collection, { secret: 'victim only' }));
+
+		// The only user allowed to read that collection, and their static token starts with a digit
+		await api.request(
+			createUser({
+				first_name: 'Numeric',
+				last_name: 'Prefix',
+				email: `${randomUUID()}@test.com`,
+				token: victimToken,
+				policies: [
+					{
+						policy: {
+							name: `Numeric prefix token ${randomUUID()}`,
+							admin_access: false,
+							app_access: false,
+							permissions: [
+								{ action: 'read', collection, fields: ['*'], permissions: {}, validation: {}, presets: {} },
+							],
+						},
+					},
+				],
+			} as any),
+		);
+
+		const { email } = await setupUser();
+		const socket = await setupWS();
+
+		socket.send({ type: 'auth', email, password: 'secret' });
+		const signIn = (await socket.receive('auth')) as { refresh_token: string };
+
+		socket.send({
+			type: 'auth',
+			refresh_token: signIn.refresh_token,
+			access_token: Number(victimToken.match(/^\d+/)![0]),
+		});
+
+		expect(await socket.receive('auth')).toEqual({
+			type: 'auth',
+			status: 'ok',
+			refresh_token: expect.any(String),
+		});
+
+		// The connection belongs to the user that signed in, who may not read that collection, and not
+		// to the holder of the `7x...` token, who may
+		socket.send({ type: 'items', collection, action: 'read', uid: 'identity' });
+
+		expect(await socket.receive('items')).toMatchObject({
+			status: 'error',
+			error: { code: 'FORBIDDEN' },
+		});
+	} finally {
+		await api.request(deleteCollection(collection)).catch(() => {});
+	}
 });

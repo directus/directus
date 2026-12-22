@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useAriaAttrs } from '@/composables/use-aria-attrs';
+
+defineOptions({ inheritAttrs: false });
 
 const MAX_TICK_COUNT = 101;
 
@@ -38,6 +41,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits(['change', 'update:modelValue']);
 
+const { ariaAttrs, rootAttrs } = useAriaAttrs();
+
 const styles = computed(() => {
 	const min = props.min;
 	const max = props.max;
@@ -73,7 +78,7 @@ function onInput(event: Event) {
 </script>
 
 <template>
-	<div class="v-slider" :style="styles">
+	<div v-bind="rootAttrs" class="v-slider" :style="styles">
 		<div v-if="$slots.prepend" class="prepend">
 			<slot name="prepend" :value="modelValue" />
 		</div>
@@ -82,6 +87,7 @@ function onInput(event: Event) {
 			:class="{ disabled, 'thumb-label-visible': showThumbLabel && alwaysShowValue, 'non-editable': nonEditable }"
 		>
 			<input
+				v-bind="ariaAttrs"
 				:disabled="disabled"
 				type="range"
 				:value="modelValue"

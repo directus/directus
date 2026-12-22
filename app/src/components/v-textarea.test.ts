@@ -66,3 +66,11 @@ test('nullable prop', async () => {
 
 	expect(wrapper.emitted()['update:modelValue']?.[0]).toEqual([null]);
 });
+
+test('puts aria attributes on the textarea and not on the root', () => {
+	const wrapper = mount(VTextarea, { attrs: { 'aria-labelledby': 'label-1', class: 'custom' }, global });
+
+	expect(wrapper.get('textarea').attributes('aria-labelledby')).toBe('label-1');
+	expect(wrapper.attributes('aria-labelledby')).toBeUndefined();
+	expect(wrapper.classes()).toContain('custom');
+});

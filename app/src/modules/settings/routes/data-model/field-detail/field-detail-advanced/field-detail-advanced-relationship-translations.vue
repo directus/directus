@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import RelatedCollectionSelect from '../shared/related-collection-select.vue';
 import RelatedFieldSelect from '../shared/related-field-select.vue';
 import { syncFieldDetailStoreProperty, useFieldDetailStore } from '../store';
@@ -33,27 +33,42 @@ const currentPrimaryKey = computed(() => fieldsStore.getPrimaryKeyFieldForCollec
 const relatedPrimaryKey = computed(
 	() => fieldsStore.getPrimaryKeyFieldForCollection(relatedCollection.value)?.field ?? 'id',
 );
+
+const uid = useId();
 </script>
 
 <template>
 	<div>
 		<div class="grid">
 			<div class="field">
-				<div class="type-label">{{ $t('this_collection') }}</div>
-				<VInput disabled :model-value="collection" />
+				<div :id="`${uid}-this-collection`" class="type-label">{{ $t('this_collection') }}</div>
+				<VInput disabled :model-value="collection" :aria-labelledby="`${uid}-this-collection`" />
 			</div>
 
 			<div class="field">
-				<div class="type-label">{{ $t('translations_collection') }}</div>
-				<RelatedCollectionSelect v-model="junctionCollection" :disabled="autoGenerateJunctionRelation || isExisting" />
+				<div :id="`${uid}-translations-collection`" class="type-label">{{ $t('translations_collection') }}</div>
+				<RelatedCollectionSelect
+					v-model="junctionCollection"
+					:disabled="autoGenerateJunctionRelation || isExisting"
+					:aria-labelledby="`${uid}-translations-collection`"
+				/>
 			</div>
 			<div class="field">
-				<div class="type-label">{{ $t('languages_collection') }}</div>
-				<RelatedCollectionSelect v-model="relatedCollection" :disabled="type === 'files' || isExisting" />
+				<div :id="`${uid}-languages-collection`" class="type-label">{{ $t('languages_collection') }}</div>
+				<RelatedCollectionSelect
+					v-model="relatedCollection"
+					:disabled="type === 'files' || isExisting"
+					:aria-labelledby="`${uid}-languages-collection`"
+				/>
 			</div>
-			<VInput disabled :model-value="currentPrimaryKey" />
+			<VInput
+				disabled
+				:model-value="currentPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('this_collection') })"
+			/>
 			<RelatedFieldSelect
 				v-model="junctionFieldCurrent"
+				:aria-label="$t('foreign_key_to', { collection: $t('this_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
@@ -61,10 +76,16 @@ const relatedPrimaryKey = computed(
 			<div class="spacer" />
 			<RelatedFieldSelect
 				v-model="junctionFieldRelated"
+				:aria-label="$t('foreign_key_to', { collection: $t('languages_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
-			<VInput v-model="relatedPrimaryKey" disabled :placeholder="$t('primary_key') + '...'" />
+			<VInput
+				v-model="relatedPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('languages_collection') })"
+				disabled
+				:placeholder="$t('primary_key') + '...'"
+			/>
 			<div class="spacer" />
 			<VCheckbox v-model="autoGenerateJunctionRelation" :disabled="isExisting" block :label="$t('auto_fill')" />
 			<VIcon class="arrow" name="arrow_forward" />
@@ -75,7 +96,7 @@ const relatedPrimaryKey = computed(
 			<VDivider class="field full" large :inline-title="false">{{ $t('relational_triggers') }}</VDivider>
 
 			<div class="field">
-				<div class="type-label">
+				<div :id="`${uid}-referential-action-field-label-o2m`" class="type-label">
 					{{
 						$t('referential_action_field_label_o2m', {
 							collection: junctionCollection || '',
@@ -101,11 +122,12 @@ const relatedPrimaryKey = computed(
 							value: 'delete',
 						},
 					]"
+					:aria-labelledby="`${uid}-referential-action-field-label-o2m`"
 				/>
 			</div>
 
 			<div class="field">
-				<div class="type-label">
+				<div :id="`${uid}-referential-action-field-label-m2o`" class="type-label">
 					{{
 						$t('referential_action_field_label_m2o', {
 							collection: collection || 'related',
@@ -137,11 +159,12 @@ const relatedPrimaryKey = computed(
 							value: 'NO ACTION',
 						},
 					]"
+					:aria-labelledby="`${uid}-referential-action-field-label-m2o`"
 				/>
 			</div>
 
 			<div class="field">
-				<div class="type-label">
+				<div :id="`${uid}-referential-action-field-label-m2o-2`" class="type-label">
 					{{
 						$t('referential_action_field_label_m2o', {
 							collection: relatedCollection || 'related',
@@ -173,6 +196,7 @@ const relatedPrimaryKey = computed(
 							value: 'NO ACTION',
 						},
 					]"
+					:aria-labelledby="`${uid}-referential-action-field-label-m2o-2`"
 				/>
 			</div>
 		</div>

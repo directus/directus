@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import RelatedCollectionSelect from '../shared/related-collection-select.vue';
 import RelatedFieldSelect from '../shared/related-field-select.vue';
@@ -81,31 +81,46 @@ const unsortableJunctionFields = computed(() => {
 
 	return fields;
 });
+
+const uid = useId();
 </script>
 
 <template>
 	<div>
 		<div class="grid">
 			<div class="field">
-				<div class="type-label">{{ $t('this_collection') }}</div>
-				<VInput disabled :model-value="collection" />
+				<div :id="`${uid}-this-collection`" class="type-label">{{ $t('this_collection') }}</div>
+				<VInput disabled :model-value="collection" :aria-labelledby="`${uid}-this-collection`" />
 			</div>
 
 			<div class="field">
-				<div class="type-label">{{ $t('junction_collection') }}</div>
+				<div :id="`${uid}-junction-collection`" class="type-label">{{ $t('junction_collection') }}</div>
 
-				<RelatedCollectionSelect v-model="junctionCollection" :disabled="autoGenerateJunctionRelation || isExisting" />
+				<RelatedCollectionSelect
+					v-model="junctionCollection"
+					:disabled="autoGenerateJunctionRelation || isExisting"
+					:aria-labelledby="`${uid}-junction-collection`"
+				/>
 			</div>
 
 			<div class="field">
-				<div class="type-label">{{ $t('related_collection') }}</div>
-				<RelatedCollectionSelect v-model="relatedCollection" :disabled="isExisting" />
+				<div :id="`${uid}-related-collection`" class="type-label">{{ $t('related_collection') }}</div>
+				<RelatedCollectionSelect
+					v-model="relatedCollection"
+					:disabled="isExisting"
+					:aria-labelledby="`${uid}-related-collection`"
+				/>
 			</div>
 
-			<VInput disabled :model-value="currentPrimaryKey" />
+			<VInput
+				disabled
+				:model-value="currentPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('this_collection') })"
+			/>
 
 			<RelatedFieldSelect
 				v-model="junctionFieldCurrent"
+				:aria-label="$t('foreign_key_to', { collection: $t('this_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
@@ -115,11 +130,17 @@ const unsortableJunctionFields = computed(() => {
 
 			<RelatedFieldSelect
 				v-model="junctionFieldRelated"
+				:aria-label="$t('foreign_key_to', { collection: $t('related_collection') })"
 				:collection="junctionCollection"
 				:disabled="autoGenerateJunctionRelation || isExisting"
 			/>
 
-			<VInput v-model="relatedPrimaryKey" disabled :placeholder="$t('primary_key') + '...'" />
+			<VInput
+				v-model="relatedPrimaryKey"
+				:aria-label="$t('field_in_collection', { field: $t('primary_key'), collection: $t('related_collection') })"
+				disabled
+				:placeholder="$t('primary_key') + '...'"
+			/>
 
 			<div class="spacer" />
 
@@ -137,12 +158,13 @@ const unsortableJunctionFields = computed(() => {
 				<VCheckbox v-model="hasCorresponding" block :label="correspondingLabel" />
 			</div>
 			<div class="field">
-				<div class="type-label">{{ $t('field_name') }}</div>
+				<div :id="`${uid}-field-name`" class="type-label">{{ $t('field_name') }}</div>
 				<VInput
 					v-model="correspondingFieldKey"
 					:disabled="hasCorresponding === false"
 					:placeholder="$t('field_name') + '...'"
 					db-safe
+					:aria-labelledby="`${uid}-field-name`"
 				/>
 			</div>
 			<VIcon name="arrow_forward" class="arrow" />
@@ -152,6 +174,7 @@ const unsortableJunctionFields = computed(() => {
 			<VDivider large :inline-title="false">{{ $t('sort_field') }}</VDivider>
 			<RelatedFieldSelect
 				v-model="sortField"
+				:aria-label="$t('sort_field')"
 				:collection="junctionCollection"
 				:type-allow-list="['integer', 'bigInteger', 'float', 'decimal']"
 				:disabled-fields="unsortableJunctionFields"
@@ -164,7 +187,7 @@ const unsortableJunctionFields = computed(() => {
 			<VDivider class="field full" large :inline-title="false">{{ $t('relational_triggers') }}</VDivider>
 
 			<div class="field">
-				<div class="type-label">
+				<div :id="`${uid}-referential-action-field-label-o2m`" class="type-label">
 					{{
 						$t('referential_action_field_label_o2m', {
 							collection: junctionCollection || '',
@@ -190,11 +213,12 @@ const unsortableJunctionFields = computed(() => {
 							value: 'delete',
 						},
 					]"
+					:aria-labelledby="`${uid}-referential-action-field-label-o2m`"
 				/>
 			</div>
 
 			<div class="field">
-				<div class="type-label">
+				<div :id="`${uid}-referential-action-field-label-m2o`" class="type-label">
 					{{
 						$t('referential_action_field_label_m2o', {
 							collection: collection || 'related',
@@ -226,11 +250,12 @@ const unsortableJunctionFields = computed(() => {
 							value: 'NO ACTION',
 						},
 					]"
+					:aria-labelledby="`${uid}-referential-action-field-label-m2o`"
 				/>
 			</div>
 
 			<div class="field">
-				<div class="type-label">
+				<div :id="`${uid}-referential-action-field-label-m2o-2`" class="type-label">
 					{{
 						$t('referential_action_field_label_m2o', {
 							collection: relatedCollection || 'related',
@@ -262,6 +287,7 @@ const unsortableJunctionFields = computed(() => {
 							value: 'NO ACTION',
 						},
 					]"
+					:aria-labelledby="`${uid}-referential-action-field-label-m2o-2`"
 				/>
 			</div>
 		</div>

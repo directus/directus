@@ -50,12 +50,14 @@ export const collections = defineTool<
 	name: 'collections',
 	admin: true,
 	description:
-		'Reads and changes Directus collections. Use to create content models, folders, collection metadata, or inspect existing collections.',
+		'Reads and changes Directus collections. Use to create content models, folders, collection metadata, or inspect existing collections. Only change the schema when the user asks for a schema change. If a task needs a field, collection, or relation that does not exist, ask the user whether they want it created.',
 	instructions: requireText(resolve(import.meta.dirname, './prompt.md')),
 	keywords: ['data model', 'content model', 'tables', 'schema folders', 'collection metadata'],
 	annotations: {
 		title: 'Directus - Collections',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: CollectionsInputSchema,
 	validateSchema: CollectionsValidateSchema,

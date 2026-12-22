@@ -671,4 +671,36 @@ describe('alias', () => {
 
 		expect(sanitizedQuery.alias).toEqual({ field_a: 'testField' });
 	});
+
+	test('should accept a json() value containing periods', async () => {
+		const alias = { field_a: 'json(category_id.metadata, settings.theme)' };
+
+		const sanitizedQuery = await sanitizeQuery({ alias }, null as any);
+
+		expect(sanitizedQuery.alias).toEqual({ field_a: 'json(category_id.metadata, settings.theme)' });
+	});
+
+	test.each([
+		{ name: 'non-object', alias: 'not json', error: `"alias" has to be an object` },
+		{ name: 'key of *', alias: { '*': 'field' }, error: `"alias" key can't contain a star` },
+		{ name: 'key containing *', alias: { 'field*': 'field' }, error: `"alias" key can't contain a star` },
+		{ name: 'key with dot', alias: { 'my.alias': 'field' }, error: `"alias" key can't contain a period` },
+		{ name: 'value with dot', alias: { field_a: 'relation.field' }, error: `"alias" value can't contain a period` },
+		{ name: 'malformed json() value', alias: { field_a: 'json(metadata)' }, error: 'Invalid json() syntax' },
+	])('should reject $name', async ({ alias, error }) => {
+		await expect(sanitizeQuery({ alias }, null as any)).rejects.toThrowError(error);
+	});
+
+	test.each([
+		{ name: 'key of *', alias: { '*': 'name' }, error: `"alias" key can't contain a star` },
+		{ name: 'key with dot', alias: { 'my.alias': 'name' }, error: `"alias" key can't contain a period` },
+	])('should reject $name in deep', async ({ alias, error }) => {
+		await expect(sanitizeQuery({ deep: { author: { _alias: alias } } }, null as any)).rejects.toThrowError(error);
+	});
+
+	test('should accept a valid alias in deep', async () => {
+		const sanitizedQuery = await sanitizeQuery({ deep: { author: { _alias: { field_a: 'name' } } } }, null as any);
+
+		expect(sanitizedQuery.deep).toEqual({ author: { _alias: { field_a: 'name' } } });
+	});
 });

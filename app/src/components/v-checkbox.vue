@@ -130,6 +130,7 @@ function onClickIcon(e: MouseEvent): void {
 				v-model="internalValue"
 				type="text"
 				class="custom-input"
+				:aria-label="label ?? undefined"
 				:disabled
 				@click.stop
 				@blur="$emit('blur:custom-input')"

@@ -3,15 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Authorization Error - {{ projectName }}</title>
-<style>
-{{ styles | raw }}
-h1 { color: var(--theme--danger); }
-.note { text-align: center; }
-</style>
+<title>Couldn't connect - {{ projectName }}</title>
+<style>{{ styles | raw }}</style>
 </head>
 <body>
-<div class="card">
+<main class="card">
   <div class="logo-row">
     <div class="{{ logoClass }}">
       {% if logoUrl %}
@@ -21,8 +17,12 @@ h1 { color: var(--theme--danger); }
       {% endif %}
     </div>
   </div>
-  <h1>Authorization Error</h1>
-  <p class="note">{{ description }}</p>
-</div>
+  <h1>Couldn't connect to {{ projectName }}</h1>
+  <div class="warn" role="alert">
+    {% render 'warn-icon' %}
+    <p>{{ description }}</p>
+  </div>
+  <p class="body">Go back to the app and try connecting again. If it keeps failing, send this message to an admin of {{ projectName }}.</p>
+</main>
 </body>
 </html>

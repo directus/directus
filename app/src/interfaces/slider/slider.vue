@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import VSlider from '@/components/v-slider.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 interface BaseProps {
 	disabled?: boolean;
@@ -32,10 +33,13 @@ const value = computed(() => {
 });
 
 defineEmits(['input']);
+
+const fieldAria = useFormFieldAria({ required: false });
 </script>
 
 <template>
 	<VSlider
+		v-bind="fieldAria"
 		:model-value="value"
 		:disabled="disabled"
 		:non-editable="nonEditable"

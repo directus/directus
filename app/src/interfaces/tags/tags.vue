@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import VChip from '@/components/v-chip.vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const props = withDefaults(
 	defineProps<{
@@ -129,12 +130,16 @@ function emitValue() {
 function clearVariable() {
 	emit('input', null);
 }
+
+const hasInput = computed(() => isVariableMode.value || props.allowCustom);
+const fieldAria = useFormFieldAria({ rendered: hasInput });
 </script>
 
 <template>
 	<div class="interface-tags">
 		<VInput
-			v-if="isVariableMode || allowCustom"
+			v-if="hasInput"
+			v-bind="fieldAria"
 			:model-value="isVariableMode ? (value as string) : undefined"
 			:placeholder="placeholder || $t('interfaces.tags.add_tags')"
 			:disabled="isVariableMode || disabled"

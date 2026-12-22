@@ -1,6 +1,6 @@
 {
 	"name": "@directus/api",
-	"version": "42.0.0",
+	"version": "43.0.0",
 	"description": "Directus is a real-time API and App dashboard for managing SQL database content",
 	"keywords": [
 		"directus",
@@ -99,7 +99,8 @@
 		"@godaddy/terminus": "catalog:",
 		"@braintrust/otel": "catalog:",
 		"@langfuse/otel": "catalog:",
-		"@modelcontextprotocol/sdk": "catalog:",
+		"@modelcontextprotocol/node": "catalog:",
+		"@modelcontextprotocol/server": "catalog:",
 		"@netlify/api": "catalog:",
 		"@openrouter/ai-sdk-provider": "catalog:",
 		"@opentelemetry/sdk-trace-node": "catalog:",
