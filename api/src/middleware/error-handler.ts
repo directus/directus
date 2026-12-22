@@ -1,10 +1,15 @@
-import { useEnv } from '@directus/env';
 import { ErrorCode, InternalServerError, isDirectusError } from '@directus/errors';
 import type { DeepPartial } from '@directus/types';
 import { isObject } from '@directus/utils';
 import { getNodeEnv } from '@directus/utils/node';
 import type { ErrorRequestHandler } from 'express';
-import { buildMcpWWWAuthenticateHeader as buildMcpChallengeHeader, getMcpUrls, isMcpPath } from '../ai/mcp/utils.js';
+import {
+	buildMcpWWWAuthenticateHeader as buildMcpChallengeHeader,
+	getMcpUrls,
+	isMcpPath,
+	mcpOAuthEnvEnabled,
+	mcpOAuthSettingEnabled,
+} from '../ai/mcp/utils.js';
 import getDatabase from '../database/index.js';
 import emitter from '../emitter.js';
 import { useLogger } from '../logger/index.js';
@@ -20,7 +25,6 @@ type ApiError = {
 const FALLBACK_ERROR = new InternalServerError();
 
 export const errorHandler = asyncErrorHandler(async (err, req, res) => {
-	const env = useEnv();
 	const logger = useLogger();
 
 	let errors: ApiError[] = [];
@@ -39,7 +43,8 @@ export const errorHandler = asyncErrorHandler(async (err, req, res) => {
 				isDirectusError(error, ErrorCode.InvalidToken) ||
 				isDirectusError(error, ErrorCode.TokenExpired)) &&
 			isMcpPath(req.path) &&
-			env['MCP_OAUTH_ENABLED'] === true
+			mcpOAuthEnvEnabled() &&
+			(await mcpOAuthSettingEnabled())
 		) {
 			const { metadataUrl } = getMcpUrls();
 

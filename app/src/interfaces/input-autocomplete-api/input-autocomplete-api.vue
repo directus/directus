@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import axios from 'axios';
-import { debounce, get, throttle } from 'lodash';
+import { debounce, get, throttle } from 'lodash-es';
 import { render } from 'micromustache';
 import { ref } from 'vue';
 import api from '@/api';
@@ -11,6 +11,7 @@ import VListItem from '@/components/v-list-item.vue';
 import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
 import VNotice from '@/components/v-notice.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const props = withDefaults(
 	defineProps<{
@@ -93,6 +94,8 @@ async function onValueChange(value: string, activate: () => void, deactivate: ()
 	if (value && results.value.length) activate();
 	else deactivate();
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -103,6 +106,7 @@ async function onValueChange(value: string, activate: () => void, deactivate: ()
 		<VMenu attached :disabled="disabled">
 			<template #activator="{ activate, deactivate }">
 				<VInput
+					v-bind="fieldAria"
 					:placeholder="placeholder"
 					:disabled="disabled"
 					:non-editable="nonEditable"

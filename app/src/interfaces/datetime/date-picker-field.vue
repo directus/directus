@@ -3,6 +3,7 @@ import type { DateValue } from '@internationalized/date';
 import { DateFieldInput, DateFieldRoot, TimeFieldInput, TimeFieldRoot } from 'reka-ui';
 import { computed, nextTick, onMounted, useTemplateRef } from 'vue';
 import { type PickerType, useDatePickerValue } from '@/components/v-date-picker/use-date-picker-value';
+import { useAriaAttrs } from '@/composables/use-aria-attrs';
 import { useUserStore } from '@/stores/user';
 
 interface Props {
@@ -26,6 +27,10 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
 	'update:modelValue': [value: string | null];
 }>();
+
+defineOptions({ inheritAttrs: false });
+
+const { ariaAttrs, rootAttrs } = useAriaAttrs();
 
 const userStore = useUserStore();
 
@@ -59,16 +64,16 @@ onMounted(() => {
 </script>
 
 <template>
-	<div ref="root" class="date-time-field">
+	<div ref="root" v-bind="rootAttrs" class="date-time-field">
 		<DateFieldRoot
 			v-if="showCalendar"
 			v-slot="{ segments }"
+			v-bind="ariaAttrs"
 			:model-value="calendarValue"
 			granularity="day"
 			:locale="userStore.language"
 			:disabled="disabled"
 			:dir="dir"
-			:aria-label="$t('interfaces.datetime.datetime')"
 			class="date-field"
 			@update:model-value="onDateUpdate"
 		>
@@ -85,6 +90,7 @@ onMounted(() => {
 		<TimeFieldRoot
 			v-if="hasTime"
 			v-slot="{ segments }"
+			v-bind="ariaAttrs"
 			:model-value="timeValue"
 			:granularity="granularity"
 			:hour-cycle="hourCycle"

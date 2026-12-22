@@ -1,5 +1,4 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { InvalidPayloadError } from '@directus/errors';
 import type { Relation } from '@directus/types';
 import { z } from 'zod';
@@ -12,8 +11,6 @@ import {
 	RelationItemValidateCreateSchema,
 	RelationItemValidateUpdateSchema,
 } from '../schema.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const RelationsValidateSchema = z.discriminatedUnion('action', [
 	z.object({
@@ -60,12 +57,14 @@ export const relations = defineTool<z.infer<typeof RelationsValidateSchema>, z.i
 	name: 'relations',
 	admin: true,
 	description:
-		'Reads and changes relationships between Directus collections. Use for many-to-one, one-to-many, many-to-many, and many-to-any relations.',
-	instructions: requireText(resolve(__dirname, './prompt.md')),
+		'Reads and changes relationships between Directus collections. Use for many-to-one, one-to-many, many-to-many, and many-to-any relations. Only change the schema when the user asks for a schema change. If a task needs a field, collection, or relation that does not exist, ask the user whether they want it created.',
+	instructions: requireText(resolve(import.meta.dirname, './prompt.md')),
 	keywords: ['relationships', 'foreign keys', 'm2o', 'o2m', 'm2m', 'm2a', 'junction'],
 	annotations: {
 		title: 'Directus - Relations',
+		readOnlyHint: false,
 		destructiveHint: true,
+		openWorldHint: false,
 	},
 	inputSchema: RelationsInputSchema,
 	validateSchema: RelationsValidateSchema,
@@ -89,7 +88,7 @@ export const relations = defineTool<z.infer<typeof RelationsValidateSchema>, z.i
 		}
 
 		if (args.action === 'read') {
-			let result = null;
+			let result;
 
 			if (args.field && args.collection) {
 				result = await service.readOne(args.collection, args.field);

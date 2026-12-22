@@ -17,9 +17,7 @@ import { rateLimiter } from '../../../middleware/rate-limiter-registration.js';
 import { createDefaultAccountability } from '../../../permissions/utils/create-default-accountability.js';
 import type { AuthenticationMode } from '../../../types/index.js';
 import { getIPFromReq } from '../../../utils/get-ip-from-req.js';
-import { getSecret } from '../../../utils/get-secret.js';
-import isDirectusJWT from '../../../utils/is-directus-jwt.js';
-import { verifyAccessJWT } from '../../../utils/jwt.js';
+import { getRefreshToken } from '../../../utils/get-refresh-token.js';
 import { AuthenticationService } from '../../authentication.js';
 import { RevisionsService } from '../../revisions.js';
 import { TFAService } from '../../tfa.js';
@@ -93,12 +91,12 @@ export function globalResolvers(gql: GraphQLService, schemaComposer: SchemaCompo
 				}
 
 				if (mode === 'cookie') {
-					res?.cookie(env['REFRESH_TOKEN_COOKIE_NAME'] as string, refreshToken, REFRESH_COOKIE_OPTIONS);
+					res?.cookie(env.REFRESH_TOKEN_COOKIE_NAME, refreshToken, REFRESH_COOKIE_OPTIONS);
 					payload.access_token = accessToken;
 				}
 
 				if (mode === 'session') {
-					res?.cookie(env['SESSION_COOKIE_NAME'] as string, accessToken, SESSION_COOKIE_OPTIONS);
+					res?.cookie(env.SESSION_COOKIE_NAME, accessToken, SESSION_COOKIE_OPTIONS);
 				}
 
 				return payload;
@@ -127,26 +125,7 @@ export function globalResolvers(gql: GraphQLService, schemaComposer: SchemaCompo
 				});
 
 				const mode: AuthenticationMode = args['mode'] ?? 'json';
-				let currentRefreshToken: string | undefined;
-
-				if (mode === 'json') {
-					currentRefreshToken = args['refresh_token'];
-				} else if (mode === 'cookie') {
-					currentRefreshToken = req?.cookies[env['REFRESH_TOKEN_COOKIE_NAME'] as string];
-				} else if (mode === 'session') {
-					const token = req?.cookies[env['SESSION_COOKIE_NAME'] as string];
-
-					if (isDirectusJWT(token)) {
-						const payload = verifyAccessJWT(token, getSecret());
-						currentRefreshToken = payload.session;
-					}
-				}
-
-				if (!currentRefreshToken) {
-					throw new InvalidPayloadError({
-						reason: `The refresh token is required in either the payload or cookie`,
-					});
-				}
+				const currentRefreshToken = getRefreshToken(req, mode, args['refresh_token']);
 
 				const { accessToken, refreshToken, expires } = await authenticationService.refresh(currentRefreshToken, {
 					session: mode === 'session',
@@ -160,12 +139,12 @@ export function globalResolvers(gql: GraphQLService, schemaComposer: SchemaCompo
 				}
 
 				if (mode === 'cookie') {
-					res?.cookie(env['REFRESH_TOKEN_COOKIE_NAME'] as string, refreshToken, REFRESH_COOKIE_OPTIONS);
+					res?.cookie(env.REFRESH_TOKEN_COOKIE_NAME, refreshToken, REFRESH_COOKIE_OPTIONS);
 					payload.access_token = accessToken;
 				}
 
 				if (mode === 'session') {
-					res?.cookie(env['SESSION_COOKIE_NAME'] as string, accessToken, SESSION_COOKIE_OPTIONS);
+					res?.cookie(env.SESSION_COOKIE_NAME, accessToken, SESSION_COOKIE_OPTIONS);
 				}
 
 				return payload;
@@ -194,35 +173,16 @@ export function globalResolvers(gql: GraphQLService, schemaComposer: SchemaCompo
 				});
 
 				const mode: AuthenticationMode = args['mode'] ?? 'json';
-				let currentRefreshToken: string | undefined;
-
-				if (mode === 'json') {
-					currentRefreshToken = args['refresh_token'];
-				} else if (mode === 'cookie') {
-					currentRefreshToken = req?.cookies[env['REFRESH_TOKEN_COOKIE_NAME'] as string];
-				} else if (mode === 'session') {
-					const token = req?.cookies[env['SESSION_COOKIE_NAME'] as string];
-
-					if (isDirectusJWT(token)) {
-						const payload = verifyAccessJWT(token, getSecret());
-						currentRefreshToken = payload.session;
-					}
-				}
-
-				if (!currentRefreshToken) {
-					throw new InvalidPayloadError({
-						reason: `The refresh token is required in either the payload or cookie`,
-					});
-				}
+				const currentRefreshToken = getRefreshToken(req, mode, args['refresh_token']);
 
 				await authenticationService.logout(currentRefreshToken);
 
-				if (req?.cookies[env['REFRESH_TOKEN_COOKIE_NAME'] as string]) {
-					res?.clearCookie(env['REFRESH_TOKEN_COOKIE_NAME'] as string, REFRESH_COOKIE_OPTIONS);
+				if (req?.cookies[env.REFRESH_TOKEN_COOKIE_NAME]) {
+					res?.clearCookie(env.REFRESH_TOKEN_COOKIE_NAME, REFRESH_COOKIE_OPTIONS);
 				}
 
-				if (req?.cookies[env['SESSION_COOKIE_NAME'] as string]) {
-					res?.clearCookie(env['SESSION_COOKIE_NAME'] as string, SESSION_COOKIE_OPTIONS);
+				if (req?.cookies[env.SESSION_COOKIE_NAME]) {
+					res?.clearCookie(env.SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
 				}
 
 				return true;

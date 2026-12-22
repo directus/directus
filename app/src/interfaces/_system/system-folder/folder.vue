@@ -12,6 +12,7 @@ import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
 import VSkeletonLoader from '@/components/v-skeleton-loader.vue';
 import { Folder, useFolders } from '@/composables/use-folders';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const props = defineProps<{
 	value: string | null;
@@ -26,7 +27,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const { nestedFolders, folders, loading } = useFolders();
+const { nestedFolders, folders, loading } = useFolders('files');
 
 const folderPath = computed(() => {
 	if (!props.value || !folders.value) {
@@ -55,6 +56,8 @@ function folderParentPath(folder: Folder, folders: Folder[]) {
 
 	return folderParent(folder);
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
@@ -62,6 +65,7 @@ function folderParentPath(folder: Folder, folders: Folder[]) {
 	<VMenu v-else class="v-select" attached :show-arrow="false" :disabled="disabled" close-on-content-click>
 		<template #activator="{ toggle, active }">
 			<VInput
+				v-bind="fieldAria"
 				readonly
 				:active="active"
 				:model-value="folderPath"

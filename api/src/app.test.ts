@@ -4,9 +4,11 @@ import { useEnv } from '@directus/env';
 import { Router } from 'express';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import createApp from './app.js';
+import { mockEnv } from './test-utils/env.js';
 
-const { mockMcpOAuthGuard } = vi.hoisted(() => ({
+const { mockMcpOAuthGuard, mockScheduleOAuthCleanup } = vi.hoisted(() => ({
 	mockMcpOAuthGuard: vi.fn((_req: unknown, _res: unknown, next: () => void) => next()),
+	mockScheduleOAuthCleanup: vi.fn(),
 }));
 
 vi.mock('./database', () => ({
@@ -22,13 +24,10 @@ vi.mock('./telemetry/index.js');
 
 // This is required because logger uses global env which is imported before the tests run. Can be
 // reduce to just mock the file when logger is also using useLogger everywhere @TODO
-vi.mock('@directus/env', () => ({
-	useEnv: vi.fn().mockReturnValue({
-		EXTENSIONS_PATH: './extensions',
-		STORAGE_LOCATIONS: ['local'],
-		EMAIL_TEMPLATES_PATH: './templates',
-	}),
-}));
+vi.mock('@directus/env', async () => {
+	const { mockUseEnv } = await import('./test-utils/env.js');
+	return mockUseEnv();
+});
 
 const mockGetEndpointRouter = vi.fn().mockReturnValue(Router());
 const mockGetEmbeds = vi.fn().mockReturnValue({ head: '', body: '' });
@@ -51,11 +50,14 @@ vi.mock('./flows', () => ({
 	}),
 }));
 
+const licenseManager = vi.hoisted(() => ({
+	initialize: vi.fn(),
+	getLicense: vi.fn().mockResolvedValue({ meta: { validation_interval: -1 } }),
+	scheduleCheck: vi.fn(),
+}));
+
 vi.mock('./license/index.js', () => ({
-	getLicenseManager: vi.fn().mockImplementation(() => ({
-		initialize: vi.fn(),
-		getLicense: vi.fn().mockResolvedValue({ meta: { validation_interval: -1 } }),
-	})),
+	getLicenseManager: () => licenseManager,
 	getEntitlementManager: vi.fn().mockImplementation(() => ({
 		initialize: vi.fn(),
 		isEntitled: vi.fn().mockReturnValue(false),
@@ -63,10 +65,7 @@ vi.mock('./license/index.js', () => ({
 }));
 
 vi.mock('./license/manager.js', () => ({
-	getLicenseManager: vi.fn().mockImplementation(() => ({
-		initialize: vi.fn(),
-		getLicense: vi.fn().mockResolvedValue({ meta: { validation_interval: -1 } }),
-	})),
+	getLicenseManager: () => licenseManager,
 }));
 
 vi.mock('./middleware/schema', () => ({
@@ -75,6 +74,10 @@ vi.mock('./middleware/schema', () => ({
 
 vi.mock('./middleware/mcp-oauth-guard.js', () => ({
 	default: mockMcpOAuthGuard,
+}));
+
+vi.mock('./schedules/oauth-cleanup.js', () => ({
+	default: mockScheduleOAuthCleanup,
 }));
 
 vi.mock('./auth', () => ({
@@ -86,22 +89,20 @@ vi.mock('./deployment.js', () => ({
 	ensureDeploymentWebhooks: vi.fn(),
 }));
 
-vi.mock('./utils/validate-env.js');
-
 function mockAppEnv(overrides: Partial<ReturnType<typeof useEnv>> = {}) {
-	vi.mocked(useEnv).mockReturnValue({
-		SECRET: 'abcdef',
-		SERVE_APP: 'true',
-		PUBLIC_URL: 'http://localhost:8055/directus',
-		TELEMETRY: 'false',
-		LOG_STYLE: 'raw',
-		EXTENSIONS_PATH: './extensions',
-		STORAGE_LOCATIONS: ['local'],
-		ROBOTS_TXT: 'User-agent: *\nDisallow: /',
-		ROOT_REDIRECT: './admin',
-		IP_TRUST_PROXY: true,
-		...overrides,
-	});
+	vi.mocked(useEnv).mockReturnValue(
+		mockEnv({
+			SECRET: 'abcdef',
+			SERVE_APP: true,
+			PUBLIC_URL: 'http://localhost:8055/directus',
+			TELEMETRY: false,
+			LOG_STYLE: 'raw',
+			ROBOTS_TXT: 'User-agent: *\nDisallow: /',
+			ROOT_REDIRECT: './admin',
+			IP_TRUST_PROXY: true,
+			...overrides,
+		}),
+	);
 }
 
 beforeEach(() => {
@@ -127,6 +128,12 @@ const request = async (path: string = '') => {
 };
 
 describe('createApp', async () => {
+	test('Should schedule the license check', async () => {
+		await createApp();
+
+		expect(licenseManager.scheduleCheck).toHaveBeenCalledOnce();
+	});
+
 	describe('Content Security Policy', () => {
 		test('Should set content-security-policy header by default', async () => {
 			const response = await request();
@@ -215,6 +222,58 @@ describe('createApp', async () => {
 			await request('/items/test');
 
 			expect(mockMcpOAuthGuard).toHaveBeenCalledTimes(1);
+		});
+
+		test.each([
+			'/',
+			'',
+			'cms.example.com',
+			'ftp://cms.example.com',
+			'https:cms.example.com',
+			'https:///cms.example.com',
+			'https://cms.example.com/?x=1',
+			'https://cms.example.com/#admin',
+			'https://cms.example.com?',
+			'https://cms.example.com#',
+			'https://\\cms.example.com',
+			'https://cms.example.com ',
+			'https://cms.example.com\n',
+			'https://cms.example.com/a"b',
+			'https://user:secret@cms.example.com',
+			'https://@cms.example.com',
+			'https://例え.test',
+			'https://cms.example.com\u200b',
+			'https://cms.example.com/a/../b',
+			'https://cms.example.com/<x>',
+		])('Should keep OAuth off without mutating env when PUBLIC_URL is %j', async (PUBLIC_URL) => {
+			mockAppEnv({ MCP_ENABLED: true, MCP_OAUTH_ENABLED: true, PUBLIC_URL });
+
+			await createApp();
+
+			expect(mockScheduleOAuthCleanup).not.toHaveBeenCalled();
+			expect(useEnv().MCP_OAUTH_ENABLED).toBe(true);
+		});
+
+		test.each([
+			'http://localhost:8055/directus',
+			'https://cms.example.com',
+			'https://cms.example.com/',
+			'https://cms.example.com:8443/Cms/',
+		])('Should keep OAuth on when PUBLIC_URL is %j', async (PUBLIC_URL) => {
+			mockAppEnv({ MCP_ENABLED: true, MCP_OAUTH_ENABLED: true, PUBLIC_URL });
+
+			await createApp();
+
+			expect(mockScheduleOAuthCleanup).toHaveBeenCalledOnce();
+		});
+
+		test('Should keep OAuth off without mutating env when MCP is off', async () => {
+			mockAppEnv({ MCP_ENABLED: false, MCP_OAUTH_ENABLED: true });
+
+			await createApp();
+
+			expect(mockScheduleOAuthCleanup).not.toHaveBeenCalled();
+			expect(useEnv().MCP_OAUTH_ENABLED).toBe(true);
 		});
 	});
 

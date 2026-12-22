@@ -2,13 +2,15 @@ import { useEnv } from '@directus/env';
 import type { Knex } from 'knex';
 import { describe, expect, it, vi } from 'vitest';
 import { SettingsService } from '../../services/settings.js';
+import { mockEnv } from '../../test-utils/env.js';
 import { type DatabaseSettings, getSettings, type TelemetrySettings } from './get-settings.js';
 
-vi.mock('@directus/env', () => ({
-	useEnv: vi.fn().mockReturnValue({
-		EMAIL_TEMPLATES_PATH: './templates',
-	}),
-}));
+vi.mock('@directus/env', async () => {
+	const { mockUseEnv } = await import('../../test-utils/env.js');
+	return mockUseEnv({
+		WEBSOCKETS_COLLAB_ENABLED: true,
+	});
+});
 
 vi.mock('../../utils/get-schema.js');
 vi.mock('../../services/settings.js');
@@ -21,7 +23,6 @@ describe('getSettings', () => {
 			project_id: 'test-project-id',
 			mcp_enabled: true,
 			mcp_allow_deletes: false,
-			mcp_system_prompt_enabled: true,
 			visual_editor_urls: [{ url: 'https://example.com' }, { url: 'https://example.org' }],
 			ai_openai_api_key: 'test-openai-key',
 			ai_anthropic_api_key: 'test-anthropic-key',
@@ -35,7 +36,6 @@ describe('getSettings', () => {
 			project_id: 'test-project-id',
 			mcp_enabled: true,
 			mcp_allow_deletes: false,
-			mcp_system_prompt_enabled: true,
 			visual_editor_urls: 2,
 			ai_openai_api_key: true,
 			ai_anthropic_api_key: true,
@@ -57,7 +57,6 @@ describe('getSettings', () => {
 			project_id: 'test-project-id',
 			mcp_enabled: false,
 			mcp_allow_deletes: false,
-			mcp_system_prompt_enabled: false,
 			visual_editor_urls: 0,
 			ai_openai_api_key: false,
 			ai_anthropic_api_key: false,
@@ -67,9 +66,11 @@ describe('getSettings', () => {
 	});
 
 	it('should return false if WEBSOCKETS_COLLAB_ENABLED is false', async () => {
-		vi.mocked(useEnv).mockReturnValue({
-			WEBSOCKETS_COLLAB_ENABLED: 'false',
-		});
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				WEBSOCKETS_COLLAB_ENABLED: false,
+			}),
+		);
 
 		vi.mocked(SettingsService.prototype.readSingleton).mockResolvedValue({
 			project_id: 'test-project-id',
@@ -81,9 +82,11 @@ describe('getSettings', () => {
 	});
 
 	it('should return false if database setting is false even if env is true', async () => {
-		vi.mocked(useEnv).mockReturnValue({
-			WEBSOCKETS_COLLAB_ENABLED: 'true',
-		});
+		vi.mocked(useEnv).mockReturnValue(
+			mockEnv({
+				WEBSOCKETS_COLLAB_ENABLED: true,
+			}),
+		);
 
 		vi.mocked(SettingsService.prototype.readSingleton).mockResolvedValue({
 			project_id: 'test-project-id',

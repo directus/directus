@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { snakeCase } from 'lodash';
-import { computed, ref, unref, watch } from 'vue';
+import { omit, snakeCase } from 'lodash-es';
+import { computed, ref, unref, useId, watch } from 'vue';
 import CustomTranslationsTooltip from './custom-translations-tooltip.vue';
 import VHighlight from '@/components/v-highlight.vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
@@ -10,6 +10,8 @@ import VListItemIcon from '@/components/v-list-item-icon.vue';
 import VListItem from '@/components/v-list-item.vue';
 import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
+import { useAriaAttrs } from '@/composables/use-aria-attrs';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import type { Translation } from '@/stores/translations';
 import { useTranslationsStore } from '@/stores/translations';
 import { useUserStore } from '@/stores/user';
@@ -147,13 +149,33 @@ const newTranslationDefaults = computed(() => {
 
 	return defaults;
 });
+
+defineOptions({ inheritAttrs: false });
+
+const { ariaAttrs, rootAttrs } = useAriaAttrs();
+const formFieldAria = useFormFieldAria();
+const fieldAria = computed<Record<string, unknown>>(() => ({ ...formFieldAria.value, ...ariaAttrs.value }));
+const selectedTranslationId = useId();
+
+const selectedTranslationAria = computed(() => {
+	const aria = omit(fieldAria.value, 'aria-required');
+	const fieldLabelId = aria['aria-labelledby'];
+	const fieldLabel = aria['aria-label'];
+
+	// the button references itself, so its name is the field label followed by the translation key
+	if (fieldLabelId) return { ...aria, 'aria-labelledby': `${fieldLabelId} ${selectedTranslationId}` };
+	if (fieldLabel) return { ...aria, 'aria-label': `${fieldLabel} ${localValueWithoutPrefix.value}` };
+
+	return aria;
+});
 </script>
 
 <template>
-	<div class="input-translated-string">
+	<div v-bind="rootAttrs" class="input-translated-string">
 		<VMenu ref="menuEl" :disabled="disabled" :close-on-content-click="false" attached>
 			<template #activator="{ toggle, active }">
 				<VInput
+					v-bind="fieldAria"
 					class="translation-input"
 					:model-value="localValue"
 					:autofocus="autofocus"
@@ -166,7 +188,13 @@ const newTranslationDefaults = computed(() => {
 					@keydown.enter="checkKeyValidity"
 				>
 					<template v-if="hasValidKey" #input>
-						<button class="selected-translation" :disabled="disabled" @click.stop="setValue(null)">
+						<button
+							:id="selectedTranslationId"
+							v-bind="selectedTranslationAria"
+							class="selected-translation"
+							:disabled="disabled"
+							@click.stop="setValue(null)"
+						>
 							{{ value && getKeyWithoutPrefix(value) }}
 						</button>
 					</template>

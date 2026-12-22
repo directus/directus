@@ -3,6 +3,7 @@ import { FlowRaw } from '@directus/types';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import VSelect from '@/components/v-select/v-select.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { useFlowsStore } from '@/stores/flows';
 import { translate } from '@/utils/translate-literal';
 
@@ -21,19 +22,23 @@ const flows = computed(() =>
 				flow.options &&
 				flow.options.collections &&
 				flow.options.collections.includes(props.collectionName) &&
-				flow.options.location !== 'collection',
+				// Only flows that can be triggered from an item-page button
+				['both', 'item', 'hidden'].includes(flow.options.location ?? 'both'),
 		)
 		.map((flow: FlowRaw) => ({
 			value: flow.id,
-			text: `${translate(flow.name)}${(flow.description && ': ' + flow.description) || ''}${flow.status === 'inactive' ? ` (${t('inactive')})` : ''}`,
+			text: `${translate(flow.name)}${(flow.description && ': ' + flow.description) || ''}${flow.status !== 'active' ? ` (${t('inactive')})` : ''}`,
 			icon: flow.icon,
 			color: flow.color,
 		})),
 );
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VSelect
+		v-bind="fieldAria"
 		:model-value="value"
 		:items="flows"
 		item-icon="icon"

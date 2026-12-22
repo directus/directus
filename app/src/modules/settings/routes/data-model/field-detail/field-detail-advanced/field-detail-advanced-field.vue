@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { SEARCHABLE_TYPES } from '@directus/constants';
 import { storeToRefs } from 'pinia';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { syncFieldDetailStoreProperty, useFieldDetailStore } from '../store';
 import VCheckbox from '@/components/v-checkbox.vue';
 import VNotice from '@/components/v-notice.vue';
@@ -35,6 +35,8 @@ const isSearchableType = computed(() => {
 
 	return SEARCHABLE_TYPES.includes(type.value);
 });
+
+const uid = useId();
 </script>
 
 <template>
@@ -64,15 +66,23 @@ const isSearchableType = computed(() => {
 		</div>
 
 		<div v-if="type !== 'group'" class="field full">
-			<div class="label type-label">{{ $t('note') }}</div>
+			<div :id="`${uid}-note`" class="label type-label">{{ $t('note') }}</div>
 			<VSkeletonLoader v-if="loading" />
-			<InterfaceSystemInputTranslatedString v-else :value="note" :placeholder="$t('add_note')" @input="note = $event" />
+			<InterfaceSystemInputTranslatedString
+				v-else
+				:aria-labelledby="`${uid}-note`"
+				:value="note"
+				:placeholder="$t('add_note')"
+				@input="note = $event"
+			/>
 		</div>
 
 		<div class="field full">
-			<div class="label type-label">{{ $t('field_name_translations') }}</div>
+			<div :id="`${uid}-field-name-translations`" class="label type-label">{{ $t('field_name_translations') }}</div>
 
 			<InterfaceList
+				role="group"
+				:aria-labelledby="`${uid}-field-name-translations`"
 				:template="'[{{ language }}] {{ translation }}'"
 				:fields="[
 					{

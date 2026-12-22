@@ -2,8 +2,6 @@ import type { ReadStream, Stats } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import path from 'path';
 import { HYBRID_EXTENSION_TYPES } from '@directus/constants';
 import { useEnv } from '@directus/env';
 import { APP_SHARED_DEPS } from '@directus/extensions';
@@ -27,7 +25,7 @@ import type {
 	PromiseCallback,
 	ScheduleHandler,
 } from '@directus/types';
-import { isTypeIn, toBoolean } from '@directus/utils';
+import { isTypeIn } from '@directus/utils';
 import { pathToRelativeUrl, processId } from '@directus/utils/node';
 import aliasDefault from '@rollup/plugin-alias';
 import nodeResolveDefault from '@rollup/plugin-node-resolve';
@@ -66,22 +64,20 @@ const virtual = virtualDefault as unknown as typeof virtualDefault.default;
 const alias = aliasDefault as unknown as typeof aliasDefault.default;
 const nodeResolve = nodeResolveDefault as unknown as typeof nodeResolveDefault.default;
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
 const env = useEnv();
 
 const defaultOptions: ExtensionManagerOptions = {
 	schedule: true,
-	watch: env['EXTENSIONS_AUTO_RELOAD'] as boolean,
+	watch: env.EXTENSIONS_AUTO_RELOAD,
 };
 
 export class ExtensionManager {
 	private options: ExtensionManagerOptions = defaultOptions;
 
 	/**
-	 * Whether or not the extensions have been read from disk and registered into the system
+	 * Set once the initial load completes and never reset, so a failed reload doesn't block later ones
 	 */
-	private isLoaded = false;
+	private isInitialized = false;
 
 	// folder:Extension
 	private localExtensions: Map<string, Extension> = new Map();
@@ -106,7 +102,7 @@ export class ExtensionManager {
 	/**
 	 * Callbacks to be able to unregister extensions
 	 */
-	private unregisterFunctionMap: Map<string, PromiseCallback> = new Map();
+	private unregisterFunctionMap: Map<string, () => Promise<void>> = new Map();
 
 	/**
 	 * A local-to-extensions scoped emitter that can be used to fire and listen to custom events
@@ -136,11 +132,6 @@ export class ExtensionManager {
 	 * sequence.
 	 */
 	private reloadQueue: PQueue = new PQueue({ concurrency: 1 });
-
-	/**
-	 * Used to prevent race condition when reading extension data while reloading extensions
-	 */
-	private reloadPromise: Promise<void> = Promise.resolve();
 
 	/**
 	 * Optional file system watcher to auto-reload extensions when the local file system changes
@@ -189,6 +180,7 @@ export class ExtensionManager {
 	public async initialize(options: Partial<ExtensionManagerOptions> = {}): Promise<void> {
 		const logger = useLogger();
 
+		// Applied on every call, as the app initializes again after the CLI to enable schedules and watching
 		this.options = {
 			...defaultOptions,
 			...options,
@@ -202,27 +194,45 @@ export class ExtensionManager {
 			await this.closeWatcher();
 		}
 
-		if (!this.isLoaded) {
-			await this.load({ forceSync: true });
+		// Ensure reloads requested during the initial load wait for it, rather than being skipped
+		await this.reloadQueue.add(async () => {
+			if (this.isInitialized) return;
+
+			try {
+				await syncExtensions({ forceSync: true });
+			} catch (error) {
+				logger.error(`Failed to sync extensions`);
+				logger.error(error);
+				process.exit(1);
+			}
+
+			await this.load();
+
+			this.isInitialized = true;
 
 			if (this.extensions.length > 0) {
 				logger.info(`Loaded extensions: ${this.extensions.map((ext) => ext.name).join(', ')}`);
 			}
-		}
+
+			this.messenger
+				.subscribe(this.reloadChannel, (payload: Record<string, unknown>) => {
+					// Ignore empty messages, and requests for reloading that were published by the current process
+					if (!isPlainObject(payload) || payload['origin'] === this.processId) return;
+					// Reload extensions with event options
+					const options: ExtensionSyncOptions = {};
+					if (typeof payload['forceSync'] === 'boolean') options.forceSync = payload['forceSync'];
+					if (typeof payload['partialSync'] === 'string') options.partialSync = payload['partialSync'];
+
+					this.reload(options);
+				})
+				.catch((error) => {
+					logger.error(error, 'Failed to subscribe to extension reload messages');
+				});
+		});
 
 		if (this.options.watch && !wasWatcherInitialized) {
 			this.updateWatchedExtensions([...this.extensions]);
 		}
-
-		this.messenger.subscribe(this.reloadChannel, (payload: Record<string, unknown>) => {
-			// Ignore requests for reloading that were published by the current process
-			if (isPlainObject(payload) && 'origin' in payload && payload['origin'] === this.processId) return;
-			// Reload extensions with event options
-			const options: ExtensionSyncOptions = {};
-			if (typeof payload['forceSync'] === 'boolean') options.forceSync = payload['forceSync'];
-			if (typeof payload['partialSync'] === 'string') options.partialSync = payload['partialSync'];
-			this.reload(options);
-		});
 	}
 
 	/**
@@ -273,18 +283,8 @@ export class ExtensionManager {
 	/**
 	 * Load all extensions from disk and register them in their respective places
 	 */
-	private async load(options?: ExtensionSyncOptions): Promise<void> {
+	private async load(): Promise<void> {
 		const logger = useLogger();
-
-		if (env['EXTENSIONS_LOCATION']) {
-			try {
-				await syncExtensions(options);
-			} catch (error) {
-				logger.error(`Failed to sync extensions`);
-				logger.error(error);
-				process.exit(1);
-			}
-		}
 
 		try {
 			const { local, registry, module } = await getExtensions();
@@ -300,11 +300,9 @@ export class ExtensionManager {
 
 		await Promise.all([this.registerInternalOperations(), this.registerApiExtensions()]);
 
-		if (env['SERVE_APP']) {
+		if (env.SERVE_APP) {
 			await this.generateExtensionBundle();
 		}
-
-		this.isLoaded = true;
 
 		emitter.emitAction('extensions.load', {
 			extensions: this.extensions,
@@ -317,15 +315,13 @@ export class ExtensionManager {
 	 * Unregister all extensions from the current process
 	 */
 	private async unload(): Promise<void> {
-		await this.unregisterApiExtensions();
-
-		this.localEmitter.offAll();
-
-		this.isLoaded = false;
-
 		emitter.emitAction('extensions.unload', {
 			extensions: this.extensions,
 		});
+
+		await this.unregisterApiExtensions();
+
+		this.localEmitter.offAll();
 
 		const logger = useLogger();
 
@@ -337,26 +333,26 @@ export class ExtensionManager {
 	 */
 	public reload(options?: ExtensionSyncOptions): Promise<unknown> {
 		if (this.reloadQueue.size > 0) {
-			// The pending job in the queue will already handle the additional changes
-			return Promise.resolve();
+			// The pending job in the queue will already handle the additional changes, so wait for it
+			return this.reloadQueue.onIdle();
 		}
 
 		const logger = useLogger();
 
-		let resolve: () => void;
-		let reject: (val?: unknown) => void;
+		return this.reloadQueue.add(async () => {
+			if (!this.isInitialized) {
+				logger.warn('Extensions have to be loaded before they can be reloaded');
+				return;
+			}
 
-		this.reloadPromise = new Promise((res, rej) => {
-			resolve = res;
-			reject = rej;
-		});
+			try {
+				// Sync before unloading, so a failed sync happens before unload
+				await syncExtensions(options);
 
-		this.reloadQueue.add(async () => {
-			if (this.isLoaded) {
 				const prevExtensions = clone(this.extensions);
 
 				await this.unload();
-				await this.load(options);
+				await this.load();
 
 				logger.info('Extensions reloaded');
 
@@ -386,19 +382,20 @@ export class ExtensionManager {
 				if (removedExtensions.length > 0) {
 					logger.info(`Removed extensions: ${removedExtensions.join(', ')}`);
 				}
-
-				resolve();
-			} else {
-				logger.warn('Extensions have to be loaded before they can be reloaded');
-				reject(new Error('Extensions have to be loaded before they can be reloaded'));
+			} catch (error) {
+				logger.error(
+					error,
+					'Failed to reload extensions, extensions on this instance may be outdated until the next reload',
+				);
 			}
 		});
-
-		return this.reloadPromise;
 	}
 
+	/**
+	 * Resolves once no reload is running or waiting, to prevent reading extension data mid-reload
+	 */
 	public isReloading(): Promise<void> {
-		return this.reloadPromise;
+		return this.reloadQueue.onIdle();
 	}
 
 	/**
@@ -416,7 +413,7 @@ export class ExtensionManager {
 
 		if (!file) return null;
 
-		const tempDir = join(env['TEMP_PATH'] as string, 'app-extensions');
+		const tempDir = join(env.TEMP_PATH, 'app-extensions');
 		const tmpStorage = new DriverLocal({ root: tempDir });
 
 		if ((await tmpStorage.exists(file)) === false) return null;
@@ -446,9 +443,9 @@ export class ExtensionManager {
 	 * by looking up the folder name in the existing extension maps
 	 */
 	private isWatchedExtensionPath(filePath: string): boolean {
-		const extensionDir = path.resolve(getExtensionsPath());
+		const extensionDir = resolve(getExtensionsPath());
 
-		const folderName = path.relative(extensionDir, filePath).split(path.sep).shift();
+		const folderName = relative(extensionDir, filePath).split(sep).shift();
 
 		if (!folderName) return false;
 
@@ -456,16 +453,16 @@ export class ExtensionManager {
 
 		if (!extension) return false;
 
-		const resolvedPath = path.resolve(filePath);
+		const resolvedPath = resolve(filePath);
 
 		if (isTypeIn(extension, HYBRID_EXTENSION_TYPES) || extension.type === 'bundle') {
 			return (
-				path.resolve(extension.path, extension.entrypoint.app) === resolvedPath ||
-				path.resolve(extension.path, extension.entrypoint.api) === resolvedPath
+				resolve(extension.path, extension.entrypoint.app) === resolvedPath ||
+				resolve(extension.path, extension.entrypoint.api) === resolvedPath
 			);
 		}
 
-		return path.resolve(extension.path, extension.entrypoint) === resolvedPath;
+		return resolve(extension.path, extension.entrypoint) === resolvedPath;
 	}
 
 	/**
@@ -478,9 +475,9 @@ export class ExtensionManager {
 
 		const extensionDirPath = pathToRelativeUrl(getExtensionsPath());
 
-		const resolvedExtDir = path.resolve(extensionDirPath);
+		const resolvedExtDir = resolve(extensionDirPath);
 
-		this.watcher = chokidar.watch([path.resolve('package.json'), extensionDirPath], {
+		this.watcher = chokidar.watch([resolve('package.json'), extensionDirPath], {
 			ignoreInitial: true,
 			// Only top level watch inside extensions folder is necessary, "dist" paths are added via updateWatchedExtensions
 			depth: 1,
@@ -492,13 +489,13 @@ export class ExtensionManager {
 
 				// allow root package.json and package.json in direct extension dirs (extensionsDir/*/package.json)
 				if (val.endsWith('package.json')) {
-					const resolvedVal = path.resolve(val);
+					const resolvedVal = resolve(val);
 
 					// root package.json
-					if (!resolvedVal.startsWith(resolvedExtDir + path.sep)) return false;
+					if (!resolvedVal.startsWith(resolvedExtDir + sep)) return false;
 
 					// allow if within an extension folder dir
-					return path.dirname(resolvedVal) === resolvedExtDir;
+					return dirname(resolvedVal) === resolvedExtDir;
 				}
 
 				// allow "dist" entrypoints added via updateWatchedExtensions
@@ -543,19 +540,16 @@ export class ExtensionManager {
 	private updateWatchedExtensions(added: Extension[], removed: Extension[] = []): void {
 		if (!this.watcher) return;
 
-		const extensionDir = path.resolve(getExtensionsPath());
-		const registryDir = path.join(extensionDir, '.registry');
+		const extensionDir = resolve(getExtensionsPath());
+		const registryDir = join(extensionDir, '.registry');
 
 		const toPackageExtensionPaths = (extensions: Extension[]) =>
 			extensions
 				.filter((extension) => extension.local && !extension.path.startsWith(registryDir))
 				.flatMap((extension) =>
 					isTypeIn(extension, HYBRID_EXTENSION_TYPES) || extension.type === 'bundle'
-						? [
-								path.resolve(extension.path, extension.entrypoint.app),
-								path.resolve(extension.path, extension.entrypoint.api),
-							]
-						: path.resolve(extension.path, extension.entrypoint),
+						? [resolve(extension.path, extension.entrypoint.app), resolve(extension.path, extension.entrypoint.api)]
+						: resolve(extension.path, extension.entrypoint),
 				);
 
 		this.watcher.add(toPackageExtensionPaths(added));
@@ -584,7 +578,7 @@ export class ExtensionManager {
 
 		try {
 			/** Opt In for now. Should be @deprecated later to always use rolldown! */
-			const rollDirection = (env['EXTENSIONS_ROLLDOWN'] ?? false) ? rolldown : rollup;
+			const rollDirection = env.EXTENSIONS_ROLLDOWN ? rolldown : rollup;
 
 			const bundle = await rollDirection({
 				input: 'entry',
@@ -593,7 +587,7 @@ export class ExtensionManager {
 				plugins: [virtual({ entry: entrypoint }), alias({ entries: internalImports }), nodeResolve({ browser: true })],
 			});
 
-			const tempDir = join(env['TEMP_PATH'] as string, 'app-extensions');
+			const tempDir = join(env.TEMP_PATH, 'app-extensions');
 
 			const { output } = await bundle.write({
 				format: 'es',
@@ -616,10 +610,7 @@ export class ExtensionManager {
 	private async registerSandboxedApiExtension(extension: ApiExtension | HybridExtension) {
 		const logger = useLogger();
 
-		const sandboxMemory = Number(env['EXTENSIONS_SANDBOX_MEMORY']);
-		const sandboxTimeout = Number(env['EXTENSIONS_SANDBOX_TIMEOUT']);
-
-		const entrypointPath = path.resolve(
+		const entrypointPath = resolve(
 			extension.path,
 			isTypeIn(extension, HYBRID_EXTENSION_TYPES) ? extension.entrypoint.api : extension.entrypoint,
 		);
@@ -627,7 +618,7 @@ export class ExtensionManager {
 		const extensionCode = await readFile(entrypointPath, 'utf-8');
 
 		const isolate = new ivm.Isolate({
-			memoryLimit: sandboxMemory,
+			memoryLimit: env.EXTENSIONS_SANDBOX_MEMORY,
 			onCatastrophicError: (error) => {
 				logger.error(`Error in API extension sandbox of ${extension.type} "${extension.name}"`);
 				logger.error(error);
@@ -651,7 +642,7 @@ export class ExtensionManager {
 			return sdkModule;
 		});
 
-		await module.evaluate({ timeout: sandboxTimeout });
+		await module.evaluate({ timeout: env.EXTENSIONS_SANDBOX_TIMEOUT });
 
 		const cb = await module.namespace.get('default', { reference: true });
 
@@ -662,14 +653,17 @@ export class ExtensionManager {
 		);
 
 		await context.evalClosure(code, [cb, ...hostFunctions.map((fn) => new ivm.Reference(fn))], {
-			timeout: sandboxTimeout,
+			timeout: env.EXTENSIONS_SANDBOX_TIMEOUT,
 			filename: '<extensions-sandbox>',
 		});
 
 		this.unregisterFunctionMap.set(extension.name, async () => {
-			await unregisterFunction();
-
-			if (!isolate.isDisposed) isolate.dispose();
+			try {
+				await unregisterFunction();
+			} finally {
+				// Always dispose, nothing else will and its memory will otherwise leak
+				if (!isolate.isDisposed) isolate.dispose();
+			}
 		});
 	}
 
@@ -685,7 +679,7 @@ export class ExtensionManager {
 				await Promise.all(
 					Array.from(extensions.entries()).map(async ([folder, extension]) => {
 						const { id, enabled } = this.extensionsSettings.find(
-							(settings) => settings.source === source && settings.folder === folder,
+							(settings) => settings.source === source && settings.folder === folder && settings.bundle === null,
 						) ?? { enabled: false };
 
 						if (!enabled) return;
@@ -717,7 +711,7 @@ export class ExtensionManager {
 			if (hook.sandbox?.enabled) {
 				await this.registerSandboxedApiExtension(hook);
 			} else {
-				const hookPath = path.resolve(hook.path, hook.entrypoint);
+				const hookPath = resolve(hook.path, hook.entrypoint);
 
 				const hookInstance: HookConfig | { default: HookConfig } = await importFileUrl(hookPath, import.meta.url, {
 					fresh: true,
@@ -743,7 +737,7 @@ export class ExtensionManager {
 			if (endpoint.sandbox?.enabled) {
 				await this.registerSandboxedApiExtension(endpoint);
 			} else {
-				const endpointPath = path.resolve(endpoint.path, endpoint.entrypoint);
+				const endpointPath = resolve(endpoint.path, endpoint.entrypoint);
 
 				const endpointInstance: EndpointConfig | { default: EndpointConfig } = await importFileUrl(
 					endpointPath,
@@ -773,7 +767,7 @@ export class ExtensionManager {
 			if (operation.sandbox?.enabled) {
 				await this.registerSandboxedApiExtension(operation);
 			} else {
-				const operationPath = path.resolve(operation.path, operation.entrypoint.api!);
+				const operationPath = resolve(operation.path, operation.entrypoint.api!);
 
 				const operationInstance: OperationApiConfig | { default: OperationApiConfig } = await importFileUrl(
 					operationPath,
@@ -813,7 +807,7 @@ export class ExtensionManager {
 		};
 
 		try {
-			const bundlePath = path.resolve(bundle.path, bundle.entrypoint.api);
+			const bundlePath = resolve(bundle.path, bundle.entrypoint.api);
 
 			const bundleInstances: BundleConfig | { default: BundleConfig } = await importFileUrl(
 				bundlePath,
@@ -866,7 +860,7 @@ export class ExtensionManager {
 	 * registerOperation
 	 */
 	private async registerInternalOperations(): Promise<void> {
-		const internalOperations = await readdir(path.join(__dirname, '..', 'operations'));
+		const internalOperations = await readdir(join(import.meta.dirname, '..', 'operations'));
 
 		for (const operation of internalOperations) {
 			const operationInstance: OperationApiConfig | { default: OperationApiConfig } = await import(
@@ -1020,9 +1014,18 @@ export class ExtensionManager {
 	 * Remove the registration for all API extensions
 	 */
 	private async unregisterApiExtensions(): Promise<void> {
-		const unregisterFunctions = Array.from(this.unregisterFunctionMap.values());
+		const logger = useLogger();
 
-		await Promise.all(unregisterFunctions.map((fn) => fn()));
+		await Promise.all(
+			Array.from(this.unregisterFunctionMap.entries()).map(([name, unregister]) =>
+				unregister().catch((error) => {
+					// A unregister failure shouldn't stop the unregistration
+					logger.error(error, `Failed to unregister extension "${name}"`);
+				}),
+			),
+		);
+
+		this.unregisterFunctionMap.clear();
 	}
 
 	/**
@@ -1032,7 +1035,7 @@ export class ExtensionManager {
 	private handleExtensionError({ error, reason }: { error?: unknown; reason: string }): void {
 		const logger = useLogger();
 
-		if (toBoolean(env['EXTENSIONS_MUST_LOAD'])) {
+		if (env.EXTENSIONS_MUST_LOAD) {
 			logger.error('EXTENSION_MUST_LOAD is enabled and an extension failed to load.');
 			logger.error(reason);
 			if (error) logger.error(error);

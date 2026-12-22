@@ -1,12 +1,13 @@
 import { useEnv } from '@directus/env';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { mockEnv } from '../test-utils/env.js';
 
 vi.mock('@directus/env');
 
 beforeEach(() => {
 	vi.resetModules();
 
-	vi.mocked(useEnv).mockReturnValue({});
+	vi.mocked(useEnv).mockReturnValue(mockEnv({}));
 });
 
 afterEach(() => {
@@ -15,7 +16,7 @@ afterEach(() => {
 
 describe('max limit', () => {
 	describe('max limit of 100', async () => {
-		vi.mocked(useEnv).mockReturnValue({ QUERY_LIMIT_MAX: 100 });
+		vi.mocked(useEnv).mockReturnValue(mockEnv({ QUERY_LIMIT_MAX: 100 }));
 		const { validateQuery } = await import('./validate-query.js');
 
 		test.each([-1, 1, 25])('should accept number %i', (limit) => {
@@ -34,7 +35,7 @@ describe('max limit', () => {
 	});
 
 	test('should accept 101 when unlimited', async () => {
-		vi.mocked(useEnv).mockReturnValue({ QUERY_LIMIT_MAX: -1 });
+		vi.mocked(useEnv).mockReturnValue(mockEnv({ QUERY_LIMIT_MAX: -1 }));
 		const { validateQuery } = await import('./validate-query.js');
 
 		expect(() => validateQuery({ limit: 101 })).not.toThrowError('limit');
@@ -85,51 +86,13 @@ describe('validateGeometry', async () => {
 	});
 });
 
-describe('alias validation', async () => {
-	const { validateQuery } = await import('./validate-query.js');
-
-	test('accepts plain field alias', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'some_field' } })).not.toThrow();
-	});
-
-	test('accepts valid json() function in alias value', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'json(metadata, color)' } })).not.toThrow();
-	});
-
-	test('accepts json() with dot path in alias value', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'json(metadata, settings.theme)' } })).not.toThrow();
-	});
-
-	test('accepts json() with relational path in alias value', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'json(category_id.metadata, color)' } })).not.toThrow();
-	});
-
-	test('rejects alias value with dot (non-json)', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'relation.field' } })).toThrow(
-			`"alias" value can't contain a period`,
-		);
-	});
-
-	test('rejects alias key with dot', () => {
-		expect(() => validateQuery({ alias: { 'my.alias': 'field' } })).toThrow(`"alias" key can't contain a period`);
-	});
-
-	test('rejects malformed json() syntax in alias value — missing comma', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'json(metadata)' } })).toThrow('Invalid json() syntax');
-	});
-
-	test('rejects malformed json() syntax in alias value — missing field', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'json(, color)' } })).toThrow('Invalid json() syntax');
-	});
-
-	test('rejects malformed json() syntax in alias value — missing path', () => {
-		expect(() => validateQuery({ alias: { myAlias: 'json(metadata,)' } })).toThrow('Invalid json() syntax');
-	});
-});
-
 describe('alias relational depth', async () => {
-	vi.mocked(useEnv).mockReturnValue({ MAX_RELATIONAL_DEPTH: 2 });
+	vi.resetModules();
 	const { validateQuery } = await import('./validate-query.js');
+
+	beforeEach(() => {
+		vi.mocked(useEnv).mockReturnValue(mockEnv({ MAX_RELATIONAL_DEPTH: 2 }));
+	});
 
 	test('checks depth against resolved alias value, not key', () => {
 		// alias key "myAlias" has depth 1, but the value resolves to depth 2 (category_id + metadata)
@@ -207,8 +170,12 @@ describe('sort validation', async () => {
 });
 
 describe('sort relational depth', async () => {
-	vi.mocked(useEnv).mockReturnValue({ MAX_RELATIONAL_DEPTH: 2 });
+	vi.resetModules();
 	const { validateQuery } = await import('./validate-query.js');
+
+	beforeEach(() => {
+		vi.mocked(useEnv).mockReturnValue(mockEnv({ MAX_RELATIONAL_DEPTH: 2 }));
+	});
 
 	test('dotted json path in sort does not inflate relational depth', () => {
 		// json(metadata, path.with.dots) has relational depth 1 — dots inside json path are not relational segments

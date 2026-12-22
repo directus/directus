@@ -206,8 +206,6 @@ logoutReason:
   SESSION_EXPIRED: Час сеансу минув
 public_label: Загальнодоступний
 public_description: Контролює, які дані API є доступними без входу в особистий кабінет.
-public_role_info: >-
-  Публічна роль визначає, які дані API доступні для неавтентифікованих користувачів або користувачів без ролі. Запити з публічною роллю не можуть мати доступу до програми або адміністратора. Якщо додаток або адміністратор отримають доступ до політики, призначеної для публічної ролі, вони будуть проігноровані.
 admin_description: Початкова роль управління з необмеженим APP/API доступом.
 admin_policy_description: Початкова адміністративна політика з необмеженим доступом до програм та API.
 no_description: Немає опису...
@@ -726,6 +724,8 @@ file_moved: Файл переміщено
 collection_created: Колекцію створено
 modified_on: Час зміни
 card_size: Розмір картки
+small: Малий
+large: Великий
 sort_field: Поле сортування
 add_sort_field: Додати поле сортування
 sort: Сортування
@@ -1196,7 +1196,6 @@ licensing:
 settings_appearance: Вигляд
 settings_ai: ШІ
 model_context_protocol: Протокол контексту моделі
-settings_flows: Автоматизація
 settings_system_logs: Системні журнали
 settings_presets: Закладки
 settings_translations: Переклади
@@ -1429,10 +1428,6 @@ fields:
     mcp_allow_deletes_note:
       - Може спричинити втрату даних.</strong>За замовчуванням вимкнено з міркувань безпеки.'
     mcp_prompts_collection: Збірка запитів для ШІ
-    mcp_system_prompt_divider: Налаштування системних підказок
-    mcp_system_prompt_enabled: Використовувати системне підказування
-    mcp_system_prompt: Користувацький Системний рядок
-    mcp_system_prompt_note: 'Спеціальний запит щодо заміни стандартної системи. Залиште порожнім, щоб використовувати стандартну (якщо вказано вище).'
     ai_header_name: Заголовок
   directus_shares:
     name: Назва
@@ -1691,6 +1686,7 @@ forgot_password: Забули пароль
 hidden: Приховано
 hidden_in_group: Приховано в {group}
 icon: Іконка
+image: Зображення
 info: Інформація
 normal: Нормальний
 success: Успішно
@@ -1994,6 +1990,8 @@ interfaces:
   select-radio:
     radio-buttons: Радіокнопки
     description: Вибір одного з кількох варіантів
+  system-file-image:
+    image: Зображення
   list:
     repeater: Повторювач
     description: Створити кілька записів однієї структури
@@ -2078,6 +2076,7 @@ interfaces:
     wysiwyg: WYSIWYG
     description: Багатотекстовий редактор, що пише матеріал для HTML
     toolbar: Панель інструментів
+    extensions: Розширення
     custom_formats: Власне форматування
     folder_note: Тека для завантажених файлів. Не може вплинути на існуючі файли.
     imageToken: Статичний маркер доступу
@@ -2455,6 +2454,16 @@ any_string_or_json: Будь-який рядок або JSON...
 item_payload_placeholder: Це JSON, який використовується для оновлення значень полів елемента...
 operation_variables_note: Ви можете отримати доступ до даних процесу за допомогою таких змінних, як **{'{'}{'{'}$last{'}'}{'}'}**, **{'{'}{'{'}$trigger{'}'}{'}'}** та **{'{'}{'{'}$accountability{'}'}{'}'}**, або звертатися до попередніх операцій за допомогою **{'{'}{'{'}operation_key{'}'}{'}'}**.'
 operations:
+  ai-image:
+    background: Тло
+    emit_events: Створювати події
+    starting_points:
+      icon: Іконка
+  ai-text:
+    files: Файли
+    type_text: Текст
+    view_fields: Поля
+    view_json: JSON
   condition:
     name: Умова
     description: Маршрутизація процесу на основі логіки If / Else

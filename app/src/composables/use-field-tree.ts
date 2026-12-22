@@ -1,10 +1,12 @@
 import { Field, Relation, Type } from '@directus/types';
 import { getRelationType } from '@directus/utils';
-import { isNil } from 'lodash';
+import { isNil } from 'lodash-es';
 import { Ref, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFieldsStore } from '@/stores/fields';
 import { useRelationsStore } from '@/stores/relations';
+import { isCollectionInactive } from '@/utils/collection-status';
+import { isNonGroupPresentationField } from '@/utils/field-utils';
 
 export type FieldNode = {
 	name: string;
@@ -16,6 +18,7 @@ export type FieldNode = {
 	type: Type;
 	children?: FieldNode[];
 	group?: boolean;
+	inactive?: boolean;
 	_loading?: boolean;
 };
 
@@ -63,12 +66,7 @@ export function useFieldTree(
 		const allFields = fieldsStore
 			.getFieldsForCollectionSorted(collection!)
 			.concat(injectedFields || [])
-			.filter(
-				(field) =>
-					includeAliasFields ||
-					field.meta?.special?.includes('group') ||
-					(!field.meta?.special?.includes('alias') && !field.meta?.special?.includes('no-data')),
-			)
+			.filter((field) => includeAliasFields || !isNonGroupPresentationField(field))
 			.filter((field) => filter(field, parent));
 
 		const topLevelFields = allFields.filter((field) => {
@@ -83,6 +81,7 @@ export function useFieldTree(
 
 	function makeNode(field: Field, parent?: FieldNode): FieldNode | FieldNode[] {
 		const pathContext = parent?.path ? parent.path + '.' : '';
+		const ownCollectionInactive = isCollectionInactive(field.collection);
 
 		if (field?.meta?.special?.includes('group')) {
 			const node: FieldNode = {
@@ -94,6 +93,7 @@ export function useFieldTree(
 				path: pathContext + field.field,
 				group: true,
 				type: field.type,
+				...inactiveFlag(ownCollectionInactive),
 			};
 
 			const children = getTree(field.collection, node);
@@ -123,6 +123,7 @@ export function useFieldTree(
 				key: field.field,
 				path: field.field,
 				type: field.type,
+				...inactiveFlag(ownCollectionInactive),
 			};
 		}
 
@@ -138,6 +139,7 @@ export function useFieldTree(
 				key: keyContext + field.field,
 				path: pathContext + field.field,
 				type: field.type,
+				...inactiveFlag(ownCollectionInactive || isCollectionInactive(relatedCollections[0])),
 			};
 		}
 
@@ -150,8 +152,14 @@ export function useFieldTree(
 				key: keyContext + `${field.field}:${collection}`,
 				path: pathContext + `${field.field}:${collection}`,
 				type: field.type,
+				...inactiveFlag(ownCollectionInactive || isCollectionInactive(collection)),
 			};
 		});
+	}
+
+	/** Only present the flag when set, to keep unaffected nodes unchanged */
+	function inactiveFlag(inactive: boolean) {
+		return inactive ? { inactive: true } : null;
 	}
 
 	function getRelationTypeAndRelatedCollections(field: Field): {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DIRECTUS_SUPPORT_URL } from '@directus/constants';
-import { LICENSE_KEY, normalizeLicenseKey } from '@directus/license';
-import { throttle } from 'lodash';
+import { DIRECTUS_LICENSE_KEY, normalizeLicenseKey } from '@directus/license';
+import { throttle } from 'lodash-es';
 import { computed, onMounted, ref, watch } from 'vue';
 import { I18nT, useI18n } from 'vue-i18n';
 import api from '@/api';
@@ -9,8 +9,10 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
 import VNotice from '@/components/v-notice.vue';
 import VProgressCircular from '@/components/v-progress-circular.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { useServerStore } from '@/stores/server';
 import { getDirectusUrlWithUtm } from '@/utils/directus-url';
+import { localizedFormat } from '@/utils/localized-format';
 
 const { t } = useI18n();
 const serverStore = useServerStore();
@@ -73,7 +75,7 @@ const validate = throttle(async (value: string | null) => {
 		return;
 	}
 
-	const parsed = LICENSE_KEY.safeParse(value);
+	const parsed = DIRECTUS_LICENSE_KEY.safeParse(value);
 
 	if (parsed.error) {
 		error.value = 'format';
@@ -113,11 +115,14 @@ onMounted(() => {
 		validate(props.value);
 	}
 });
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<div class="license-key" :class="{ masked: isLicenseKeyMasked }">
 		<VInput
+			v-bind="fieldAria"
 			:model-value="isLicenseKeyMasked ? undefined : (value ?? undefined)"
 			class="license-input"
 			:placeholder="placeholder"
@@ -153,7 +158,12 @@ onMounted(() => {
 				<VIcon name="check_circle" />
 				<span>
 					{{ $t('expires_on') }}
-					{{ Intl.DateTimeFormat().format((licenseInfo.expires_at ?? licenseInfo.renews_at)! * 1000) }}
+					{{
+						localizedFormat(
+							(licenseInfo.expires_at ?? licenseInfo.renews_at)! * 1000,
+							String($t('date-fns_date_short')),
+						)
+					}}
 				</span>
 			</div>
 

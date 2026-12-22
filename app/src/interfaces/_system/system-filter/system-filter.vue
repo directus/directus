@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ClientFilterOperator, FieldFunction, Filter, Type } from '@directus/types';
+import { ClientFilterOperator, Field, FieldFunction, Filter, Type } from '@directus/types';
 import {
 	getFilterOperatorsForType,
 	getOutputTypeForFunction,
 	parseFilterFunctionPath,
 	parseJSON,
 } from '@directus/utils';
-import { cloneDeep, get, isEmpty, set } from 'lodash';
+import { cloneDeep, get, isEmpty, set } from 'lodash-es';
 import { computed, inject, ref } from 'vue';
 import Nodes from './Nodes.vue';
 import { buildJsonFilter, getNodeName } from './utils';
@@ -19,6 +19,7 @@ import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
 import VNotice from '@/components/v-notice.vue';
 import VTextOverflow from '@/components/v-text-overflow.vue';
+import { isolateFormFieldAria } from '@/composables/use-form-field-aria';
 import { useFieldsStore } from '@/stores/fields';
 import { useRelationsStore } from '@/stores/relations';
 import { extractFieldFromFunction } from '@/utils/extract-field-from-function';
@@ -45,6 +46,8 @@ interface Props {
 	includeJsonFunction?: boolean;
 	injectVersionField?: boolean;
 	relationalFieldSelectable?: boolean;
+	/** Hide fields the consumer can't filter on. Applies at every level of the field tree. */
+	fieldFilter?: (field: Field) => boolean;
 	rawFieldNames?: boolean;
 	rawEditorEnabled?: boolean;
 }
@@ -70,6 +73,8 @@ const emit = defineEmits(['input']);
 const menuEl = ref();
 
 const values = inject('values', ref<Record<string, any>>({}));
+
+isolateFormFieldAria();
 
 const collection = computed(() => {
 	if (props.collectionName) return props.collectionName;
@@ -214,6 +219,7 @@ function addKeyAsNode() {
 				:include-json-function="jsonFunctionEnabled"
 				:include-relations="includeRelations"
 				:relational-field-selectable="relationalFieldSelectable"
+				:field-filter="fieldFilter"
 				:raw-field-names="rawFieldNames"
 				:variable-input-enabled="rawEditorEnabled"
 				@remove-node="removeNode($event)"
@@ -242,6 +248,7 @@ function addKeyAsNode() {
 					:excluded-functions="jsonFunctionEnabled ? [] : ['json']"
 					:include-relations="includeRelations"
 					:relational-field-selectable="relationalFieldSelectable"
+					:field-filter="fieldFilter"
 					:inject-version-field="injectVersionField"
 					:allow-select-all="false"
 					:raw-field-names="rawFieldNames"

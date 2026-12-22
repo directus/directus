@@ -1,4 +1,4 @@
-import { setTimeout } from 'timers/promises';
+import { setTimeout } from 'node:timers/promises';
 import { getNodeEnv } from '@directus/utils/node';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { useLogger } from '../../logger/index.js';
@@ -10,18 +10,17 @@ import { track } from './track.js';
 
 vi.mock('./get-report.js');
 vi.mock('./send-report.js');
-vi.mock('timers/promises');
+vi.mock('node:timers/promises');
 vi.mock('../utils/get-random-wait-time.js');
 vi.mock('../../logger/index.js');
 vi.mock('@directus/utils/node');
 
 // This is required because logger uses global env which is imported before the tests run. Can be
 // reduce to just mock the file when logger is also using useLogger everywhere @TODO
-vi.mock('@directus/env', () => ({
-	useEnv: vi.fn().mockReturnValue({
-		EMAIL_TEMPLATES_PATH: './templates',
-	}),
-}));
+vi.mock('@directus/env', async () => {
+	const { mockUseEnv } = await import('../../test-utils/env.js');
+	return mockUseEnv();
+});
 
 let mockLogger: any;
 

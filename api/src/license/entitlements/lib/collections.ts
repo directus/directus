@@ -1,3 +1,4 @@
+import { INACTIVE_LICENSE_STATUS } from '@directus/constants';
 import { useEnv } from '@directus/env';
 import { isSystemCollection } from '@directus/system-data';
 import type { Accountability } from '@directus/types';
@@ -7,7 +8,7 @@ import { CollectionsService } from '../../../services/index.js';
 import { getSchema } from '../../../utils/get-schema.js';
 
 export async function getActiveCollections(opts?: { knex?: Knex | undefined }) {
-	const env = useEnv();
+	const { DB_EXCLUDE_TABLES } = useEnv();
 
 	const knex = opts?.knex ?? getDatabase();
 	const schema = await getSchema({ database: knex });
@@ -24,7 +25,7 @@ export async function getActiveCollections(opts?: { knex?: Knex | undefined }) {
 			const isFolder = collection.schema === null;
 			const isDBOnly = collection.meta === null;
 			const isDisabled = collection.meta?.status !== 'active';
-			const isEnvExcluded = (env['DB_EXCLUDE_TABLES'] as string[]).includes(collection.collection);
+			const isEnvExcluded = DB_EXCLUDE_TABLES.includes(collection.collection);
 
 			return !isFolder && !isSystemCollection(collection.collection) && !isDBOnly && !isDisabled && !isEnvExcluded;
 		})
@@ -43,7 +44,7 @@ export async function resolveCollections(collections: string[], ctx?: { accounta
 	await Promise.allSettled(
 		collections.map((collection) => {
 			return collectionsService.updateOne(collection, {
-				meta: { status: 'inactive' },
+				meta: { status: INACTIVE_LICENSE_STATUS },
 			});
 		}),
 	);

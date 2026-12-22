@@ -3,7 +3,6 @@ import { InvalidPayloadError, isDirectusError } from '@directus/errors';
 import type { Accountability, SchemaOverview } from '@directus/types';
 import { isObject, toArray } from '@directus/utils';
 import { z } from 'zod';
-import { fromZodError } from 'zod-validation-error';
 import { Url } from '../../utils/url.js';
 import { schema as schemaTool } from './schema/index.js';
 import { getToolTypeStrings } from './schema-to-type-string.js';
@@ -47,8 +46,6 @@ export type ToolRegistryMountContext = {
 	allowDeletes?: boolean | undefined;
 	isToolCallApproved?: ((options: { args: Record<string, unknown>; tool: ToolConfig<any> }) => boolean) | undefined;
 	schema: SchemaOverview;
-	systemPrompt?: string | null | undefined;
-	systemPromptEnabled?: boolean | undefined;
 	toolNames?: readonly string[] | undefined;
 };
 
@@ -250,23 +247,20 @@ export class MountedToolRegistry {
 
 		if (allowedNames && !allowedNames.has(tool.name) && tool.exposure !== 'root') return false;
 		if (this.#context.accountability?.admin !== true && tool.admin === true) return false;
-		if (tool.name === 'system-prompt' && this.#context.systemPromptEnabled === false) return false;
 
 		return true;
 	}
 
 	#parseInput(tool: Pick<ToolConfig<any>, 'name' | 'validateSchema'>, input: unknown): Record<string, unknown> {
-		const rawInput = tool.name === 'system-prompt' ? { promptOverride: this.#context.systemPrompt } : input;
-
-		if (!isObject(rawInput)) {
+		if (!isObject(input)) {
 			throw new InvalidPayloadError({ reason: '"arguments" must be an object' });
 		}
 
-		const coercedArgs = coerceJsonFields(rawInput as Record<string, unknown>);
+		const coercedArgs = coerceJsonFields(input as Record<string, unknown>);
 		const { error, data: args } = tool.validateSchema?.safeParse(coercedArgs) ?? { data: coercedArgs };
 
 		if (error) {
-			throw new InvalidPayloadError({ reason: fromZodError(error).message });
+			throw new InvalidPayloadError(error);
 		}
 
 		if (!isObject(args)) {
@@ -351,6 +345,9 @@ const searchRootTool: RootTool = {
 	inputSchema: SearchInputSchema,
 	validateSchema: SearchValidateSchema,
 	readOnly: true,
+	annotations: {
+		openWorldHint: false,
+	},
 };
 
 const executeRootTool: RootTool = {
@@ -365,16 +362,15 @@ const executeRootTool: RootTool = {
 };
 
 function buildURL(tool: ToolConfig<any>, input: unknown, data: unknown): string | undefined {
-	const env = useEnv();
-	const publicURL = env['PUBLIC_URL'] as string | undefined;
+	const { PUBLIC_URL } = useEnv();
 
-	if (!publicURL || !tool.endpoint) return;
+	if (!tool.endpoint) return;
 
 	const path = tool.endpoint({ input, data });
 
 	if (!path) return;
 
-	return new Url(publicURL).addPath('admin', ...path).toString();
+	return new Url(PUBLIC_URL).addPath('admin', ...path).toString();
 }
 
 function toRegistryError(error: unknown, tool?: ToolConfig<any>): RegistryError {

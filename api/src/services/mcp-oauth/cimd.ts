@@ -49,7 +49,9 @@ export interface FetchResult {
  * or null if it looks like a CIMD URL but fails validation.
  */
 export function detectClientIdType(clientId: string): 'dcr' | 'cimd' | null {
-	if (clientId.startsWith('https://') || (useEnv()['MCP_OAUTH_CIMD_ALLOW_HTTP'] && clientId.startsWith('http://'))) {
+	const env = useEnv();
+
+	if (clientId.startsWith('https://') || (env.MCP_OAUTH_CIMD_ALLOW_HTTP && clientId.startsWith('http://'))) {
 		return isValidCimdClientId(clientId) ? 'cimd' : null;
 	}
 
@@ -60,8 +62,8 @@ export function detectClientIdType(clientId: string): 'dcr' | 'cimd' | null {
  * Strict CIMD client_id URL validation with debug logging on each rejection.
  */
 export function isValidCimdClientId(input: string): boolean {
-	const logger = useLogger();
 	const env = useEnv();
+	const logger = useLogger();
 
 	let url: URL;
 
@@ -73,7 +75,7 @@ export function isValidCimdClientId(input: string): boolean {
 	}
 
 	// Protocol check
-	const allowHttp = env['MCP_OAUTH_CIMD_ALLOW_HTTP'] as boolean;
+	const allowHttp = env.MCP_OAUTH_CIMD_ALLOW_HTTP;
 
 	if (url.protocol !== 'https:' && !(allowHttp && url.protocol === 'http:')) {
 		logger.debug({ client_id: input, reason: 'not HTTPS' }, 'CIMD client_id rejected');
@@ -121,7 +123,7 @@ export function isValidCimdClientId(input: string): boolean {
 	}
 
 	// Blocked TLDs
-	const envTlds = env['MCP_OAUTH_CIMD_BLOCKED_TLDS'] as string[];
+	const envTlds = env.MCP_OAUTH_CIMD_BLOCKED_TLDS;
 	const tlds = envTlds.length > 0 ? envTlds : DEFAULT_BLOCKED_TLDS;
 	const suffixes = tlds.map((t) => `.${t.toLowerCase()}`);
 
@@ -149,8 +151,7 @@ export function isValidCimdClientId(input: string): boolean {
 
 /** Read allowed domains from env, filtering empty strings. */
 export function getAllowedDomains(): string[] {
-	const env = useEnv();
-	return (env['MCP_OAUTH_CIMD_ALLOWED_DOMAINS'] as string[]).filter((s) => s !== '');
+	return useEnv().MCP_OAUTH_CIMD_ALLOWED_DOMAINS.filter((s) => s !== '');
 }
 
 /**
@@ -372,20 +373,7 @@ export async function fetchCimdMetadata(clientId: string, etag?: string): Promis
 		}
 	}
 
-	// token_endpoint_auth_method: default to "none", only "none" accepted
-	if (doc.token_endpoint_auth_method !== undefined && typeof doc.token_endpoint_auth_method !== 'string') {
-		throw new OAuthError(400, 'invalid_client_metadata', 'token_endpoint_auth_method must be a string');
-	}
-
-	const authMethod = doc.token_endpoint_auth_method ?? 'none';
-
-	if (FORBIDDEN_AUTH_METHODS.has(authMethod)) {
-		throw new OAuthError(400, 'invalid_client_metadata', 'Shared-secret authentication methods are forbidden for CIMD');
-	}
-
-	if (authMethod !== 'none') {
-		throw new OAuthError(400, 'invalid_client_metadata', `Unsupported token_endpoint_auth_method: ${authMethod}`);
-	}
+	const authMethod = selectAuthMethod(doc.token_endpoint_auth_method, doc.token_endpoint_auth_methods_supported);
 
 	// Optional URI fields
 	for (const field of ['client_uri', 'logo_uri', 'tos_uri', 'policy_uri'] as const) {
@@ -415,4 +403,41 @@ export async function fetchCimdMetadata(clientId: string, etag?: string): Promis
 		etag: (responseHeaders['etag'] as string) ?? null,
 		ttlMs: resolveCacheTtl(responseHeaders),
 	};
+}
+
+function selectAuthMethod(preferred: unknown, supported: unknown): string {
+	if (preferred !== undefined && typeof preferred !== 'string') {
+		throw new OAuthError(400, 'invalid_client_metadata', 'token_endpoint_auth_method must be a string');
+	}
+
+	if (
+		supported !== undefined &&
+		(!Array.isArray(supported) || supported.length === 0 || supported.some((method) => typeof method !== 'string'))
+	) {
+		throw new OAuthError(
+			400,
+			'invalid_client_metadata',
+			'token_endpoint_auth_methods_supported must be a non-empty array of strings',
+		);
+	}
+
+	if (preferred !== undefined && supported !== undefined && !supported.includes(preferred)) {
+		throw new OAuthError(
+			400,
+			'invalid_client_metadata',
+			'token_endpoint_auth_method must be one of token_endpoint_auth_methods_supported',
+		);
+	}
+
+	const offered: string[] = supported ?? [preferred ?? 'none'];
+
+	if (offered.some((method) => FORBIDDEN_AUTH_METHODS.has(method))) {
+		throw new OAuthError(400, 'invalid_client_metadata', 'Shared-secret authentication methods are forbidden for CIMD');
+	}
+
+	if (!offered.includes('none')) {
+		throw new OAuthError(400, 'invalid_client', `Unsupported token_endpoint_auth_method: ${offered.join(', ')}`);
+	}
+
+	return 'none';
 }

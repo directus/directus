@@ -27,10 +27,12 @@ vi.mock('./utils/get-expires-at-for-token', () => ({
 vi.mock('../utils/get-schema');
 
 vi.mock('../services/authentication', () => ({
-	AuthenticationService: vi.fn(() => ({
-		login: vi.fn().mockReturnValue({ accessToken: '123', refreshToken: 'refresh', expires: 123456 }),
-		refresh: vi.fn().mockReturnValue({ accessToken: '456', refreshToken: 'refresh' }),
-	})),
+	AuthenticationService: vi.fn(function () {
+		return {
+			login: vi.fn().mockReturnValue({ accessToken: '123', refreshToken: 'refresh', expires: 123456 }),
+			refresh: vi.fn().mockReturnValue({ accessToken: '456', refreshToken: 'refresh' }),
+		};
+	}),
 }));
 
 vi.mock('../database');
@@ -83,6 +85,46 @@ describe('authenticateConnection', () => {
 			expires_at: TIMESTAMP,
 			refresh_token: undefined,
 		});
+	});
+
+	test('Ignores a non-string access_token alongside a refresh_token', async () => {
+		const TIMESTAMP = 987654;
+		(getExpiresAtForToken as Mock).mockReturnValue(TIMESTAMP);
+
+		await authenticateConnection({
+			type: 'auth',
+			refresh_token: 'refresh_token',
+			access_token: 42,
+		} as unknown as WebSocketAuthMessage);
+
+		expect(getAccountabilityForToken).toHaveBeenLastCalledWith('456', expect.anything());
+	});
+
+	test('Ignores a non-string refresh_token alongside an access_token', async () => {
+		const TIMESTAMP = 987654;
+		(getExpiresAtForToken as Mock).mockReturnValue(TIMESTAMP);
+
+		const result = await authenticateConnection({
+			type: 'auth',
+			access_token: 'access_token',
+			refresh_token: 42,
+		} as unknown as WebSocketAuthMessage);
+
+		// A refreshed session would have put its own token here
+		expect(result).toStrictEqual({
+			accountability: { role: null },
+			expires_at: TIMESTAMP,
+			refresh_token: undefined,
+		});
+	});
+
+	test('Fails on a non-string refresh_token with no other credential', async () => {
+		await expect(() =>
+			authenticateConnection({
+				type: 'auth',
+				refresh_token: 42,
+			} as unknown as WebSocketAuthMessage),
+		).rejects.toThrow('Authentication failed.');
 	});
 
 	test('Short-circuits when authenticate filter is used', async () => {

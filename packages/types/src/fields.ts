@@ -5,6 +5,7 @@ import type {
 	LOCAL_TYPES,
 	NUMERIC_TYPES,
 	RELATIONAL_TYPES,
+	SPECIALS,
 	TYPES,
 } from '@directus/constants';
 import type { Column } from '@directus/schema';
@@ -33,6 +34,10 @@ export type GeometryFormat = (typeof GEOMETRY_FORMATS)[number];
 
 export type RelationalType = (typeof RELATIONAL_TYPES)[number];
 
+export type KnownSpecial = (typeof SPECIALS)[number];
+// `string & {}` keeps autocomplete for known values while still allowing custom ones
+export type Special = KnownSpecial | (string & {});
+
 export type FieldMeta = {
 	id: number;
 	collection: string;
@@ -46,7 +51,7 @@ export type FieldMeta = {
 	readonly: boolean;
 	required: boolean;
 	sort: number | null;
-	special: string[] | null;
+	special: Special[] | null;
 	translations: Translations[] | null;
 	width: Width | null;
 	note: string | null;

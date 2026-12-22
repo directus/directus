@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import VIcon from '@/components/v-icon/v-icon.vue';
 import VInput from '@/components/v-input.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const props = defineProps<{
 	value: string | null;
@@ -59,10 +60,13 @@ function clearValue() {
 	localValue.value = null;
 	emit('input', null);
 }
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VInput
+		v-bind="fieldAria"
 		:placeholder="internalPlaceholder"
 		:disabled
 		:non-editable

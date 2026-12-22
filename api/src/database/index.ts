@@ -1,21 +1,19 @@
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import path from 'path';
-import { performance } from 'perf_hooks';
-import { useEnv } from '@directus/env';
+import { readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { useEnv, validateDbEnv } from '@directus/env';
 import type { SchemaInspector } from '@directus/schema';
 import { createInspector } from '@directus/schema';
 import type { DatabaseClient } from '@directus/types';
 import { isObject } from '@directus/utils';
-import fse from 'fs-extra';
+import { pathExists } from '@directus/utils/node';
 import type { Knex } from 'knex';
 import knex from 'knex';
-import { isArray, merge, toArray } from 'lodash-es';
+import { isArray, merge } from 'lodash-es';
 import { getExtensionsPath } from '../extensions/lib/get-extensions-path.js';
 import { useLogger } from '../logger/index.js';
 import { useMetrics } from '../metrics/index.js';
 import { getConfigFromEnv } from '../utils/get-config-from-env.js';
-import { validateEnv } from '../utils/validate-env.js';
 import { getHelpers } from './helpers/index.js';
 
 type QueryInfo = Partial<Knex.Sql> & {
@@ -28,8 +26,6 @@ type QueryInfo = Partial<Knex.Sql> & {
 let database: Knex | null = null;
 let inspector: SchemaInspector | null = null;
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
 export default getDatabase;
 
 export function getDatabase(): Knex {
@@ -38,6 +34,9 @@ export function getDatabase(): Knex {
 	}
 
 	const env = useEnv();
+
+	validateDbEnv(env);
+
 	const logger = useLogger();
 	const metrics = useMetrics();
 
@@ -49,51 +48,6 @@ export function getDatabase(): Knex {
 		pool: poolConfig = {},
 		...connectionConfig
 	} = getConfigFromEnv('DB_', { omitPrefix: 'DB_EXCLUDE_TABLES' });
-
-	const requiredEnvVars = ['DB_CLIENT'];
-
-	switch (client) {
-		case 'sqlite3':
-			requiredEnvVars.push('DB_FILENAME');
-			break;
-
-		case 'oracledb':
-			if (!env['DB_CONNECT_STRING']) {
-				requiredEnvVars.push('DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USER', 'DB_PASSWORD');
-			} else {
-				requiredEnvVars.push('DB_USER', 'DB_PASSWORD', 'DB_CONNECT_STRING');
-			}
-
-			break;
-
-		case 'cockroachdb':
-		case 'pg':
-			if (!connectionString) {
-				requiredEnvVars.push('DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USER');
-			} else {
-				requiredEnvVars.push('DB_CONNECTION_STRING');
-			}
-
-			break;
-		case 'mysql':
-			if (!env['DB_SOCKET_PATH']) {
-				requiredEnvVars.push('DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USER', 'DB_PASSWORD');
-			} else {
-				requiredEnvVars.push('DB_DATABASE', 'DB_USER', 'DB_PASSWORD', 'DB_SOCKET_PATH');
-			}
-
-			break;
-		case 'mssql':
-			if (!env['DB_TYPE'] || env['DB_TYPE'] === 'default') {
-				requiredEnvVars.push('DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USER', 'DB_PASSWORD');
-			}
-
-			break;
-		default:
-			requiredEnvVars.push('DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USER', 'DB_PASSWORD');
-	}
-
-	validateEnv(requiredEnvVars);
 
 	const knexConfig: Knex.Config = {
 		client,
@@ -288,12 +242,12 @@ export async function validateMigrations(): Promise<boolean> {
 	const logger = useLogger();
 
 	try {
-		let migrationFiles = await fse.readdir(path.join(__dirname, 'migrations'));
+		let migrationFiles = await readdir(path.join(import.meta.dirname, 'migrations'));
 
 		const customMigrationsPath = path.resolve(getExtensionsPath(), 'migrations');
 
 		let customMigrationFiles =
-			((await fse.pathExists(customMigrationsPath)) && (await fse.readdir(customMigrationsPath))) || [];
+			((await pathExists(customMigrationsPath)) && (await readdir(customMigrationsPath))) || [];
 
 		migrationFiles = migrationFiles.filter(
 			(file: string) => file.startsWith('run') === false && file.endsWith('.d.ts') === false,
@@ -343,7 +297,7 @@ export async function validateDatabaseExtensions(): Promise<void> {
 }
 
 async function validateDatabaseCharset(database?: Knex): Promise<void> {
-	const env = useEnv();
+	const { DB_DATABASE, DB_EXCLUDE_TABLES } = useEnv();
 	database = database ?? getDatabase();
 	const logger = useLogger();
 
@@ -352,19 +306,17 @@ async function validateDatabaseCharset(database?: Knex): Promise<void> {
 
 		const tables = await database('information_schema.tables')
 			.select({ name: 'TABLE_NAME', collation: 'TABLE_COLLATION' })
-			.where({ TABLE_SCHEMA: env['DB_DATABASE'] });
+			.where({ TABLE_SCHEMA: DB_DATABASE });
 
 		const columns = await database('information_schema.columns')
 			.select({ table_name: 'TABLE_NAME', name: 'COLUMN_NAME', collation: 'COLLATION_NAME' })
-			.where({ TABLE_SCHEMA: env['DB_DATABASE'] })
+			.where({ TABLE_SCHEMA: DB_DATABASE })
 			.whereNot({ COLLATION_NAME: collation });
-
-		const excludedTables: string[] = toArray(env['DB_EXCLUDE_TABLES']);
 
 		let inconsistencies = '';
 
 		for (const table of tables) {
-			if (excludedTables.includes(table.name)) continue;
+			if (DB_EXCLUDE_TABLES.includes(table.name)) continue;
 
 			const tableColumns = columns.filter((column) => column.table_name === table.name);
 			const tableHasInvalidCollation = table.collation !== collation;

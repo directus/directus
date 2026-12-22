@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import VSelect from '@/components/v-select/v-select.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 import { useCollectionsStore } from '@/stores/collections';
+import { isCollectionInactive } from '@/utils/collection-status';
 
 const props = withDefaults(
 	defineProps<{
@@ -31,21 +33,25 @@ const collections = computed(() => {
 });
 
 const items = computed(() => {
-	return collections.value.reduce<{ text: string; value: string }[]>((acc, collection) => {
+	return collections.value.reduce<{ text: string; value: string; disabled: boolean }[]>((acc, collection) => {
 		if (collection.type !== 'alias') {
 			acc.push({
 				text: collection.name,
 				value: collection.collection,
+				disabled: isCollectionInactive(collection),
 			});
 		}
 
 		return acc;
 	}, []);
 });
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VSelect
+		v-bind="fieldAria"
 		:model-value="value"
 		:disabled="disabled"
 		:show-deselect="allowNone"

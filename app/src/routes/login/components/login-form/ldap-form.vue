@@ -97,8 +97,20 @@ async function onSubmit() {
 
 <template>
 	<form @submit.prevent="onSubmit">
-		<VInput v-model="identifier" autofocus autocomplete="username" :placeholder="$t('identifier')" />
-		<VInput v-model="password" type="password" autocomplete="current-password" :placeholder="$t('password')" />
+		<VInput
+			v-model="identifier"
+			autofocus
+			autocomplete="username"
+			:placeholder="$t('identifier')"
+			:aria-label="$t('identifier')"
+		/>
+		<VInput
+			v-model="password"
+			type="password"
+			autocomplete="current-password"
+			:placeholder="$t('password')"
+			:aria-label="$t('password')"
+		/>
 
 		<TransitionExpand>
 			<VInput
@@ -107,6 +119,7 @@ async function onSubmit() {
 				type="text"
 				autocomplete="one-time-code"
 				:placeholder="$t('otp')"
+				:aria-label="$t('otp')"
 				autofocus
 			/>
 		</TransitionExpand>

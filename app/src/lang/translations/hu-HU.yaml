@@ -1075,7 +1075,6 @@ licensing:
   entitlements:
     collections: Gyűjtemények
     flows: Folyamatok
-settings_flows: Folyamatok
 settings_presets: Könyvjelzők
 settings_translations: Fordítások
 one_or_more_options_are_missing: Egy vagy több opció hiányzik
@@ -1458,6 +1457,7 @@ forgot_password: Elfelejtett jelszó
 hidden: Rejtett
 hidden_in_group: Elrejtve {group}
 icon: Ikon
+image: Kép
 info: Információ
 normal: Normál
 success: Sikeres
@@ -1719,6 +1719,8 @@ interfaces:
   select-radio:
     radio-buttons: Rádiógombok
     description: Válasszon egyet a több lehetőség közül
+  system-file-image:
+    image: Kép
   list:
     repeater: Repeater
     description: Ugyanazon struktúra több bejegyzésének létrehozása
@@ -1801,6 +1803,7 @@ interfaces:
     wysiwyg: WYSIWYG
     description: Rich-text editor HTML tartalom írásához
     toolbar: Eszköztár
+    extensions: Bővítmények
     custom_formats: Egyéni formátumok
     folder_note: Mappa a feltöltött fájlok számára. Nem érinti a meglévő fájlokat.
     imageToken: Statikus hozzáférési token
@@ -2164,6 +2167,16 @@ a_flow_uuid: Válasszon ki egy folyamatot az aktiváláshoz...
 any_string_or_json: Bármilyen karakterlánc vagy JSON...
 item_payload_placeholder: Ez a JSON az elem mezőértékeinek frissítésére...
 operations:
+  ai-image:
+    background: Háttér
+    emit_events: Események létrehozása
+    starting_points:
+      icon: Ikon
+  ai-text:
+    files: Fájlok
+    type_text: Szöveg
+    view_fields: Mezők
+    view_json: JSON
   condition:
     name: Feltétel
   exec:

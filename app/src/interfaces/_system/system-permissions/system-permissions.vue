@@ -3,14 +3,14 @@ import { PERMISSION_ACTIONS } from '@directus/constants';
 import { appAccessMinimalPermissions, isSystemCollection } from '@directus/system-data';
 import { type Alterations, Filter, Permission, PermissionsAction } from '@directus/types';
 import { getEndpoint } from '@directus/utils';
-import { cloneDeep, get, groupBy, isNil, merge, orderBy, sortBy } from 'lodash';
+import { cloneDeep, get, groupBy, isNil, merge, orderBy, sortBy } from 'lodash-es';
 import { computed, inject, nextTick, type Ref, ref, toRefs, watch } from 'vue';
 import { AddCollection } from './add-collection/';
 import PermissionsDetail from './detail/permissions-detail.vue';
 import PermissionsHeader from './permissions-header.vue';
 import PermissionsRow from './permissions-row.vue';
 import api from '@/api';
-import { appRecommendedPermissions, disabledActions } from '@/app-permissions.js';
+import { appRecommendedPermissions, isAdminOnlyAction } from '@/app-permissions.js';
 import VButton from '@/components/v-button.vue';
 import VCardActions from '@/components/v-card-actions.vue';
 import VCardTitle from '@/components/v-card-title.vue';
@@ -151,7 +151,7 @@ function setNoAccessAll(collection: string) {
 }
 
 function setFullAccess(collection: string, action: PermissionsAction) {
-	if (disabledActions[collection]?.includes(action)) return;
+	if (isAdminOnlyAction(collection, action)) return;
 
 	const existing = getPermission(collection, action);
 
@@ -176,8 +176,6 @@ function setFullAccess(collection: string, action: PermissionsAction) {
 }
 
 function setNoAccess(collection: string, action: PermissionsAction) {
-	if (disabledActions[collection]?.includes(action)) return;
-
 	const existing = getPermission(collection, action);
 
 	if (existing && existing.$type !== 'deleted') {
@@ -632,7 +630,6 @@ function useGroupedPermissions() {
 						:permissions="group.permissions"
 						:collection="group.collection"
 						:policy="primaryKey"
-						:disabled-actions="disabledActions[group.collection.collection]"
 						:app-minimal="
 							appAccess
 								? appAccessMinimalPermissions.filter(

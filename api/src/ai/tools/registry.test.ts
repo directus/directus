@@ -7,13 +7,12 @@ import type { ToolConfig } from './types.js';
 
 // The registry itself only reads PUBLIC_URL; the remaining keys satisfy import-time
 // env access in the service graph pulled in by the schema tool.
-vi.mock('@directus/env', () => ({
-	useEnv: vi.fn(() => ({
+vi.mock('@directus/env', async () => {
+	const { mockUseEnv } = await import('../../test-utils/env.js');
+	return mockUseEnv({
 		PUBLIC_URL: 'https://directus.example',
-		EMAIL_TEMPLATES_PATH: './templates',
-		EXTENSIONS_PATH: './extensions',
-	})),
-}));
+	});
+});
 
 const schema = { collections: {} } as any;
 
@@ -330,42 +329,6 @@ describe('ToolRegistry', () => {
 		});
 	});
 
-	test('system prompt respects mount settings and server override', async () => {
-		const systemHandler = vi.fn(async () => ({ type: 'text' as const, data: 'System prompt' }));
-
-		const registry = new ToolRegistry([
-			createTool({
-				name: 'system-prompt',
-				description: 'System prompt',
-				inputSchema: z.object({}),
-				validateSchema: z.object({
-					promptOverride: z.union([z.string(), z.null()]).optional(),
-				}),
-				handler: systemHandler,
-				readOnly: true,
-			}),
-		]);
-
-		const disabled = registry.mount({ schema, systemPromptEnabled: false });
-
-		await expect(disabled.execute('system-prompt', {})).resolves.toMatchObject({
-			ok: false,
-			error: { code: 'UNKNOWN_TOOL', recoverable: true },
-		});
-
-		const mounted = registry.mount({ schema, systemPrompt: 'Pinned prompt' });
-
-		await expect(mounted.execute('system-prompt', { promptOverride: 'client prompt' })).resolves.toMatchObject({
-			ok: true,
-		});
-
-		expect(systemHandler).toHaveBeenCalledWith({
-			args: { promptOverride: 'Pinned prompt' },
-			accountability: undefined,
-			schema,
-		});
-	});
-
 	test('execute rechecks a stale mount context at call time', async () => {
 		const registry = new ToolRegistry([
 			createTool({ name: 'items', description: 'Items search target', handler: readHandler, readOnly: true }),
@@ -409,13 +372,19 @@ describe('ToolRegistry', () => {
 			openWorldHint: true,
 		});
 
+		expect(rootTools.find((tool) => tool.name === 'search')?.annotations).toMatchObject({
+			readOnlyHint: true,
+			destructiveHint: false,
+			openWorldHint: false,
+		});
+
 		const searchInputSchema = z.toJSONSchema(rootTools.find((tool) => tool.name === 'search')!.inputSchema);
 
 		expect(searchInputSchema).toMatchObject({
 			type: 'object',
 			additionalProperties: false,
 			properties: {
-				query: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+				query: { type: ['string', 'null'] },
 				names: { type: 'array', items: { type: 'string' } },
 			},
 		});

@@ -52,14 +52,14 @@ vi.mock('@directus/storage', () => ({
 	supportsTus: vi.fn().mockReturnValue(true),
 }));
 
-vi.mock('@directus/env', () => ({
-	useEnv: vi.fn().mockReturnValue({
-		STORAGE_LOCATIONS: 'local',
+vi.mock('@directus/env', async () => {
+	const { mockUseEnv } = await import('../../test-utils/env.js');
+	return mockUseEnv({
 		PUBLIC_URL: 'http://localhost:8055',
 		CORS_ALLOWED_HEADERS: ['*'],
 		CORS_EXPOSED_HEADERS: ['*'],
-	}),
-}));
+	});
+});
 
 const MOCK_NOW = new Date('2024-05-06T07:08:09.000Z');
 
@@ -91,7 +91,11 @@ describe('createTusServer', () => {
 
 		vi.mocked(getDatabase).mockReturnValue(mockDatabase);
 		vi.mocked(getSchema).mockResolvedValue(mockSchema);
-		vi.mocked(ItemsService).mockImplementation(() => mockItemsService);
+
+		vi.mocked(ItemsService).mockImplementation(function () {
+			return mockItemsService;
+		});
+
 		vi.mocked(extractMetadata).mockResolvedValue({});
 
 		vi.setSystemTime(MOCK_NOW);

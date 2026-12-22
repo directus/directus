@@ -128,6 +128,16 @@ describe('getAccountabilityForToken', async () => {
 		await expect(() => getAccountabilityForToken(token)).rejects.toThrow('Invalid user credentials.');
 	});
 
+	test.each([[42], [['token']], [{ token: 'value' }]])('rejects the non-string token %j', async (token) => {
+		const db = getDatabase();
+
+		await expect(() => getAccountabilityForToken(token as unknown as string)).rejects.toThrow(
+			'Invalid user credentials.',
+		);
+
+		expect(db.where).not.toHaveBeenCalled();
+	});
+
 	describe('oauth in accountability', () => {
 		beforeEach(() => {
 			vi.mocked(fetchRolesTree).mockResolvedValue([]);

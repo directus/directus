@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import VTextarea from '@/components/v-textarea.vue';
+import { useFormFieldAria } from '@/composables/use-form-field-aria';
 
 const props = withDefaults(
 	defineProps<{
@@ -40,11 +41,13 @@ const percentageRemaining = computed(() => {
 	if (props.softLength) return 100 - (props.value.length / +props.softLength) * 100;
 	return 100;
 });
+
+const fieldAria = useFormFieldAria();
 </script>
 
 <template>
 	<VTextarea
-		v-bind="{ placeholder, trim }"
+		v-bind="{ ...fieldAria, placeholder, trim }"
 		:model-value="value"
 		:nullable="!clear"
 		:disabled="disabled"

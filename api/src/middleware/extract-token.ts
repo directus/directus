@@ -1,5 +1,5 @@
 import { useEnv } from '@directus/env';
-import { InvalidPayloadError } from '@directus/errors';
+import { InvalidPayloadError, InvalidTokenError } from '@directus/errors';
 import type { RequestHandler } from 'express';
 
 /**
@@ -12,13 +12,19 @@ import type { RequestHandler } from 'express';
  * and store it under req.token
  */
 const extractToken: RequestHandler = (req, _res, next) => {
-	const env = useEnv();
+	const { SESSION_COOKIE_NAME } = useEnv();
 
 	let token: string | null = null;
 	let tokenSource: 'cookie' | 'header' | 'query' | null = null;
 
-	if (req.query && req.query['access_token']) {
-		token = req.query['access_token'] as string;
+	const queryToken = req.query?.['access_token'];
+
+	if (queryToken) {
+		if (typeof queryToken !== 'string') {
+			throw new InvalidTokenError();
+		}
+
+		token = queryToken;
 		tokenSource = 'query';
 	}
 
@@ -41,14 +47,16 @@ const extractToken: RequestHandler = (req, _res, next) => {
 		}
 	}
 
-	if (req.cookies && req.cookies[env['SESSION_COOKIE_NAME'] as string]) {
+	const sessionCookie = req.cookies?.[SESSION_COOKIE_NAME];
+
+	if (typeof sessionCookie === 'string' && sessionCookie) {
 		/*
 		 * Exclude session cookie from "RFC6750 multi auth method" rule, e.g.
 		 * - allow using a different token to perform requests from within the Data Studio (static token in WYSIWYG interface / Extensions)
 		 * - to not break external apps running under the same domain as the Data Studio while using a different method
 		 */
 		if (token === null) {
-			token = req.cookies[env['SESSION_COOKIE_NAME'] as string];
+			token = sessionCookie;
 			tokenSource = 'cookie';
 		}
 	}

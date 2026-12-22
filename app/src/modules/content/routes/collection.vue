@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { translateShortcut, useCollection, useLayout, useShortcut } from '@directus/composables';
 import { isPublishedVersionKey, VERSION_KEY_DRAFT } from '@directus/constants';
+import { ErrorCode } from '@directus/errors';
 import { isSystemCollection } from '@directus/system-data';
 import { Filter, Preset } from '@directus/types';
 import { mergeFilters } from '@directus/utils';
-import { isNil } from 'lodash';
+import { isNil } from 'lodash-es';
 import { computed, ref, toRefs, watch } from 'vue';
 import { onBeforeRouteUpdate, useRouter } from 'vue-router';
 import BookmarkAdd from '../components/bookmark-add.vue';
@@ -35,6 +36,8 @@ import { useVersionQuery } from '@/composables/use-version-query';
 import { useCollectionsStore } from '@/stores/collections';
 import { usePermissionsStore } from '@/stores/permissions';
 import { useUserStore } from '@/stores/user';
+import { isCollectionInactive } from '@/utils/collection-status';
+import { extractErrorCode } from '@/utils/extract-error-code';
 import { getCollectionRoute, getItemRoute } from '@/utils/get-route';
 import { getVersionDisplayName } from '@/utils/get-version-display-name';
 import { unexpectedError } from '@/utils/unexpected-error';
@@ -68,7 +71,10 @@ const { collection } = toRefs(props);
 const bookmarkID = computed(() => (props.bookmark ? +props.bookmark : null));
 
 const { info: currentCollection } = useCollection(collection);
-const { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed } = useVersion();
+
+const { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed, createVersionsAllowed } =
+	useVersion();
+
 const { selection } = useSelection();
 
 onBeforeRouteUpdate((to) => {
@@ -153,12 +159,12 @@ const {
 } = useCollectionPermissions(collection);
 
 const createNewAllowed = computed(() => {
-	if (isVersioned.value) return createAllowed.value && readVersionsAllowed.value;
+	if (isVersioned.value) return readVersionsAllowed.value && (createAllowed.value || createVersionsAllowed.value);
 	return createAllowed.value;
 });
 
 useShortcut('meta+alt+n', () => {
-	if (!createAllowed.value) return;
+	if (!createNewAllowed.value) return;
 	router.push(addNewLink.value);
 });
 
@@ -200,7 +206,7 @@ const archiveFilter = computed<Filter | null>(() => {
 	}
 });
 
-const { flowDialogsContext, manualFlows, provideRunManualFlow } = useFlows({
+const { flowDialogsContext, provideRunManualFlow, sidebarManualFlows } = useFlows({
 	collection,
 	selection,
 	location: 'collection',
@@ -253,12 +259,15 @@ function useSelection() {
 function useVersion() {
 	const versionKeyQuery = useVersionQuery();
 	const isVersioned = computed(() => !!currentCollection.value?.meta?.versioning);
-	const { readAllowed: readVersionsAllowed } = useCollectionPermissions('directus_versions');
+
+	const { readAllowed: readVersionsAllowed, createAllowed: createVersionsAllowed } =
+		useCollectionPermissions('directus_versions');
+
 	const version = computed(() => getValidVersion());
 	const versionName = computed(() => getVersionDisplayName(version.value ? { key: version.value, name: null } : null));
 	const isVersion = computed(() => !isNil(version.value));
 
-	return { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed };
+	return { isVersioned, isVersion, version, versionName, versionKeyQuery, readVersionsAllowed, createVersionsAllowed };
 
 	function getValidVersion() {
 		if (!isVersioned.value) return undefined;
@@ -396,6 +405,12 @@ function clearFilters() {
 	filter.value = null;
 	search.value = null;
 }
+
+function getInactiveCollection(error: any): string | null {
+	if (extractErrorCode(error) !== ErrorCode.CollectionInactive) return null;
+
+	return error?.response?.data?.errors?.[0]?.extensions?.collection ?? null;
+}
 </script>
 
 <template>
@@ -414,7 +429,7 @@ function clearFilters() {
 		:reset-preset="resetPreset"
 		:clear-filters="clearFilters"
 	>
-		<ContentNotFound v-if="!currentCollection || isSystemCollection(collection)" />
+		<ContentNotFound v-if="!currentCollection || isSystemCollection(collection) || isCollectionInactive(collection)" />
 
 		<PrivateView v-else :title="headerTitle" :icon="headerIcon" :icon-color="headerIconColor">
 			<template #title-outer:append>
@@ -620,7 +635,7 @@ function clearFilters() {
 					>
 						{{ isVersion ? $t('no_versions_copy', { version: versionName }) : $t('no_items_copy') }}
 
-						<template v-if="createAllowed" #append>
+						<template v-if="createNewAllowed" #append>
 							<VButton :to="addNewLink">
 								{{ $t('create_item') }}
 							</VButton>
@@ -629,7 +644,23 @@ function clearFilters() {
 				</template>
 
 				<template #error="{ error, reset }">
-					<VInfo type="danger" :title="$t('unexpected_error')" icon="error" center>
+					<VInfo
+						v-if="getInactiveCollection(error)"
+						type="warning"
+						:title="$t('errors.COLLECTION_INACTIVE')"
+						icon="block"
+						center
+					>
+						{{ $t('collection_inactive_copy', { collection: getInactiveCollection(error) }) }}
+
+						<template #append>
+							<VButton small class="reset-preset" @click="reset">
+								{{ $t('reset_page_preferences') }}
+							</VButton>
+						</template>
+					</VInfo>
+
+					<VInfo v-else type="danger" :title="$t('unexpected_error')" icon="error" center>
 						{{ $t('unexpected_error_copy') }}
 
 						<template #append>
@@ -666,7 +697,7 @@ function clearFilters() {
 					:on-download="downloadHandler"
 					@refresh="refresh"
 				/>
-				<FlowSidebarDetail v-if="!isVersion" :manual-flows />
+				<FlowSidebarDetail v-if="!isVersion" :manual-flows="sidebarManualFlows" />
 			</template>
 
 			<VDialog :model-value="deleteError !== null" @esc="deleteError = null">

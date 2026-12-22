@@ -19,6 +19,7 @@ const gqlSchema = buildSchema(`
 	type ComponentText { id: ID, text: String, items: [component_text_items] }
 	type ComponentImage { id: ID, src: String }
 	union page_content_item_union = ComponentText | ComponentImage
+	union post_content_item_union = ComponentText
 	type page_content { id: ID, item: page_content_item_union }
 	type author { id: ID, name: String }
 	type count_functions { count: Int }
@@ -131,10 +132,23 @@ const inliningCases: SelectionCase[] = [
 		expected: [buildField('id'), buildField('title')],
 	},
 	{
+		// What that repetition can cost is bounded up front by the `limitSelections` validation rule
 		name: 'repeats the selections when the same fragment is spread twice',
 		selections: [buildFragmentSpread('Fields'), buildFragmentSpread('Fields')],
 		fragments: { Fields: buildFragmentDefinition('Fields', 'Page', [buildField('title')]) },
 		expected: [buildField('title'), buildField('title')],
+	},
+	{
+		name: 'inlines the same fragment again in a nested selection set',
+		selections: [
+			buildField('author', { alias: 'first', children: [buildFragmentSpread('Ident')] }),
+			buildField('author', { alias: 'second', children: [buildFragmentSpread('Ident')] }),
+		],
+		fragments: { Ident: buildFragmentDefinition('Ident', 'author', [buildField('id')]) },
+		expected: [
+			buildField('author', { alias: 'first', children: [buildField('id')] }),
+			buildField('author', { alias: 'second', children: [buildField('id')] }),
+		],
 	},
 	{
 		name: 'inlines a fragment inside a function selection set',
@@ -170,6 +184,16 @@ const unionCases: SelectionCase[] = [
 		expected: buildContentItem([buildInlineFragment('ComponentText', [buildField('text')])]),
 	},
 	{
+		name: 'drops the type condition of a fragment on the union of another m2a field',
+		selections: buildContentItem([buildFragmentSpread('PostBlock')]),
+		fragments: {
+			PostBlock: buildFragmentDefinition('PostBlock', 'post_content_item_union', [
+				buildInlineFragment('ComponentText', [buildField('text')]),
+			]),
+		},
+		expected: buildContentItem([buildInlineFragment('ComponentText', [buildField('text')])]),
+	},
+	{
 		name: 'keeps every member of a multi-type union fragment',
 		selections: buildContentItem([buildFragmentSpread('AnyBlock')]),
 		fragments: {
@@ -199,6 +223,29 @@ const unionCases: SelectionCase[] = [
 				}),
 			]),
 		]),
+	},
+	{
+		// A visited set shared across the members used to skip the second spread, so the fields of
+		// the second member came back null
+		name: 'inlines a union fragment under every member it is spread into',
+		selections: buildContentItem([
+			buildInlineFragment('ComponentText', [buildFragmentSpread('AnyBlock')]),
+			buildInlineFragment('ComponentImage', [buildFragmentSpread('AnyBlock')]),
+		]),
+		fragments: {
+			AnyBlock: buildFragmentDefinition('AnyBlock', 'page_content_item_union', [
+				buildInlineFragment('ComponentText', [buildField('text')]),
+				buildInlineFragment('ComponentImage', [buildField('src')]),
+			]),
+		},
+		expected: buildContentItem(
+			['ComponentText', 'ComponentImage'].map((member) =>
+				buildInlineFragment(member, [
+					buildInlineFragment('ComponentText', [buildField('text')]),
+					buildInlineFragment('ComponentImage', [buildField('src')]),
+				]),
+			),
+		),
 	},
 	{
 		name: 'keeps the condition where the same fragment narrows, and drops it where it does not',

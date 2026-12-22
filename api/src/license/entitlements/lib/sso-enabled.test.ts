@@ -15,8 +15,8 @@ vi.mock('../../../database/index.js', async () => {
 });
 
 vi.mock('../../../services/index.js', async () => {
-	const { mockUsersService } = await import('../../../test-utils/services/users-service.js');
-	return mockUsersService();
+	const { mockItemsService } = await import('../../../test-utils/services/items-service.js');
+	return { UsersService: mockItemsService().ItemsService };
 });
 
 afterEach(() => {
@@ -47,13 +47,17 @@ describe('resolveSSOUsers', () => {
 		expect(UsersService.prototype.updateOne).not.toHaveBeenCalled();
 	});
 
-	test('deactivates non-default-provider users while excluding the acting admin', async () => {
+	test('deactivates active non-default-provider users while excluding the acting admin', async () => {
 		await resolveSSOUsers(true, ctx);
 
 		expect(UsersService.prototype.updateByQuery).toHaveBeenCalledWith(
 			{
 				filter: {
-					_and: [{ provider: { _neq: DEFAULT_AUTH_PROVIDER, _nnull: true } }, { id: { _neq: 'admin' } }],
+					_and: [
+						{ provider: { _neq: DEFAULT_AUTH_PROVIDER, _nnull: true } },
+						{ status: { _eq: 'active' } },
+						{ id: { _neq: 'admin' } },
+					],
 				},
 			},
 			{ status: USER_INACTIVE_LICENSE_STATUS },

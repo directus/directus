@@ -18,11 +18,8 @@ const querySchema = Joi.object({
 	sort: Joi.array().items(Joi.string()),
 	filter: Joi.object({}).unknown(),
 	limit:
-		'QUERY_LIMIT_MAX' in env && env['QUERY_LIMIT_MAX'] !== -1
-			? Joi.number()
-					.integer()
-					.min(-1)
-					.max(env['QUERY_LIMIT_MAX'] as number) // min should be 0
+		env.QUERY_LIMIT_MAX !== undefined && env.QUERY_LIMIT_MAX !== -1
+			? Joi.number().integer().min(-1).max(env.QUERY_LIMIT_MAX) // min should be 0
 			: Joi.number().integer().min(-1),
 	offset: Joi.number().integer().min(0),
 	page: Joi.number().integer().min(0),
@@ -42,10 +39,6 @@ export function validateQuery(query: Query): Query {
 
 	if (query.filter && Object.keys(query.filter).length > 0) {
 		validateFilter(query.filter);
-	}
-
-	if (query.alias) {
-		validateAlias(query.alias);
 	}
 
 	if (query.sort) {
@@ -96,8 +89,12 @@ function validateFilter(filter: Filter) {
 					break;
 				case '_eq':
 				case '_neq':
+				case '_ieq':
+				case '_nieq':
 				case '_contains':
 				case '_ncontains':
+				case '_icontains':
+				case '_nicontains':
 				case '_starts_with':
 				case '_nstarts_with':
 				case '_istarts_with':
@@ -219,33 +216,6 @@ function validateJsonFilter(value: unknown) {
 	}
 }
 
-function validateAlias(alias: any) {
-	if (isPlainObject(alias) === false) {
-		throw new InvalidQueryError({ reason: `"alias" has to be an object` });
-	}
-
-	for (const [key, value] of Object.entries(alias)) {
-		if (typeof key !== 'string') {
-			throw new InvalidQueryError({ reason: `"alias" key has to be a string. "${typeof key}" given` });
-		}
-
-		if (typeof value !== 'string') {
-			throw new InvalidQueryError({ reason: `"alias" value has to be a string. "${typeof key}" given` });
-		}
-
-		if (key.includes('.')) {
-			throw new InvalidQueryError({ reason: `"alias" key can't contain a period character \`.\`` });
-		}
-
-		if (extractFunctionName(value) === 'json') {
-			// throws InvalidQueryError on invalid json() syntax
-			parseJsonFunction(value);
-		} else if (value.includes('.')) {
-			throw new InvalidQueryError({ reason: `"alias" value can't contain a period character \`.\`` });
-		}
-	}
-}
-
 function validateSort(sort: string[]) {
 	for (const sortField of sort) {
 		const field = sortField.startsWith('-') ? sortField.slice(1) : sortField;
@@ -257,8 +227,14 @@ function validateSort(sort: string[]) {
 	}
 }
 
+/** The deepest relational path a query may reference, never less than 2 */
+export function getMaxRelationalDepth(): number {
+	const configured = Number(useEnv()['MAX_RELATIONAL_DEPTH']);
+	return configured > 2 ? configured : 2;
+}
+
 function validateRelationalDepth(query: Query) {
-	const maxRelationalDepth = Number(env['MAX_RELATIONAL_DEPTH']) > 2 ? Number(env['MAX_RELATIONAL_DEPTH']) : 2;
+	const maxRelationalDepth = getMaxRelationalDepth();
 
 	// Process the fields in the same way as api/src/utils/get-ast-from-query.ts
 	let fields = ['*'];

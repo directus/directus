@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DeepPartial, Field, Relation } from '@directus/types';
-import { cloneDeep } from 'lodash';
-import { reactive, ref, watch } from 'vue';
+import { cloneDeep } from 'lodash-es';
+import { reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import api from '@/api';
@@ -366,6 +366,8 @@ function onApply() {
 
 	currentTab.value = ['optional_system_fields'];
 }
+
+const uid = useId();
 </script>
 
 <template>
@@ -393,9 +395,9 @@ function onApply() {
 
 				<div class="grid">
 					<div class="field half">
-						<div class="type-label">
+						<div :id="`${uid}-name`" class="type-label">
 							{{ $t('name') }}
-							<VIcon v-tooltip="$t('required')" class="required" name="star" sup filled />
+							<VIcon v-tooltip="$t('required')" class="required" name="star" sup filled aria-hidden="true" />
 						</div>
 						<VInput
 							v-model="collectionName"
@@ -403,8 +405,11 @@ function onApply() {
 							class="monospace"
 							db-safe
 							:placeholder="$t('a_unique_table_name')"
+							:aria-labelledby="`${uid}-name`"
+							:aria-describedby="`${uid}-name-note`"
+							aria-required="true"
 						/>
-						<small class="type-note">{{ $t('collection_names_are_case_sensitive') }}</small>
+						<small :id="`${uid}-name-note`" class="type-note">{{ $t('collection_names_are_case_sensitive') }}</small>
 					</div>
 					<div class="field half">
 						<div class="type-label">{{ $t('singleton') }}</div>
@@ -412,13 +417,20 @@ function onApply() {
 					</div>
 					<VDivider class="full" />
 					<div class="field half">
-						<div class="type-label">{{ $t('primary_key_field') }}</div>
-						<VInput v-model="primaryKeyFieldName" class="monospace" db-safe :placeholder="$t('a_unique_column_name')" />
+						<div :id="`${uid}-primary-key-field`" class="type-label">{{ $t('primary_key_field') }}</div>
+						<VInput
+							v-model="primaryKeyFieldName"
+							class="monospace"
+							db-safe
+							:placeholder="$t('a_unique_column_name')"
+							:aria-labelledby="`${uid}-primary-key-field`"
+						/>
 					</div>
 					<div class="field half">
-						<div class="type-label">{{ $t('type') }}</div>
+						<div :id="`${uid}-type`" class="type-label">{{ $t('type') }}</div>
 						<VSelect
 							v-model="primaryKeyFieldType"
+							:aria-labelledby="`${uid}-type`"
 							:items="[
 								{
 									text: $t('auto_increment_integer'),
@@ -451,17 +463,18 @@ function onApply() {
 						class="field"
 						:class="index % 2 === 0 ? 'half' : 'half-right'"
 					>
-						<div class="type-label">{{ $t(info.label) }}</div>
+						<div :id="`${uid}-${field}`" class="type-label">{{ $t(info.label) }}</div>
 						<VInput
 							v-model="info.name"
 							db-safe
 							class="monospace"
 							:class="{ active: info.enabled }"
 							:disabled="info.inputDisabled"
+							:aria-labelledby="`${uid}-${field}`"
 							@focus="info.enabled = true"
 						>
 							<template #prepend>
-								<VCheckbox v-model="info.enabled" :disabled="info.inputDisabled" />
+								<VCheckbox v-model="info.enabled" :disabled="info.inputDisabled" :aria-label="$t(info.label)" />
 							</template>
 
 							<template #append>

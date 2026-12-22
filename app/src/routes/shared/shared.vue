@@ -82,7 +82,7 @@ async function getShareInformation(shareId: string) {
 		const { max_uses, times_used } = share.value;
 
 		if (max_uses) {
-			usesLeft.value = max_uses - times_used;
+			usesLeft.value = max_uses - (times_used ?? 0);
 		}
 
 		await handleAuth();
@@ -184,6 +184,7 @@ useHead({ title });
 						:class="{ invalid: passwordWrong }"
 						type="password"
 						:placeholder="$t('shared_enter_passcode')"
+						:aria-label="$t('shared_enter_passcode')"
 						@update:model-value="password = $event"
 					/>
 					<VButton :busy="authenticating" @click="authenticate">
