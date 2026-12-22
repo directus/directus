@@ -84,4 +84,19 @@ describe('Component', () => {
 			expect(button.attributes('disabled')).toBe('true');
 		});
 	});
+
+	it('should keep the action names when disabled', () => {
+		const wrapper = mount(VUpload, {
+			props: {
+				fromLibrary: true,
+				fromUrl: true,
+				disabled: true,
+			},
+			global,
+		});
+
+		const labels = wrapper.findAll('.actions v-button-stub').map((button) => button.attributes('aria-label'));
+
+		expect(labels).toEqual(['Click to Browse', 'Choose File from Library', 'Import File from URL']);
+	});
 });

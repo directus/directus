@@ -25,6 +25,7 @@ function onBackClick() {
 		class="back-button"
 		variant="ghost"
 		icon="arrow_back"
+		:tooltip="$t('back')"
 		:to="backTo"
 		@click="onBackClick"
 	/>

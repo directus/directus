@@ -226,11 +226,20 @@ function remove(id: string) {
 					</div>
 					<div class="spacer" />
 					<VIcon v-if="element.locked === true" name="lock" />
-					<VIcon v-else-if="element.type === 'link'" name="clear" clickable @click.stop="remove(element.id)" />
+					<VIcon
+						v-else-if="element.type === 'link'"
+						name="clear"
+						clickable
+						:aria-label="$t('remove')"
+						@click.stop="remove(element.id)"
+					/>
 					<VIcon
 						v-else
 						:name="element.enabled ? 'check_box' : 'check_box_outline_blank'"
 						clickable
+						role="checkbox"
+						:aria-checked="element.enabled"
+						:aria-label="$t('enabled')"
 						@click.stop="updateItem(element, { enabled: !element.enabled })"
 					/>
 				</VListItem>

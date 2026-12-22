@@ -229,6 +229,7 @@ async function batchDelete() {
 			<PrivateViewHeaderBarActionButton
 				v-if="selection.length > 0"
 				v-tooltip.bottom="createAllowed ? $t('export_dashboard') : $t('not_allowed')"
+				:aria-label="$t('export_dashboard')"
 				:disabled="createAllowed !== true"
 				variant="ghost"
 				icon="download"
@@ -244,6 +245,7 @@ async function batchDelete() {
 				<template #activator="{ on }">
 					<PrivateViewHeaderBarActionButton
 						v-tooltip.bottom="batchDeleteAllowed ? $t('delete_label') : $t('not_allowed')"
+						:aria-label="$t('delete_label')"
 						:disabled="batchDeleteAllowed !== true"
 						kind="danger"
 						variant="ghost"
@@ -306,7 +308,13 @@ async function batchDelete() {
 			<template #item-append="{ item }">
 				<VMenu placement="left-start" show-arrow :close-on-content-click="false">
 					<template #activator="{ toggle }">
-						<VIcon name="more_vert" class="ctx-toggle" clickable @click="toggle" />
+						<VIcon
+							name="more_vert"
+							class="ctx-toggle"
+							clickable
+							:aria-label="$t('aria.more_options')"
+							@click="toggle"
+						/>
 					</template>
 					<template #default="{ toggle }">
 						<VList>

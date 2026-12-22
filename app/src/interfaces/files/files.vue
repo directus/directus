@@ -386,7 +386,15 @@ const menuActive = computed(() => editModalActive.value || selectModalActive.val
 
 							<VMenu show-arrow placement="bottom-end" :disabled>
 								<template #activator="{ toggle, active }">
-									<VIcon name="more_vert" clickable class="menu" :class="{ active }" :disabled @click.stop="toggle" />
+									<VIcon
+										name="more_vert"
+										clickable
+										class="menu"
+										:class="{ active }"
+										:aria-label="$t('aria.more_options')"
+										:disabled
+										@click.stop="toggle"
+									/>
 								</template>
 
 								<VList>
@@ -442,6 +450,7 @@ const menuActive = computed(() => editModalActive.value || selectModalActive.val
 				<PrivateViewHeaderBarActionButton
 					v-if="currentlyEditing !== '+' && relationInfo.relatedCollection.collection === 'directus_files'"
 					icon="download"
+					:tooltip="$t('download')"
 					variant="ghost"
 					:download="downloadName"
 					:href="downloadUrl"

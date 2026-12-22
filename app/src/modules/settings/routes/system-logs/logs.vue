@@ -482,7 +482,7 @@ onUnmounted(() => {
 				<Transition name="fade">
 					<div v-show="logDetailVisible" class="log-detail">
 						<div class="log-detail-controls">
-							<VButton class="close-button" x-large secondary icon @click="minimizeLog">
+							<VButton class="close-button" x-large secondary icon :aria-label="$t('aria.close')" @click="minimizeLog">
 								<VIcon name="close" />
 							</VButton>
 							<InterfaceInput
@@ -500,6 +500,7 @@ onUnmounted(() => {
 								class="copy-button"
 								secondary
 								icon
+								:aria-label="$t('copy')"
 								@click="copyToClipboard(codemirror?.getValue())"
 							>
 								<VIcon name="content_copy" />

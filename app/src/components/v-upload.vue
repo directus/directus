@@ -414,6 +414,7 @@ defineExpose({ abort });
 				<VButton
 					v-if="fromUser"
 					v-tooltip="!disabled && $t('click_to_browse')"
+					:aria-label="disabled ? $t('click_to_browse') : undefined"
 					icon
 					small
 					secondary
@@ -436,6 +437,7 @@ defineExpose({ abort });
 				<VButton
 					v-if="fromLibrary"
 					v-tooltip="!disabled && $t('choose_from_library')"
+					:aria-label="disabled ? $t('choose_from_library') : undefined"
 					icon
 					small
 					secondary
@@ -447,6 +449,7 @@ defineExpose({ abort });
 				<VButton
 					v-if="fromUrl && fromUser"
 					v-tooltip="!disabled && $t('import_from_url')"
+					:aria-label="disabled ? $t('import_from_url') : undefined"
 					icon
 					small
 					secondary

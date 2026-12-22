@@ -72,16 +72,12 @@ const showThumbnail = computed(() => {
 	return imageInfo.value && imageInfo.value.fileType;
 });
 
-const selectionIcon = computed(() => {
-	if (!props.item) return 'radio_button_unchecked';
-
-	return props.modelValue.includes(props.item[props.itemKey]) ? 'check_circle' : 'radio_button_unchecked';
-});
+const isSelected = computed(() => !!props.item && props.modelValue.includes(props.item[props.itemKey]));
 
 function toggleSelection() {
 	if (!props.item) return;
 
-	if (props.modelValue.includes(props.item[props.itemKey])) {
+	if (isSelected.value) {
 		emit(
 			'update:modelValue',
 			props.modelValue.filter((key) => key !== props.item?.[props.itemKey]),
@@ -100,13 +96,20 @@ function handleClick(event: MouseEvent | KeyboardEvent) {
 <template>
 	<div
 		class="card"
-		:class="{ loading, readonly, selected: item && modelValue.includes(item[itemKey]), 'select-mode': selectMode }"
+		:class="{ loading, readonly, selected: isSelected, 'select-mode': selectMode }"
 		:tabindex="readonly || loading || modelValue.length > 0 ? -1 : 0"
 		@click="handleClick($event)"
 		@keydown.self.enter.prevent="handleClick($event)"
 		@keydown.self.space.prevent="handleClick($event)"
 	>
-		<VIcon class="selector" :name="selectionIcon" clickable @click.stop="toggleSelection" />
+		<VIcon
+			class="selector"
+			:name="isSelected ? 'check_circle' : 'radio_button_unchecked'"
+			clickable
+			:aria-label="$t('select_item')"
+			:aria-pressed="isSelected"
+			@click.stop="toggleSelection"
+		/>
 		<div class="header">
 			<div class="selection-fade"></div>
 			<VSkeletonLoader v-if="loading" />

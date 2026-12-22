@@ -456,6 +456,7 @@ async function downloadFiles() {
 					<template #activator="{ on }">
 						<PrivateViewHeaderBarActionButton
 							v-tooltip.bottom="batchEditAllowed ? $t('move_to_folder') : $t('not_allowed')"
+							:aria-label="$t('move_to_folder')"
 							class="folder"
 							:disabled="!batchEditAllowed"
 							icon="folder_move"
@@ -489,6 +490,7 @@ async function downloadFiles() {
 							? $t('delete_label')
 							: $t('not_allowed')
 					"
+					:aria-label="$t('delete_label')"
 					:disabled="batchDeleteAllowed !== true || (folderSelection.length > 0 && folderDeleteAllowed !== true)"
 					kind="danger"
 					variant="ghost"
@@ -527,6 +529,7 @@ async function downloadFiles() {
 				<PrivateViewHeaderBarActionButton
 					v-if="selection.length > 0 && folderSelection.length === 0"
 					v-tooltip.bottom="batchEditAllowed ? $t('edit') : $t('not_allowed')"
+					:aria-label="$t('edit')"
 					variant="ghost"
 					:disabled="batchEditAllowed === false"
 					icon="edit"

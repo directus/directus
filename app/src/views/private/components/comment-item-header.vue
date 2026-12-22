@@ -100,7 +100,14 @@ function useDelete() {
 		<div class="header-right">
 			<VMenu show-arrow placement="bottom-end">
 				<template #activator="{ toggle, active }">
-					<VIcon class="more" :class="{ active }" name="more_horiz" clickable @click="toggle" />
+					<VIcon
+						class="more"
+						:class="{ active }"
+						name="more_horiz"
+						clickable
+						:aria-label="$t('aria.more_options')"
+						@click="toggle"
+					/>
 					<div class="time">
 						{{ formattedTime }}
 					</div>

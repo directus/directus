@@ -76,3 +76,18 @@ test('split-menu button is enabled by default when split-menu slot is provided',
 	const splitMenuButton = wrapper.find('.split-menu-button');
 	expect(splitMenuButton.attributes('disabled')).toBeUndefined();
 });
+
+test('puts ARIA attributes on the control and other attributes on the wrapper', () => {
+	const wrapper = mount(VButton, {
+		attrs: { 'aria-label': 'Close', 'aria-expanded': 'false', 'data-test': 'close', class: 'close-button' },
+		global,
+	});
+
+	const control = wrapper.find('.button');
+
+	expect(control.attributes('aria-label')).toBe('Close');
+	expect(control.attributes('aria-expanded')).toBe('false');
+	expect(wrapper.attributes('aria-label')).toBeUndefined();
+	expect(wrapper.attributes('data-test')).toBe('close');
+	expect(wrapper.classes()).toContain('close-button');
+});

@@ -44,6 +44,7 @@ watch(
 					small
 					clickable
 					class="clipboard-icon"
+					:aria-label="$t('copy_id')"
 					@click="copyToClipboard(user.id)"
 				/>
 			</div>

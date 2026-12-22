@@ -31,7 +31,12 @@ const duplicable = computed(() => localType.value === 'standard' && isPrimaryKey
 <template>
 	<VMenu show-arrow placement="bottom-end" full-height>
 		<template #activator="{ toggle }">
-			<VIcon clickable name="more_vert" @click="toggle" />
+			<VIcon
+				clickable
+				name="more_vert"
+				:aria-label="$t('aria.field_options', { field: field.field })"
+				@click="toggle"
+			/>
 		</template>
 
 		<VList>

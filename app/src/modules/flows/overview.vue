@@ -506,6 +506,7 @@ function onFlowDrawerCompletion(id: string) {
 			<PrivateViewHeaderBarActionButton
 				v-if="canActivateSelected"
 				v-tooltip.bottom="updateAllowed ? $t('set_flows_active') : $t('not_allowed')"
+				:aria-label="$t('set_flows_active')"
 				:disabled="updateAllowed !== true || updatingStatus"
 				icon="check"
 				variant="ghost"
@@ -514,6 +515,7 @@ function onFlowDrawerCompletion(id: string) {
 			<PrivateViewHeaderBarActionButton
 				v-if="canDeactivateSelected"
 				v-tooltip.bottom="updateAllowed ? $t('set_flows_inactive') : $t('not_allowed')"
+				:aria-label="$t('set_flows_inactive')"
 				:disabled="updateAllowed !== true || updatingStatus"
 				icon="block"
 				variant="ghost"
@@ -543,6 +545,7 @@ function onFlowDrawerCompletion(id: string) {
 				<template #activator="{ on }">
 					<PrivateViewHeaderBarActionButton
 						v-tooltip.bottom="deleteAllowed ? $t('delete_label') : $t('not_allowed')"
+						:aria-label="$t('delete_label')"
 						:disabled="deleteAllowed !== true"
 						kind="danger"
 						variant="ghost"
@@ -637,7 +640,13 @@ function onFlowDrawerCompletion(id: string) {
 				<template #item-append="{ item }">
 					<VMenu placement="left-start" show-arrow>
 						<template #activator="{ toggle }">
-							<VIcon name="more_vert" class="ctx-toggle" clickable @click="toggle" />
+							<VIcon
+								name="more_vert"
+								class="ctx-toggle"
+								clickable
+								:aria-label="$t('aria.more_options')"
+								@click="toggle"
+							/>
 						</template>
 
 						<VList>

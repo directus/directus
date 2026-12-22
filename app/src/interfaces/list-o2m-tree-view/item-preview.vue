@@ -39,6 +39,8 @@ const editActive = ref(false);
 			:class="{ disabled: disabled && !nonEditable }"
 			class="chevron"
 			clickable
+			:aria-label="props.open ? $t('collapse') : $t('expand')"
+			:aria-expanded="props.open"
 			@click.stop="emit('update:open', !props.open)"
 		/>
 

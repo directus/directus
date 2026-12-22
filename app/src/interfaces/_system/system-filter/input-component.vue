@@ -177,7 +177,7 @@ defineExpose({
 		/>
 		<VMenu ref="dateTimeMenu" :close-on-content-click="false" show-arrow placement="bottom-start" seamless full-height>
 			<template #activator="{ toggle }">
-				<VIcon class="preview" name="event" small clickable @click="toggle" />
+				<VIcon class="preview" name="event" small clickable :aria-label="$t('aria.pick_date')" @click="toggle" />
 			</template>
 			<div class="date-input">
 				<VDatePicker

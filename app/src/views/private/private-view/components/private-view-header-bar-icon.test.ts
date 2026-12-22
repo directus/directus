@@ -3,6 +3,7 @@ import { createPinia } from 'pinia';
 import { describe, expect, test, vi } from 'vitest';
 import { createRouter, createWebHistory } from 'vue-router';
 import PrivateViewHeaderBarIcon from './private-view-header-bar-icon.vue';
+import { i18n } from '@/lang';
 
 const router = createRouter({
 	history: createWebHistory(),
@@ -24,7 +25,7 @@ const pinia = createPinia();
 
 const mountOptions = {
 	global: {
-		plugins: [router, pinia],
+		plugins: [router, pinia, i18n],
 	},
 };
 

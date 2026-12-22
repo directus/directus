@@ -54,7 +54,7 @@ function reload() {
 			<p v-if="text" class="text">{{ text }}</p>
 			<button v-if="showReload" class="reload" @click="reload">
 				{{ $t('reload_page') }}
-				<VIcon name="restore_page" clickable />
+				<VIcon name="restore_page" />
 			</button>
 		</div>
 

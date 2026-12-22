@@ -192,11 +192,8 @@ const fieldsFiltered = computed(() => {
 	});
 });
 
-const archiveTooltip = computed(() => {
-	if (archiveAllowed.value === false) return t('not_allowed');
-	if (isArchived.value === true) return t('unarchive');
-	return t('archive');
-});
+const archiveLabel = computed(() => (isArchived.value ? t('unarchive') : t('archive')));
+const archiveTooltip = computed(() => (archiveAllowed.value === false ? t('not_allowed') : archiveLabel.value));
 
 useShortcut('meta+s', saveAndStay, form);
 useShortcut('meta+shift+s', saveAndAddNew, form);
@@ -361,6 +358,7 @@ function revert(values: Record<string, any>) {
 				<template #activator="{ on }">
 					<PrivateViewHeaderBarActionButton
 						v-tooltip.bottom="deleteAllowed ? $t('delete_label') : $t('not_allowed')"
+						:aria-label="$t('delete_label')"
 						kind="danger"
 						variant="ghost"
 						:disabled="item === null || deleteAllowed !== true"
@@ -394,6 +392,7 @@ function revert(values: Record<string, any>) {
 					<PrivateViewHeaderBarActionButton
 						v-if="collectionInfo.meta && collectionInfo.meta.singleton === false"
 						v-tooltip.bottom="archiveTooltip"
+						:aria-label="archiveLabel"
 						variant="ghost"
 						:disabled="item === null || archiveAllowed !== true"
 						:icon="isArchived ? 'unarchive' : 'archive'"

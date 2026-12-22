@@ -23,7 +23,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-	<VButton class="emoji-button" x-small secondary icon @click="emojiPicker.togglePicker($event.target as HTMLElement)">
+	<VButton
+		class="emoji-button"
+		x-small
+		secondary
+		icon
+		:aria-label="$t('aria.add_emoji')"
+		@click="emojiPicker.togglePicker($event.target as HTMLElement)"
+	>
 		<VIcon name="insert_emoticon" />
 	</VButton>
 </template>

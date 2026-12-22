@@ -111,6 +111,7 @@ const translations = computed(() => {
 					:class="{ active }"
 					name="info"
 					clickable
+					:aria-label="$t('translations')"
 					@click.stop="toggle"
 					@focusout="deactivate"
 				></VIcon>

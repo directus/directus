@@ -283,6 +283,7 @@ function revert(values: Record<string, any>) {
 				<template #activator="{ on }">
 					<PrivateViewHeaderBarActionButton
 						v-tooltip.bottom="deleteAllowed ? $t('delete_label') : $t('not_allowed')"
+						:aria-label="$t('delete_label')"
 						:disabled="item === null || deleteAllowed === false"
 						icon="delete"
 						kind="danger"
@@ -314,6 +315,7 @@ function revert(values: Record<string, any>) {
 				<template #activator="{ on }">
 					<PrivateViewHeaderBarActionButton
 						v-tooltip.bottom="item === null || !updateAllowed ? $t('not_allowed') : $t('move_to_folder')"
+						:aria-label="$t('move_to_folder')"
 						variant="ghost"
 						:disabled="item === null || !updateAllowed"
 						icon="folder_move"

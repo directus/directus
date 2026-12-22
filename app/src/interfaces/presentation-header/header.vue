@@ -239,7 +239,14 @@ const { runManualFlow, runningFlows } = useInjectRunManualFlow();
 			<div class="actions-wrapper">
 				<div class="actions-container">
 					<template v-if="help">
-						<VButton :secondary="!expanded" small class="help-button" icon @click="toggleHelp">
+						<VButton
+							:secondary="!expanded"
+							small
+							class="help-button"
+							icon
+							:aria-label="$t('aria.help')"
+							@click="toggleHelp"
+						>
 							<VIcon name="help_outline" />
 						</VButton>
 					</template>
@@ -326,7 +333,14 @@ const { runManualFlow, runningFlows } = useInjectRunManualFlow();
 		<!-- Help Modal -->
 		<VDialog v-model="showHelpModal" keep-behind>
 			<VCard class="help-modal">
-				<VButton icon class="close-button" secondary small @click="showHelpModal = false">
+				<VButton
+					icon
+					class="close-button"
+					secondary
+					small
+					:aria-label="$t('aria.close')"
+					@click="showHelpModal = false"
+				>
 					<VIcon name="close" />
 				</VButton>
 				<VCardText>

@@ -261,7 +261,14 @@ const menuActive = computed(() => editModalActive.value || selectModalActive.val
 						@click="editModalActive = true"
 					/>
 
-					<VIcon v-if="enableSelect" class="expand" name="expand_more" clickable @click="selectModalActive = true" />
+					<VIcon
+						v-if="enableSelect"
+						class="expand"
+						name="expand_more"
+						clickable
+						:aria-label="$t('select_item')"
+						@click="selectModalActive = true"
+					/>
 				</template>
 			</div>
 		</VListItem>

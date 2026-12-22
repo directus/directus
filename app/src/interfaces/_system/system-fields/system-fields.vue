@@ -113,7 +113,7 @@ const removeField = (field: string) => {
 					<VIcon name="drag_handle" class="drag-handle" left />
 					<div class="name">{{ field.displayName }}</div>
 					<div class="spacer" />
-					<VIcon name="close" clickable @click="removeField(field.key)" />
+					<VIcon name="close" clickable :aria-label="$t('remove')" @click="removeField(field.key)" />
 				</VListItem>
 			</template>
 		</Draggable>

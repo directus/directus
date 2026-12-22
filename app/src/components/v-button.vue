@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useGroupable, useSizeClass } from '@directus/composables';
-import { isEqual, isNil } from 'lodash-es';
-import { computed } from 'vue';
+import { isEqual, isNil, omitBy, pickBy } from 'lodash-es';
+import { computed, useAttrs } from 'vue';
 import { RouteLocationRaw, useLink, useRoute } from 'vue-router';
 import VProgressCircular from './v-progress-circular.vue';
 import VIcon from '@/components/v-icon/v-icon.vue';
@@ -84,6 +84,14 @@ const props = withDefaults(defineProps<VButtonProps>(), {
 
 const emit = defineEmits<VButtonEmits>();
 
+defineOptions({ inheritAttrs: false });
+
+const attrs = useAttrs();
+
+const isAriaAttr = (_value: unknown, key: string) => key.startsWith('aria-');
+const ariaAttrs = computed(() => pickBy(attrs, isAriaAttr));
+const rootAttrs = computed(() => omitBy(attrs, isAriaAttr));
+
 const route = useRoute();
 
 const { route: linkRoute, isActive, isExactActive } = useLink(props);
@@ -145,7 +153,7 @@ async function onClick(event: MouseEvent) {
 </script>
 
 <template>
-	<div class="v-button" :class="{ secondary, warning, danger, 'full-width': fullWidth }">
+	<div class="v-button" :class="{ secondary, warning, danger, 'full-width': fullWidth }" v-bind="rootAttrs">
 		<slot name="prepend-outer" />
 
 		<component
@@ -172,7 +180,7 @@ async function onClick(event: MouseEvent) {
 			]"
 			:type="type"
 			:disabled="disabled"
-			v-bind="additionalProps"
+			v-bind="{ ...additionalProps, ...ariaAttrs }"
 			@click="onClick"
 		>
 			<span class="content" :class="{ invisible: loading }">

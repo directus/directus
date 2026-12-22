@@ -202,7 +202,14 @@ const fieldAria = useFormFieldAria();
 				@keydown="onKeydownInput($event, activate)"
 			>
 				<template v-if="value" #prepend>
-					<VIcon class="selected-icon" clickable :disabled :name="value" @click="toggle" />
+					<VIcon
+						class="selected-icon"
+						clickable
+						:aria-label="$t('aria.select_icon')"
+						:disabled
+						:name="value"
+						@click="toggle"
+					/>
 				</template>
 
 				<template #append>
@@ -223,6 +230,7 @@ const fieldAria = useFormFieldAria();
 							v-else
 							clickable
 							name="expand_more"
+							:aria-label="$t('aria.select_icon')"
 							class="open-indicator"
 							:disabled
 							:class="{ open: active }"
@@ -263,6 +271,8 @@ const fieldAria = useFormFieldAria();
 								:name="icon"
 								:class="{ active: icon === value }"
 								clickable
+								:aria-label="formatTitle(icon)"
+								:aria-pressed="icon === value"
 								@click="setIcon(icon)"
 							/>
 						</div>

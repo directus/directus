@@ -57,7 +57,7 @@ const searchDebounced = ref('');
 				</template>
 
 				<template v-if="search" #append>
-					<VIcon name="clear" clickable @click="search = ''" />
+					<VIcon name="clear" clickable :aria-label="$t('clear_value')" @click="search = ''" />
 				</template>
 			</VInput>
 		</div>

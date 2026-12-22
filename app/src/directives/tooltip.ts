@@ -43,6 +43,7 @@ interface TooltipHandlers {
 	focusin: (event: FocusEvent) => void;
 	focusout: (event: FocusEvent) => void;
 	cleanup: () => void;
+	syncName: () => void;
 }
 
 function addDescribedBy(element: HTMLElement): void {
@@ -61,6 +62,44 @@ function removeDescribedBy(element: HTMLElement): void {
 		element.setAttribute('aria-describedby', remaining.join(' '));
 	} else {
 		element.removeAttribute('aria-describedby');
+	}
+}
+
+/** Marks an `aria-label` that is only a placeholder, so a tooltip is allowed to replace it. */
+export const FALLBACK_LABEL_ATTRIBUTE = 'data-fallback-label';
+
+const CONTROL_SELECTOR = 'button, a[href], [role="button"], [role="link"]';
+
+function hasAccessibleName(control: HTMLElement): boolean {
+	if (control.hasAttribute(FALLBACK_LABEL_ATTRIBUTE)) return false;
+
+	return (
+		control.hasAttribute('aria-label') ||
+		control.hasAttribute('aria-labelledby') ||
+		control.hasAttribute('title') ||
+		control.textContent?.trim() !== '' ||
+		control.querySelector('img[alt]:not([alt=""])') !== null
+	);
+}
+
+interface NamedControl {
+	control: HTMLElement;
+	fallback: string | null;
+}
+
+function nameControl(control: HTMLElement, content: string): NamedControl {
+	const fallback = control.hasAttribute(FALLBACK_LABEL_ATTRIBUTE) ? control.getAttribute('aria-label') : null;
+	control.removeAttribute(FALLBACK_LABEL_ATTRIBUTE);
+	control.setAttribute('aria-label', content);
+	return { control, fallback };
+}
+
+function unnameControl({ control, fallback }: NamedControl): void {
+	if (fallback === null) {
+		control.removeAttribute('aria-label');
+	} else {
+		control.setAttribute('aria-label', fallback);
+		control.setAttribute(FALLBACK_LABEL_ATTRIBUTE, '');
 	}
 }
 
@@ -162,6 +201,8 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 	const virtualRef = { getBoundingClientRect: () => element.getBoundingClientRect() };
 	const { content, kbd } = resolveTooltipValue(binding.value);
 	let described: HTMLElement | null = null;
+	// Assigned in syncName, so the type must not narrow to null here
+	let named = null as NamedControl | null;
 
 	const buildPayload = (delayDuration: number) => ({
 		content,
@@ -189,6 +230,13 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 		return true;
 	};
 
+	// A control that already has this text as its name must not also have it as its description
+	const describe = (control: HTMLElement) => {
+		if (control.getAttribute('aria-label') === content) return;
+		addDescribedBy(control);
+		described = control;
+	};
+
 	const enter = () => {
 		let delay = 500;
 		if (binding.modifiers['instant']) delay = 0;
@@ -204,8 +252,7 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 			return;
 		}
 
-		addDescribedBy(target);
-		described = target;
+		describe(target);
 
 		// Mouse clicks also move focus, but hover already handles those
 		if (!target.matches(':focus-visible')) {
@@ -228,16 +275,39 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 		closeTooltip();
 	};
 
+	const syncName = () => {
+		if (named) {
+			if (named.control.getAttribute('aria-label') !== content) named.control.setAttribute('aria-label', content);
+			return;
+		}
+
+		const controls = element.matches(CONTROL_SELECTOR)
+			? [element]
+			: [...element.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)].filter(owns);
+
+		const [control] = controls;
+
+		if (controls.length === 1 && control && !hasAccessibleName(control)) {
+			named = nameControl(control, content);
+		}
+	};
+
 	const cleanup = () => {
 		if (described) {
 			removeDescribedBy(described);
 			described = null;
 		}
+
+		if (named) {
+			unnameControl(named);
+			named = null;
+		}
 	};
 
 	const leave = closeTooltip;
 
-	handlerMap.set(element, { enter, leave, focusin, focusout, cleanup });
+	handlerMap.set(element, { enter, leave, focusin, focusout, cleanup, syncName });
+	syncName();
 	element.addEventListener('mouseenter', enter);
 	element.addEventListener('mouseleave', leave);
 	element.addEventListener('focusin', focusin);
@@ -246,12 +316,11 @@ function beforeMount(element: HTMLElement, binding: DirectiveBinding): void {
 	// A value change re-binds while the control may still be focused or hovered, and no new event will fire
 	const active = document.activeElement;
 
-	if (owns(active)) {
-		addDescribedBy(active);
-		described = active;
-	}
+	const focused = owns(active) ? active : null;
 
-	if (described?.matches(':focus-visible') || element.matches(':hover')) {
+	if (focused) describe(focused);
+
+	if (focused?.matches(':focus-visible') || element.matches(':hover')) {
 		openTooltip(buildPayload(0), true);
 	}
 }
@@ -274,7 +343,12 @@ const Tooltip: Directive = {
 	beforeMount,
 	unmounted,
 	updated(element, binding) {
-		if (isSameTooltipValue(binding.value, binding.oldValue)) return;
+		if (isSameTooltipValue(binding.value, binding.oldValue)) {
+			// A re-render can add the control or put its placeholder label back
+			handlerMap.get(element)?.syncName();
+			return;
+		}
+
 		unmounted(element);
 
 		if (binding.value) {

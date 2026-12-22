@@ -393,6 +393,8 @@ function clearFilters() {
 							<VIcon
 								v-if="notification.message"
 								clickable
+								:aria-label="openNotifications.includes(notification.id) ? $t('collapse') : $t('expand')"
+								:aria-expanded="openNotifications.includes(notification.id)"
 								:name="openNotifications.includes(notification.id) ? 'expand_less' : 'expand_more'"
 							/>
 						</div>
