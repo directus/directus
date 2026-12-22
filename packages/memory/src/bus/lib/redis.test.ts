@@ -223,3 +223,128 @@ describe('#messageBufferHandler', () => {
 		expect(deserialize).toHaveBeenCalledWith(mockDecompressedUint8Array);
 	});
 });
+
+describe('onConnectionChange', () => {
+	const getSubHandler = (event: string) =>
+		vi.mocked(mockSubRedis.on).mock.calls.find(([name]) => name === event)![1] as (...args: any[]) => Promise<void>;
+
+	test('Reports a lost connection when the subscriber closes', () => {
+		const listener = vi.fn();
+		bus.onConnectionChange(listener);
+
+		getSubHandler('close')();
+
+		expect(listener).toHaveBeenCalledWith(false);
+	});
+
+	test('Reports the connection back once the channels are subscribed again', async () => {
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+		bus.onConnectionChange(listener);
+
+		await getSubHandler('ready')();
+
+		expect(mockSubRedis.subscribe).toHaveBeenCalledWith(mockNamespacedChannel);
+		expect(listener).toHaveBeenCalledWith(true);
+	});
+
+	test('Stays disconnected when the connection drops while confirming', async () => {
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+
+		vi.mocked(mockSubRedis.subscribe).mockImplementationOnce((async () => {
+			getSubHandler('close')();
+		}) as any);
+
+		bus.onConnectionChange(listener);
+		await getSubHandler('ready')();
+
+		expect(listener).toHaveBeenCalledWith(false);
+		expect(listener).not.toHaveBeenCalledWith(true);
+	});
+
+	test('Confirms one channel per command', async () => {
+		const listener = vi.fn();
+
+		bus['handlers'] = {
+			[mockNamespacedChannel]: new Set([mockHandler]),
+			'test-namespace:other-channel': new Set([mockHandler]),
+		};
+
+		bus.onConnectionChange(listener);
+		await getSubHandler('ready')();
+
+		expect(mockSubRedis.subscribe).toHaveBeenCalledWith(mockNamespacedChannel);
+		expect(mockSubRedis.subscribe).toHaveBeenCalledWith('test-namespace:other-channel');
+		expect(vi.mocked(mockSubRedis.subscribe).mock.calls.every((args) => args.length === 1)).toBe(true);
+		expect(listener).toHaveBeenCalledWith(true);
+	});
+
+	test('Confirms again when a channel is added while confirming', async () => {
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+
+		vi.mocked(mockSubRedis.subscribe).mockImplementationOnce((async () => {
+			bus['handlers']['test-namespace:added-channel'] = new Set([mockHandler]);
+		}) as any);
+
+		bus.onConnectionChange(listener);
+		await getSubHandler('ready')();
+
+		expect(mockSubRedis.subscribe).toHaveBeenLastCalledWith('test-namespace:added-channel');
+		expect(listener).toHaveBeenCalledOnce();
+		expect(listener).toHaveBeenCalledWith(true);
+	});
+
+	test('Does not rejoin a channel removed while confirming', async () => {
+		const listener = vi.fn();
+
+		bus['handlers'] = {
+			[mockNamespacedChannel]: new Set([mockHandler]),
+			'test-namespace:removed-channel': new Set([mockHandler]),
+		};
+
+		vi.mocked(mockSubRedis.subscribe).mockImplementationOnce((async () => {
+			delete bus['handlers']['test-namespace:removed-channel'];
+		}) as any);
+
+		bus.onConnectionChange(listener);
+		await getSubHandler('ready')();
+
+		expect(mockSubRedis.subscribe).not.toHaveBeenCalledWith('test-namespace:removed-channel');
+		expect(listener).toHaveBeenCalledWith(true);
+	});
+
+	test('Retries confirming while the connection stays up', async () => {
+		vi.useFakeTimers();
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+		vi.mocked(mockSubRedis.subscribe).mockRejectedValueOnce(new Error('Command timed out'));
+		bus.onConnectionChange(listener);
+
+		const confirming = getSubHandler('ready')();
+		await vi.advanceTimersByTimeAsync(100);
+		await confirming;
+
+		expect(mockSubRedis.subscribe).toHaveBeenCalledTimes(2);
+		expect(listener).toHaveBeenCalledWith(true);
+		vi.useRealTimers();
+	});
+
+	test('Stops retrying once the connection drops', async () => {
+		vi.useFakeTimers();
+		const listener = vi.fn();
+		bus['handlers'] = { [mockNamespacedChannel]: new Set([mockHandler]) };
+		vi.mocked(mockSubRedis.subscribe).mockRejectedValue(new Error('Connection is closed'));
+		bus.onConnectionChange(listener);
+
+		const confirming = getSubHandler('ready')();
+		getSubHandler('close')();
+		await vi.advanceTimersByTimeAsync(100);
+		await confirming;
+
+		expect(mockSubRedis.subscribe).toHaveBeenCalledOnce();
+		expect(listener).not.toHaveBeenCalledWith(true);
+		vi.useRealTimers();
+	});
+});

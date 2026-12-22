@@ -76,6 +76,54 @@ export class BusRedis implements Bus {
 	}
 
 	/**
+	 * Calls `listener` with `false` when the subscriber connection drops, and with `true` once it is
+	 * subscribed to every channel again. Messages published while it is down are lost for good.
+	 */
+	onConnectionChange(listener: (connected: boolean) => void): void {
+		let drops = 0;
+
+		this.sub.on('close', () => {
+			drops++;
+			listener(false);
+		});
+
+		this.sub.on('ready', async () => {
+			const dropsAtStart = drops;
+			let delay = 100;
+
+			// Keep trying while this connection stays up, e.g. when a confirmation times out
+			while (drops === dropsAtStart) {
+				const channels = Object.keys(this.handlers);
+
+				try {
+					// Subscribing again is a no-op on the Redis side, but the reply confirms the channel is live.
+					// One channel per command, as ioredis miscounts replies when a multi-channel command is
+					// replayed after a partial acknowledgement.
+					for (const channel of channels) {
+						// Skip channels whose last handler was removed while confirming, so they aren't rejoined
+						if (channel in this.handlers === false) continue;
+
+						await this.sub.subscribe(channel);
+					}
+				} catch {
+					await new Promise((resolve) => setTimeout(resolve, delay).unref());
+					delay = Math.min(delay * 2, 5000);
+					continue;
+				}
+
+				// A drop while confirming means this reply came from a connection that is gone
+				if (drops !== dropsAtStart) return;
+
+				// A channel added while confirming may not have been subscribed, so confirm again
+				if (Object.keys(this.handlers).some((channel) => !channels.includes(channel))) continue;
+
+				listener(true);
+				return;
+			}
+		});
+	}
+
+	/**
 	 * To avoid adding unnecessary active handles in node, we have 1 listener for all messages from
 	 * Redis, and call the individual registered callbacks from the handlers object
 	 *
