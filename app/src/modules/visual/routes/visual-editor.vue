@@ -19,7 +19,6 @@ import VList from '@/components/v-list.vue';
 import VMenu from '@/components/v-menu.vue';
 import { useCollectionPermissions } from '@/composables/use-permissions';
 import { BREAKPOINTS } from '@/constants';
-import VersionChip from '@/modules/content/components/version-chip.vue';
 import EditingLayer from '@/modules/visual/components/editing-layer.vue';
 import { useVisualEditorUrls } from '@/modules/visual/composables/use-visual-editor-urls';
 import type { NavigationData } from '@/modules/visual/types';
@@ -33,6 +32,8 @@ import LivePreview from '@/views/private/components/live-preview.vue';
 import ModuleBar from '@/views/private/components/module-bar.vue';
 import NotificationDialogs from '@/views/private/components/notification-dialogs.vue';
 import NotificationsGroup from '@/views/private/components/notifications-group.vue';
+import { getVersionChipProps } from '@/views/private/components/versioning/get-version-chip-props';
+import VersionChip from '@/views/private/components/versioning/version-chip.vue';
 import PrivateViewDrawer from '@/views/private/private-view/components/private-view-drawer.vue';
 import { SIDEBAR_DEFAULT_SIZE, SIDEBAR_MIN_SIZE } from '@/views/private/private-view/stores/sidebar';
 
@@ -252,7 +253,7 @@ function useVersionSelection() {
 			<template #append-url>
 				<VMenu v-if="isVersionSelectable" show-arrow :placement="'bottom'">
 					<template #activator="{ toggle }">
-						<VersionChip :version="selectedVersion" @click="toggle()" />
+						<VersionChip v-bind="getVersionChipProps(selectedVersion)" clickable @click="toggle()" />
 					</template>
 
 					<VList>

@@ -4,7 +4,6 @@ import type { ContentVersion, PrimaryKey } from '@directus/types';
 import slugify from '@sindresorhus/slugify';
 import { computed, ref, toRefs, unref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import VersionChip from './version-chip.vue';
 import api from '@/api';
 import VButton from '@/components/v-button.vue';
 import VCardActions from '@/components/v-card-actions.vue';
@@ -25,6 +24,8 @@ import { useCollectionPermissions } from '@/composables/use-permissions';
 import type { ContentVersionMaybeNew } from '@/types/versions';
 import { getVersionDisplayName } from '@/utils/get-version-display-name';
 import { unexpectedError } from '@/utils/unexpected-error';
+import { getVersionChipProps } from '@/views/private/components/versioning/get-version-chip-props';
+import VersionChip from '@/views/private/components/versioning/version-chip.vue';
 
 interface Props {
 	collection: string;
@@ -284,7 +285,7 @@ function hasVersionEdits(version: ContentVersionMaybeNew | null) {
 <template>
 	<VMenu class="version-menu" placement="bottom" show-arrow :disabled="!readVersionsAllowed">
 		<template #activator="{ toggle }">
-			<VersionChip :version="currentVersion" :clickable="readVersionsAllowed" @click="toggle()" />
+			<VersionChip v-bind="getVersionChipProps(currentVersion)" :clickable="readVersionsAllowed" @click="toggle()" />
 		</template>
 
 		<VList class="version-list">
