@@ -11,7 +11,6 @@ import { onBeforeRouteUpdate, useRouter } from 'vue-router';
 import BookmarkAdd from '../components/bookmark-add.vue';
 import BookmarkDelete from '../components/bookmark-delete.vue';
 import ContentNavigation from '../components/navigation.vue';
-import VersionChip from '../components/version-chip.vue';
 import { useDeleteBookmark } from '../composables/use-delete-bookmark';
 import { stripVersionWithoutReadAccess } from '../index';
 import { getBookmarkScope } from '../utils/get-bookmark-scope';
@@ -51,6 +50,8 @@ import FlowSidebarDetail from '@/views/private/components/flow-sidebar-detail.vu
 import LayoutSidebarDetail from '@/views/private/components/layout-sidebar-detail.vue';
 import RefreshSidebarDetail from '@/views/private/components/refresh-sidebar-detail.vue';
 import SearchInput from '@/views/private/components/search-input.vue';
+import { getVersionChipProps } from '@/views/private/components/versioning/get-version-chip-props';
+import VersionChip from '@/views/private/components/versioning/version-chip.vue';
 
 type Item = {
 	[field: string]: any;
@@ -436,7 +437,7 @@ function getInactiveCollection(error: any): string | null {
 				<VMenu v-if="isVersioned" show-arrow placement="bottom" :disabled="!readVersionsAllowed">
 					<template #activator="{ toggle }">
 						<VersionChip
-							:version="version ? { key: version, name: null } : null"
+							v-bind="getVersionChipProps(version ? { key: version, name: null } : null)"
 							:clickable="readVersionsAllowed"
 							@click="toggle()"
 						/>

@@ -78,8 +78,14 @@ application: Application
 default_provider: Default
 method: Method
 published: Published
+unpublished: Unpublished
 draft: Draft
+new_draft: New Draft
 archived: Archived
+live: Live
+versioned: Versioned
+editing: Editing
+all_versions: All Versions
 not_archived: Not Archived
 marketplace: Marketplace
 extensions: Extensions
