@@ -97,8 +97,8 @@ const showArrow = computed(() => clickable || variant === 'pinned' || variant ==
 		--version-chip--padding-end: 0.125rem;
 	}
 
-	&.versioned {
-		--v-chip-color: var(--theme--primary);
+	&:not(.clickable) {
+		--v-chip-border-color-hover: var(--v-chip-border-color);
 	}
 
 	&.new-draft {

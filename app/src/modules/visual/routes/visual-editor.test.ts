@@ -136,6 +136,7 @@ describe('Version selector', () => {
 		});
 
 		expect(wrapper.find('.version-chip').exists()).toBe(true);
+		expect(wrapper.find('.version-chip').attributes('clickable')).toBe('true');
 	});
 
 	it('adds a new version to the list when the URL contains a custom version key', async () => {

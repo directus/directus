@@ -63,6 +63,11 @@ describe('VersionChip', () => {
 		expect(onClick).toHaveBeenCalledOnce();
 	});
 
+	it.each<VersionChipVariant>(['pinned', 'any-version'])('always shows the arrow for %s', (variant) => {
+		const wrapper = mount(VersionChip, { global, props: { variant } });
+		expect(wrapper.find(ARROW).exists()).toBe(true);
+	});
+
 	it('has no arrow when not clickable', () => {
 		const wrapper = mount(VersionChip, { global, props: { variant: 'published' } });
 
