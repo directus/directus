@@ -785,8 +785,10 @@ function useResolvePrimaryKey() {
 			if (!newItem) return;
 			// Note: After fetching a singleton item, `newItem` will be `{ id: null }` if it hasn’t been created yet.
 
+			// An item-less draft can carry a manually entered primary key without the item existing yet.
+			const isItemless = newItem.$meta?.itemless === true || isItemlessVersion.value;
 			const pkField = primaryKeyField.value?.field;
-			resolvedPrimaryKey.value = (pkField ? (newItem[pkField] ?? '+') : '+') as PrimaryKey;
+			resolvedPrimaryKey.value = (pkField && !isItemless ? (newItem[pkField] ?? '+') : '+') as PrimaryKey;
 			return;
 		}
 

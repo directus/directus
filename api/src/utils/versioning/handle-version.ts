@@ -3,7 +3,7 @@ import { ForbiddenError } from '@directus/errors';
 import type { Filter, Item, PrimaryKey, Query, QueryOptions } from '@directus/types';
 import { deepMapWithSchema, getRelationInfo } from '@directus/utils';
 import { getNodeEnv } from '@directus/utils/node';
-import { cloneDeep, intersection, pick, uniq } from 'lodash-es';
+import { cloneDeep, intersection, isNil, pick, uniq } from 'lodash-es';
 import type { ItemsService as ItemsServiceType } from '../../services/index.js';
 import { transaction } from '../transaction.js';
 import { removeCircular } from './remove-circular.js';
@@ -11,6 +11,7 @@ import { splitRecursive } from './split-recursive.js';
 
 export type VersionMeta = {
 	version_id: string;
+	itemless?: true;
 	delta?: Item;
 	error?: { message: string; extensions: { code: string; [key: string]: any } };
 };
@@ -60,6 +61,8 @@ export async function handleVersion(self: ItemsServiceType, key: PrimaryKey | nu
 	let results: Item[] = [];
 	const createdIDs: Record<string, PrimaryKey[]> = {};
 	const itemlessErrors: VersionMeta[] = [];
+	// Primary keys an item-less version set itself, as opposed to ones generated while simulating its creation
+	const suppliedIDs = new Set<string>();
 	const itemMeta: Record<string, VersionMeta> = {};
 	const primaryKeyField = self.schema.collections[self.collection]!.primary;
 
@@ -108,7 +111,10 @@ export async function handleVersion(self: ItemsServiceType, key: PrimaryKey | nu
 
 							itemMeta[item] = {
 								version_id: id,
+								itemless: true,
 							};
+
+							if (!isNil(rawDelta[primaryKeyField])) suppliedIDs.add(String(item));
 						} else {
 							await sudoItemsService.updateOne(item, rawDelta, {
 								emitEvents: false,
@@ -141,6 +147,7 @@ export async function handleVersion(self: ItemsServiceType, key: PrimaryKey | nu
 					itemlessErrors.push({
 						error,
 						version_id: id,
+						itemless: true,
 						delta,
 					});
 				} else {
@@ -235,8 +242,9 @@ export async function handleVersion(self: ItemsServiceType, key: PrimaryKey | nu
 				if (context.field.field === context.collection.primary) {
 					const ids = createdIDs[context.collection.collection];
 					const match = ids?.find((id) => String(id) === String(value));
+					const isSupplied = context.collection.collection === self.collection && suppliedIDs.has(String(value));
 
-					if (match) {
+					if (match && !isSupplied) {
 						return [key, null];
 					}
 				}

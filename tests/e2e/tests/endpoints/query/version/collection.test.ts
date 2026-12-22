@@ -7,6 +7,7 @@ import {
 	deleteContentVersion,
 	deleteItem,
 	promoteContentVersion,
+	readContentVersion,
 	readItems,
 	rest,
 	saveToContentVersion,
@@ -19,6 +20,11 @@ import { expect, test } from 'vitest';
 
 export type Schema = {
 	articles: Articles[];
+	products: Products[];
+};
+export type Products = {
+	sku: string;
+	name: string;
 };
 export type Articles = {
 	id: string | number;
@@ -31,6 +37,11 @@ const schema = new SchemaBuilder()
 		c.field('id').id();
 		c.field('title').string().options({ nullable: false });
 		c.field('author').string();
+	})
+	.options({ versioning: true })
+	.collection('products', (c) => {
+		c.field('sku').string().primary();
+		c.field('name').string();
 	})
 	.options({ versioning: true });
 
@@ -201,6 +212,40 @@ if (database !== 'mssql') {
 				author: null,
 				id: null,
 				title: 'title',
+			},
+		]);
+
+		await api.request(deleteContentVersion(version.id));
+	});
+
+	test(`request version on collection a draft itemless with a manual primary key`, async () => {
+		const versionKey = 'draft';
+
+		const version = await api.request(
+			createContentVersion({
+				collection: collections.products,
+				item: null,
+				key: versionKey,
+				name: versionKey,
+			}),
+		);
+
+		await api.request(saveToContentVersion(version.id, { sku: 'sku-1', name: 'name' }));
+
+		const readVersion = await api.request(readContentVersion(version.id));
+
+		expect(readVersion.delta).toMatchObject({ sku: 'sku-1', name: 'name' });
+
+		const response = (await api.request(readItems(collections.products, { version: versionKey }))) as any[];
+
+		expect(response).toMatchObject([
+			{
+				$meta: {
+					version_id: version.id,
+					itemless: true,
+				},
+				sku: 'sku-1',
+				name: 'name',
 			},
 		]);
 
