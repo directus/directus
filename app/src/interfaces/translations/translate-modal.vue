@@ -775,6 +775,7 @@ function useTargetPermissions() {
 									<VCheckbox
 										:model-value="selectedFields.includes(field.field)"
 										:disabled="emptySourceFields.has(field.field)"
+										:aria-label="getFieldLabel(field)"
 										@update:model-value="toggleFieldSelection(field.field, $event)"
 										@click.stop
 									/>
@@ -823,6 +824,7 @@ function useTargetPermissions() {
 										:disabled="
 											targetPermissions[lang.value]?.loading || targetPermissions[lang.value]?.allowed === false
 										"
+										:aria-label="lang.text"
 										@update:model-value="toggleTargetSelection(lang.value, $event)"
 										@click.stop
 									/>

@@ -259,6 +259,24 @@ describe('translate-modal', () => {
 		expect(wrapper.text()).toContain('Model');
 	});
 
+	test('names the field and language checkboxes', async () => {
+		const wrapper = mountModal({
+			permissions: {
+				article_translations: {
+					create: { access: 'full' },
+					update: { access: 'full' },
+				},
+			},
+			displayItems: [{ title: 'Hello', slug: 'hello', body: '# Hello', languages_code: { code: 'en' } }],
+		});
+
+		await wrapper.setProps({ modelValue: true });
+		await flushPromises();
+
+		expect(wrapper.find('.field-row label').attributes('aria-label')).toBe('Title');
+		expect(wrapper.find('.language-row label').attributes('aria-label')).toBe('French');
+	});
+
 	test('disables unauthorized targets before translation', async () => {
 		const wrapper = mountModal({
 			permissions: {

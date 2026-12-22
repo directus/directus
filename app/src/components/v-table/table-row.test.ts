@@ -4,6 +4,7 @@ import { h } from 'vue';
 import TableRow from './table-row.vue';
 import type { Header } from './types';
 import type { GlobalMountOptions } from '@/__utils__/types';
+import { i18n } from '@/lang';
 
 const headers = [
 	{
@@ -18,6 +19,7 @@ const headers = [
 
 const global: GlobalMountOptions = {
 	stubs: ['v-icon', 'v-checkbox', 'v-text-overflow', 'value-null'],
+	plugins: [i18n],
 };
 
 function mountTableRow(attachTo: Element = document.body) {
@@ -86,6 +88,12 @@ describe('TableRow', () => {
 		} finally {
 			document.documentElement.removeEventListener('click', onDocumentClick);
 		}
+	});
+
+	test('names the row selector', () => {
+		const wrapper = mountTableRow();
+
+		expect(wrapper.get('td.select v-checkbox-stub').attributes('aria-label')).toBe('Select Item');
 	});
 
 	test('renders 0 and false, and a placeholder for missing and empty values', () => {

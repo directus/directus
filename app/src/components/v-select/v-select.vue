@@ -435,6 +435,7 @@ function useDisplayValue() {
 							:model-value="modelValue || []"
 							:value="otherVal.value"
 							custom-value
+							:label="$t('other')"
 							:autofocus-custom-input="otherVal.focus"
 							:disabled="disabled"
 							:non-editable="nonEditable"

@@ -63,12 +63,32 @@ const isChecked = computed<boolean>(() => {
 	return props.modelValue === true;
 });
 
+const isIndeterminate = computed<boolean>(
+	() => props.indeterminate === true || (props.checked === null && props.modelValue === null),
+);
+
 const icon = computed<string>(() => {
-	if (props.indeterminate === true) return props.iconIndeterminate;
-	if (props.checked === null && props.modelValue === null) return props.iconIndeterminate;
+	if (isIndeterminate.value) return props.iconIndeterminate;
 
 	return isChecked.value ? props.iconOn : props.iconOff;
 });
+
+const ariaChecked = computed<'true' | 'false' | 'mixed'>(() => {
+	if (isIndeterminate.value) return 'mixed';
+
+	return isChecked.value ? 'true' : 'false';
+});
+
+const checkboxAttrs = computed(() => ({ role: 'checkbox', 'aria-checked': ariaChecked.value }));
+
+// with a custom value the root holds a text input, so the icon button is the checkbox
+const rootAttrs = computed(() => (props.customValue ? {} : { type: 'button', ...checkboxAttrs.value }));
+
+const iconAttrs = computed(() =>
+	props.customValue
+		? { ...checkboxAttrs.value, 'aria-label': internalValue.value || props.label || undefined }
+		: { 'aria-hidden': 'true' },
+);
 
 const customInput = useTemplateRef<HTMLInputElement>('custom-input');
 
@@ -113,15 +133,13 @@ function onClickIcon(e: MouseEvent): void {
 	<component
 		:is="customValue ? 'div' : 'button'"
 		class="v-checkbox"
-		type="button"
-		role="checkbox"
-		:aria-pressed="isChecked ? 'true' : 'false'"
+		v-bind="rootAttrs"
 		:disabled="disabled && !customValue"
 		:class="{ checked: isChecked, indeterminate, block, disabled, 'non-editable': nonEditable }"
 		@click.stop="toggleInput"
 	>
 		<div v-if="$slots.prepend" class="prepend"><slot name="prepend" /></div>
-		<VIcon class="checkbox" :name="icon" :disabled :clickable="customValue" @click="onClickIcon" />
+		<VIcon class="checkbox" :name="icon" :disabled :clickable="customValue" v-bind="iconAttrs" @click="onClickIcon" />
 		<span class="label type-text">
 			<slot v-if="!customValue">{{ label }}</slot>
 			<input

@@ -371,6 +371,7 @@ function clearFilters() {
 						<div class="header" @click="toggleNotification(notification.id)">
 							<VCheckbox
 								:model-value="selection.includes(notification.id)"
+								:aria-label="notification.subject"
 								@update:model-value="toggleSelected(notification.id)"
 							/>
 							<VTextOverflow class="title" :highlight="search" :text="notification.subject" />
