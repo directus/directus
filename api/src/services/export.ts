@@ -15,10 +15,11 @@ import { dump as toYAML } from 'js-yaml';
 import { parse as toXML } from 'js2xmlparser';
 import { Parser as CSVParser, transforms as CSVTransforms } from 'json2csv';
 import type { Knex } from 'knex';
-import { parseFields } from '../database/get-ast-from-query/lib/parse-fields.js';
+import { buildAst } from '../database/build-ast/build-ast.js';
+import type { ASTNode } from '../database/build-ast/lib/build-node.js';
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
-import type { FieldNode, FunctionFieldNode, NestedCollectionNode } from '../types/index.js';
+import { fetchRules } from '../permissions/modules/fetch-rules/fetch-rules.js';
 import { getService } from '../utils/get-service.js';
 import { transaction } from '../utils/transaction.js';
 import { Url } from '../utils/url.js';
@@ -100,6 +101,7 @@ export class ExportService {
 				const batchesRequired = Math.ceil(count / env.EXPORT_BATCH_SIZE);
 
 				let readCount = 0;
+				let csvHeadings: string[] | null = null;
 
 				for (let batch = 0; batch < batchesRequired; batch++) {
 					let limit = env.EXPORT_BATCH_SIZE;
@@ -118,27 +120,14 @@ export class ExportService {
 					readCount += result.length;
 
 					if (result.length) {
-						let csvHeadings = null;
-
-						if (format.startsWith('csv')) {
-							if (!query.fields) query.fields = ['*'];
-
-							// to ensure the all headings are included in the CSV file, all possible fields need to be determined.
-
-							const parsedFields = await parseFields(
-								{
-									parentCollection: collection,
-									fields: query.fields,
-									query: query,
-									accountability: this.accountability,
-								},
-								{
-									schema: this.schema,
-									knex: database,
-								},
+						// Headings come from the query, not the rows, so every batch has the same columns
+						if (format.startsWith('csv') && !csvHeadings) {
+							const rules = await fetchRules(
+								{ accountability: this.accountability, action: 'read' },
+								{ knex: database, schema: this.schema },
 							);
 
-							csvHeadings = getHeadingsForCsvExport(parsedFields);
+							csvHeadings = getHeadingsForCsvExport(buildAst({ collection, query }, { schema: this.schema, rules }));
 						}
 
 						await appendFile(
@@ -298,35 +287,18 @@ Your export of ${collection} is ready. <a href="${href}">Click here to view.</a>
 		throw new ServiceUnavailableError({ service: 'export', reason: `Illegal export type used: "${format}"` });
 	}
 }
-/*
- * Recursive function to traverse the field nodes, to determine the headings for the CSV export file.
- *
- * Relational nodes which target a single item get expanded, which means that their nested fields get their own column in the csv file.
- * For relational nodes which target a multiple items, the nested field names are not going to be expanded.
- * Instead they will be stored as a single value/cell of the CSV file.
+/**
+ * The CSV headings of a read, in output order. An m2o expands into a heading per nested field, while an o2m or a2o
+ * value stays whole in one cell.
  */
-export function getHeadingsForCsvExport(
-	nodes: (NestedCollectionNode | FieldNode | FunctionFieldNode)[] | undefined,
-	prefix: string = '',
-) {
-	let fieldNames: string[] = [];
+export function getHeadingsForCsvExport(node: ASTNode, prefix = ''): string[] {
+	return node.outputPaths.flatMap((path) => {
+		const key = path[0]!;
+		const heading = prefix ? `${prefix}.${key}` : key;
+		const relation = node.relations.find((relation) => relation.fieldKey === key);
 
-	if (!nodes) return fieldNames;
+		if (relation?.type !== 'm2o') return [heading];
 
-	nodes.forEach((node) => {
-		switch (node.type) {
-			case 'field':
-			case 'functionField':
-			case 'o2m':
-			case 'a2o':
-				fieldNames.push(prefix ? `${prefix}.${node.fieldKey}` : node.fieldKey);
-				break;
-			case 'm2o':
-				fieldNames = fieldNames.concat(
-					getHeadingsForCsvExport(node.children, prefix ? `${prefix}.${node.fieldKey}` : node.fieldKey),
-				);
-		}
+		return getHeadingsForCsvExport(Object.values(relation.nodes)[0]!, heading);
 	});
-
-	return fieldNames;
 }

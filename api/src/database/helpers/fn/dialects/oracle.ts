@@ -46,26 +46,16 @@ export class FnHelperOracle extends FnHelper {
 	}
 
 	count(table: string, column: string, options?: FnHelperOptions): Knex.Raw<any> {
-		const collectionName = options?.originalCollectionName || table;
-		const type = this.schema.collections?.[collectionName]?.fields?.[column]?.type ?? 'unknown';
-
-		if (type === 'json') {
+		if (options?.type === 'json') {
 			return this.knex.raw("json_value(??.??, '$.size()')", [table, column]);
-		}
-
-		if (type === 'alias') {
-			return this._relationalCount(table, column, options);
 		}
 
 		throw new Error(`Couldn't extract type from ${table}.${column}`);
 	}
 
 	json(table: string, column: string, options?: FnHelperOptions): Knex.Raw {
-		const collectionName = options?.originalCollectionName || table;
-		const fieldSchema = this.schema.collections?.[collectionName]?.fields?.[column];
-
-		if (!fieldSchema || fieldSchema.type !== 'json' || !options?.jsonPath) {
-			throw new InvalidQueryError({ reason: `${collectionName}.${column} is not a JSON field` });
+		if (options?.type !== 'json' || !options.jsonPath) {
+			throw new InvalidQueryError({ reason: `${table}.${column} is not a JSON field` });
 		}
 
 		// ".items[0].name" → "$.items[0].name"

@@ -7,8 +7,8 @@ import { parseJsonFunction } from '../database/helpers/fn/json/parse-function.js
 import getDatabase from '../database/index.js';
 import { useLogger } from '../logger/index.js';
 import { fetchPolicies } from '../permissions/lib/fetch-policies.js';
-import { contextHasDynamicVariables } from '../permissions/modules/process-ast/utils/context-has-dynamic-variables.js';
 import type { Context } from '../permissions/types.js';
+import { contextHasDynamicVariables } from '../permissions/utils/context-has-dynamic-variables.js';
 import {
 	collectDynamicVariableContext,
 	createDynamicVariableContext,
@@ -52,7 +52,8 @@ export async function sanitizeQuery(
 	}
 
 	if (rawQuery['groupBy']) {
-		query.group = sanitizeFields(rawQuery['groupBy']);
+		const group = sanitizeFields(rawQuery['groupBy']);
+		if (group?.length) query.group = group;
 	}
 
 	if (rawQuery['aggregate']) {

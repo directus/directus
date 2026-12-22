@@ -2,7 +2,7 @@ import { ImportCyclicalRelationError, InvalidPayloadError, UnprocessableContentE
 import type { ImportCollectionData, SchemaOverview } from '@directus/types';
 import { getRelationType } from '@directus/utils';
 import { useLogger } from '../logger/index.js';
-import { createCollectionForbiddenError } from '../permissions/modules/process-ast/utils/validate-path/create-error.js';
+import { createCollectionForbiddenError } from '../permissions/utils/create-error.js';
 
 export interface FkFieldInfo {
 	field: string;

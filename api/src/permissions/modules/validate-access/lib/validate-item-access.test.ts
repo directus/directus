@@ -1,796 +1,217 @@
-import { SchemaBuilder } from '@directus/schema-builder';
-import type { Accountability } from '@directus/types';
-import type { Permission } from '@directus/types';
-import { beforeEach, expect, test, vi } from 'vitest';
-import { fetchPermittedAstRootFields } from '../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js';
-import { fetchPermissions } from '../../../lib/fetch-permissions.js';
-import { fetchPolicies } from '../../../lib/fetch-policies.js';
-import type { Context } from '../../../types.js';
-import { injectCases } from '../../process-ast/lib/inject-cases.js';
-import { validateAst } from '../../process-ast/validate-ast.js';
-import { validateItemAccess } from './validate-item-access.js';
+import { CollectionInactiveError } from '@directus/errors';
+import type { Accountability, Permission, PermissionsAction, SchemaOverview } from '@directus/types';
+import type { Knex } from 'knex';
+import { cloneDeep } from 'lodash-es';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { rulesFrom, schema } from '../../../../test-utils/build-ast.js';
+import { createReadDatabase } from '../../../../test-utils/read-database.js';
+import { createCollectionForbiddenError, createFieldsForbiddenError } from '../../../utils/create-error.js';
+import type { Rules } from '../../fetch-rules/fetch-rules.js';
+import { validateItemAccess, type ValidateItemAccessOptions } from './validate-item-access.js';
 
-vi.mock('../../../../database/run-ast/modules/fetch-permitted-ast-root-fields.js');
-vi.mock('../../../../database/run-ast/run-ast.js');
-vi.mock('../../process-ast/validate-ast.js');
-vi.mock('../../../lib/fetch-policies.js');
-vi.mock('../../../lib/fetch-permissions.js');
-vi.mock('../../process-ast/lib/inject-cases.js');
+const current = vi.hoisted(() => ({ rules: null as Rules | null }));
 
-beforeEach(() => {
-	vi.clearAllMocks();
-});
+vi.mock('../../fetch-rules/fetch-rules.js', () => ({ fetchRules: async () => current.rules }));
 
-test('Throws error when primary key does not exist in given collection', async () => {
-	const schema = new SchemaBuilder().build();
-	const acc = {} as unknown as Accountability;
+const accountability = { user: 'u1', role: 'r1', roles: ['r1'], admin: false, app: false, ip: null } as Accountability;
 
-	await expect(
-		validateItemAccess({ accountability: acc, action: 'read', collection: 'collection-a', primaryKeys: [1] }, {
-			schema,
-		} as Context),
-	).rejects.toThrowError('Cannot find primary key');
-});
+const published = { status: { _eq: 'published' } };
 
-test('Returns no access allowed when primary keys are missing for non-singleton collection', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
+let db: Knex;
 
-	const acc = {} as unknown as Accountability;
-
-	await expect(
-		validateItemAccess({ accountability: acc, action: 'read', collection: 'collection-a' }, {
-			schema,
-		} as Context),
-	).resolves.toEqual({ accessAllowed: false });
-});
-
-test('Does not throw error when primary keys are missing for singleton collection', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-singleton', (c) => {
-			c.field('id').id();
-		})
-		.options({ singleton: true })
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ id: 1 }]);
-
-	await expect(
-		validateItemAccess({ accountability: acc, action: 'read', collection: 'collection-singleton' }, {
-			schema,
-		} as Context),
-	).resolves.toEqual({ accessAllowed: true });
-});
-
-test('Queries singleton with limit 1 and no PK filter when primary keys are missing', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-singleton', (c) => {
-			c.field('id').id();
-		})
-		.options({ singleton: true })
-		.build();
-
-	schema.collections['collection-singleton']!.singleton = true;
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ id: 1 }]);
-
-	await validateItemAccess({ accountability: acc, action: 'read', collection: 'collection-singleton' }, {
-		schema,
-	} as Context);
-
-	expect(validateAst).toHaveBeenCalledWith(
-		expect.objectContaining({
-			ast: expect.objectContaining({
-				query: expect.objectContaining({ limit: 1 }),
-			}),
-		}),
-		expect.anything(),
-	);
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			query: expect.not.objectContaining({
-				filter: expect.anything(),
-			}),
-		}),
-		expect.anything(),
-	);
-});
-
-test('Queries the database', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([]);
-
-	await expect(
-		validateItemAccess({ accountability: acc, action: 'read', collection: 'collection-a', primaryKeys: [1] }, {
-			schema,
-		} as Context),
-	).resolves.toEqual({ accessAllowed: false });
-
-	expect(validateAst).toHaveBeenCalledWith(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			ast: {
-				type: 'root',
-				name: 'collection-a',
-				query: expect.objectContaining({ limit: 1 }),
-				children: [],
-				cases: [],
-			},
-		},
-		{ schema },
-	);
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		{
-			type: 'root',
-			name: 'collection-a',
-			children: [],
-			cases: [],
-			query: {
-				filter: {
-					'field-a': {
-						_in: [1],
-					},
-				},
-				limit: 1,
-			},
-		},
-		{
-			schema,
-			accountability: acc,
-			knex: undefined,
-			action: 'read',
-		},
-	);
-});
-
-test('Returns false if no items are returned', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([]);
-
-	await expect(
-		validateItemAccess({ accountability: acc, action: 'read', collection: 'collection-a', primaryKeys: [1] }, {
-			schema,
-		} as Context),
-	).resolves.toEqual({ accessAllowed: false });
-});
-
-test('Returns false with empty allowedRootFields if no items are returned and returnAllowedRootFields is true', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([{ fields: ['field-a'], permissions: null } as unknown as Permission]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([]);
-
-	const result = await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{ schema } as Context,
-	);
-
-	expect(result).toEqual({ accessAllowed: false, allowedRootFields: [] });
-});
-
-test('Returns true if the number of returned items matches the number of requested primary keys', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}, {}]);
-
-	await expect(
-		validateItemAccess({ accountability: acc, action: 'read', collection: 'collection-a', primaryKeys: [1, 2] }, {
-			schema,
-		} as Context),
-	).resolves.toEqual({ accessAllowed: true });
-});
-
-test('Returns true if the number of returned items matches the number of requested primary keys and the user has access to the fields', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ field_a: 1 }, { field_a: 1 }]);
-
-	await expect(
-		validateItemAccess(
-			{ accountability: acc, action: 'read', collection: 'collection-a', primaryKeys: [1, 2], fields: ['field_a'] },
-			{
-				schema,
-			} as Context,
-		),
-	).resolves.toEqual({ accessAllowed: true });
-});
-
-test('Returns false if the number of returned items matches the number of requested primary keys and the user does not have access to the fields', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ field_a: null }, { field_a: 1 }]);
-
-	await expect(
-		validateItemAccess(
-			{ accountability: acc, action: 'read', collection: 'collection-a', primaryKeys: [1, 2], fields: ['field_a'] },
-			{
-				schema,
-			} as Context,
-		),
-	).resolves.toEqual({ accessAllowed: false });
-});
-
-test('Deduplicates primary keys before comparing against the returned item count', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
-
-	await expect(
-		validateItemAccess({ accountability: acc, action: 'update', collection: 'collection-a', primaryKeys: [1, 1] }, {
-			schema,
-		} as Context),
-	).resolves.toEqual({ accessAllowed: true });
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			query: expect.objectContaining({
-				filter: {
-					'field-a': {
-						_in: [1],
-					},
-				},
-				limit: 1,
-			}),
-		}),
-		expect.anything(),
-	);
-});
-
-test('Returns allowed root fields when returnAllowedRootFields is true', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-			c.field('field-d').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b', 'field-d'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-c'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([
-		{ 'field-a': 1, 'field-b': 1, 'field-c': null, 'field-d': 1 },
-	]);
-
-	const result = await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(result).toEqual({
-		accessAllowed: true,
-		allowedRootFields: ['field-a', 'field-b', 'field-d'],
+beforeAll(async () => {
+	db = await createReadDatabase({
+		articles: [
+			{ id: 1, title: 'a', status: 'published', rating: 2 },
+			{ id: 2, title: 'b', status: 'draft', rating: 5 },
+		],
+		users: [{ id: 1, name: 'n', password: 'secret' }],
 	});
 });
 
-test('Injects all collection fields when returnAllowedRootFields is true', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-c'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-a': 1, 'field-b': 1, 'field-c': null }]);
-
-	await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(validateAst).toHaveBeenCalled();
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: expect.arrayContaining([
-				expect.objectContaining({ fieldKey: 'field-a' }),
-				expect.objectContaining({ fieldKey: 'field-b' }),
-				expect.objectContaining({ fieldKey: 'field-c' }),
-			]),
-		}),
-		expect.anything(),
-	);
+afterAll(async () => {
+	await db.destroy();
 });
 
-test('Injects all collection fields when both returnAllowedRootFields and fields are provided', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-		})
-		.build();
+function useRules(action: PermissionsAction, rows: Partial<Permission>[] | null) {
+	current.rules = rows && {
+		read: rulesFrom([{ collection: 'articles' }, { collection: 'users' }, { collection: 'comments' }]).read,
+		create: new Map(),
+		update: new Map(),
+		delete: new Map(),
+		share: new Map(),
+		[action]: rulesFrom(rows).read,
+	};
+}
 
-	const acc = {} as unknown as Accountability;
+function check(
+	options: Omit<ValidateItemAccessOptions, 'accountability' | 'action'> & { action?: PermissionsAction },
+	rows: Partial<Permission>[] | null,
+	context: { schema: SchemaOverview } = { schema },
+) {
+	const action = options.action ?? 'read';
+	useRules(action, rows);
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
+	return validateItemAccess({ accountability, ...options, action }, { knex: db, schema: context.schema });
+}
 
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-c'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
+describe('validateItemAccess', () => {
+	test('should throw when the collection has no primary key', async () => {
+		await expect(check({ collection: 'nope', primaryKeys: [1] }, [])).rejects.toThrowError('Cannot find primary key');
+	});
 
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-a': 1, 'field-b': 1, 'field-c': null }]);
+	test('should deny a collection read without keys', async () => {
+		await expect(check({ collection: 'articles' }, [{ collection: 'articles' }])).resolves.toEqual({
+			accessAllowed: false,
+		});
+	});
 
-	await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			fields: ['field-b', 'field-c'],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
+	test('should read one item of a singleton without keys', async () => {
+		const singletonSchema = cloneDeep(schema);
+		singletonSchema.collections['articles']!.singleton = true;
 
-	expect(validateAst).toHaveBeenCalledWith(
-		expect.objectContaining({
-			ast: expect.objectContaining({
-				children: expect.arrayContaining([
-					expect.objectContaining({ fieldKey: 'field-b' }),
-					expect.objectContaining({ fieldKey: 'field-c' }),
+		await expect(
+			check({ collection: 'articles' }, [{ collection: 'articles' }], { schema: singletonSchema }),
+		).resolves.toEqual({ accessAllowed: true });
+	});
+
+	test('should allow items the rules let through, and only those', async () => {
+		const rows = [{ collection: 'articles', permissions: published }];
+
+		await expect(check({ collection: 'articles', primaryKeys: [1] }, rows)).resolves.toEqual({ accessAllowed: true });
+		await expect(check({ collection: 'articles', primaryKeys: [2] }, rows)).resolves.toEqual({ accessAllowed: false });
+
+		await expect(check({ collection: 'articles', primaryKeys: [1, 3] }, null)).resolves.toEqual({
+			accessAllowed: false,
+		});
+	});
+
+	test('should dedupe the keys before counting the items', async () => {
+		await expect(check({ collection: 'articles', primaryKeys: [1, 1] }, [{ collection: 'articles' }])).resolves.toEqual(
+			{ accessAllowed: true },
+		);
+	});
+
+	test("should check the action's rules, not read's", async () => {
+		const rows = [{ collection: 'articles', action: 'update' as const, permissions: published }];
+
+		await expect(check({ collection: 'articles', action: 'update', primaryKeys: [2] }, rows)).resolves.toEqual({
+			accessAllowed: false,
+		});
+	});
+
+	test('should deny a field the item rule hides on that item', async () => {
+		const rows = [
+			{ collection: 'articles', permissions: published, fields: ['title'] },
+			{ collection: 'articles', permissions: {}, fields: ['id', 'status'] },
+		];
+
+		const fields = ['title', 'status'];
+
+		await expect(check({ collection: 'articles', primaryKeys: [1], fields }, rows)).resolves.toEqual({
+			accessAllowed: true,
+		});
+
+		await expect(check({ collection: 'articles', primaryKeys: [1, 2], fields }, rows)).resolves.toEqual({
+			accessAllowed: false,
+		});
+	});
+
+	test('should read concealed and cast-boolean fields as flags', async () => {
+		await expect(
+			check({ collection: 'users', primaryKeys: [1], fields: ['password'] }, [{ collection: 'users' }]),
+		).resolves.toEqual({ accessAllowed: true });
+
+		const booleanSchema = cloneDeep(schema);
+		booleanSchema.collections['articles']!.fields['rating']!.special = ['cast-boolean'];
+
+		await expect(
+			check({ collection: 'articles', primaryKeys: [1], fields: ['rating'] }, [{ collection: 'articles' }], {
+				schema: booleanSchema,
+			}),
+		).resolves.toEqual({ accessAllowed: true });
+	});
+
+	test('should take an o2m field as a plain field, without rules on its collection', async () => {
+		const rows = [{ collection: 'articles', action: 'update' as const, fields: ['comments'] }];
+
+		await expect(
+			check({ collection: 'articles', action: 'update', primaryKeys: [1], fields: ['comments'] }, rows),
+		).resolves.toEqual({ accessAllowed: true });
+	});
+
+	test('should refuse fields that are forbidden or unknown, and a collection without rules', async () => {
+		await expect(
+			check({ collection: 'articles', primaryKeys: [1], fields: ['title', 'body'] }, [
+				{ collection: 'articles', fields: ['id'] },
+			]),
+		).rejects.toThrow(createFieldsForbiddenError('', 'articles', ['title', 'body']));
+
+		await expect(check({ collection: 'articles', primaryKeys: [1], fields: ['nope'] }, null)).rejects.toThrow(
+			createFieldsForbiddenError('', 'articles', ['nope']),
+		);
+
+		await expect(check({ collection: 'articles', primaryKeys: [1] }, [{ collection: 'users' }])).rejects.toThrow(
+			createCollectionForbiddenError('', 'articles'),
+		);
+
+		await expect(check({ collection: 'archive', primaryKeys: [1] }, [{ collection: 'archive' }])).rejects.toThrow(
+			CollectionInactiveError,
+		);
+	});
+
+	describe('returnAllowedRootFields', () => {
+		test('should return the allowed fields without item rules', async () => {
+			const rows = [
+				{ collection: 'articles', fields: ['title', 'status'] },
+				{ collection: 'articles', fields: ['status', 'id'] },
+			];
+
+			await expect(
+				check({ collection: 'articles', primaryKeys: [1, 2], returnAllowedRootFields: true }, rows),
+			).resolves.toEqual({ accessAllowed: true, allowedRootFields: ['title', 'status', 'id'] });
+		});
+
+		test('should leave out allowed fields that are not in the schema', async () => {
+			const rows = [{ collection: 'articles', fields: ['title', 'gone', 'id'] }];
+
+			await expect(
+				check({ collection: 'articles', primaryKeys: [1], returnAllowedRootFields: true }, rows),
+			).resolves.toEqual({ accessAllowed: true, allowedRootFields: ['title', 'id'] });
+		});
+
+		test('should return every field of the collection for *', async () => {
+			await expect(
+				check({ collection: 'articles', primaryKeys: [1], returnAllowedRootFields: true }, [
+					{ collection: 'articles' },
 				]),
-			}),
-		}),
-		expect.anything(),
-	);
+			).resolves.toEqual({
+				accessAllowed: true,
+				allowedRootFields: Object.keys(schema.collections['articles']!.fields),
+			});
+		});
 
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: expect.arrayContaining([
-				expect.objectContaining({ fieldKey: 'field-a' }),
-				expect.objectContaining({ fieldKey: 'field-b' }),
-				expect.objectContaining({ fieldKey: 'field-c' }),
-			]),
-		}),
-		expect.anything(),
-	);
-});
+		test('should return the fields every item allows under item rules', async () => {
+			const rows = [
+				{ collection: 'articles', permissions: published, fields: ['title', 'status'] },
+				{ collection: 'articles', permissions: { rating: { _gt: 0 } }, fields: ['id'] },
+			];
 
-test('Returns intersection of allowed fields across multiple items', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-			c.field('field-d').string();
-		})
-		.build();
+			await expect(
+				check({ collection: 'articles', primaryKeys: [1], returnAllowedRootFields: true }, rows),
+			).resolves.toEqual({ accessAllowed: true, allowedRootFields: ['title', 'status', 'id'] });
 
-	const acc = {} as unknown as Accountability;
+			await expect(
+				check({ collection: 'articles', primaryKeys: [1, 2], returnAllowedRootFields: true }, rows),
+			).resolves.toEqual({ accessAllowed: true, allowedRootFields: ['id'] });
+		});
 
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{
-			fields: ['field-a', 'field-b', 'field-d'],
-			permissions: { _and: [{ id: { _eq: 1 } }] },
-		} as unknown as Permission,
-		{
-			fields: ['field-a', 'field-c', 'field-d'],
-			permissions: { _and: [{ id: { _eq: 2 } }] },
-		} as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([
-		{ 'field-a': 1, 'field-b': 1, 'field-c': null, 'field-d': 1 },
-		{ 'field-a': 1, 'field-b': null, 'field-c': 1, 'field-d': 1 },
-	]);
-
-	const result = await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1, 2],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(result).toEqual({
-		accessAllowed: true,
-		allowedRootFields: ['field-a', 'field-d'],
-	});
-});
-
-test('Merges fields from multiple permissions when returnAllowedRootFields is true with item rules', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-			c.field('field-d').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b'], permissions: { status: { _eq: 'active' } } } as unknown as Permission,
-		{ fields: ['field-c', 'field-d'], permissions: { status: { _eq: 'active' } } } as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([
-		{ 'field-a': 1, 'field-b': 1, 'field-c': 1, 'field-d': 1 },
-	]);
-
-	await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: expect.arrayContaining([
-				expect.objectContaining({ fieldKey: 'field-a' }),
-				expect.objectContaining({ fieldKey: 'field-b' }),
-				expect.objectContaining({ fieldKey: 'field-c' }),
-				expect.objectContaining({ fieldKey: 'field-d' }),
-			]),
-		}),
-		expect.anything(),
-	);
-});
-
-test('Merges fields from multiple permissions and returns directly when no item rules', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-			c.field('field-d').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b'], permissions: null } as unknown as Permission,
-		{ fields: ['field-c', 'field-d'], permissions: null } as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
-
-	const result = await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(injectCases).not.toHaveBeenCalled();
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: [],
-		}),
-		expect.anything(),
-	);
-
-	expect(result).toEqual({
-		accessAllowed: true,
-		allowedRootFields: ['field-a', 'field-b', 'field-c', 'field-d'],
-	});
-});
-
-test('Includes all schema fields when permission has wildcard (*) with item rules', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['*'], permissions: { status: { _eq: 'published' } } } as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-a': 1, 'field-b': 1, 'field-c': 1 }]);
-
-	await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: expect.arrayContaining([
-				expect.objectContaining({ fieldKey: 'field-a' }),
-				expect.objectContaining({ fieldKey: 'field-b' }),
-				expect.objectContaining({ fieldKey: 'field-c' }),
-			]),
-		}),
-		expect.anything(),
-	);
-});
-
-test('Returns all schema fields directly when permission has wildcard (*) without item rules', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([{ fields: ['*'], permissions: null } as unknown as Permission]);
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
-
-	const result = await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(injectCases).not.toHaveBeenCalled();
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: [],
-		}),
-		expect.anything(),
-	);
-
-	expect(result).toEqual({
-		accessAllowed: true,
-		allowedRootFields: ['field-a', 'field-b', 'field-c'],
-	});
-});
-
-test('Skips injectCases and returns permissionedFields directly when no item-level permission rules exist', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b'], permissions: null } as unknown as Permission,
-		{ fields: ['field-c'], permissions: {} } as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{}]);
-
-	const result = await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			returnAllowedRootFields: true,
-		},
-		{
-			schema,
-		} as Context,
-	);
-
-	expect(injectCases).not.toHaveBeenCalled();
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: [],
-		}),
-		expect.anything(),
-	);
-
-	expect(result).toEqual({
-		accessAllowed: true,
-		allowedRootFields: ['field-a', 'field-b', 'field-c'],
-	});
-});
-
-test('Keeps original fields children and returns permissionedFields directly when no item rules with options.fields', async () => {
-	const schema = new SchemaBuilder()
-		.collection('collection-a', (c) => {
-			c.field('field-a').id();
-			c.field('field-b').string();
-			c.field('field-c').string();
-		})
-		.build();
-
-	const acc = {} as unknown as Accountability;
-
-	vi.mocked(fetchPolicies).mockResolvedValue([]);
-
-	vi.mocked(fetchPermissions).mockResolvedValue([
-		{ fields: ['field-a', 'field-b', 'field-c'], permissions: null } as unknown as Permission,
-	]);
-
-	vi.mocked(fetchPermittedAstRootFields).mockResolvedValue([{ 'field-b': 1 }]);
-
-	const result = await validateItemAccess(
-		{
-			accountability: acc,
-			action: 'read',
-			collection: 'collection-a',
-			primaryKeys: [1],
-			fields: ['field-b'],
-			returnAllowedRootFields: true,
-		},
-		{ schema } as Context,
-	);
-
-	expect(injectCases).not.toHaveBeenCalled();
-
-	expect(fetchPermittedAstRootFields).toHaveBeenCalledWith(
-		expect.objectContaining({
-			children: [expect.objectContaining({ fieldKey: 'field-b' })],
-		}),
-		expect.anything(),
-	);
-
-	expect(result).toEqual({
-		accessAllowed: true,
-		allowedRootFields: ['field-a', 'field-b', 'field-c'],
+		test('should return no fields when an item is out of reach', async () => {
+			await expect(
+				check({ collection: 'articles', primaryKeys: [2], returnAllowedRootFields: true }, [
+					{ collection: 'articles', permissions: published },
+				]),
+			).resolves.toEqual({ accessAllowed: false, allowedRootFields: [] });
+		});
 	});
 });

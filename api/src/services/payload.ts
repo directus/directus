@@ -399,7 +399,7 @@ export class PayloadService {
 		payloads: T,
 		aliasMap: Record<string, string> = {},
 	) {
-		const fn = getFunctions(this.knex, this.schema);
+		const fn = getFunctions(this.knex);
 
 		for (const [aliasField, originalField] of Object.entries(aliasMap)) {
 			if (extractFunctionName(originalField) !== 'json') continue;

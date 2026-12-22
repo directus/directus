@@ -2,8 +2,8 @@ import type { FieldFilter, Item, Query } from '@directus/types';
 import { generateJoi } from '@directus/utils';
 
 /*
- Note: Filtering is normally done through SQL in run-ast. This function can be used in case an already
- existing array of items has to be filtered using the same filter syntax as used in the ast-to-sql flow
+ Note: Filtering is normally done through SQL on the read path. This function can be used in case an already
+ existing array of items has to be filtered using the same filter syntax as used in the SQL
  */
 
 export function filterItems<T extends Item[]>(items: T, filter: Query['filter']): T {

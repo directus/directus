@@ -1,4 +1,3 @@
-import type { SchemaOverview } from '@directus/types';
 import type { Knex } from 'knex';
 import { getDatabaseClient } from '../index.js';
 import * as capabilitiesHelpers from './capabilities/index.js';
@@ -25,9 +24,9 @@ export function getHelpers(database: Knex) {
 	};
 }
 
-export function getFunctions(database: Knex, schema: SchemaOverview) {
+export function getFunctions(database: Knex) {
 	const client = getDatabaseClient(database);
-	return new fnHelpers[client](database, schema);
+	return new fnHelpers[client](database);
 }
 
 export type Helpers = ReturnType<typeof getHelpers>;

@@ -416,3 +416,66 @@ describe('validateJsonFilter (via validateQuery)', async () => {
 		});
 	});
 });
+
+describe('group validation', async () => {
+	const { validateQuery } = await import('./validate-query.js');
+
+	test.each(['status', 'year(published_on)', 'json(data, a)', 'json(data, a.b)'])('accepts own field %s', (field) => {
+		expect(() => validateQuery({ group: [field] })).not.toThrow();
+	});
+
+	test.each([
+		'author.name',
+		'author.year(published_on)',
+		'year(author.published_on)',
+		'json(author.data, a)',
+		'$FOLLOW(comments, article)',
+	])('rejects relational field %s', (field) => {
+		expect(() => validateQuery({ group: [field] })).toThrow(`Can't group by relational field "${field}"`);
+	});
+
+	test('rejects a relational field in a nested group', () => {
+		expect(() => validateQuery({ deep: { comments: { _group: ['article.title'] } } })).toThrow(
+			`Can't group by relational field "article.title"`,
+		);
+	});
+
+	test('accepts own fields in a nested group', () => {
+		expect(() => validateQuery({ deep: { comments: { replies: { _group: ['json(data, a.b)'] } } } })).not.toThrow();
+	});
+});
+
+describe('aggregate validation', async () => {
+	const { validateQuery } = await import('./validate-query.js');
+
+	test.each(['*', 'rating', 'year(published_on)', 'count(tags)'])('accepts own field %s', (field) => {
+		expect(() => validateQuery({ aggregate: { max: [field] } })).not.toThrow();
+	});
+
+	test.each(['json(data, a)', 'json(data, a.b)', 'json(author.data, a)'])('rejects json function %s', (field) => {
+		expect(() => validateQuery({ aggregate: { max: [field] } })).toThrow(`Can't aggregate json function "${field}"`);
+
+		expect(() => validateQuery({ deep: { comments: { _aggregate: { max: [field] } } } })).toThrow(
+			`Can't aggregate json function "${field}"`,
+		);
+	});
+
+	test.each(['author.name', 'year(author.published_on)', '$FOLLOW(comments, article)'])(
+		'rejects relational field %s',
+		(field) => {
+			expect(() => validateQuery({ aggregate: { count: ['*'], max: [field] } })).toThrow(
+				`Can't aggregate relational field "${field}"`,
+			);
+		},
+	);
+
+	test('rejects a relational field in a nested aggregate', () => {
+		expect(() => validateQuery({ deep: { comments: { _aggregate: { sum: ['article.rating'] } } } })).toThrow(
+			`Can't aggregate relational field "article.rating"`,
+		);
+	});
+
+	test('accepts own fields in a nested aggregate', () => {
+		expect(() => validateQuery({ deep: { comments: { replies: { _aggregate: { count: ['id'] } } } } })).not.toThrow();
+	});
+});

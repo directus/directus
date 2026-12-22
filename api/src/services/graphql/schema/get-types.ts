@@ -9,7 +9,7 @@ import type {
 } from 'graphql-compose';
 import { GraphQLJSON, ObjectTypeComposer } from 'graphql-compose';
 import { mapKeys, pick } from 'lodash-es';
-import { applyFunctionToColumnName } from '../../../database/run-ast/utils/apply-function-to-column-name.js';
+import { applyFunctionToColumnName } from '../../../utils/apply-function-to-column-name.js';
 import { getGraphQLType } from '../../../utils/get-graphql-type.js';
 import { type InconsistentFields, type Schema, SYSTEM_DENY_LIST } from './index.js';
 
