@@ -20,6 +20,7 @@ import { useCollectionsStore } from '@/stores/collections';
 import { useFieldsStore } from '@/stores/fields';
 import { useRelationsStore } from '@/stores/relations';
 import { Collection } from '@/types/collections';
+import { isCollectionInactive } from '@/utils/collection-status';
 import { getCollectionRoute } from '@/utils/get-route';
 
 type Props = {
@@ -34,7 +35,7 @@ const emit = defineEmits<{
 	deactivateCollection: [collection: string];
 }>();
 
-const isDeactivated = computed(() => props.collection.meta?.status !== 'active');
+const isDeactivated = computed(() => isCollectionInactive(props.collection));
 
 const collectionsStore = useCollectionsStore();
 const fieldsStore = useFieldsStore();
