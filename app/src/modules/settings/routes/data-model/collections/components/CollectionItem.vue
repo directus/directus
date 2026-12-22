@@ -9,6 +9,7 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VListItemIcon from '@/components/v-list-item-icon.vue';
 import VListItem from '@/components/v-list-item.vue';
 import { Collection } from '@/types/collections';
+import { isCollectionInactive } from '@/utils/collection-status';
 
 const props = defineProps<{
 	collection: Collection;
@@ -26,7 +27,7 @@ const emit = defineEmits([
 	'deactivateCollection',
 ]);
 
-const isDeactivated = computed(() => props.collection.meta?.status !== 'active');
+const isDeactivated = computed(() => isCollectionInactive(props.collection));
 
 const toggleCollapse = () => {
 	emit('toggleCollapse', props.collection.collection);
