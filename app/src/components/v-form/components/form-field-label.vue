@@ -79,6 +79,7 @@ const isPromotableField = computed(() => {
 				v-if="batchMode"
 				:model-value="batchActive"
 				:value="field.field"
+				:aria-label="$t('select_field_named', { field: field.name })"
 				@update:model-value="$emit('toggle-batch', field)"
 			/>
 
@@ -87,6 +88,7 @@ const isPromotableField = computed(() => {
 				class="comparison-checkbox"
 				:model-value="comparisonActive"
 				:value="field.field"
+				:aria-label="$t('select_field_named', { field: field.name })"
 				@update:model-value="comparison!.onToggleField?.(field.field)"
 			/>
 

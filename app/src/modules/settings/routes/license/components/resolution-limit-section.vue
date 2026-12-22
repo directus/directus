@@ -129,6 +129,7 @@ function toggle(candidate: TCandidate): void {
 						<VCheckbox
 							:model-value="isChecked(candidate)"
 							:disabled="isDisabled(candidate)"
+							:aria-label="idFor(candidate)"
 							@update:model-value="toggle(candidate)"
 						/>
 						<span class="item-content">

@@ -90,6 +90,7 @@ function onClick(event: MouseEvent) {
 				:icon-on="showSelect === 'one' ? 'radio_button_checked' : undefined"
 				:icon-off="showSelect === 'one' ? 'radio_button_unchecked' : undefined"
 				:model-value="isSelected"
+				:aria-label="$t('select_item')"
 				@update:model-value="$emit('item-selected', $event)"
 			/>
 		</td>

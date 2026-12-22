@@ -217,6 +217,7 @@ function toggleManualSort() {
 						v-if="showSelect === 'multiple'"
 						:model-value="allItemsSelected"
 						:indeterminate="someItemsSelected"
+						:aria-label="$t('select_all')"
 						@update:model-value="toggleSelectAll"
 					/>
 				</th>

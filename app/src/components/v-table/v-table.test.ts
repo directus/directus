@@ -6,6 +6,7 @@ import type { HeaderRaw, Item } from './types';
 import VTable from './v-table.vue';
 import { Tooltip } from '@/__utils__/tooltip';
 import type { GlobalMountOptions } from '@/__utils__/types';
+import { i18n } from '@/lang';
 
 const headers: HeaderRaw[] = [
 	{ text: 'Name', value: 'name', width: 200 },
@@ -20,6 +21,7 @@ const items = [
 const global: GlobalMountOptions = {
 	stubs: ['table-header', 'v-progress-linear', 'v-icon', 'v-checkbox', 'value-null'],
 	directives: { tooltip: Tooltip },
+	plugins: [i18n],
 };
 
 function mountTable() {

@@ -188,7 +188,7 @@ function cancelAndClose() {
 			{{ tfaEnabled ? $t('enabled') : $t('disabled') }}
 			<div class="spacer" />
 			<template #append>
-				<VIcon name="launch" class="checkbox-icon" :class="{ enabled: tfaEnabled }" />
+				<VIcon name="launch" class="checkbox-icon" :class="{ enabled: tfaEnabled }" aria-hidden="true" />
 			</template>
 		</VCheckbox>
 

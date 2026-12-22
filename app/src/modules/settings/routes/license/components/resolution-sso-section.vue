@@ -29,7 +29,7 @@ function toggle() {
 		</header>
 
 		<button type="button" class="confirm" :class="{ selected: modelValue }" @click="toggle">
-			<VCheckbox :model-value="modelValue" />
+			<VCheckbox :model-value="modelValue" :aria-label="t('licensing.resolve_sso_confirm')" />
 			<span>{{ t('licensing.resolve_sso_confirm') }}</span>
 		</button>
 

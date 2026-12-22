@@ -340,7 +340,11 @@ function onEsc() {
 							:class="{ selected: selected.customLLMs }"
 							@click="selected.customLLMs = !selected.customLLMs"
 						>
-							<VCheckbox :checked="selected.customLLMs" style="pointer-events: none" />
+							<VCheckbox
+								:checked="selected.customLLMs"
+								:aria-label="t('licensing.resolve_custom_llms_confirm')"
+								style="pointer-events: none"
+							/>
 							<span>{{ t('licensing.resolve_custom_llms_confirm') }}</span>
 						</button>
 						<p class="feature-caption">{{ t('licensing.resolve_custom_llms_caption') }}</p>
@@ -356,7 +360,11 @@ function onEsc() {
 							:class="{ selected: selected.customPermissionRules }"
 							@click="selected.customPermissionRules = !selected.customPermissionRules"
 						>
-							<VCheckbox :checked="selected.customPermissionRules" style="pointer-events: none" />
+							<VCheckbox
+								:checked="selected.customPermissionRules"
+								:aria-label="t('licensing.resolve_custom_permissions_confirm')"
+								style="pointer-events: none"
+							/>
 							<span>{{ t('licensing.resolve_custom_permissions_confirm') }}</span>
 						</button>
 						<p class="feature-caption">{{ t('licensing.resolve_custom_permissions_caption') }}</p>
@@ -372,7 +380,11 @@ function onEsc() {
 							:class="{ selected: selected.aiTranslations }"
 							@click="selected.aiTranslations = !selected.aiTranslations"
 						>
-							<VCheckbox :checked="selected.aiTranslations" style="pointer-events: none" />
+							<VCheckbox
+								:checked="selected.aiTranslations"
+								:aria-label="t('licensing.resolve_ai_translations_confirm')"
+								style="pointer-events: none"
+							/>
 							<span>{{ t('licensing.resolve_ai_translations_confirm') }}</span>
 						</button>
 						<p class="feature-caption">{{ t('licensing.resolve_ai_translations_caption') }}</p>

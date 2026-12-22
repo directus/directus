@@ -100,6 +100,18 @@ describe('TableHeader', () => {
 		expect(wrapper.text()).toContain('Email');
 	});
 
+	test('names the select all checkbox', () => {
+		const wrapper = mount(TableHeader, {
+			props: {
+				...defaultProps,
+				showSelect: 'multiple',
+			},
+			global,
+		});
+
+		expect(wrapper.get('th.select v-checkbox-stub').attributes('aria-label')).toBe('Select All');
+	});
+
 	test('shows resize handles when showResize is true', () => {
 		const wrapper = mount(TableHeader, {
 			props: {
