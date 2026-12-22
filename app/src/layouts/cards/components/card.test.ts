@@ -23,3 +23,15 @@ test('exposes the selection state on the selector button', async () => {
 	expect(selector.attributes('aria-label')).toBe('Select Item');
 	expect(selector.attributes('aria-pressed')).toBe('true');
 });
+
+test.each([
+	{ action: 'adds', modelValue: [2], expected: [2, 1] },
+	{ action: 'removes', modelValue: [1, 2], expected: [2] },
+])('$action the item when the selector is clicked', async ({ modelValue, expected }) => {
+	const wrapper = mountCard(modelValue);
+
+	await wrapper.get('button.selector').trigger('click');
+
+	expect(wrapper.emitted('update:modelValue')).toEqual([[expected]]);
+	expect(wrapper.emitted('click')).toBeUndefined();
+});
