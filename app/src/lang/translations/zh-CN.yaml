@@ -1490,6 +1490,7 @@ viewing_in: '在 {collection} 中查看条目'
 creating_unit: '正在创建 {unit}'
 editing_unit: '正在编辑 {unit}'
 editing_in_batch: '批量编辑 {count} 条数据'
+batch_edit_versioned_notice: 对版本化条目进行批量编辑会更改每个条目的已发布版本，因此任何更改都会立即上线。在即将发布的版本中，此行为将更改。
 no_options_available: 无可用的选项
 settings_data_model: 数据模型
 settings_roles: 用户角色
@@ -1539,9 +1540,14 @@ licensing:
   resolve_title_env_removed: 许可证已删除
   resolve_title_grace: 解决许可限制
   resolve_title_no_resolution: 许可证未激活
+  resolve_title_core_grace: 解决 Core 套餐限制
   resolve_subtitle: 如果您需要更新您的许可证密钥，您可以在环境变量中更新它。
   resolve_notice_grace: 您的项目使用量已超出套餐限额。请在宽限期结束前解决此超额问题，否则您的项目将被锁定。停用的项目仍会保留在 Directus 中，但处于锁定状态；自定义访问规则也将被锁定。
+  resolve_notice_core_grace: 您的项目用量已超出 Core 套餐限制。请立即停用条目，以确保宽限期结束时项目仍可解锁。停用的条目将继续保留存储，添加许可证后即可恢复。
   resolve_countdown: '还剩 {days} 天（至 {date}）| 还剩 {days} 天（至 {date}）'
+  resolve_entry: 用量超出 Core 套餐限制
+  resolve_entry_description: 立即停用条目，以保持在 Core 套餐限制内，并在宽限期结束时确保项目仍可解锁。
+  resolve_entry_action: 解决违规问题
   resolve_notice_manual: 若要停用您的项目，该项目必须首先符合“核心”套餐的限制要求。下文列出了超出“核心”套餐限制且需要进行调整的项目。
   resolve_notice_locked: 您的项目超出了套餐限制，现已被锁定。下方列出了超出限制且需要调整的项目。
   resolve_notice_env_removed: 您的项目目前已无有效的许可证密钥。下文列出了超出核心限制且需要进行调整的项目内容。
@@ -1558,6 +1564,7 @@ licensing:
   resolve_acknowledge: 承认
   resolve_submit: 停用选中的条目
   resolve_show_n_more: '显示更多 {count}'
+  resolve_in_use: 使用中
   resolve_section_collections: 数据集合
   resolve_section_seats: 用户席位
   resolve_section_flows: 流程
@@ -1565,6 +1572,18 @@ licensing:
   resolve_section_seats_users_caption: 选择要停用的用户座位(s)
   resolve_section_seats_admins_caption: 选择要停用的 admin(s)
   resolve_section_flows_caption: 选择要停用的流程(s)
+  restore_title: 恢复已停用的条目
+  restore_subtitle: 仅显示为解决许可证限制而停用的条目。选择要重新启用的条目。未选择的条目将保持停用状态。
+  restore_submit: 恢复所选条目
+  restore_partial: '{count} 个条目无法恢复，仍显示在列表中 | {count} 个条目无法恢复，仍显示在列表中'
+  restore_entry: 已停用的条目
+  restore_entry_description: 某些条目为解决许可证限制已被停用。
+  restore_section_collections_caption: 选择要恢复的集合
+  restore_section_seats_caption: 选择要恢复的用户
+  restore_section_flows_caption: 选择要恢复的流程
+  restore_section_sso: SSO 用户
+  restore_section_sso_caption: SSO 用户也会占用一个席位
+  restore_sso_not_entitled: 您的套餐不包含 SSO。升级后即可恢复这些用户。
   resolve_section_sso: 停用 SSO
   resolve_sso_confirm: 确认 SSO 停用
   resolve_sso_caption: 当做出此更改时，仅限SSO的用户将被停用。 要恢复他们的访问权限，您需要重新激活他们，并通过用户目录配置电子邮件和密码。
@@ -1614,6 +1633,7 @@ ai_assistant: AI助手
 ai_disabled_by_env: AI 助理功能已被环境变量禁用。
 ai_allowed_models_default_note: 使用推荐模型，这些模型会随 Directus 新版本的发布而更新。更改此列表将保存您的个人选择。
 mcp_disabled_by_env: MCP 功能已被环境变量禁用。
+mcp_oauth_disabled_by_env: 此服务器上的 MCP OAuth 已关闭。它需要将 PUBLIC_URL 设置为项目的完整 URL，并将 MCP_OAUTH_ENABLED 设置为非 false。
 mcp_oauth_dcr_disabled_by_env: 动态客户端注册被MCP_OAUTH_DCR_ENABLED 环境变量禁用。
 mcp_oauth_cimd_disabled_by_env: 客户端ID 元数据文档被MCP_OAUTH_CIMD_ENABLED 环境变量禁用。
 mcp_oauth_clients: 'MCP OAuth 客户端'
@@ -1702,6 +1722,7 @@ license:
   locked_status_notice: '您的 Directus 实例已被锁定。请管理许可证或{contactSupport}以解决此问题。'
   warning_status_notice:
     generic: 无法刷新您许可证的激活状态。它将保持激活至 {date}，此后您的项目将转入“核心版”方案。请在“设置”>“许可证”中查看您的许可证密钥。
+    invalid_key: 您的许可证密钥已失效。它将继续有效直至 {date}，之后您的项目将转至 Core 套餐。请在“设置 > 许可证”中检查您的密钥或添加新密钥。
     activation_limit: 您的许可证已达到激活次数上限，无法用于激活当前项目。该许可证在 {date} 之前保持有效，此后您的项目将转入“核心版”套餐。若要为当前项目激活该许可证，请先在您不再使用的项目中将其停用，然后再重试激活。
     binding_mismatch: 您的许可证关联至其他项目或网址，因此无法刷新其激活状态。该许可证在 {date} 之前保持有效，此后您的项目将转入“核心版”套餐。请确认您的项目网址与最初激活该许可证时所用的网址是否一致。
     unavailable: 我们无法连接至许可服务以刷新您的许可状态。我们将定期尝试重新连接。您的许可在 {date} 之前保持有效；若届时仍无法刷新许可状态，您的项目将转入“核心版”套餐。
@@ -1960,6 +1981,8 @@ fields:
     ai_anthropic_allowed_models: AI Anthropic的可用模型
     ai_google_api_key: Google API 密钥
     ai_google_allowed_models: AI Google的可用模型
+    ai_openrouter_api_key: OpenRouter API 密钥
+    ai_openrouter_models: OpenRouter 模型
     ai_openai_compatible: 与OpenAI相兼容的提供者
     ai_translations_notice: 您当前的套餐不包含 AI 翻译。升级以解锁。
     ai_openai_compatible_notice: 您当前的计划不包括自定义LLM。升级以解锁。
@@ -2152,6 +2175,16 @@ retry: 重试
 ai:
   flow_operations:
     model: 模型
+    model_placeholder: 选择模型，或输入 provider:model-id
+    start_from: '起始于：'
+    start_over: 重新开始
+    start_over_title: 重新开始？
+    start_over_copy: 此操作将清除提示词及其相关设置。
+    replace_marker: 将 **{marker}** 替换为流程数据，例如 `{{$trigger.payload.your_field}}` 或 `{{step_key.your_field}}`。否则模型将按原样接收。有关每个流程包含的数据，请参阅 [data chain docs](https://directus.com/docs/guides/flows/data-chain)。
+    choose_files: 从库中选择
+    permissions_trigger: 来自触发器
+    permissions_public: 公共角色
+    permissions_full: 完全访问权限
   thinking: 思考中……
   input: Input
   output: 输出
@@ -2636,6 +2669,11 @@ interfaces:
     one-to-many: 一对多
     description: 选择多个相关项目
     no_collection: 找不到collection
+  system-openrouter-models:
+    name: OpenRouter 模型
+    description: 搜索并选择 OpenRouter 模型
+    add_custom: '添加 “{id}”'
+    unavailable: 无法连接 OpenRouter。请输入模型 ID 添加。
   system-folder:
     folder: 根文件夹
     description: 选择文件夹
@@ -2645,8 +2683,20 @@ interfaces:
   select-radio:
     radio-buttons: 单选按钮
     description: 选择多项选择
+  select-card-radio:
+    card-select: 卡片选择
+    description: 使用视觉卡片选择单个条目
+    icon_type: 图标类型
+    description_note: 显示在卡片标签下方的简短文本
+  select-card-checkbox:
+    card-select-multiple: 卡片选择（多选）
+    description: 使用视觉卡片选择多个条目
+    icon_type: 图标类型
+    description_note: 显示在卡片标签下方的简短文本
   system-file-image:
+    image_unavailable: 图片不可用
     image: 图片
+    description: 选择图片文件
   list:
     repeater: 重复器
     description: 创建同一结构的多个条目
@@ -2709,6 +2759,10 @@ interfaces:
     color_off: 禁用颜色
     label_placeholder: 输入标签...
     label_default: 已启用
+    control: 控件
+    control_note: 以复选框或开关形式显示该字段
+    checkbox: 复选框
+    switch: 开关
   translations:
     display_template: 显示模板
     no_collection: 暂无模型
@@ -2771,6 +2825,20 @@ interfaces:
     imageToken_label: 静态访问令牌已被附加到资源的 URL
     media_preview_iframe_title: 媒体预览
     embed_invalid: 无法将嵌入标记解析为媒体（视频、音频或 iframe）
+    advanced_group_warning: 这些选项会更改编辑器读取和保存 HTML 的方式。请自行承担风险进行更改，并先在现有内容上测试结果。
+    preserve: 保留
+    do_not_wrap: 不换行
+    no_container_paragraphs: 段落换行
+    no_container_paragraphs_note: 停止将列表项、引用块和表格单元格的内容用 `<p>` 标签包裹。已存储的 `<p>` 标签将保留。
+    keep_wrapper_elements: 布局标签
+    keep_wrapper_elements_note: 保留 `<aside>`、`<div>`、`<footer>`、`<header>`、`<main>` 和 `<nav>` 标签及其属性。`<article>` 和 `<section>` 标签始终保留。
+    keep_form_elements: 表单元素
+    keep_form_elements_note: 保留 `<form>` 标签及相关的 `<button>`、`<input>`、`<label>`、`<select>` 和 `<textarea>` 标签及其属性。事件处理程序和 `javascript:` URL 将被移除。
+    keep_html_comments: HTML 注释
+    keep_html_comments_note: 保留 HTML 注释。粘贴的注释将始终被移除。
+    keep_html_comments_warning: '如果您的服务器或 CDN 会处理服务端包含（`<!--#include…-->`）或 ESI 注释，除非需要，否则请保持此设置关闭。'
+    keep_legacy_attributes: 旧版属性
+    keep_legacy_attributes_note: 在 `<iframe>` 上保留 `frameborder` 和 `allow` 等呈现属性，并在表格、行和单元格上保留 `border`、`cellpadding`、`cellspacing`、`align`、`valign` 和 `bgcolor`。
     link_protocols: 允许的链接协议
     link_protocols_note: 链接可使用的额外 URL 方案，例如用于 `myapp://` 深度链接的 `myapp`。`http`、`https`、`mailto` 和 `tel` 等标准方案始终是被允许的。`javascript` 等脚本方案则绝不允许使用。请仅添加您所信任的方案。
     link_protocols_placeholder: 添加方案并按回车键……
@@ -2778,6 +2846,11 @@ interfaces:
     link_protocols_invalid: '“{scheme}”未被添加。方案以字母开头，且仅包含字母、数字、`+`、`-` 和 `.`。'
     link_protocol_not_allowed: 不允许使用此类型的链接。请将该链接的协议添加到此字段的“允许的链接协议”选项中。
     link_protocol_blocked: 不允许像"javascript:"这样的脚本链接。
+    keep_inline_styles: 内联样式
+    keep_inline_styles_note: 保留所有 `style` 属性和 `<style>` 标签。关闭时，仅保留颜色、字体、字体大小、背景颜色和文本对齐样式。
+    keep_inline_styles_warning: 内联 CSS 可以更改显示此内容的任何页面的布局（例如全屏覆盖层），并可通过 `url()` 从其他服务器加载文件。Directus 不过滤此类 CSS。仅当您信任所有可编辑此字段的人员时才启用此选项。启用风险自担。
+    keep_legacy_emphasis_tags: 旧版格式标签
+    keep_legacy_emphasis_tags_note: 保留 `<b>` 和 `<i>` 标签，而不是将其替换为 `<strong>` 和 `<em>`。工具栏仍会为新文本使用 `<strong>` 和 `<em>`。
     auto_height: 自动高度
   input-block-editor:
     input-block-editor: 块编辑器
@@ -3009,6 +3082,7 @@ layouts:
     calendar: 日历
     start_date_field: 开始日期
     end_date_field: 结束日期
+    color_field: 颜色字段
     optional: 可选的
     first_day: 一周的起始日
   map:
@@ -3175,18 +3249,116 @@ item_payload_placeholder: 这是用于更新条目字段值的 JSON对象...
 operation_variables_note: 您可以使用诸如 **{'{'}{'{'}$last{'}'}{'}'}**、**{'{'}{'{'}$trigger{'}'}{'}'}** 和 **{'{'}{'{'}$accountability{'}'}{'}'}** 之类的变量来访问 Flow 数据，也可以通过 **{'{'}{'{'}operation_key{'}'}{'}'}** 引用之前的操作。
 operations:
   ai-image:
+    name: AI 图片
+    model_note: '使用“设置 → AI”中配置的提供商的图片模型。要使用其他模型，请输入 provider:model-id。'
+    prompt_note: 描述主题、风格和构图。使用 `{{…}}` 插入流程数据。有关每个流程包含的数据，请参阅 [data chain](https://directus.com/docs/guides/flows/data-chain) 和 [triggers](https://directus.com/docs/guides/flows/triggers) 文档。
+    count_note: 1 到 4。每张图片将单独保存为文件。
+    quality_note: 质量越高，成本越高，耗时越长。
+    transparent_note: 保存为无背景的 PNG。适合图标和徽标。
+    permissions_note: 用于读取参考图片和保存新文件的访问权限。使用完全访问权限时，流程数据中的任何图片 ID 都可发送至 AI 提供商，图片也可保存到任何文件夹。
+    file_title_note: 默认值为 “AI image”。多张图片将按编号命名。
+    aspect_ratio_reference_note: 匹配参考图片会使用第一张参考图片的形状。
+    description: 使用 AI 模型生成图片并保存到“文件”中
+    no_providers: 未配置图片提供商。请在“设置 → AI”中添加 OpenAI、Google 或 OpenRouter API 密钥。
+    prompt_placeholder: 描述您想要的图片
+    reference_images: 参考图片
+    reference_images_note: 可选。模型将编辑或组合这些图片，而不是从头开始。某些 OpenRouter 模型会忽略这些图片。
+    reference_images_placeholder: 文件 ID 或 {{$trigger.key}}
+    choose_files_disabled: '图片来自流程数据。清除该值即可从库中选择图片。'
+    aspect_ratio_note: 仅列出此模型支持的宽高比。
+    match_reference: 匹配参考图片
+    count: 图片
+    quality_placeholder: 模型默认值
+    low: 低
+    high: 高
     background: 背景
+    transparent: 透明背景
+    folder_note: 新文件的保存位置。
+    file_title: 文件标题
     emit_events: 发出事件
+    emit_events_note: 让以文件上传为触发器的其他流程针对新文件运行。如果此流程以文件上传为触发器，启用后将针对它生成的每张图片再次运行，形成永不停止的循环，且每次运行都会计费。
     starting_points:
+      hero: 文章头图
+      product: 产品照片
+      social: 社交卡片
+      restyle: 重新设置参考图片样式
       icon: 图标
   ai-text:
+    name: AI 文本
+    model_note: '使用“设置 → AI”中配置的提供商的模型。要使用其他模型，请输入 provider:model-id。'
+    prompt_note: 描述您希望模型执行的操作。使用 {{...}} 从触发器或较早的步骤插入流程数据。有关每个流程包含的数据，请参阅 [data chain](https://directus.com/docs/guides/flows/data-chain) 和 [triggers](https://directus.com/docs/guides/flows/triggers) 文档。
+    system_note: 可选。每次运行的常驻规则，例如语气、受众或语言。
+    files_note: 模型可读取的图片、PDF 和文本文件。在文件上传触发器上，{{$trigger.key}} 为已上传的文件。
+    permissions_note: 用于读取文件的访问权限。使用完全访问权限时，流程数据中的任何文件 ID 都可发送至 AI 提供商。
+    output_note: 文本返回一个字符串。对象返回命名值，供后续步骤使用，例如 {{step_key.output.alt}}。
+    max_output_tokens_note: 限制每次运行的长度和成本。推理模型也会计入这些内容，因此限制过低可能会在返回答案前结束运行。留空则使用模型默认值。
+    fields_note: 每个字段都会成为输出中的一个值。描述越清晰，结果越好。
+    description: 使用 AI 模型生成文本或结构化数据
+    no_providers: 未配置 AI 提供商。请在“设置 → AI”中添加 API 密钥。
+    prompt_placeholder: 描述模型应如何处理您的流程数据
+    system: 系统提示词
+    system_placeholder: 您是为开发者写作。请简洁友好。
     files: 多个文件
+    files_placeholder: 文件 ID 或 {{$trigger.key}}
     output: 输出
+    object: 对象
+    returns: 返回值
+    max_output_tokens: 最大输出令牌数
+    max_output_tokens_placeholder: 模型默认值
+    fields: 输出字段
     type_text: 文本
+    type_number: 数字
+    type_integer: 整数
+    type_boolean: 真/假
+    type_strings: 文本列表
+    type_numbers: 数字列表
+    type_object: 对象
+    type_objects: 对象列表
+    nested_fields: 内部字段
+    choices_note: 可选。模型只能从这些选项中回答。
+    choices_placeholder: 添加一个选项并按回车键
+    required_label: 始终返回一个值
+    required_note: 关闭时，如果值不存在，模型可以返回 null。
+    output_schema: 输出架构
     view_fields: 字段
     view_json: JSON
+    schema_unsupported: 此架构使用了字段编辑器无法显示的功能，例如 $ref、具有多种类型的字段或列表的列表。请将其编辑为 JSON。
+    schema_note: 字段和 JSON 编辑的是同一个架构。在一处所做的更改会显示在另一处。
+    paste_example: 粘贴一个示例
+    generate_schema: 使用 AI 生成
+    generate_disabled: 需要在“设置 → AI”中允许使用的模型
+    generate_placeholder: '替代文本、情绪（平静、繁忙或阴暗）以及焦点 x 和 y'
+    generate_note: 描述您想要返回的值。AI 会将其转换为字段。使用 {model}。
+    regenerate: 重试
+    generate_incomplete: AI 的回答被截断。请重试。
+    row_error: "{error} 在您修复之前，此更改不会保存。"
+    schema_errors:
+      unknown_type: 输出字段 “{name}” 的类型未知，为 “{type}”。
+      empty_fields: 输出字段 “{name}” 至少需要包含一个内部字段。
+      duplicate_name: 有两个输出字段命名为 “{name}”。名称必须不同。
+      reserved_name: '“{name}” 不能用作输出字段名称。'
+      example_null: '“{path}” 为 null。请使用示例值以明确其类型。'
+    generate_failed: '生成字段失败（{status}）。请重试。'
+    generate_empty: AI 未建议任何字段。请更详细地描述您想要的值。
+    suggested_fields: 建议的字段
+    generate_replaces: 使用这些字段将替换当前架构。
+    use_fields: 使用这些字段
+    optional: 可选
+    example: 示例结果
+    example_note: 您希望返回内容的一个示例。文本值将成为模型的指令，数字和 true/false 将设置类型，列表的第一项将设置每个条目的类型。这将替换当前架构。
+    example_invalid: 粘贴至少包含一个键的 JSON 对象。
+    use_example: 使用示例
+    field_description_note: 这里应该填写什么？模型会读取此内容。
+    schema: JSON 架构
+    choose_files_disabled: '文件来自流程数据。清除该值即可从库中选择文件。'
     starting_points:
+      describe_image: 替代文本和焦点
+      summarize: 总结
       translate: 翻译
+      improve: 改进写作
+      seo_description: SEO 描述
+      categorize: 分类
+      moderate: 审核
   condition:
     name: 条件
     description: 路由一个基于如果/其他逻辑的流程
