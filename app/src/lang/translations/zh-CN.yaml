@@ -288,6 +288,7 @@ archive_confirm_count: >-
 reset_system_permissions_to: '重置系统权限：'
 reset_system_permissions_copy: 此操作将覆盖您可能应用到系统模型中的自定义权限。确定吗？
 the_following_are_minimum_permissions: 当启用“应用访问”时，以下最低权限将自动应用。 您可以在需要时授予额外的权限，但是您不能将权限降低到这个级别以下。
+admin_only_action: 仅限管理员，无论配置的策略如何。
 app_access_minimum: 最小权限
 recommended_defaults: 推荐设置
 unarchive: 取消存档
@@ -306,10 +307,14 @@ validation_value_is_invalid: 值无效
 validationError:
   eq: 值必须是 {valid}
   neq: 值不能为 {invalid}
+  ieq: 值必须为 {valid}（不区分大小写）
+  nieq: 值不能为 {invalid}（不区分大小写）
   in: 值必须是其中之一 {valid}
   nin: 值不能是 {invalid} 之一
   contains: 值必须包含 {substring}
   ncontains: 值不能包含 {substring}
+  icontains: 值必须包含 {substring}（不区分大小写）
+  nicontains: 值不能包含 {substring}（不区分大小写）
   gt: 值必须大于 {valid}
   gte: 值必须大于或等于 {valid}
   lt: 值必须小于 {valid}
@@ -409,6 +414,7 @@ schema_setup_key: 数据库列的名称和 API 密钥
 create_field: 创建字段
 creating_new_field: '新字段 ({collection})'
 field_in_collection: '{field} ({collection})'
+field_options_for: '{field} 的字段选项'
 reset_page_preferences: 重置页面首选项
 hidden_field: 隐藏字段
 hidden_on_detail: 在详情中隐藏
@@ -426,6 +432,7 @@ translation_key_placeholder: 请输入键...
 datetime: DateTime
 dateTime: DateTime
 precision: 精度
+scale: 比例
 decimal: Decimal
 float: Float
 integer: Integer
@@ -519,6 +526,7 @@ updated_on: 更新于
 updated_by: 更新，由
 primary_key: 主键
 foreign_key: 外键
+foreign_key_to: '外键指向 {collection}'
 field_key: 字段键
 finish_setup: 完成安装
 dismiss: 关闭
@@ -694,6 +702,8 @@ crop_tool: 裁剪工具
 focal_point_tool: 焦点工具
 cancel_crop: 取消裁剪。
 cancel_selection: 取消选择
+preset_previews: 预设预览
+preset_count: '无预设 | 1 个预设 | {count} 个预设'
 original: 原始
 url: URl
 import_label: 导入
@@ -1012,6 +1022,8 @@ advanced: 高级
 operators:
   eq: 等于
   neq: 不等于
+  ieq: 等于（不区分大小写）
+  nieq: 不等于（不区分大小写）
   lt: 小于
   gt: 大于
   lte: 小于或等于
@@ -1023,6 +1035,7 @@ operators:
   contains: 包含
   ncontains: 不包含
   icontains: 包含 (大小写不敏感)
+  nicontains: 不包含（不区分大小写）
   starts_with: 开始于
   nstarts_with: 不是以xx开始
   istarts_with: 开始于 (不敏感)
@@ -1423,6 +1436,7 @@ wysiwyg_options:
   table_split_cell: 拆分单元格
   table_delete: 删除表格
   visualaid: 显示不可见的元素
+  show_html_comments: 显示 HTML 注释
   source_code: 编辑源代码
   source_code_normalization_notice: 当您保存时，编辑器无法呈现的标记会被标准化。
   source_code_normalize_title: 一些标记将被删除
@@ -1451,6 +1465,8 @@ wysiwyg_options:
   rtl: 从右到左
   lazy_loading: "延迟加载图像\n"
   lazy_loading_label: 允许延迟加载
+  inline_image: 内联图片
+  inline_image_label: 在文本行内显示
 dropdown: 下拉列表
 choices: 选择项
 choices_option_configured_incorrectly: 选择配置错误
