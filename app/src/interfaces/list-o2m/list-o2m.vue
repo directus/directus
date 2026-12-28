@@ -464,16 +464,17 @@ const menuActive = computed(() => Boolean(currentlyEditing.value) || selectModal
 					{{ showingCount }}
 				</div>
 
+				<div v-if="enableSearchFilter && (totalItemCount > 10 || search || searchFilter)" class="search">
+					<SearchInput
+						v-model="search"
+						v-model:filter="searchFilter"
+						:collection="relationInfo.relatedCollection.collection"
+						:disabled="disabled && !nonEditable"
+						expanded
+					/>
+				</div>
+
 				<template v-if="!nonEditable">
-					<div v-if="enableSearchFilter && (totalItemCount > 10 || search || searchFilter)" class="search">
-						<SearchInput
-							v-model="search"
-							v-model:filter="searchFilter"
-							:collection="relationInfo.relatedCollection.collection"
-							:disabled
-							expanded
-						/>
-					</div>
 					<VButton
 						v-if="updateAllowed && selectedKeys.length"
 						v-tooltip.bottom="$t('edit')"

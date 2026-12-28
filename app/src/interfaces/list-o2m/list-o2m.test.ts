@@ -38,6 +38,7 @@ vi.mock('@/composables/use-relation-permissions', () => ({
 }));
 
 const mockGetField = vi.hoisted(() => vi.fn(() => null as any));
+const mockTotalItemCount = vi.hoisted(() => ({ value: 1 }));
 const mockGetWidth = vi.hoisted(() => vi.fn((_key: string, defaultWidth: number) => defaultWidth));
 const mockUpdateWidths = vi.hoisted(() => vi.fn());
 
@@ -60,7 +61,7 @@ vi.mock('@/composables/use-relation-multiple', () => ({
 		remove: vi.fn(),
 		select: vi.fn(),
 		displayItems: ref([{ id: '1', $type: 'existingItem', $index: 0, $edits: 0 }]),
-		totalItemCount: ref(1),
+		totalItemCount: ref(mockTotalItemCount.value),
 		loading: ref(false),
 		selected: ref([]),
 		fetchedSelectItems: ref([]),
@@ -81,6 +82,7 @@ vi.mock('@/composables/use-relation-multiple', () => ({
 
 afterEach(() => {
 	vi.clearAllMocks();
+	mockTotalItemCount.value = 1;
 });
 
 const global: GlobalMountOptions = {
@@ -251,6 +253,34 @@ describe('list-o2m', () => {
 
 	describe('table layout', () => {
 		describe('non-editable state', () => {
+			it.each([
+				{ nonEditable: true, searchDisabled: 'false' },
+				{ nonEditable: false, searchDisabled: 'true' },
+			])(
+				'should render search with disabled=$searchDisabled when disabled and nonEditable=$nonEditable',
+				({ nonEditable, searchDisabled }) => {
+					mockTotalItemCount.value = 11;
+
+					const wrapper = mount(ListO2M, {
+						props: { ...listProps, layout: LAYOUTS.TABLE, enableSearchFilter: true, disabled: true, nonEditable },
+						global: tableGlobal,
+					});
+
+					expect(wrapper.find('search-input-stub').attributes('disabled')).toBe(searchDisabled);
+				},
+			);
+
+			it('should hide all edit controls when nonEditable is true', () => {
+				const wrapper = mount(ListO2M, {
+					props: { ...listProps, layout: LAYOUTS.TABLE, enableSearchFilter: true, disabled: true, nonEditable: true },
+					global: tableGlobal,
+				});
+
+				expect(wrapper.find('.actions.top v-button-stub').exists()).toBe(false);
+				expect(wrapper.find('v-remove-stub').exists()).toBe(false);
+				expect(wrapper.find('drawer-collection-stub').exists()).toBe(false);
+			});
+
 			it('should show item-actions with navigate link when nonEditable and enableLink are true', () => {
 				const wrapper = mount(ListO2M, {
 					props: { ...listProps, layout: LAYOUTS.TABLE, enableLink: true, nonEditable: true, disabled: true },

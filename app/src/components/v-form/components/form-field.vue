@@ -13,6 +13,7 @@ import VIcon from '@/components/v-icon/v-icon.vue';
 import VMenu from '@/components/v-menu.vue';
 import { useClipboard } from '@/composables/use-clipboard';
 import { CollabFieldContext } from '@/composables/use-collab';
+import { useExtension } from '@/composables/use-extension';
 import { provideFormFieldAria } from '@/composables/use-form-field-aria';
 import type { ContentVersionMaybeNew } from '@/types/versions';
 import { isFieldCollectionInactive } from '@/utils/collection-status';
@@ -67,6 +68,11 @@ const { t } = useI18n();
 
 const collectionInactive = computed(() => isFieldCollectionInactive(props.field));
 
+const fieldInterface = useExtension(
+	'interface',
+	computed(() => props.field?.meta?.interface ?? null),
+);
+
 const { focusedBy, onFieldUnset, onFieldUpdate, onBlur, onFocus } = props.collabFieldContext;
 
 const isDisabled = computed(() => {
@@ -80,7 +86,9 @@ const isDisabled = computed(() => {
 const isNonEditable = computed(() => {
 	if (props.nonEditable) return true;
 	if (props.field?.meta?.non_editable === true) return true;
-	return false;
+	// Readonly relational fields stay browsable, while fields disabled for other reasons are fully frozen
+	if (props.batchMode || collectionInactive.value) return false;
+	return props.field?.meta?.readonly === true && fieldInterface.value?.relational === true;
 });
 
 const isLabelHidden = computed(() => {
