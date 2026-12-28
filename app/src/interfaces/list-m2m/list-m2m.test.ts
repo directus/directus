@@ -106,6 +106,7 @@ vi.mock('@/composables/use-relation-multiple', () => ({
 
 afterEach(() => {
 	vi.clearAllMocks();
+	mockTotalItemCount.value = 1;
 });
 
 const global: GlobalMountOptions = {
@@ -276,6 +277,34 @@ describe('list-m2m', () => {
 
 	describe('table layout', () => {
 		describe('non-editable state', () => {
+			it.each([
+				{ nonEditable: true, searchDisabled: 'false' },
+				{ nonEditable: false, searchDisabled: 'true' },
+			])(
+				'should render search with disabled=$searchDisabled when disabled and nonEditable=$nonEditable',
+				({ nonEditable, searchDisabled }) => {
+					mockTotalItemCount.value = 11;
+
+					const wrapper = mount(ListM2M, {
+						props: { ...listProps, layout: LAYOUTS.TABLE, enableSearchFilter: true, disabled: true, nonEditable },
+						global: tableGlobal,
+					});
+
+					expect(wrapper.find('search-input-stub').attributes('disabled')).toBe(searchDisabled);
+				},
+			);
+
+			it('should hide all edit controls when nonEditable is true', () => {
+				const wrapper = mount(ListM2M, {
+					props: { ...listProps, layout: LAYOUTS.TABLE, enableSearchFilter: true, disabled: true, nonEditable: true },
+					global: tableGlobal,
+				});
+
+				expect(wrapper.find('.actions.top v-button-stub').exists()).toBe(false);
+				expect(wrapper.find('v-remove-stub').exists()).toBe(false);
+				expect(wrapper.find('drawer-collection-stub').exists()).toBe(false);
+			});
+
 			it('should show item-actions with navigate link when nonEditable and enableLink are true', () => {
 				const wrapper = mount(ListM2M, {
 					props: { ...listProps, layout: LAYOUTS.TABLE, enableLink: true, nonEditable: true, disabled: true },

@@ -10,14 +10,17 @@ import VMenu from '@/components/v-menu.vue';
 import InterfaceInput from '@/interfaces/input/input.vue';
 import { i18n } from '@/lang';
 
-const { collectionInactive } = vi.hoisted(() => ({ collectionInactive: { value: false } }));
+const { collectionInactive, fieldInterface } = vi.hoisted(() => ({
+	collectionInactive: { value: false },
+	fieldInterface: { value: {} as { relational?: boolean } },
+}));
 
 vi.mock('@/utils/collection-status', () => ({
 	isFieldCollectionInactive: () => collectionInactive.value,
 }));
 
 vi.mock('@/composables/use-extension', () => ({
-	useExtension: () => ({ value: {} }),
+	useExtension: () => fieldInterface,
 }));
 
 beforeEach(() => {
@@ -257,7 +260,7 @@ describe('FormField', () => {
 			expect(fieldInterface.props('nonEditable')).toBe(true);
 		});
 
-		it('should pass non-editable=false when field.meta.readonly is true but non_editable is not set', () => {
+		it('should pass non-editable=false when a non-relational field is readonly', () => {
 			const wrapper = mount(FormField, {
 				props: {
 					field: { ...baseField, meta: { ...baseField.meta, readonly: true } },
@@ -267,6 +270,48 @@ describe('FormField', () => {
 
 			const fieldInterface = wrapper.findComponent({ name: 'FormFieldInterface' });
 			expect(fieldInterface.props('nonEditable')).toBe(false);
+		});
+
+		describe('readonly relational fields', () => {
+			const readonlyField = { ...baseField, meta: { ...baseField.meta, readonly: true } };
+
+			beforeEach(() => {
+				fieldInterface.value = { relational: true };
+			});
+
+			afterEach(() => {
+				fieldInterface.value = {};
+				collectionInactive.value = false;
+			});
+
+			function getInterfaceProps(props: InstanceType<typeof FormField>['$props']) {
+				const { disabled, nonEditable } = mount(FormField, { props, global })
+					.findComponent({ name: 'FormFieldInterface' })
+					.props();
+
+				return { disabled, nonEditable };
+			}
+
+			it('should stay browsable but not editable', () => {
+				expect(getInterfaceProps({ field: readonlyField })).toEqual({ disabled: true, nonEditable: true });
+			});
+
+			it('should be frozen when only disabled', () => {
+				expect(getInterfaceProps({ field: baseField, disabled: true })).toEqual({ disabled: true, nonEditable: false });
+			});
+
+			it('should be frozen in batch mode', () => {
+				expect(getInterfaceProps({ field: readonlyField, batchMode: true, batchActive: false })).toEqual({
+					disabled: true,
+					nonEditable: false,
+				});
+			});
+
+			it('should be frozen when a related collection is inactive', () => {
+				collectionInactive.value = true;
+
+				expect(getInterfaceProps({ field: readonlyField })).toEqual({ disabled: true, nonEditable: false });
+			});
 		});
 	});
 });
